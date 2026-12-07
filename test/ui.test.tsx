@@ -744,6 +744,31 @@ describe('auto mode and restarts', () => {
   });
 });
 
+describe('very narrow panes', () => {
+  for (const cols of [31, 36])
+    it(`below 40 columns asks for a wider pane instead of drawing lines that wrap (${cols})`, async () => {
+      const app = renderSized(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />, cols, 24);
+      await sleep(80);
+      const f = app.lastFrame();
+      expect(f).toContain('40');
+      expect(f).not.toContain('Review');
+      expect(widest(f)).toBeLessThanOrEqual(cols);
+      app.unmount();
+    });
+
+  for (const lang of ['en', 'zh'] as const)
+    it(`at 40 columns all five tabs are in the header, even with changes waiting (${lang})`, async () => {
+      const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={ready()} daily={0} pollMs={30} />, 40, 15);
+      const t0 = Date.now();
+      for (let i = 0; i < 12; i++) emit(editEv(t0 + i, `/proj/f${i}.ts`, 'a', 'b'));
+      await until(() => app.lastFrame().includes(lang === 'en' ? 'Review 12' : '审阅 12'));
+      const header = app.lastFrame().split('\n')[1];
+      for (const tab of lang === 'en' ? ['Review 12', 'Play', 'Learn', 'Phone', 'Me'] : ['审阅 12', '游戏', '学习', '手机', '我']) expect(header).toContain(` ${tab} `);
+      expect(widest(app.lastFrame())).toBeLessThanOrEqual(40);
+      app.unmount();
+    });
+});
+
 describe('narrow side panel (60 columns)', () => {
   for (const lang of ['en', 'zh'] as const) {
     it(`never draws past the edge (${lang}), and wraps long code lines instead of cutting them`, async () => {

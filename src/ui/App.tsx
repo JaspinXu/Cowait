@@ -38,6 +38,8 @@ const STALE_MS = 15_000;
  * written to take two lines at most in a 60-column pane; a narrower one may need a third.
  */
 const TOAST_LINES = 3;
+/** The narrowest pane the panel is laid out for. */
+const MIN_COLS = 40;
 
 export function toastLines(text: string, width: number): string[] {
   const lines = wrapText(text, width);
@@ -631,20 +633,30 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const notesWaiting = waitingNotes(st).length;
   const sk = streak(st, now);
 
-  const tabs = MODES.map((m) => {
+  const tabText = (m: Mode) => {
     const label = t(lang, m === 'review' ? 'mode_review' : m === 'game' ? 'mode_game' : m === 'learn' ? 'mode_learn' : m === 'phone' ? 'mode_phone' : 'mode_me');
-    const badge = m === 'review' && pending ? ` ${pending}` : '';
+    return ` ${label}${m === 'review' && pending ? ` ${pending}` : ''} `;
+  };
+  const tabs = MODES.map((m) => {
     const on = m === mode && overlay !== 'help';
     return (
       <Click key={m} flexShrink={0} onClick={() => goMode(m)}>
         <Text inverse={on} bold={on} color={on ? 'cyan' : m === 'review' && pending ? 'yellow' : 'gray'}>
-          {` ${label}${badge} `}
+          {tabText(m)}
         </Text>
       </Click>
     );
   });
 
-  const width = Math.max(40, cols);
+  // Narrower than this, every line would wrap in the terminal and the screen would come apart.
+  if (cols < MIN_COLS) {
+    tipShown.current = null;
+    return <Para text={t(lang, 'too_narrow')} width={Math.max(1, cols - 1)} color="yellow" />;
+  }
+  const width = cols;
+  // "auto Tab ⇄" shrinks to "⇄" when the five tabs need the room (a 40-column pane).
+  const tabsW = MODES.reduce((n, m) => n + stringWidth(tabText(m)), 0);
+  const compactSwitch = tabsW + 1 + stringWidth(`${t(lang, 'auto')} Tab ⇄`) > width - 1;
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
   const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
@@ -729,7 +741,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       <Box justifyContent="space-between" width={width - 1}>
         <Box>{tabs}</Box>
         <Click flexShrink={0} onClick={() => !note.isOpen() && !typingRef.current && pressKey(KEY.tab)}>
-          <Text color="gray">{cfg.autoMode ? <Text color="green">{t(lang, 'auto')} </Text> : null}Tab ⇄</Text>
+          {compactSwitch ? (
+            <Text color={cfg.autoMode ? 'green' : 'gray'}>⇄</Text>
+          ) : (
+            <Text color="gray">{cfg.autoMode ? <Text color="green">{t(lang, 'auto')} </Text> : null}Tab ⇄</Text>
+          )}
         </Click>
       </Box>
       <Text color="gray">{rule}</Text>

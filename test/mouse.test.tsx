@@ -150,6 +150,8 @@ describe('clicking in the panel', () => {
     await until(() => app.lastFrame().includes('Friday Ship'));
     const footer = () => app.lastFrame().split('\n').at(-1) ?? '';
     await until(() => footer().includes('Enter'));
+    // The list is drawn before its key handler is attached (AGENTS.md pitfall 17): let it attach.
+    await sleep(50);
     const y = app.lastFrame().split('\n').length - 1;
     const x = footer().indexOf('Enter') + 2;
     dispatchMouse({ kind: 'click', x, y });

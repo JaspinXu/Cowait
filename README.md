@@ -139,7 +139,7 @@ The install scripts check SHA-256 sums, install into your user folder (no admin 
 
 ## First run
 
-Run `cowait split` in your project folder and the panel opens in a pane to the right of Claude Code (in other terminals, open a pane yourself and run `cowait`; the layout is designed for a narrow pane, 60 columns and up).
+Run `cowait split` in your project folder and the panel opens in a pane to the right of Claude Code (in other terminals, open a pane yourself and run `cowait`; the layout is designed for a narrow pane, 60 columns and up, and needs at least 40).
 
 The first time, a welcome screen asks:
 

@@ -134,7 +134,7 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 
 ## 第一次打开
 
-在你的项目目录里运行 `cowait split`，面板会在 Claude Code 右边分屏打开（其他终端里，自己开一个窗格运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用）。
+在你的项目目录里运行 `cowait split`，面板会在 Claude Code 右边分屏打开（其他终端里，自己开一个窗格运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用，最少要 40 列）。
 
 第一次打开会看到欢迎页：
 

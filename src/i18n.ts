@@ -379,6 +379,7 @@ const S = {
     ph_path_keys: 'Enter 保存 · Esc 取消',
     rv_flag_local: '✎ 已标出 +{n}⚡，没转达：留言转达已关（我 → 设置）',
     rv_note_local: '✎ 备注（转达已关，只留在这里）：',
+    too_narrow: 'Cowait：请把面板拉宽到 40 列',
   },
   en: {
     brand: 'Cowait',
@@ -735,6 +736,7 @@ const S = {
     ph_path_keys: 'Enter save · Esc cancel',
     rv_flag_local: '✎ Flagged +{n}⚡, not sent: relay is off (Me → Settings)',
     rv_note_local: '✎ Note (relay is off, it stays here): ',
+    too_narrow: 'Cowait: widen to 40 columns',
   },
 } as const;
 

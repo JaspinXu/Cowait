@@ -37,6 +37,7 @@
 - Friday Ship portraits follow the colours the panel really draws: NO_COLOR alone no longer hides them while everything else stays coloured.
 - With **Relay notes to Claude** off, **n** flags the file and keeps your note in Cowait, and says it was not sent. Before, it queued the note anyway, said Claude would see it, and delivered it whenever relaying was turned back on.
 - Messages at the bottom wrap instead of being cut off: clicking ⚡💰 now explains both in two short lines, and the new-version notice says `cowait update` when the update command is too long to read there.
+- A pane under 40 columns shows one line asking for a wider pane instead of a screen that wraps into garbage; at 40 columns all five tabs fit in the header ("auto Tab ⇄" shrinks to "⇄").
 
 ## 1.1.0 · 2026-12-07
 
