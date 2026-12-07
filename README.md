@@ -270,7 +270,7 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 | `cowait doctor` | check the setup, including a real run of the hook |
 | `cowait demo [--fast]` | a simulated Claude session in a throwaway data folder |
 | `cowait stats` | level, streak, turns, review coverage, game records |
-| `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read |
+| `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read (the project table covers the latest 150 changes, and says so when the period had more) |
 | `cowait learn "topic" [-n 12]` | have AI write a deck from the command line |
 | `cowait update [--yes]` | check for a newer version and print the update command for your install |
 | `cowait config [key value]` | show or change settings |

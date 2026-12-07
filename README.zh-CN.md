@@ -265,7 +265,7 @@ flowchart LR
 | `cowait doctor` | 自检：hook 程序、配置，并真的执行一次 hook |
 | `cowait demo [--fast]` | 在临时数据目录里模拟一个 Claude 会话 |
 | `cowait stats` | 统计：等级、连续天数、轮次、审阅覆盖率、游戏战绩 |
-| `cowait report [--days 7] [--md] [--out 文件]` | 生成审阅报告：每天、每个项目，Claude 改了多少、你认真看了多少 |
+| `cowait report [--days 7] [--md] [--out 文件]` | 生成审阅报告：每天、每个项目，Claude 改了多少、你认真看了多少（项目表只含最近保留的 150 个改动，这段时间更多时会注明） |
 | `cowait learn "主题" [-n 12]` | 在命令行里让 AI 出一组卡 |
 | `cowait update [--yes]` | 检查新版本，给出对应安装方式的升级命令 |
 | `cowait config [键 值]` | 查看或修改配置 |
