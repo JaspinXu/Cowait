@@ -4,7 +4,7 @@ import os from 'node:os';
 import stringWidth from 'string-width';
 import { Box, Text, useInput } from 'ink';
 import { t, type Key, type Lang } from '../i18n.js';
-import { copyText, openUrl, phone, ready, steps, tested, toolFor, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
+import { copyText, openUrl, phone, ready, steps, tested, toolFor, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
 import { InputLine, Para, useHint, useLine, type ModeProps } from './common.js';
 import { Click, pressKey, KEY } from './mouse.js';
 
@@ -28,6 +28,8 @@ const HOW: Partial<Record<Step['id'], Key>> = {
   ios27: 'ph_h_ios27',
   access: 'ph_h_access',
   scrcpy: 'ph_h_scrcpy',
+  xdotool: 'ph_h_scrcpy',
+  x11: 'ph_h_x11',
   usbdebug: 'ph_h_usbdebug',
 };
 
@@ -286,7 +288,7 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
         )}
       </Box>
       {view.error && view.tool === tool && status === 'off' ? (
-        <Para text={t(lang, `ph_err_${view.error}` as Key, { tool: name })} width={w} color="yellow" />
+        <Para text={t(lang, `ph_err_${view.error}` as Key, { tool: name, cmd: XDOTOOL_COMMAND })} width={w} color="yellow" />
       ) : null}
       {line.value !== null ? <InputLine prompt={t(lang, 'ph_path_prompt')} value={line.value} /> : follow}
       <Text> </Text>

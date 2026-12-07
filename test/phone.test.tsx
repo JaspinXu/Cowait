@@ -3,12 +3,13 @@ import React from 'react';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
 import { detect, dock, findPane, parseAdb, phone, PhoneSession, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
-import { parseScreen, setWinCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinState } from '../src/winctl.js';
+import { MacCtl, parseScreen, setWinCtl, winCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
 import { clickOn, renderSized, widest } from './render.js';
@@ -23,7 +24,11 @@ const until = async (check: () => boolean, ms = 3000) => {
 class FakeCtl implements WinCtl {
   st: WinState = 'shown';
   calls: string[] = [];
+  problem: WinProblem | null = null;
   screenAt: Screen | null = { term: { x: 0, y: 0, w: 1600, h: 1000 }, work: { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1 };
+  async check() {
+    return this.problem;
+  }
   async screen() {
     return this.screenAt;
   }
@@ -94,7 +99,7 @@ describe('which tool for which phone', () => {
     expect(ready('iphone', set)).toBe(true);
 
     const android: PhoneEnv = { platform: 'linux', scrcpy: '/usr/bin/scrcpy', devices: ['unauthorized'] };
-    expect(steps('android', android).map((s) => `${s.id}:${s.state}`)).toEqual(['scrcpy:ok', 'usbdebug:ok', 'allow:todo']);
+    expect(steps('android', android).map((s) => `${s.id}:${s.state}`)).toEqual(['scrcpy:ok', 'xdotool:todo', 'usbdebug:ok', 'allow:todo']);
     expect(steps('android', { platform: 'darwin' })[0].action).toEqual({ kind: 'copy', text: 'brew install scrcpy' });
     expect(steps('iphone', { platform: 'darwin', mirroring: true })[0].state).toBe('ok');
   });
@@ -232,10 +237,117 @@ describe('the phone follows Claude', () => {
   });
 });
 
+describe('starting the phone app', () => {
+  let ctl: FakeCtl;
+  const realStart = phone.start;
+  const started: string[] = [];
+  const kids: ChildProcess[] = [];
+  /** Stands in for the phone app with a real process: one that stays up, or one that quits at once. */
+  const fakeApp = (script: string) => (bin: string) => {
+    started.push(bin);
+    const p = spawn(process.execPath, ['-e', script], { stdio: 'ignore' });
+    kids.push(p);
+    return p;
+  };
+  beforeEach(() => {
+    ctl = new FakeCtl();
+    ctl.st = 'none';
+    setWinCtl(ctl);
+    phone.reset();
+    started.length = 0;
+  });
+  afterEach(() => {
+    for (const p of kids.splice(0)) p.kill();
+    setWinCtl(undefined);
+    phone.reset();
+    phone.start = realStart;
+    phone.waitMs = 25_000;
+  });
+
+  it('says Cowait cannot move windows here, instead of starting the app and waiting', async () => {
+    ctl.problem = 'xdotool';
+    phone.start = fakeApp('setTimeout(() => {}, 20000)');
+    phone.waitMs = 300;
+    await phone.open('scrcpy', { platform: 'linux', scrcpy: '/usr/bin/scrcpy' });
+    expect(phone.view).toMatchObject({ status: 'off', error: 'xdotool' });
+    expect(started).toEqual([]);
+  });
+
+  it('does not start a second copy while the first one still runs', async () => {
+    phone.start = fakeApp('setTimeout(() => {}, 20000)');
+    phone.waitMs = 300;
+    await phone.open('scrcpy', { platform: 'win32', scrcpy: 'C:/x/scrcpy.exe' });
+    // Running, but no window Cowait can find: say so, rather than blame the cable.
+    expect(phone.view).toMatchObject({ status: 'off', error: 'running' });
+    await phone.open('scrcpy', { platform: 'win32', scrcpy: 'C:/x/scrcpy.exe' });
+    expect(started).toEqual(['C:/x/scrcpy.exe']);
+  });
+
+  it('an app that quits right away is reported at once, not after the whole wait', async () => {
+    phone.start = fakeApp('process.exit(1)');
+    phone.waitMs = 3000;
+    const t0 = Date.now();
+    await phone.open('scrcpy', { platform: 'win32', scrcpy: 'C:/x/scrcpy.exe' });
+    expect(phone.view).toMatchObject({ status: 'off', error: 'exited' });
+    expect(Date.now() - t0).toBeLessThan(2500);
+  });
+
+  it('a file that will not start is reported at once', async () => {
+    phone.waitMs = 3000;
+    const t0 = Date.now();
+    await phone.open('scrcpy', { platform: process.platform, scrcpy: path.join(tempDir('phone-nobin-'), 'scrcpy.exe') });
+    expect(phone.view).toMatchObject({ status: 'off', error: 'spawn' });
+    expect(Date.now() - t0).toBeLessThan(2500);
+  });
+});
+
+describe('when windows cannot be moved', () => {
+  it('Linux: says xdotool is missing, or that there is no X11 to move windows on', async () => {
+    expect(await new XdoCtl(fakeX({ xdotool: false }).run, { DISPLAY: ':0' }).check()).toBe('xdotool');
+    expect(await new XdoCtl(fakeX().run, { WAYLAND_DISPLAY: 'wayland-0' }).check()).toBe('x11');
+    expect(await new XdoCtl(fakeX().run, { DISPLAY: ':0' }).check()).toBeNull();
+  });
+
+  it('macOS: says the terminal is not allowed to control windows', async () => {
+    // osascript fails the same way for "Don't Allow" and for a question nobody answered in time.
+    expect(await new MacCtl(async () => ({ ok: false, out: '' })).check()).toBe('mac');
+    const said: string[] = [];
+    const allowed: Run = async (_bin, args) => {
+      said.push(args.join(' '));
+      return { ok: true, out: '' };
+    };
+    expect(await new MacCtl(allowed).check()).toBeNull();
+    // It asks both apps it scripts: System Events (windows) and Finder (the screen's size).
+    expect(said.join('\n')).toMatch(/System Events[\s\S]*Finder/);
+  });
+
+  it.runIf(process.platform === 'win32')('Windows: the window helper compiles and answers', async () => {
+    setWinCtl(undefined);
+    try {
+      expect(await winCtl().check()).toBeNull();
+    } finally {
+      setWinCtl(undefined);
+    }
+  }, 30_000);
+
+  it('Linux: the checklist has a step for the window tool', () => {
+    const base: PhoneEnv = { platform: 'linux', scrcpy: '/usr/bin/scrcpy', devices: ['device'] };
+    expect(steps('android', base).map((s) => `${s.id}:${s.state}`)).toEqual(['scrcpy:ok', 'xdotool:todo', 'usbdebug:ok', 'allow:ok']);
+    expect(steps('android', base)[1].action).toEqual({ kind: 'copy', text: 'sudo apt install xdotool' });
+    expect(ready('android', base)).toBe(false);
+    const xdo = { ...base, xdotool: '/usr/bin/xdotool' };
+    expect(steps('android', xdo)[1].state).toBe('ok');
+    expect(ready('android', xdo)).toBe(true);
+    const wayland = { ...xdo, x11: false };
+    expect(steps('android', wayland)[1]).toMatchObject({ id: 'x11', state: 'todo' });
+    expect(ready('android', wayland)).toBe(false);
+  });
+});
+
 describe('Linux windows (xdotool)', () => {
   it('a minimized phone counts as hidden, so Follow Claude brings it back after a sync', async () => {
     const x = fakeX();
-    const s = new PhoneSession(() => new XdoCtl(x.run));
+    const s = new PhoneSession(() => new XdoCtl(x.run, { DISPLAY: ':0' }));
     await s.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
     expect(s.view.status).toBe('on');
     await s.claudeDone();
@@ -321,6 +433,18 @@ describe('the phone tab', () => {
     emit({ t: t + 2, k: 'prompt', sid: 's', cwd: '/p' });
     await until(() => app!.lastFrame().includes('Phone is open'));
     expect(ctl.calls.at(-1)).toBe('show');
+  });
+
+  it('says why it cannot move windows, and what to do about it', async () => {
+    ctl.problem = 'xdotool';
+    await open({ phone: 'android' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Install scrcpy'));
+    await clickOn(app!, '▶ Open phone');
+    await until(() => app!.lastFrame().includes('xdotool'));
+    expect(app!.lastFrame()).toContain('sudo apt install xdotool');
+    expect(app!.lastFrame()).not.toContain('plugged in');
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
   });
 
   it('turning Follow Claude off applies right away', async () => {

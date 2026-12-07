@@ -33,7 +33,19 @@ export interface WinTarget {
 
 export type WinState = 'none' | 'min' | 'shown';
 
+/**
+ * Why windows cannot be moved on this computer: xdotool is not installed, the session has no X11
+ * (Wayland), macOS has not let the terminal script System Events and Finder, or the Windows
+ * helper (PowerShell) will not run.
+ */
+export type WinProblem = 'xdotool' | 'x11' | 'mac' | 'helper';
+
 export interface WinCtl {
+  /**
+   * Whether windows can be moved here at all. Asked before a phone app is started: otherwise a tool
+   * that fails looks just like a window that has not appeared yet.
+   */
+  check(): Promise<WinProblem | null>;
   screen(): Promise<Screen | null>;
   state(t: WinTarget): Promise<WinState>;
   /** Move and size the window, keep it above other windows; `activate` also gives it the keyboard. */
@@ -182,6 +194,7 @@ while ($true) {
       'place' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Place($h, [int]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], $a[8] -eq '1') } }
       'show' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Show($h, $a[4] -eq '1') } }
       'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
+      'ping' { $out = 'ok' }
     }
   } catch { $out = 'err ' + $_.Exception.Message }
   [Console]::Out.WriteLine($a[0] + $tab + $out)
@@ -263,6 +276,10 @@ class WindowsCtl implements WinCtl {
     return [Buffer.from(t.title ?? '', 'utf8').toString('base64'), t.cls ?? ''];
   }
 
+  async check(): Promise<WinProblem | null> {
+    // 'err exit' or 'err timeout': PowerShell is blocked, or Add-Type was refused.
+    return (await this.call(['ping'])) === 'ok' ? null : 'helper';
+  }
   async screen(): Promise<Screen | null> {
     return parseScreen(await this.call(['screen', '', '', process.pid]));
   }
@@ -319,8 +336,17 @@ const q = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
 
 export class MacCtl implements WinCtl {
   constructor(private run: Run = runCmd) {}
-  private osa(script: string) {
-    return this.run('osascript', ['-e', script]);
+  private osa(script: string, timeoutMs?: number) {
+    return this.run('osascript', ['-e', script], timeoutMs);
+  }
+  async check(): Promise<WinProblem | null> {
+    // The first time, macOS asks whether the terminal may control System Events, then Finder, and
+    // osascript waits for the answer: time to read the question. "Don't Allow" fails at once.
+    // (Real requests: an application's name alone is answered without asking the app.)
+    for (const ask of ['tell application "System Events" to count processes', 'tell application "Finder" to get bounds of window of desktop']) {
+      if (!(await this.osa(ask, 60_000)).ok) return 'mac';
+    }
+    return null;
   }
   async screen(): Promise<Screen | null> {
     const r = await this.osa(
@@ -372,7 +398,16 @@ export class MacCtl implements WinCtl {
 // ------------------------------------------------------------------ Linux (X11, xdotool)
 
 export class XdoCtl implements WinCtl {
-  constructor(private run: Run = runCmd) {}
+  constructor(
+    private run: Run = runCmd,
+    private env: NodeJS.ProcessEnv = process.env,
+  ) {}
+  async check(): Promise<WinProblem | null> {
+    // No X display: a Wayland session without XWayland (or no desktop at all).
+    if (!this.env.DISPLAY) return 'x11';
+    const r = await this.run('xdotool', ['getdisplaygeometry']);
+    return r.ok ? null : r.missing ? 'xdotool' : 'x11';
+  }
   private async id(t: WinTarget, visible = false): Promise<string | null> {
     if (!t.title) return null;
     const r = await this.run('xdotool', ['search', ...(visible ? ['--onlyvisible'] : []), '--name', `^${t.title.replace(/[^\w ]/g, '.')}`]);

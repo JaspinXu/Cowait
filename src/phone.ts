@@ -13,8 +13,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile, spawn } from 'node:child_process';
-import { winCtl, type Rect, type Screen, type WinCtl, type WinTarget } from './winctl.js';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { winCtl, type Rect, type Screen, type WinCtl, type WinProblem, type WinTarget } from './winctl.js';
 
 export type PhoneKind = 'iphone' | 'android';
 export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
@@ -66,7 +66,13 @@ export interface PhoneEnv {
   scrcpy?: string;
   /** States of the Android phones adb sees: "device" is ready, "unauthorized" waits for the prompt on the phone. */
   devices?: string[];
+  /** Linux: where xdotool is (Cowait moves windows with it). */
+  xdotool?: string;
+  /** Linux: false when there is no X11 display to move windows on (Wayland without XWayland). */
+  x11?: boolean;
 }
+
+export const XDOTOOL_COMMAND = 'sudo apt install xdotool';
 
 const exists = (p: string) => {
   try {
@@ -185,13 +191,17 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
   } else if (kind === 'android') {
     env.scrcpy = findBin('scrcpy');
     env.devices = env.scrcpy ? await adbDevices(env.scrcpy) : [];
+    if (platform === 'linux') {
+      env.xdotool = findBin('xdotool');
+      env.x11 = !!process.env.DISPLAY;
+    }
   }
   return env;
 }
 
 // ------------------------------------------------------------------ setup steps
 
-export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'usbdebug' | 'allow';
+export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'xdotool' | 'x11' | 'usbdebug' | 'allow';
 export type StepAction = { kind: 'url'; url: string } | { kind: 'copy'; text: string };
 /** ok: checked and done · todo: checked and missing · manual: Cowait cannot check it, you do. */
 export interface Step {
@@ -219,6 +229,12 @@ export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
     const d = env.devices ?? [];
     return [
       { id: 'scrcpy', state: env.scrcpy ? 'ok' : 'todo', action: { kind: 'copy', text: installCommand(env.platform) } },
+      // Linux: Cowait moves the window with xdotool, which works on X11 only.
+      ...(env.platform !== 'linux'
+        ? []
+        : env.x11 === false
+          ? [{ id: 'x11', state: 'todo' } as Step]
+          : [{ id: 'xdotool', state: env.xdotool ? 'ok' : 'todo', action: { kind: 'copy', text: XDOTOOL_COMMAND } } as Step]),
       { id: 'usbdebug', state: d.length ? 'ok' : 'manual' },
       { id: 'allow', state: d.includes('device') ? 'ok' : d.includes('unauthorized') ? 'todo' : 'manual' },
     ];
@@ -231,7 +247,7 @@ export function ready(kind: PhoneKind, env: PhoneEnv): boolean {
   const tool = toolFor(kind, env.platform);
   if (tool === 'pane') return !!env.pane;
   if (tool === 'mirroring') return !!env.mirroring;
-  if (tool === 'scrcpy') return !!env.scrcpy;
+  if (tool === 'scrcpy') return !!env.scrcpy && (env.platform !== 'linux' || (!!env.xdotool && env.x11 !== false));
   return false;
 }
 
@@ -296,7 +312,23 @@ export function copyText(text: string): Promise<boolean> {
 // ------------------------------------------------------------------ the phone window, while the panel runs
 
 export type PhoneStatus = 'off' | 'starting' | 'on' | 'hidden';
-export type PhoneError = 'missing' | 'nowindow' | 'spawn';
+/**
+ * missing: not installed · spawn: would not start · exited: quit before showing a window ·
+ * running: started, but no window Cowait can find · nowindow: no window after the wait ·
+ * the rest: Cowait cannot move windows on this computer (see WinProblem).
+ */
+export type PhoneError = 'missing' | 'nowindow' | 'spawn' | 'exited' | 'running' | WinProblem;
+
+/** Starts a phone app on its own; tests pass a stand-in. */
+export type Starter = (bin: string, args: string[]) => ChildProcess;
+
+/** Detached: the phone app keeps running on its own, without a console window, if the panel quits. */
+function startApp(bin: string, args: string[]): ChildProcess {
+  const p = spawn(bin, args, { detached: true, stdio: 'ignore' });
+  p.unref();
+  return p;
+}
+
 export interface PhoneView {
   status: PhoneStatus;
   tool?: PhoneTool;
@@ -314,6 +346,9 @@ export class PhoneSession {
   waitMs = 25_000;
   /** What is installed and plugged in; tests and the screenshots swap in a fixed answer. */
   detect: (kind: PhoneKind, panePath?: string) => Promise<PhoneEnv> = detect;
+  start: Starter = startApp;
+  /** The phone app Cowait started last: while it runs, Enter does not start a second copy. */
+  private app?: { tool: PhoneTool; running: boolean; failed?: PhoneError };
 
   constructor(private ctl: () => WinCtl = winCtl) {}
 
@@ -332,17 +367,27 @@ export class PhoneSession {
     if (this.view.status === 'starting') return;
     this.set({ status: 'starting', tool, error: undefined });
     const ctl = this.ctl();
+    // A window tool that cannot work here would look like a phone window that never appears.
+    const problem = await ctl.check();
+    if (problem) return this.set({ status: 'off', error: problem });
     // Asked now, while the terminal is still the window in front.
     const screen = await ctl.screen();
     const rect = screen ? dock(screen, tool) : null;
     const target = TARGETS[tool];
     let st = await ctl.state(target);
     if (st === 'none') {
-      const err = launch(tool, env, rect);
-      if (err) return this.set({ status: 'off', error: err });
+      // The copy started last time is still on its way (or its window is out of sight): wait for it.
+      if (!this.running(tool)) {
+        const err = this.launch(tool, env, rect);
+        if (err) return this.set({ status: 'off', error: err });
+      }
       const until = Date.now() + this.waitMs;
-      while ((st = await ctl.state(target)) === 'none' && Date.now() < until) await sleep(400);
-      if (st === 'none') return this.set({ status: 'off', error: 'nowindow' });
+      while ((st = await ctl.state(target)) === 'none' && Date.now() < until) {
+        const failed = this.app?.tool === tool ? this.app.failed : undefined;
+        if (failed) return this.set({ status: 'off', error: failed });
+        await sleep(400);
+      }
+      if (st === 'none') return this.set({ status: 'off', error: this.running(tool) ? 'running' : 'nowindow' });
     }
     if (rect) await ctl.place(target, rect, true);
     else await ctl.show(target, true);
@@ -446,25 +491,50 @@ export class PhoneSession {
     this.chain = Promise.resolve();
     this.view = { status: 'off' };
     this.byUs = false;
+    this.app = undefined;
   }
-}
 
-/** Start the tool. Returns why it could not, or nothing. */
-function launch(tool: PhoneTool, env: PhoneEnv, rect: Rect | null): PhoneError | undefined {
-  // Detached: the phone app keeps running on its own, without a console window, if the panel quits.
-  const start = (bin: string, args: string[]) => {
+  private running(tool: PhoneTool): boolean {
+    return this.app?.tool === tool && this.app.running;
+  }
+
+  /** Start the tool. Returns why it could not, or nothing; a failure after that shows up in `app.failed`. */
+  private launch(tool: PhoneTool, env: PhoneEnv, rect: Rect | null): PhoneError | undefined {
+    const how: [string, string[]] | null =
+      tool === 'pane'
+        ? env.pane
+          ? [env.pane, []]
+          : null
+        : tool === 'mirroring'
+          ? env.mirroring
+            ? ['open', ['-a', 'iPhone Mirroring']]
+            : null
+          : env.scrcpy
+            ? [env.scrcpy, scrcpyArgs(rect)]
+            : null;
+    if (!how) return 'missing';
+    let p: ChildProcess;
     try {
-      const p = spawn(bin, args, { detached: true, stdio: 'ignore' });
-      p.on('error', () => undefined);
-      p.unref();
-      return undefined;
+      p = this.start(...how);
     } catch {
-      return 'spawn' as const;
+      return 'spawn';
     }
-  };
-  if (tool === 'pane') return env.pane ? start(env.pane, []) : 'missing';
-  if (tool === 'mirroring') return env.mirroring ? start('open', ['-a', 'iPhone Mirroring']) : 'missing';
-  return env.scrcpy ? start(env.scrcpy, scrcpyArgs(rect)) : 'missing';
+    const app: { tool: PhoneTool; running: boolean; failed?: PhoneError } = { tool, running: true };
+    this.app = app;
+    // Not there, not a program (a folder, say): the error comes a moment later.
+    p.on('error', () => {
+      app.running = false;
+      app.failed ??= 'spawn';
+    });
+    // Pane and scrcpy are the app itself: quitting before a window shows is a failure. macOS's
+    // `open` only hands over to iPhone Mirroring and quits; for it only an error code is.
+    p.on('exit', (code) => {
+      app.running = false;
+      if (tool !== 'mirroring') app.failed ??= 'exited';
+      else if (code) app.failed ??= 'spawn';
+    });
+    return undefined;
+  }
 }
 
 export const phone = new PhoneSession();

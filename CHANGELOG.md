@@ -32,6 +32,8 @@
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
 - A phone window you minimized yourself no longer pops back over the panel when you give Claude its next task.
 - Linux: a minimized phone window now counts as hidden, so the Phone tab no longer flips back to "open" a few seconds after hiding it, and Follow Claude brings it back on the next task.
+- When Cowait can't move windows (Linux without xdotool or X11, macOS without permission to control System Events and Finder, PowerShell blocked on Windows), the Phone tab says so and what to do, instead of waiting 25 seconds and asking whether the phone is plugged in. Linux has a checklist step for xdotool.
+- Pressing Enter again no longer starts a second copy of the phone app while the first one still runs; an app that won't start or quits at once is reported right away.
 
 ## 1.1.0 · 2026-12-07
 

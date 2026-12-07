@@ -346,7 +346,7 @@ scripts/                build, compile, install scripts, media recording
 - **"Read" is a heuristic.** It knows how long a change was on screen, not where your eyes were.
 - **Test detection is a heuristic.** Unknown test runners count as ordinary commands (no bonus, no penalty).
 - **One panel at a time.** A lock file keeps a second panel from settling rewards twice.
-- **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal; on Linux it needs X11 and `xdotool`. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.
+- **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal, and its permission to control System Events and Finder (macOS asks the first time); on Linux it needs an X11 session and `xdotool`. When it can't move windows, the tab says why instead of starting the app. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.
 
 ## License
 
