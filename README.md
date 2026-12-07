@@ -232,7 +232,7 @@ Level and XP, your streak, today's quests, how much Claude did this week and how
 - **Streak 🔥**: a day counts when you read one changed file, study 5 cards or solve the daily puzzle. Playing alone does not count. The 🔥 in the header turns grey while today is still open.
 - **Daily quests**: three a day, one each for reviewing, learning and playing, +2⚡ each.
 - **Levels and achievements**: XP only comes from useful things (files read, problems flagged, cards studied, puzzles solved, shifts worked), from Intern to Legendary Engineer; 24 achievements from "First Look" to "Second Nature".
-- **Weekly recap**: the first time you open the panel in a new week (or when a new week starts with it open), it tells you how many turns Claude worked last week, how much of it you actually read and how many problems you caught.
+- **Weekly recap**: the first time you open the panel in a new week, it tells you how many turns Claude worked last week, how much of it you actually read and how many problems you caught.
 
 ## Two currencies
 

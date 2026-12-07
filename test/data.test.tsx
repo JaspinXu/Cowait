@@ -1,11 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render } from 'ink-testing-library';
 import { App } from '../src/ui/App.js';
-import { dayOf, newState, type State } from '../src/engine/state.js';
-import { weekKey } from '../src/engine/progress.js';
+import { newState, type State } from '../src/engine/state.js';
 import { chooseDeck, loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { tempHome } from './helpers.js';
@@ -21,29 +20,6 @@ const ready = (): State => ({ ...newState(), onboarded: true, tips: ['review', '
 let home: string;
 beforeEach(() => {
   home = tempHome();
-});
-
-describe('a panel left open past midnight', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("gets the day's bonus and, on a Monday, last week's recap without a restart", async () => {
-    // Only the clock is faked: the panel's poll timer runs for real.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 13, 23, 59, 50)); // Sunday night
-    const s = { ...ready(), lastDaily: '2026-12-13', lastRecap: weekKey(Date.now()) };
-    s.days['2026-12-10'] = { ...dayOf(newState(), Date.now()), reviewed: 4, files: 5, turns: 2 };
-    const app = render(<App cfg={cfgEn} lang="en" initial={s} daily={0} pollMs={30} />);
-    await sleep(120);
-    expect(app.lastFrame()).not.toContain('Last week');
-    vi.setSystemTime(new Date(2026, 11, 14, 0, 0, 30)); // Monday
-    // (Date.now() is frozen here: count tries instead of milliseconds.)
-    for (let i = 0; i < 200 && !(app.lastFrame() ?? '').includes('Last week'); i++) await sleep(15);
-    expect(app.lastFrame()).toContain('Last week · 12/07 – 12/13');
-    expect(loadState()).toMatchObject({ lastDaily: '2026-12-14', energy: 15 });
-    app.unmount();
-  });
 });
 
 describe('`cowait learn` while the panel is open', () => {

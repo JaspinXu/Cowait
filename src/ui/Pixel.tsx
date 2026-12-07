@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Text } from 'ink';
-import chalk from 'chalk';
 import { SPRITES, type Sprite } from '../game/fridayArt.js';
 import type { Mood, Who } from '../game/friday.js';
 
@@ -10,13 +9,11 @@ import type { Mood, Who } from '../game/friday.js';
  * rows. Transparent pixels show the terminal's own background (▄ / ▀ without a background, or a space).
  */
 
-/**
- * Draw portraits only when the panel is drawn in colour: without colour (FORCE_COLOR=0, a dumb
- * terminal, not a terminal) a portrait would be a grey block. The level is chalk's, which is what
- * Ink colours with; chalk ignores NO_COLOR, so with NO_COLOR the panel is in colour and so are these.
- */
-export function canDrawPixels(level: number = chalk.level): boolean {
-  return level > 0;
+/** No colours (NO_COLOR, FORCE_COLOR=0, a dumb terminal): a portrait would be a grey silhouette, so none is drawn. */
+export function canDrawPixels(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.FORCE_COLOR === '0') return false;
+  if ('NO_COLOR' in env && !env.FORCE_COLOR) return false;
+  return env.TERM !== 'dumb';
 }
 
 type Span = { text: string; fg?: string; bg?: string };

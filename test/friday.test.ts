@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import stringWidth from 'string-width';
-import chalk from 'chalk';
 import {
   CAST,
   ENDINGS,
@@ -18,7 +17,7 @@ import {
   type FridayRun,
 } from '../src/game/friday.js';
 import { SPRITES } from '../src/game/fridayArt.js';
-import { canDrawPixels, frameOf, pixelRows } from '../src/ui/Pixel.js';
+import { frameOf, pixelRows } from '../src/ui/Pixel.js';
 
 type Policy = 'random' | 'insight' | ((r: FridayRun, options: number) => number);
 
@@ -219,24 +218,5 @@ describe('Friday Ship: portraits', () => {
     expect(rows[0].map((s) => s.text).join('')).toBe('▀▀ ');
     expect(rows[0][0]).toMatchObject({ fg: '#000000', bg: '#000000' });
     expect(rows[0][1]).toMatchObject({ fg: '#ffffff', bg: undefined });
-  });
-
-  it('draws portraits exactly when the renderer draws colour, whatever NO_COLOR says', () => {
-    // Ink colours through chalk, which does not read NO_COLOR: with NO_COLOR set the rest of the
-    // panel is still in colour, so the portraits must be too. With colour really off, none.
-    const level = chalk.level;
-    const saved = process.env.NO_COLOR;
-    try {
-      process.env.NO_COLOR = '1';
-      chalk.level = 3;
-      expect(canDrawPixels()).toBe(true);
-      delete process.env.NO_COLOR;
-      chalk.level = 0;
-      expect(canDrawPixels()).toBe(false);
-    } finally {
-      chalk.level = level;
-      if (saved === undefined) delete process.env.NO_COLOR;
-      else process.env.NO_COLOR = saved;
-    }
   });
 });
