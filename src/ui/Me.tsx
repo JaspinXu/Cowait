@@ -5,7 +5,8 @@ import { localDay } from '../engine/state.js';
 import type { Config } from '../config.js';
 import { appVersion } from '../runtime.js';
 import { t, pct, type Key } from '../i18n.js';
-import { padTo, useHint, useRefState, type ModeProps } from './common.js';
+import stringWidth from 'string-width';
+import { Para, useHint, useRefState, type ModeProps } from './common.js';
 import { Click, pressKey } from './mouse.js';
 import { Today } from './Today.js';
 
@@ -70,7 +71,10 @@ export function Me(props: ModeProps) {
 
   // ---------------------------------------------------------------- settings
   if (screen === 'settings') {
-    const labelW = Math.min(30, Math.max(16, w - 14));
+    // Values line up one column after the longest label; a label too long for the pane wraps
+    // under itself instead of being cut and running into its value.
+    const valueW = Math.max(...toggles.map((x) => stringWidth(x.value(cfg))));
+    const labelW = Math.max(8, Math.min(w - 2 - valueW, Math.max(...toggles.map((x) => stringWidth(t(lang, x.label)))) + 2));
     return (
       <Box flexDirection="column">
         <Text bold>{t(lang, 'set_title')}</Text>
@@ -86,11 +90,13 @@ export function Me(props: ModeProps) {
                 setCfg(x.next(cfg));
               }}
             >
-              <Text wrap="truncate-end">
+              <Box width={2} flexShrink={0}>
                 <Text color="cyan">{on ? '▸ ' : '  '}</Text>
-                <Text bold={on}>{padTo(t(lang, x.label), labelW)}</Text>
-                <Text color={on ? 'cyan' : 'gray'}>{x.value(cfg)}</Text>
-              </Text>
+              </Box>
+              <Box width={labelW} flexShrink={0}>
+                <Para text={t(lang, x.label)} width={labelW - 1} bold={on} />
+              </Box>
+              <Text color={on ? 'cyan' : 'gray'}>{x.value(cfg)}</Text>
             </Click>
           );
         })}

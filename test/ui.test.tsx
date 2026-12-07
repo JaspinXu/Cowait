@@ -10,6 +10,7 @@ import { DEFAULT_CONFIG, loadConfig } from '../src/config.js';
 import { pendingNotes } from '../src/feedback.js';
 import { weekKey } from '../src/engine/progress.js';
 import { solve, type PuzzleRun } from '../src/game/stack.js';
+import { t } from '../src/i18n.js';
 import { tempDir, tempHome } from './helpers.js';
 import { renderSized, widest } from './render.js';
 
@@ -640,6 +641,32 @@ describe('settings', () => {
     app.stdin.write('\r');
     await until(() => loadConfig().bell);
     expect(loadConfig().bell).toBe(true);
+    app.unmount();
+  });
+
+  const LABELS = ['set_lang', 'set_bell', 'set_auto', 'set_feedback', 'set_titles', 'set_motion', 'set_mouse', 'set_update'] as const;
+  const openSettings = async (lang: 'en' | 'zh', cols: number, rows: number) => {
+    const app = renderSized(<App cfg={{ ...cfgEn, lang, autoMode: false }} lang={lang} initial={ready()} daily={0} pollMs={30} />, cols, rows);
+    await sleep(60);
+    for (const shows of lang === 'en' ? ['Stack Puzzle', 'Q:', 'Which phone', "Today's quests"] : ['栈机谜题', '问：', '你的手机', '今日任务']) await press(app, '\t', shows);
+    await press(app, 's', t(lang, 'set_title'));
+    return app;
+  };
+  for (const lang of ['en', 'zh'] as const)
+    it(`every setting's whole label fits beside its value in a 60-column pane (${lang})`, async () => {
+      const app = await openSettings(lang, 60, 26);
+      const f = app.lastFrame();
+      const value = lang === 'en' ? '(on|off|English)' : '(开|关|中文)';
+      for (const k of LABELS) expect(f, `${k}:\n${f}`).toMatch(new RegExp(`${t(lang, k).replace(/[()]/g, '\\$&')} +${value}\\s*$`, 'm'));
+      expect(widest(f)).toBeLessThanOrEqual(60);
+      app.unmount();
+    });
+
+  it('at 40 columns no label runs into its value', async () => {
+    const app = await openSettings('en', 40, 20);
+    const f = app.lastFrame();
+    expect(f).not.toMatch(/\S(on|off)$/m);
+    expect(widest(f)).toBeLessThanOrEqual(40);
     app.unmount();
   });
 });
