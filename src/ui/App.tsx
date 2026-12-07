@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import stringWidth from 'string-width';
 import path from 'node:path';
 import { Box, Text, useApp, useInput, useStdout } from 'ink';
 import type { Config } from '../config.js';
@@ -11,6 +12,7 @@ import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, tra
 import { addNote } from '../feedback.js';
 import { install, type Scope } from '../install.js';
 import { normPath } from '../paths.js';
+import { PANEL_MIN_COLS } from '../runtime.js';
 import { t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
 import { Review } from './Review.js';
 import { Learn } from './Learn.js';
@@ -186,6 +188,9 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
 export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd = process.cwd(), checkUpdate, demo, onDemo, notice }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
+  // Too narrow to draw: only a message shows, so keys must not act unseen (q still quits).
+  const narrowRef = useRef(false);
+  narrowRef.current = cols < PANEL_MIN_COLS;
   const [cfg, setCfgState] = useState(initialCfg);
   const lang: Lang = cfg.lang === 'zh' || cfg.lang === 'en' ? cfg.lang : autoLang;
   const [st, setSt] = useState(initial);
@@ -524,6 +529,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   }, [cfg.mouse]);
 
   useInput((input, key) => {
+    if (narrowRef.current) {
+      if (input === 'q') exit();
+      return;
+    }
     // The note box owns every key while it is open, even if an alert pops up mid-sentence.
     if (note.isOpen()) {
       note.handle(input, key, sendNote, () => setTypingNow(false));
@@ -613,20 +622,29 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const notesWaiting = waitingNotes(st).length;
   const sk = streak(st, now);
 
-  const tabs = MODES.map((m) => {
+  const tabText = MODES.map((m) => {
     const label = t(lang, m === 'review' ? 'mode_review' : m === 'game' ? 'mode_game' : m === 'learn' ? 'mode_learn' : m === 'phone' ? 'mode_phone' : 'mode_me');
-    const badge = m === 'review' && pending ? ` ${pending}` : '';
+    return ` ${label}${m === 'review' && pending ? ` ${pending}` : ''} `;
+  });
+  const tabs = MODES.map((m, i) => {
     const on = m === mode && overlay !== 'help';
     return (
       <Click key={m} flexShrink={0} onClick={() => goMode(m)}>
         <Text inverse={on} bold={on} color={on ? 'cyan' : m === 'review' && pending ? 'yellow' : 'gray'}>
-          {` ${label}${badge} `}
+          {tabText[i]}
         </Text>
       </Click>
     );
   });
 
-  const width = Math.max(40, cols);
+  if (cols < PANEL_MIN_COLS) {
+    tipShown.current = null;
+    return <Para text={t(lang, 'too_narrow', { min: PANEL_MIN_COLS, n: cols })} width={cols} color="yellow" />;
+  }
+  const width = cols;
+  // The tabs come first: in a 40-column pane "auto Tab ⇄" would push the last tab out of sight.
+  const autoTag = cfg.autoMode ? `${t(lang, 'auto')} ` : '';
+  const switchHint = fit([`${autoTag}Tab ⇄`, 'Tab ⇄', ''], width - 2 - tabText.reduce((a, s) => a + stringWidth(s), 0));
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
   const footerLines = noteOpen ? 2 : 1;
@@ -709,9 +727,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       </Box>
       <Box justifyContent="space-between" width={width - 1}>
         <Box>{tabs}</Box>
-        <Click flexShrink={0} onClick={() => !note.isOpen() && !typingRef.current && pressKey(KEY.tab)}>
-          <Text color="gray">{cfg.autoMode ? <Text color="green">{t(lang, 'auto')} </Text> : null}Tab ⇄</Text>
-        </Click>
+        {switchHint ? (
+          <Click flexShrink={0} onClick={() => !note.isOpen() && !typingRef.current && pressKey(KEY.tab)}>
+            <Text color="gray">{autoTag && switchHint !== 'Tab ⇄' ? <Text color="green">{autoTag}</Text> : null}Tab ⇄</Text>
+          </Click>
+        ) : null}
       </Box>
       <Text color="gray">{rule}</Text>
       {alert ? (

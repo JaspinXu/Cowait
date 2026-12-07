@@ -39,6 +39,7 @@
 - If the panel ever crashes, the error stays on screen with a link for reporting it; before, it was printed on the panel's own screen and wiped as the panel closed, so the panel just vanished.
 - Closing the panel's window or pane, or stopping it with `kill`, `pkill node` or Ctrl+Break, now gives the lock back and restores the terminal (main screen, mouse reporting off, cursor on); before, a shell that outlived it was left in the panel's screen typing mouse codes at every click.
 - In a shell that exports `CI` or `CONTINUOUS_INTEGRATION` (some dev containers do), the panel is drawn again instead of staying blank.
+- In a pane narrower than 40 columns the panel shows one line, "Cowait needs at least 40 columns (now N): widen this pane", instead of a screen that wraps and scrolls into garbage; it comes back as you widen the pane. At 40 columns every tab stays in the header (the "auto Tab ⇄" hint steps aside).
 
 ## 1.1.0 · 2026-12-07
 
