@@ -96,10 +96,20 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   // Keep the lock fresh: a lock nobody touches for 30 s is treated as left behind by a killed panel.
   const beat = setInterval(touchLock, LOCK_BEAT_MS);
   beat.unref();
+  // Mouse off, back to the main screen with the cursor on, lock given back: once, however the panel ends.
+  let restored = false;
   const restore = () => {
+    if (restored) return;
+    restored = true;
     clearInterval(beat);
     stopMouse();
-    if (alt) process.stdout.write('\x1b[?1049l');
+    if (alt) {
+      try {
+        process.stdout.write('\x1b[?1049l\x1b[?25h');
+      } catch {
+        /* the terminal is already gone */
+      }
+    }
     releaseLock();
   };
   process.on('exit', restore);
@@ -119,7 +129,16 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     }),
     { exitOnCtrlC: true },
   );
-  await app.waitUntilExit();
+  try {
+    await app.waitUntilExit();
+  } catch (e) {
+    // An error in any render or effect: Ink draws it on the alternate screen, which leaving throws away.
+    // Leave first, then say what happened on the normal screen, with where to report it.
+    stopDemo?.();
+    restore();
+    console.error(`${(e as Error)?.stack ?? e}\n\n${t(lang, 'crashed')}`);
+    process.exit(1);
+  }
   stopDemo?.();
   restore();
   process.removeListener('exit', restore);

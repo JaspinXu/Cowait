@@ -120,6 +120,28 @@ describe('cowait without a terminal', () => {
   }, 30000);
 });
 
+describe('panel crash', () => {
+  it('leaves the alternate screen before printing the error, so the user can read it and report it', async () => {
+    // Ink catches an error in any render or effect and rejects waitUntilExit: here its own raw-mode call throws.
+    const p = startPanel({ env: { T_RAW_FAIL: '1' } });
+    try {
+      expect(await p.exited).toBe(1);
+      const out = p.out();
+      expect(out).toContain('\x1b[?1049h');
+      const leave = out.lastIndexOf('\x1b[?1049l');
+      expect(leave, out).toBeGreaterThan(0);
+      // Switching back to the main screen discards what was drawn on the alternate one: the message must come after.
+      const after = out.slice(leave);
+      expect(after).toContain('raw mode broke (test)');
+      expect(after).toContain('github.com/JaspinXu/Cowait/issues');
+      expect(after).not.toContain('\x1b[?1000h');
+      expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(false);
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+});
+
 describe('panel lock heartbeat', () => {
   it('a running panel keeps its lock fresh, so a long session is never mistaken for a dead one', async () => {
     const p = startPanel();
