@@ -740,7 +740,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const width = cols;
   // The tabs come first: in a 40-column pane "auto Tab ⇄" would push the last tab out of sight.
   const autoTag = cfg.autoMode ? `${t(lang, 'auto')} ` : '';
-  const switchHint = fit([`${autoTag}Tab ⇄`, 'Tab ⇄', ''], width - 2 - tabText.reduce((a, s) => a + stringWidth(s), 0));
+  // Short of room the switch shrinks to ⇄ (green while auto-switching), so it can still be clicked.
+  const switchHint = fit([`${autoTag}Tab ⇄`, 'Tab ⇄', '⇄', ''], width - 2 - tabText.reduce((a, s) => a + stringWidth(s), 0));
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
   const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
@@ -829,7 +830,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         <Box>{tabs}</Box>
         {switchHint ? (
           <Click flexShrink={0} onClick={() => !note.isOpen() && !typingRef.current && pressKey(KEY.tab)}>
-            <Text color="gray">{autoTag && switchHint !== 'Tab ⇄' ? <Text color="green">{autoTag}</Text> : null}Tab ⇄</Text>
+            {switchHint === '⇄' ? (
+              <Text color={cfg.autoMode ? 'green' : 'gray'}>⇄</Text>
+            ) : (
+              <Text color="gray">{autoTag && switchHint !== 'Tab ⇄' ? <Text color="green">{autoTag}</Text> : null}Tab ⇄</Text>
+            )}
           </Click>
         ) : null}
       </Box>

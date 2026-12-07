@@ -298,7 +298,7 @@ describe('hooks survive a Node or Cowait upgrade', () => {
       expect(r, platform).not.toBeNull();
       const s = JSON.parse(fs.readFileSync(file, 'utf8'));
       expect(ourHook(s)).toEqual(hookExec());
-      expect(hookStatus(s)).toEqual({ installed: ALL, missing: [], outdated: false });
+      expect(hookStatus(s)).toEqual({ installed: ALL, missing: [], later: [], outdated: false });
       expect(s.model).toBe('opus');
       expect(refreshHooks('user', undefined, { platform, version: recent })).toBeNull();
     }

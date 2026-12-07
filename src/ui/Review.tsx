@@ -315,7 +315,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     // The note waits for the session that made the change, so that session decides when Claude sees it.
     const owner = target.sid ? st.sessions[target.sid] : undefined;
     const soon = owner ? owner.status !== 'idle' : busy;
-    if (!relay) toast(t(lang, 'rv_flag_local', { n: gain }), 'yellow');
+    if (!relay) toast(t(lang, quick ? 'rv_flag_local_quick' : 'rv_flag_local', { n: gain }), 'yellow');
     else if (quick) toast(t(lang, 'rv_queued_quick'), 'yellow');
     else toast(t(lang, soon ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
     setScroll(0);

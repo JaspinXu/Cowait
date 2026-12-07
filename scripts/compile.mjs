@@ -56,6 +56,13 @@ function parseTargets(argv) {
   return list.length ? list : TARGETS;
 }
 
+/**
+ * The Bun runtime a target is built on. x64 uses Bun's "baseline" build, which needs no AVX2, so the
+ * binary also runs on older or low-power CPUs, in VMs that hide AVX2 and under Windows on Arm's x64
+ * emulation. The file names stay the same, so install scripts and download links don't change.
+ */
+const runtime = (target) => (/-x64$/.test(target) ? `${target}-baseline` : target);
+
 /** bun-windows-x64 → cowait-windows-x64.exe, bun-linux-x64-musl → cowait-linux-x64-musl */
 const outName = (target) => `cowait-${target.replace(/^bun-/, '')}${target.startsWith('bun-windows') ? '.exe' : ''}`;
 
@@ -82,9 +89,9 @@ if (!argv.includes('--sums')) {
   const env = { ...process.env, BUN_INSTALL_CACHE_DIR: process.env.BUN_INSTALL_CACHE_DIR || path.resolve('node_modules/.cache/bun') };
   for (const target of parseTargets(argv)) {
     const outfile = path.join(OUT, outName(target));
-    console.log(`\n${target} → ${outfile}`);
+    console.log(`\n${runtime(target)} → ${outfile}`);
     // --bytecode precompiles the bundle: the hook (run on every tool call) starts about a third faster.
-    const ok = run(bun[0], [...bun.slice(1), 'build', 'dist/cli.js', '--compile', '--minify', '--bytecode', `--target=${target}`, '--outfile', outfile], { env });
+    const ok = run(bun[0], [...bun.slice(1), 'build', 'dist/cli.js', '--compile', '--minify', '--bytecode', `--target=${runtime(target)}`, '--outfile', outfile], { env });
     if (!ok) {
       console.error(`Failed to compile ${target}`);
       process.exit(1);

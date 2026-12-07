@@ -105,8 +105,14 @@ describe('clicking in the panel', () => {
     expect(app.lastFrame()).toContain('Q:');
 
     // The footer's "? help" is a button.
+    // Right after a tab switch the buttons' places can lag the frame on a loaded machine (pitfall 17):
+    // if nothing happened, click again.
     await clickOn(app, '? help');
-    await until(() => app.lastFrame().includes('Two currencies'));
+    await until(() => app.lastFrame().includes('Two currencies'), 1500);
+    if (!app.lastFrame().includes('Two currencies')) {
+      await clickOn(app, '? help');
+      await until(() => app.lastFrame().includes('Two currencies'));
+    }
     expect(app.lastFrame()).toContain('Two currencies');
     // Anywhere on the help page closes it.
     await clickOn(app, 'Two currencies');

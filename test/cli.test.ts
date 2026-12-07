@@ -72,7 +72,7 @@ describe('cowait doctor', () => {
     expect(cowait(['install', '--yes']).out).toMatch(/✗.*disableAllHooks.*settings\.json/);
     const r = cowait(['doctor']);
     expect(r.out).toMatch(new RegExp(`✗.*"disableAllHooks": true.*${path.join(proj, '.claude', 'settings.json').replace(/[\\.]/g, '\\$&')}`));
-    expect(r.out).toContain('hooks configured (5/5)');
+    expect(r.out).toContain('hooks configured (6/6)');
   });
 
   it('says to run cowait install when the configured hook’s node is gone, in words you can read', () => {

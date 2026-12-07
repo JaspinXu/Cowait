@@ -43,6 +43,24 @@ class FakeStdin extends EventEmitter {
   unref() {}
 }
 
+/** Every panel renderSized drew that is still mounted (see unmountAll). */
+const live = new Set<{ unmount: () => void }>();
+
+/**
+ * Unmount whatever a test left mounted. A test that fails halfway never reaches its unmount, and its
+ * panel would go on polling the shared data folder and reading keys, failing every test after it.
+ */
+export function unmountAll(): void {
+  for (const inst of live) {
+    try {
+      inst.unmount();
+    } catch {
+      /* already gone */
+    }
+  }
+  live.clear();
+}
+
 export function renderSized(tree: ReactElement, columns: number, rows: number) {
   const stdout = new FakeStdout(columns, rows);
   const stdin = new FakeStdin();
@@ -60,7 +78,12 @@ export function renderSized(tree: ReactElement, columns: number, rows: number) {
     stdout.rows = r;
     stdout.emit('resize');
   };
-  return { stdin, lastFrame: () => stdout.frames.at(-1) ?? '', unmount: () => inst.unmount(), resize };
+  live.add(inst);
+  const unmount = () => {
+    live.delete(inst);
+    inst.unmount();
+  };
+  return { stdin, lastFrame: () => stdout.frames.at(-1) ?? '', unmount, resize };
 }
 
 /** Widest line of a frame, in terminal columns. */

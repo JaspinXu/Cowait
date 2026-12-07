@@ -169,7 +169,7 @@ describe('panel', () => {
     await until(() => !(app.lastFrame() ?? '').includes('auto Tab'));
     expect(app.lastFrame()).not.toContain('auto Tab');
     app.unmount();
-  });
+  }, 15_000); // it reads two changes long enough to count
 
   it('never drops keystrokes when typing fast (no re-render between keys)', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
@@ -569,8 +569,8 @@ describe('notes to Claude', () => {
     await until(() => (app.lastFrame() ?? '').includes('Claude is working'));
     app.stdin.write('x'); // close the "finished" alert
     await until(() => !(app.lastFrame() ?? '').includes('Claude finished'));
-    app.stdin.write('n');
-    await until(() => (app.lastFrame() ?? '').includes('Note'));
+    await sleep(1000); // read the change (a note on an unread one gets a different message), and let Review's keys come back
+    await press(app, 'n', 'Tell Claude');
     await typeKeys(app, 'keep the old name');
     app.stdin.write('\r');
     await until(() => pendingNotes().length > 0);
@@ -584,7 +584,7 @@ describe('notes to Claude', () => {
     const app = render(<App cfg={{ ...cfgEn, feedback: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
     emit(editEv(Date.now(), '/proj/a.ts', 'a', 'b'));
     await until(() => (app.lastFrame() ?? '').includes('a.ts'));
-    await sleep(50);
+    await sleep(1000); // read it: a note on an unread change is not a review
     app.stdin.write('n');
     await sleep(40);
     app.stdin.write('wrong approach');
@@ -1075,6 +1075,6 @@ describe('narrow side panel (60 columns)', () => {
       await snap('alert', '', 150);
       for (const [name, frame] of screens) expect(widest(frame), `${name}:\n${frame}`).toBeLessThanOrEqual(60);
       app.unmount();
-    });
+    }, 15_000); // it reads each change long enough to count
   }
 });

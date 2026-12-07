@@ -52,6 +52,7 @@ describe('English counts', () => {
       ['note_off', {}],
       ['note_sent_idle', {}],
       ['rv_flag_local', { n: 2 }],
+      ['rv_flag_local_quick', {}],
       ['rv_queued_idle', { n: 2 }],
       ['rv_skim', {}],
       ['rv_turn_some', { r: 12, e: 12, q: 12 }],

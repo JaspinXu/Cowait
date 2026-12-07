@@ -272,7 +272,8 @@ describe('cowait split', () => {
       const home = tempHome();
       const r = runSplit(home, { WT_SESSION: 'x', PATH: tempDir('cowait-nobin-') });
       expect(r.stdout).not.toContain('✓');
-      expect(r.stdout).toMatch(/Windows Terminal split failed: .*ENOENT/);
+      // Windows looks wt.exe up in PATH first (never the current folder); elsewhere spawn reports ENOENT.
+      expect(r.stdout).toMatch(/Windows Terminal split failed: .*(ENOENT|not on PATH)/);
       expect(r.status).toBe(1);
     });
 

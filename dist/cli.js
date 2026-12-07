@@ -48,12 +48,55 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// src/runtime.ts
+// src/exepath.ts
 import fs from "node:fs";
 import path from "node:path";
+function blockCwdPrograms(env2 = process.env, platform2 = process.platform) {
+  if (platform2 === "win32") env2.NoDefaultCurrentDirectoryInExePath = "1";
+}
+function systemExe(name, env2 = process.env) {
+  return path.win32.join(env2.SystemRoot || env2.SYSTEMROOT || env2.windir || env2.WINDIR || "C:\\Windows", ...SYSTEM[name]);
+}
+function shellExe(platform2 = process.platform) {
+  return platform2 === "win32" ? systemExe("cmd") : true;
+}
+function onPath(name, env2 = process.env, platform2 = process.platform) {
+  const win = platform2 === "win32";
+  const p = win ? path.win32 : path.posix;
+  const exts = win && !p.extname(name) ? (env2.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [""];
+  for (const entry of (env2.PATH ?? env2.Path ?? "").split(p.delimiter)) {
+    const dir = entry.replace(/^"(.*)"$/, "$1");
+    if (!dir || !p.isAbsolute(dir)) continue;
+    for (const ext of exts) {
+      const file = p.join(dir, name + ext);
+      try {
+        if (!fs.lstatSync(file).isDirectory()) return file;
+      } catch {
+      }
+    }
+  }
+  return void 0;
+}
+var SYSTEM;
+var init_exepath = __esm({
+  "src/exepath.ts"() {
+    "use strict";
+    blockCwdPrograms();
+    SYSTEM = {
+      cmd: ["System32", "cmd.exe"],
+      powershell: ["System32", "WindowsPowerShell", "v1.0", "powershell.exe"],
+      clip: ["System32", "clip.exe"],
+      explorer: ["explorer.exe"]
+    };
+  }
+});
+
+// src/runtime.ts
+import fs2 from "node:fs";
+import path2 from "node:path";
 import { fileURLToPath } from "node:url";
 function packageRoot() {
-  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  return path2.resolve(path2.dirname(fileURLToPath(import.meta.url)), "..");
 }
 function isBunfsPath(p) {
   let s = p;
@@ -75,30 +118,49 @@ function isCompiled() {
 function appVersion() {
   if ("1.1.0") return "1.1.0";
   try {
-    return JSON.parse(fs.readFileSync(path.join(packageRoot(), "package.json"), "utf8")).version;
+    return JSON.parse(fs2.readFileSync(path2.join(packageRoot(), "package.json"), "utf8")).version;
   } catch {
     return "0.0.0";
   }
 }
 function selfCommand() {
   if (isCompiled()) return [process.execPath];
-  return [process.execPath, path.join(packageRoot(), "dist", "cli.js")];
+  return [process.execPath, path2.join(packageRoot(), "dist", "cli.js")];
 }
 function shQuote(s) {
   return /^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
-function splitPlan(cmd, cwd2, env3 = process.env) {
-  if (env3.TMUX) return { via: "tmux", bin: "tmux", args: ["split-window", "-h", "-l", "40%", "-c", cwd2, cmd.map(shQuote).join(" ")] };
-  if (env3.ZELLIJ)
+function splitPercent(cols) {
+  if (!cols || cols <= 0) return 40;
+  const need = Math.ceil(100 * (PANEL_MIN_COLS + 1) / cols);
+  return need > 40 && need <= 50 ? need : 40;
+}
+function tmuxTakesPercentL(version2) {
+  const m = /(\d+)\.(\d+)/.exec(version2 ?? "");
+  if (!m) return false;
+  const [major, minor] = [Number(m[1]), Number(m[2])];
+  return major > 3 || major === 3 && minor >= 1;
+}
+function isWsl(env2, platform2, procVersion) {
+  return platform2 === "linux" && (!!env2.WSL_DISTRO_NAME || /microsoft/i.test(procVersion));
+}
+function splitPlan(cmd, cwd2, env2 = process.env, ctx = {}) {
+  const pct3 = splitPercent(ctx.cols);
+  if (env2.TMUX) {
+    const size = tmuxTakesPercentL(ctx.tmuxVersion) ? ["-l", `${pct3}%`] : ["-p", String(pct3)];
+    return { via: "tmux", bin: "tmux", args: ["split-window", "-h", ...size, "-c", cwd2, cmd.map(shQuote).join(" ")] };
+  }
+  if (env2.ZELLIJ)
     return { via: "zellij", bin: "zellij", args: ["run", "--direction", "right", "--close-on-exit", "--name", "cowait", "--cwd", cwd2, "--", ...cmd] };
-  if (env3.WEZTERM_PANE)
-    return { via: "wezterm", bin: "wezterm", args: ["cli", "split-pane", "--right", "--percent", "40", "--cwd", cwd2, "--", ...cmd] };
-  if (env3.KITTY_WINDOW_ID) return { via: "kitty", bin: "kitty", args: ["@", "launch", "--location=vsplit", "--bias=40", "--cwd=current", ...cmd] };
-  if (env3.TERM_PROGRAM === "iTerm.app") return { via: "iterm2", bin: "osascript", args: [...ITERM_SCRIPT.flatMap((l5) => ["-e", l5]), cwd2, ...cmd] };
-  if (env3.WT_SESSION) return { via: "windows-terminal", bin: "wt.exe", args: ["-w", "0", "sp", "-V", "-s", "0.4", "-d", cwd2, ...cmd], detached: true };
+  if (env2.WEZTERM_PANE)
+    return { via: "wezterm", bin: "wezterm", args: ["cli", "split-pane", "--right", "--percent", String(pct3), "--cwd", cwd2, "--", ...cmd] };
+  if (env2.KITTY_WINDOW_ID) return { via: "kitty", bin: "kitty", args: ["@", "launch", "--location=vsplit", `--bias=${pct3}`, "--cwd=current", ...cmd] };
+  if (env2.TERM_PROGRAM === "iTerm.app") return { via: "iterm2", bin: "osascript", args: [...ITERM_SCRIPT.flatMap((l5) => ["-e", l5]), cwd2, ...cmd] };
+  if (env2.WT_SESSION && !ctx.wsl && !ideTerminal(env2))
+    return { via: "windows-terminal", bin: "wt.exe", args: ["-w", "0", "sp", "-V", "-s", String(pct3 / 100), "-d", cwd2, ...cmd], detached: true };
   return null;
 }
-var BUNFS, compiledOverride, ITERM_SCRIPT;
+var BUNFS, compiledOverride, ITERM_SCRIPT, PANEL_MIN_COLS, ideTerminal;
 var init_runtime = __esm({
   "src/runtime.ts"() {
     "use strict";
@@ -118,18 +180,20 @@ var init_runtime = __esm({
       "  end tell",
       "end run"
     ];
+    PANEL_MIN_COLS = 40;
+    ideTerminal = (env2) => env2.TERM_PROGRAM === "vscode" || /^JetBrains/i.test(env2.TERMINAL_EMULATOR ?? "");
   }
 });
 
 // src/paths.ts
 import os from "node:os";
-import path2 from "node:path";
+import path3 from "node:path";
 function dataDir() {
   if (process.env.COWAIT_HOME) return process.env.COWAIT_HOME;
-  if (isCompiled()) return path2.join(os.homedir(), ".cowait");
+  if (isCompiled()) return path3.join(os.homedir(), ".cowait");
   const root = packageRoot();
-  if (!root.split(path2.sep).includes("node_modules")) return path2.join(root, "data");
-  return path2.join(os.homedir(), ".cowait");
+  if (!root.split(path3.sep).includes("node_modules")) return path3.join(root, "data");
+  return path3.join(os.homedir(), ".cowait");
 }
 function normPath(p) {
   const s = p.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -146,65 +210,152 @@ var init_paths = __esm({
     "use strict";
     init_runtime();
     paths = {
-      events: () => path2.join(dataDir(), "events.jsonl"),
-      state: () => path2.join(dataDir(), "state.json"),
-      config: () => path2.join(dataDir(), "config.json"),
-      feedback: () => path2.join(dataDir(), "feedback"),
-      decks: () => path2.join(dataDir(), "decks"),
-      lock: () => path2.join(dataDir(), "panel.lock")
+      events: () => path3.join(dataDir(), "events.jsonl"),
+      /** The previous log, kept once the hook started a new one past its size cap. */
+      eventsPrev: () => path3.join(dataDir(), "events.1.jsonl"),
+      state: () => path3.join(dataDir(), "state.json"),
+      config: () => path3.join(dataDir(), "config.json"),
+      feedback: () => path3.join(dataDir(), "feedback"),
+      decks: () => path3.join(dataDir(), "decks"),
+      lock: () => path3.join(dataDir(), "panel.lock")
     };
   }
 });
 
 // src/fsutil.ts
-import fs2 from "node:fs";
-import path3 from "node:path";
+import fs3 from "node:fs";
+import path4 from "node:path";
+function privateMode(p, kind, platform2 = process.platform) {
+  if (platform2 === "win32" || !within(p, dataDir())) return void 0;
+  return kind === "dir" ? 448 : 384;
+}
+function tightenDataDir(platform2 = process.platform) {
+  if (platform2 === "win32") return false;
+  try {
+    const dir = dataDir();
+    if ((fs3.statSync(dir).mode & 63) === 0) return false;
+    fs3.chmodSync(dir, 448);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function ensureDir(dir) {
-  fs2.mkdirSync(dir, { recursive: true });
+  fs3.mkdirSync(dir, { recursive: true, mode: privateMode(dir, "dir") });
 }
 function parseJson(text) {
   return JSON.parse(text.charCodeAt(0) === 65279 ? text.slice(1) : text);
 }
 function readJson(file, fallback) {
   try {
-    return parseJson(fs2.readFileSync(file, "utf8"));
+    return parseJson(fs3.readFileSync(file, "utf8"));
   } catch {
     return fallback;
   }
 }
-function writeJsonAtomic(file, data, pretty = false) {
-  ensureDir(path3.dirname(file));
-  const body = pretty ? JSON.stringify(data, null, 2) + "\n" : JSON.stringify(data);
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs2.writeFileSync(tmp, body);
+function pause(ms) {
   try {
-    fs2.renameSync(tmp, file);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   } catch {
-    fs2.writeFileSync(file, body);
-    try {
-      fs2.unlinkSync(tmp);
-    } catch {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
     }
   }
 }
-function appendLine(file, line) {
-  ensureDir(path3.dirname(file));
-  fs2.appendFileSync(file, line + "\n");
+function renamePatiently(from, to) {
+  let waited = 0;
+  let step2 = 10;
+  for (; ; ) {
+    try {
+      fs3.renameSync(from, to);
+      return;
+    } catch (e) {
+      if (!BUSY.has(e?.code) || waited >= RENAME_TRIES_MS) throw e;
+      pause(step2);
+      waited += step2;
+      step2 = Math.min(step2 * 2, 200);
+    }
+  }
 }
+function writeJsonAtomic(file, data, pretty = false, opts = {}) {
+  ensureDir(path4.dirname(file));
+  const body2 = pretty ? JSON.stringify(data, null, 2) + "\n" : JSON.stringify(data);
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    const fd = fs3.openSync(tmp, "w", privateMode(file, "file"));
+    try {
+      fs3.writeFileSync(fd, body2);
+      fs3.fsyncSync(fd);
+    } finally {
+      fs3.closeSync(fd);
+    }
+    if (opts.backup) {
+      try {
+        fs3.copyFileSync(file, opts.backup);
+      } catch {
+      }
+    }
+    renamePatiently(tmp, file);
+  } catch (e) {
+    try {
+      fs3.unlinkSync(tmp);
+    } catch {
+    }
+    throw e;
+  }
+}
+function appendLine(file, line) {
+  ensureDir(path4.dirname(file));
+  fs3.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
+}
+var BUSY, RENAME_TRIES_MS;
 var init_fsutil = __esm({
   "src/fsutil.ts"() {
     "use strict";
+    init_paths();
+    BUSY = /* @__PURE__ */ new Set(["EPERM", "EBUSY", "EACCES"]);
+    RENAME_TRIES_MS = 1e3;
   }
 });
 
 // src/config.ts
+function parseSetting(key2, raw) {
+  const rule = SETTING_RULES[key2];
+  const v = raw.trim();
+  switch (rule.kind) {
+    case "bool": {
+      const lc = v.toLowerCase();
+      if (["true", "on", "yes", "1"].includes(lc)) return true;
+      if (["false", "off", "no", "0"].includes(lc)) return false;
+      return void 0;
+    }
+    case "enum": {
+      const lc = v.toLowerCase();
+      if (key2 === "phone" && (lc === "none" || lc === "")) return "";
+      return rule.values.includes(lc) ? lc : void 0;
+    }
+    case "int": {
+      if (!/^\d+$/.test(v)) return void 0;
+      const n = Number(v);
+      return n >= rule.min && n <= rule.max ? n : void 0;
+    }
+    case "text":
+      return v || rule.empty ? raw : void 0;
+  }
+}
 function loadConfig() {
-  return { ...DEFAULT_CONFIG, ...readJson(paths.config(), {}) };
+  const saved = readJson(paths.config(), {}) ?? {};
+  const cfg = { ...DEFAULT_CONFIG, ...saved };
+  for (const [k, def] of Object.entries(DEFAULT_CONFIG)) {
+    const v = cfg[k];
+    if (typeof v !== typeof def || typeof v === "number" && !Number.isFinite(v)) cfg[k] = def;
+  }
+  return cfg;
 }
 function saveConfig(cfg) {
   writeJsonAtomic(paths.config(), cfg, true);
 }
-var DEFAULT_CONFIG;
+var DEFAULT_CONFIG, bool, SETTING_RULES;
 var init_config = __esm({
   "src/config.ts"() {
     "use strict";
@@ -228,14 +379,34 @@ var init_config = __esm({
       panePath: "",
       phoneFollow: true
     };
+    bool = { kind: "bool" };
+    SETTING_RULES = {
+      lang: { kind: "enum", values: ["auto", "zh", "en"] },
+      autoMode: bool,
+      runCost: { kind: "int", min: 0, max: 99 },
+      feedback: bool,
+      bell: bool,
+      llm: { kind: "enum", values: ["auto", "anthropic", "claude-cli", "off"] },
+      model: { kind: "text", empty: false },
+      cliModel: { kind: "text", empty: false },
+      shortWaitSec: { kind: "int", min: 0, max: 3600, unit: "seconds" },
+      promptTitles: bool,
+      updateCheck: bool,
+      motion: bool,
+      mouse: bool,
+      // none: not chosen yet (an empty argument is hard to type in some shells)
+      phone: { kind: "enum", values: ["iphone", "android", "none"] },
+      panePath: { kind: "text", empty: true },
+      phoneFollow: bool
+    };
   }
 });
 
 // src/i18n.ts
 function resolveLang(cfg) {
   if (cfg.lang === "zh" || cfg.lang === "en") return cfg.lang;
-  const env3 = process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || "";
-  if (env3) return env3.toLowerCase().startsWith("zh") ? "zh" : "en";
+  const env2 = process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || "";
+  if (env2) return env2.toLowerCase().startsWith("zh") ? "zh" : "en";
   try {
     return Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWith("zh") ? "zh" : "en";
   } catch {
@@ -245,9 +416,15 @@ function resolveLang(cfg) {
 function t(lang, key2, vars = {}) {
   let s = S[lang][key2] ?? S.en[key2];
   for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
-  return s;
+  return s.replace(/\{(\w+):([^{}|]*)\|([^{}]*)\}/g, (_m, k, one, many) => Number(vars[k]) === 1 ? one : many);
 }
-function helpContent(lang) {
+function selectKey(env2 = process.env) {
+  if (env2.TERM_PROGRAM === "iTerm.app") return "Option";
+  if (env2.TERM_PROGRAM === "Apple_Terminal") return "Fn";
+  return "Shift";
+}
+function helpContent(lang, env2 = process.env) {
+  const sel = selectKey(env2);
   if (lang === "zh")
     return {
       intro: "Claude \u5E72\u5B8C\u6D3B\u6216\u8981\u4F60\u786E\u8BA4\u65F6\uFF0C\u9762\u677F\u4F1A\u54CD\u94C3\u3002",
@@ -265,7 +442,7 @@ function helpContent(lang) {
         {
           title: "\u968F\u65F6\u53EF\u7528",
           rows: [
-            ["\u9F20\u6807", "\u70B9\u6309\u94AE\u548C\u5361\u7247\uFF0C\u6EDA\u8F6E\u7FFB\uFF0C\u53F3\u952E\u8FD4\u56DE\uFF1B\u6309\u4F4F Shift \u62D6\u53EF\u4EE5\u9009\u4E2D\u6587\u5B57\u3002"],
+            ["\u9F20\u6807", `\u70B9\u6309\u94AE\u548C\u5361\u7247\uFF0C\u6EDA\u8F6E\u7FFB\uFF0C\u53F3\u952E\u8FD4\u56DE\uFF1B\u6309\u4F4F ${sel} \u62D6\u53EF\u4EE5\u9009\u4E2D\u6587\u5B57\u3002`],
             ["m a q", "\u7ED9 Claude \u7559\u8A00 \xB7 \u81EA\u52A8\u5207\u6362\u9875\u9762 \xB7 \u9000\u51FA"]
           ]
         },
@@ -294,7 +471,7 @@ function helpContent(lang) {
       {
         title: "Any time",
         rows: [
-          ["Mouse", "Click anything, wheel scrolls, right-click backs out. Shift+drag selects text."],
+          ["Mouse", `Click anything, wheel scrolls, right-click backs out. ${sel}+drag selects text.`],
           ["m a q", "note to Claude \xB7 auto-switch tabs \xB7 quit"]
         ]
       },
@@ -335,7 +512,7 @@ var init_i18n = __esm({
     S = {
       zh: {
         brand: "Cowait",
-        explain_wallet: "\u26A1 \u80FD\u91CF\uFF1A\u8BA4\u771F\u5BA1\u6539\u52A8\u3001\u5237\u5361\u3001\u505A\u4EFB\u52A1\u8D5A\uFF0C\u7528\u6765\u73A9\u6E38\u620F \xB7 \u{1F4B0} \u91D1\u5E01\uFF1AClaude \u5E72\u5B8C\u4E00\u8F6E +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7\u518D +10",
+        explain_wallet: "\u26A1 \u80FD\u91CF\uFF1A\u8BA4\u771F\u5BA1\u6539\u52A8\u3001\u5237\u5361\u3001\u505A\u4EFB\u52A1\u8D5A\uFF0C\u7528\u6765\u73A9\u6E38\u620F\n\u{1F4B0} \u91D1\u5E01\uFF1AClaude \u6BCF\u8F6E +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7 +10",
         st_busy: "Claude \u5DE5\u4F5C\u4E2D",
         st_idle: "Claude \u5728\u7B49\u4F60",
         st_attention: "Claude \u5728\u7B49\u4F60\u786E\u8BA4",
@@ -382,8 +559,8 @@ var init_i18n = __esm({
         achievement: "\u{1F3C6} \u65B0\u6210\u5C31\u300C{n}\u300D+{e}\u26A1",
         level_up: "\u2B06 \u5347\u5230 {l} \u7EA7 \xB7 {t}",
         expired: "{n} \u4E2A\u653E\u4E86\u4E00\u5929\u591A\u6CA1\u5BA1\u7684\u6539\u52A8\u5DF2\u5F52\u6863",
-        update_avail: "\u6709\u65B0\u7248\u672C {v}\uFF1A{cmd}",
-        installed_ok: "\u2713 \u5DF2\u63A5\u5165\uFF1A\u91CD\u542F Claude Code \u5C31\u751F\u6548",
+        update_avail: "\u6709\u65B0\u7248\u672C {v}\uFF1A\u8FD0\u884C {cmd}",
+        installed_ok: "\u2713 \u5DF2\u63A5\u5165\uFF1A\u7ED9 Claude \u53D1\u6761\u6D88\u606F\uFF0C\u770B\u8FD9\u91CC\u6709\u6CA1\u6709\u53CD\u5E94",
         install_failed: "\u63A5\u5165\u5931\u8D25\uFF1A{e}",
         another: "\u53E6\u4E00\u4E2A Cowait \u9762\u677F\u5DF2\u7ECF\u5728\u8FD0\u884C\uFF08PID {pid}\uFF09\u3002\u540C\u4E00\u65F6\u95F4\u53EA\u80FD\u5F00\u4E00\u4E2A\uFF0C\u4E0D\u7136\u5956\u52B1\u4F1A\u88AB\u7B97\u4E24\u6B21\u3002",
         // welcome
@@ -407,8 +584,8 @@ var init_i18n = __esm({
         rc_days: "\u6709\u6548\u5929\u6570 {n}/7 \xB7 \u83B7\u5F97 {xp} XP",
         rc_hi: "\u5BA1\u5F97\u5F88\u8BA4\u771F\uFF1AClaude \u5199\u7684\u4EE3\u7801\uFF0C\u6709\u4F60\u628A\u5173\u3002",
         rc_mid: "\u4E0D\u9519\u3002\u91CD\u8981\u7684\u6587\u4EF6\u591A\u770B\u4E00\u773C\uFF0C\u4F1A\u66F4\u5B89\u5FC3\u3002",
-        rc_lo: "\u8FD9\u5468\u5927\u90E8\u5206\u6539\u52A8\u6CA1\u770B\u8FC7\u3002\u6311\u6700\u91CD\u8981\u7684\u770B\u770B\u4E5F\u597D\u3002",
-        rc_none: "\u8FD9\u5468 Claude \u6CA1\u6539\u4EE3\u7801\uFF0C\u4F60\u5728\u5B66\u4E60\u548C\u8C1C\u9898\u4E0A\u6CA1\u843D\u4E0B\u3002",
+        rc_lo: "\u4E0A\u5468\u5927\u90E8\u5206\u6539\u52A8\u6CA1\u770B\u8FC7\u3002\u6311\u6700\u91CD\u8981\u7684\u770B\u770B\u4E5F\u597D\u3002",
+        rc_none: "\u4E0A\u5468 Claude \u6CA1\u6539\u4EE3\u7801\uFF0C\u4F60\u5728\u5B66\u4E60\u4E0A\u6CA1\u843D\u4E0B\u3002",
         // review
         rv_turn: "\u7B2C {i}/{n} \u8F6E",
         rv_untitled: "Claude \u7684\u4E00\u8F6E\u6539\u52A8",
@@ -448,7 +625,7 @@ var init_i18n = __esm({
         rv_empty_keys: "Tab \u53BB\u73A9\u6216\u5B66 \xB7 m \u7ED9 Claude \u7559\u8A00",
         rv_setup: "Cowait \u8FD8\u6CA1\u63A5\u5165 Claude Code\u3002",
         rv_setup_cmd: "\u6309 i \u4E3A\u5F53\u524D\u9879\u76EE\u63A5\u5165\uFF0C\u6216\u8005\u8FD0\u884C cowait install --project",
-        rv_setup_then: "\u63A5\u5165\u540E\u91CD\u542F Claude Code\u3002\u53EA\u60F3\u5148\u770B\u770B\u6548\u679C\uFF1Acowait demo",
+        rv_setup_then: "\u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4F1A\u81EA\u5DF1\u52A0\u8F7D\u3002\u53EA\u60F3\u5148\u770B\u770B\u6548\u679C\uFF1Acowait demo",
         // me
         me_level: "Lv.{l} {title}",
         me_streak: "\u{1F525} \u8FDE\u7EED {n} \u5929",
@@ -472,7 +649,7 @@ var init_i18n = __esm({
         set_titles: "\u8BB0\u5F55\u6BCF\u8F6E\u7684\u6807\u9898",
         set_update: "\u68C0\u67E5\u65B0\u7248\u672C",
         set_motion: "\u52A8\u753B\uFF08\u6253\u5B57\u3001\u7728\u773C\uFF09",
-        set_mouse: "\u9F20\u6807\u70B9\u51FB\uFF08\u5173\u6389\u540E\u62D6\u52A8\u53EF\u76F4\u63A5\u9009\u4E2D\u6587\u5B57\uFF09",
+        set_mouse: "\u9F20\u6807\u70B9\u51FB\uFF08\u5173\u6389\u540E\u53EF\u62D6\u52A8\u9009\u4E2D\u6587\u5B57\uFF09",
         set_keys: "\u2191\u2193 \u9009\u62E9 \xB7 Enter \u5207\u6362 \xB7 Esc \u8FD4\u56DE",
         ach_title: "\u6210\u5C31 {n}/{m}",
         ach_keys: "\u2191\u2193 \u6EDA\u52A8 \xB7 Esc \u8FD4\u56DE",
@@ -501,7 +678,7 @@ var init_i18n = __esm({
         ln_quick: "\u592A\u5FEB\u4E86\uFF0C\u8FD9\u5F20\u4E0D\u52A0\u26A1",
         // play: hub
         gm_hub: "\u6E38\u620F",
-        gm_hub_keys: "1-4 \u9009\u6E38\u620F \xB7 \u2191\u2193 Enter",
+        gm_hub_keys: "1-4 \u9009\u6E38\u620F \xB7 \u2191\u2193 \u79FB\u52A8 \xB7 Enter \u6253\u5F00",
         gm_back_hub: "Esc \u56DE\u6E38\u620F\u5217\u8868",
         gm_cost: "{n}\u26A1",
         gm_free_daily: "\u4ECA\u65E5\u514D\u8D39",
@@ -643,7 +820,7 @@ var init_i18n = __esm({
         ph_s_macos15: "macOS 15 \u6216\u66F4\u9AD8\uFF08\u81EA\u5E26 iPhone \u955C\u50CF\uFF09",
         ph_s_ios18: "iPhone \u5347\u5230 iOS 18 \u6216\u66F4\u9AD8\uFF0C\u548C Mac \u767B\u5F55\u540C\u4E00\u4E2A Apple \u8D26\u6237\uFF0C\u9501\u5C4F\u653E\u5728\u65C1\u8FB9",
         ph_s_access: "\u5141\u8BB8\u7EC8\u7AEF\u63A7\u5236\u7A97\u53E3\uFF1A\u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u8F85\u52A9\u529F\u80FD",
-        ph_h_access: "\u8FD9\u6837 Cowait \u624D\u80FD\u628A\u624B\u673A\u6446\u5230\u9762\u677F\u65C1\u8FB9\u3001Claude \u5E72\u5B8C\u65F6\u6536\u8D77\u5B83\u3002",
+        ph_h_access: "\u8FD9\u6837 Cowait \u624D\u80FD\u628A\u624B\u673A\u6446\u5230\u9762\u677F\u65C1\u8FB9\u3001Claude \u5E72\u5B8C\u65F6\u6536\u8D77\u5B83\u3002macOS \u95EE\u80FD\u5426\u8BA9\u7EC8\u7AEF\u63A7\u5236 System Events \u548C\u8BBF\u8FBE\u65F6\uFF0C\u4E5F\u70B9\u5141\u8BB8\u3002",
         ph_s_scrcpy: "\u88C5 scrcpy\uFF08\u5F00\u6E90\u514D\u8D39\uFF09",
         ph_h_scrcpy: "\u5728\u7EC8\u7AEF\u91CC\u8FD0\u884C\uFF1A{cmd}",
         ph_s_usbdebug: "\u624B\u673A\u6253\u5F00 USB \u8C03\u8BD5",
@@ -691,12 +868,60 @@ var init_i18n = __esm({
         tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1AClaude \u6539\u7684\u6BCF\u4E2A\u6587\u4EF6\u662F\u4E00\u5F20\u5361\u3002\u770B\u5B8C\u6309 y \u901A\u8FC7\uFF0C\u6709\u95EE\u9898\u6309 n \u5199\u4E00\u53E5\uFF1B\u5E95\u4E0B\u7684\u6309\u952E\u4E5F\u80FD\u7528\u9F20\u6807\u70B9\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
         tip_game: "\u7528 \u26A1 \u73A9\u3002\u5468\u4E94\u4E0A\u7EBF\u6BCF\u5929\u7B2C\u4E00\u73ED\u514D\u8D39\uFF0C\u6BCF\u65E5\u8C1C\u9898\u4E5F\u514D\u8D39\u3002\u70B9\u6E38\u620F\u540D\u5C31\u80FD\u5F00\u59CB\u3002",
         tip_learn: "\u62BD\u8BA4\u5361\uFF1A\u5148\u81EA\u5DF1\u60F3\u7B54\u6848\uFF0C\u518D\u6309\u7A7A\u683C\u7FFB\u9762\uFF0C\u6309\u8BB0\u4F4F\u4E86\u591A\u5C11\u6253\u5206\u3002",
-        tip_me: "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u90FD\u5728\u8FD9\uFF1B\u8BBE\u7F6E\u5728\u4E0B\u9762\uFF0C\u70B9\u4E00\u4E0B\u5C31\u80FD\u6539\u3002",
-        tip_close: "\u77E5\u9053\u4E86 \u2715"
+        tip_me: "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u90FD\u5728\u8FD9\uFF1B\u6309 s\uFF08\u6216\u70B9\u5E95\u680F\u7684 s\uFF09\u6253\u5F00\u8BBE\u7F6E\u3002",
+        tip_close: "\u77E5\u9053\u4E86 \u2715",
+        stopped: "\u26A0 Claude \u51FA\u9519\u505C\u4E0B\u4E86\uFF1A{msg}",
+        rv_cut: "\u2026 \u8FD8\u6709 {n} \u884C\u6539\u52A8\u6CA1\u663E\u793A\uFF08\u53BB\u6587\u4EF6\u91CC\u770B\uFF09",
+        not_tty: "Cowait \u9762\u677F\u8981\u5728\u4EA4\u4E92\u5F0F\u7EC8\u7AEF\u91CC\u8FD0\u884C\uFF08\u5B83\u8981\u8BFB\u5355\u4E2A\u6309\u952E\uFF09\uFF0C\u8FD9\u91CC\u4E0D\u662F\u3002\n\u5728 Claude Code \u65C1\u8FB9\u5F00\u4E00\u4E2A\u7EC8\u7AEF\u5206\u5C4F\u8FD0\u884C cowait\uFF0C\u6216\u8005\u8FD0\u884C cowait split \u81EA\u52A8\u5206\u5C4F\u3002",
+        not_tty_win: "Git Bash \u81EA\u5E26\u7684\u7A97\u53E3\uFF08mintty\uFF09\u4E0D\u7B97\uFF1A\u8BF7\u5728 Windows Terminal \u91CC\u6253\u5F00\u3002",
+        crashed: "Cowait \u9762\u677F\u51FA\u9519\u9000\u51FA\u4E86\u3002\u8BF7\u628A\u4E0A\u9762\u7684\u5185\u5BB9\u62A5\u544A\u5230 https://github.com/JaspinXu/Cowait/issues",
+        too_narrow: "Cowait \u81F3\u5C11\u8981 {min} \u5217\u5BBD\uFF08\u73B0\u5728 {n} \u5217\uFF09\uFF1A\u8BF7\u628A\u8FD9\u4E2A\u7A97\u683C\u62C9\u5BBD",
+        save_failed: "\u26A0 \u8FDB\u5EA6\u6CA1\u5B58\u4E0A\uFF08{e}\uFF09\uFF0C\u7A0D\u540E\u81EA\u52A8\u91CD\u8BD5",
+        state_restored: "\u8FDB\u5EA6\u6587\u4EF6\u635F\u574F\uFF0C\u5DF2\u4ECE\u4E0A\u6B21\u7684\u5907\u4EFD\u6062\u590D\uFF08\u574F\u6587\u4EF6\u5DF2\u53E6\u5B58\uFF09",
+        state_reset: "\u8FDB\u5EA6\u6587\u4EF6\u635F\u574F\u4E14\u6CA1\u6709\u5907\u4EFD\uFF0C\u53EA\u80FD\u4ECE\u5934\u5F00\u59CB\uFF08\u574F\u6587\u4EF6\u5DF2\u53E6\u5B58\uFF09",
+        dropped: "\u5F85\u5BA1\u961F\u5217\u6EE1\u4E86\uFF1A{n} \u4E2A\u8F83\u65E9\u7684\u6539\u52A8\u6CA1\u770B\u5C31\u5F52\u6863\u4E86",
+        rv_queued_quick: "\u270E \u5DF2\u8BB0\u4E0B\uFF0C\u4F1A\u8F6C\u7ED9 Claude\uFF08\u592A\u5FEB\u4E86\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF0C\u6CA1\u6709 \u26A1\uFF09",
+        deck_ready: "\u65B0\u5361\u7EC4\u597D\u4E86\uFF0C\u5DF2\u8BBE\u4E3A\u5F53\u524D\u5361\u7EC4\uFF08\u5728\u300C\u5B66\u4E60\u300D\u9875\uFF09",
+        rc_quiet: "\u4E0A\u5468 Claude \u6CA1\u6539\u4EE3\u7801\u3002",
+        ph_path_keys: "Enter \u4FDD\u5B58 \xB7 Esc \u53D6\u6D88",
+        rv_flag_local: "\u270E \u5DF2\u6807\u51FA +{n}\u26A1\uFF0C\u6CA1\u8F6C\u8FBE\uFF1A\u7559\u8A00\u8F6C\u8FBE\u5DF2\u5173\uFF08\u6211 \u2192 \u8BBE\u7F6E\uFF09",
+        rv_flag_local_quick: "\u270E \u5DF2\u6807\u51FA\uFF0C\u6CA1\u8F6C\u8FBE\uFF08\u7559\u8A00\u8F6C\u8FBE\u5DF2\u5173\uFF09\u3002\u592A\u5FEB\u4E86\uFF0C\u4E0D\u7B97\u5BA1\u8FC7",
+        rv_note_local: "\u270E \u5907\u6CE8\uFF08\u8F6C\u8FBE\u5DF2\u5173\uFF0C\u53EA\u7559\u5728\u8FD9\u91CC\uFF09\uFF1A",
+        wl_home: "\u8FD9\u91CC\u662F\u7528\u6237\u4E3B\u76EE\u5F55\uFF0C\u4E0D\u662F\u9879\u76EE\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait\uFF0C\u6216\u8005\u6309 g \u4E3A\u6240\u6709\u9879\u76EE\u63A5\u5165\u3002",
+        i_home: "\u7528\u6237\u4E3B\u76EE\u5F55\u4E0D\u662F\u9879\u76EE\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait",
+        rv_setup_home: "\u8FD9\u91CC\u662F\u7528\u6237\u4E3B\u76EE\u5F55\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait\uFF0C\u6216\u8005\u8FD0\u884C cowait install \u4E3A\u6240\u6709\u9879\u76EE\u63A5\u5165\u3002",
+        rv_wait: "\u5DF2\u63A5\u5165\uFF0C\u7B49 Claude Code \u7684\u7B2C\u4E00\u4E2A\u4E8B\u4EF6",
+        rv_wait_d: "\u7ED9 Claude \u53D1\u6761\u6D88\u606F\uFF0C\u8FD9\u91CC\u5C31\u4F1A\u6709\u53CD\u5E94\u3002\u8FD8\u662F\u6CA1\u52A8\u9759\u7684\u8BDD\uFF0C\u65B0\u5F00\u4E00\u4E2A Claude Code \u4F1A\u8BDD\u3002",
+        ai_try_cli: "Claude Code \u80FD\u7528\u7684\u8BDD\uFF0C\u6539\u8D70 claude \u547D\u4EE4\uFF1Acowait config llm claude-cli",
+        ai_cut: "\u56DE\u7B54\u5199\u5230\u4E00\u534A\u88AB\u622A\u65AD\u4E86\uFF0C\u4E00\u5F20\u5B8C\u6574\u7684\u5361\u90FD\u6CA1\u6709\u3002\u5C11\u8981\u51E0\u5F20\u518D\u8BD5\u8BD5\u3002",
+        ai_refusal: "\u6A21\u578B\u62D2\u7EDD\u5199\u8FD9\u7EC4\u5361\u3002\u6362\u4E2A\u4E3B\u9898\u8BD5\u8BD5\u3002",
+        fr_fixed_restart: "\u5468\u4E94\u4E0A\u7EBF\u66F4\u65B0\u4E86\uFF1A\u4ECA\u5929\u8FD9\u4E00\u73ED\u91CD\u65B0\u5F00\u59CB\uFF0C\u4E0D\u6263\u26A1",
+        fr_fixed_dropped: "\u5468\u4E94\u4E0A\u7EBF\u66F4\u65B0\u4E86\uFF0C\u65E7\u7684\u8FD9\u4E00\u5468\u6CA1\u6CD5\u63A5\u7740\u73A9\u4E86",
+        gm_crashed: "\u8FD9\u4E2A\u6E38\u620F\u51FA\u4E86\u70B9\u95EE\u9898\uFF0C\u8FDB\u5EA6\u6CA1\u6CD5\u663E\u793A\u3002",
+        gm_crashed_keys: "Esc \u56DE\u6E38\u620F\u5217\u8868",
+        ai_timeout: "claude -p \u8DD1\u5F97\u592A\u4E45\uFF0C\u5DF2\u7ECF\u505C\u6389\u4E86\u3002\u8FC7\u4F1A\u513F\u518D\u8BD5\u3002",
+        ai_login: "\u91CD\u65B0\u767B\u5F55\uFF1A\u8FD0\u884C claude\uFF0C\u8F93\u5165 /login",
+        pz_menu_yesterday: "y \u505A\u5B8C\u6628\u5929\u7684\u8C1C\u9898 #{n}\uFF08\u7B97\u6628\u5929\u7684\uFF09",
+        ln_repeat: "\u8FD9\u5F20\u4ECA\u5929\u5DF2\u7ECF\u7B97\u8FC7\u4E86\uFF0C\u4E0D\u518D\u52A0\u26A1",
+        ph_err_xdotool: "\u6CA1\u88C5 xdotool\uFF0CCowait \u6CA1\u6CD5\u79FB\u52A8\u7A97\u53E3\u3002\u88C5\u4E0A\uFF08{cmd}\uFF09\u518D\u6309 Enter\u3002",
+        ph_err_x11: "Cowait \u9760 X11 \u79FB\u52A8\u7A97\u53E3\uFF0C\u8FD9\u4E2A\u4F1A\u8BDD\u6CA1\u6709\uFF08Wayland\uFF1F\uFF09\u3002\u767B\u5F55\u65F6\u9009 Xorg \u4F1A\u8BDD\uFF0C\u6216\u8005\u81EA\u5DF1\u6253\u5F00 {tool}\u3002",
+        ph_err_mac: "macOS \u4E0D\u8BA9 Cowait \u79FB\u52A8\u7A97\u53E3\u3002\u5230 \u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u81EA\u52A8\u5316 \u91CC\u5141\u8BB8\u7EC8\u7AEF\u63A7\u5236 System Events \u548C\u8BBF\u8FBE\uFF08\u8F85\u52A9\u529F\u80FD\u91CC\u4E5F\u8981\u5141\u8BB8\uFF09\uFF0C\u518D\u6309 Enter\u3002",
+        ph_err_helper: "Cowait \u6CA1\u6CD5\u79FB\u52A8\u7A97\u53E3\uFF1AWindows PowerShell \u542F\u52A8\u4E0D\u4E86\uFF08\u88AB\u7B56\u7565\u7981\u7528\u4E86\uFF1F\uFF09\u3002",
+        ph_err_exited: "{tool} \u4E00\u542F\u52A8\u5C31\u9000\u51FA\u4E86\u3002\u624B\u673A\u8FDE\u4E0A\u3001\u89E3\u9501\u5E76\u5141\u8BB8\u4E86\u5417\uFF1F",
+        ph_err_running: "{tool} \u5728\u8FD0\u884C\uFF0C\u4F46\u627E\u4E0D\u5230\u5B83\u7684\u7A97\u53E3\u3002\u5148\u5173\u6389 {tool}\uFF08\u770B\u4E0D\u5230\u7A97\u53E3\u5C31\u5230\u4EFB\u52A1\u7BA1\u7406\u5668\u6216\u6D3B\u52A8\u76D1\u89C6\u5668\u91CC\u7ED3\u675F\uFF09\uFF0C\u518D\u6309 Enter\u3002",
+        ph_s_xdotool: "\u88C5 xdotool\uFF08Cowait \u7528\u5B83\u79FB\u52A8\u624B\u673A\u7A97\u53E3\uFF09",
+        ph_s_x11: "\u7528 X11 \u4F1A\u8BDD\uFF1AWayland \u4E0B Cowait \u79FB\u52A8\u4E0D\u4E86\u7A97\u53E3",
+        ph_h_x11: "\u6CE8\u9500\uFF0C\u5728\u767B\u5F55\u754C\u9762\u9009 Xorg\uFF08X11\uFF09\u4F1A\u8BDD\u3002",
+        ph_s_many: "\u53EA\u8FDE\u4E00\u53F0\u624B\u673A\uFF1Aadb \u770B\u5230\u4E86\u597D\u51E0\u53F0\u8BBE\u5907",
+        ph_h_many: "{list}\u3002\u62D4\u6389\u5176\u4ED6\u7684\u3001\u5173\u6389\u6A21\u62DF\u5668\u6216\u65E0\u7EBF\u8C03\u8BD5\u3002",
+        ph_err_many: "adb \u770B\u5230\u4E0D\u6B62\u4E00\u53F0\u8BBE\u5907\uFF0Cscrcpy \u4E0D\u77E5\u9053\u6295\u54EA\u4E00\u53F0\uFF1A\u53EA\u8FDE\u4F60\u7684\u624B\u673A\u3002",
+        ph_s_adb: "\u88C5 adb\uFF08scrcpy \u9760\u5B83\u8FDE\u624B\u673A\uFF09",
+        ph_path_nopane: "\u8FD9\u4E2A\u6587\u4EF6\u5939\u91CC\u6CA1\u6709 Pane.exe",
+        ph_path_notexe: "\u8FD9\u4E0D\u662F .exe \u6587\u4EF6\uFF1A\u8981\u9009 Pane.exe \u672C\u8EAB"
       },
       en: {
         brand: "Cowait",
-        explain_wallet: "\u26A1 energy: earned by reading changes, cards and quests; spent on games \xB7 \u{1F4B0} coins: +3 per Claude turn, +10 when tests pass",
+        explain_wallet: "\u26A1 energy: earned by reading changes and cards; buys games\n\u{1F4B0} coins: +3 per turn, +10 if tests pass",
         st_busy: "Claude is working",
         st_idle: "Claude is waiting for you",
         st_attention: "Claude needs your approval",
@@ -742,9 +967,9 @@ var init_i18n = __esm({
         quests_all: "\u{1F389} All three of today's quests done",
         achievement: '\u{1F3C6} Achievement "{n}" +{e}\u26A1',
         level_up: "\u2B06 Level {l} \xB7 {t}",
-        expired: "{n} changes left unreviewed for over a day were archived",
-        update_avail: "Cowait {v} is out: {cmd}",
-        installed_ok: "\u2713 Hooked up: restart Claude Code and it is live",
+        expired: "{n} {n:change|changes} left unreviewed for over a day {n:was|were} archived",
+        update_avail: "Cowait {v} is out: run {cmd}",
+        installed_ok: "\u2713 Hooked up: send Claude a message and watch this panel",
         install_failed: "Could not hook up: {e}",
         another: "Another Cowait panel is already running (PID {pid}). Only one at a time, or rewards would count twice.",
         wl_title: "Welcome to Cowait",
@@ -754,27 +979,27 @@ var init_i18n = __esm({
         wl_learn: "Flashcards, including a quiz on the code Claude just wrote.",
         wl_connect: "One step left: hook into Claude Code.",
         wl_here: "Hook up this project only",
-        wl_global: "Hook up every project (backs up ~/.claude/settings.json)",
+        wl_global: "Hook up every project (backs up settings.json)",
         wl_later: "Later (run cowait install any time)",
         wl_ready: "Hooked into Claude Code \u2713  Give Claude a task.",
         wl_start: "Start",
         wl_lang: "\u5207\u6362\u5230\u4E2D\u6587",
         rc_title: "Last week \xB7 {from} \u2013 {to}",
-        rc_turns: "Claude worked {n} turns and changed {f} files",
+        rc_turns: "Claude worked {n} {n:turn|turns} and changed {f} {f:file|files}",
         rc_read: "You actually read {r} of them ({p})",
-        rc_notes: "{f} problems flagged \xB7 {n} notes \xB7 {l} flashcards",
+        rc_notes: "{f} {f:problem|problems} flagged \xB7 {n} {n:note|notes} \xB7 {l} {l:flashcard|flashcards}",
         rc_days: "Active days {n}/7 \xB7 {xp} XP earned",
         rc_hi: "Careful reviewing: Claude's code had a human looking at it.",
         rc_mid: "Not bad. One more look at the important files goes a long way.",
-        rc_lo: "Most changes went unread this week. Even the key files are worth a look.",
-        rc_none: "No code changes from Claude this week; you kept learning anyway.",
+        rc_lo: "Most changes went unread last week. Even the key files are worth a look.",
+        rc_none: "No code changes from Claude last week; you kept learning anyway.",
         rv_turn: "turn {i}/{n}",
         rv_untitled: "A Claude turn",
         rv_running: "in progress",
         rv_took: "took {t}",
         rv_pass: "tests passed",
         rv_fail: "tests failed",
-        rv_files: "{n} files",
+        rv_files: "{n} {n:file|files}",
         rv_ago: "{t} ago",
         rv_new_file: "new file",
         rv_parts: "{n} edits",
@@ -783,7 +1008,7 @@ var init_i18n = __esm({
         kind_write: "write",
         kind_multiedit: "multi-edit",
         kind_notebook: "notebook",
-        rv_more: "\u2026 {n} more lines (\u2193)",
+        rv_more: "\u2026 {n} more {n:line|lines} (\u2193)",
         rv_note: "\u270E Tell Claude: ",
         rv_note_hint: "Enter send \xB7 Esc cancel",
         rv_queued_busy: "\u270E Noted +{n}\u26A1: Claude sees it on its very next step",
@@ -793,20 +1018,20 @@ var init_i18n = __esm({
         rv_skip: "Skipped",
         rv_turn_all: "\u2713 Turn approved \xB7 {n} read +{e}\u26A1",
         rv_turn_some: "\u2713 Turn approved \xB7 {r} read +{e}\u26A1, {q} unread (not counted)",
-        rv_turn_none: "\u2713 Turn approved \xB7 {n} files unread (not counted as reviewed)",
+        rv_turn_none: "\u2713 Turn approved \xB7 {n} {n:file|files} unread (not counted as reviewed)",
         rv_skip_all_ask: "Press S again to skip all {n} (counted as skipped, not reviewed)",
         rv_skip_all_done: "Skipped {n}",
         rv_keys: "y fine \xB7 n tell Claude \xB7 Y whole turn \xB7 \u2190\u2192 files \xB7 \u2191\u2193 scroll",
         rv_keys_short: "y ok \xB7 n note \xB7 Y turn \xB7 \u2190\u2192 \xB7 \u2191\u2193",
         rv_empty: "\u2713 All caught up",
         rv_empty_first: "Nothing to review yet",
-        rv_last: 'Last turn "{title}" \xB7 {n} files \xB7 {ago} ago',
-        rv_last_running: 'This turn "{title}" is still going; its {n} files so far are all handled',
+        rv_last: 'Last turn "{title}" \xB7 {n} {n:file|files} \xB7 {ago} ago',
+        rv_last_running: 'This turn "{title}" is still going; {n} {n:file|files} so far, all handled',
         rv_empty_wait: "When Claude changes code, each turn's files show up here.",
         rv_empty_keys: "Tab play or learn \xB7 m note to Claude",
         rv_setup: "Cowait is not hooked into Claude Code yet.",
         rv_setup_cmd: "Press i to hook up this project, or run cowait install --project",
-        rv_setup_then: "Then restart Claude Code. Just looking? Try: cowait demo",
+        rv_setup_then: "Running Claude Code sessions pick it up by themselves. Just looking? Try: cowait demo",
         me_level: "Lv.{l} {title}",
         me_streak: "\u{1F525} {n}-day streak",
         me_streak_todo: "not yet today",
@@ -814,7 +1039,7 @@ var init_i18n = __esm({
         me_streak_best: "best {n}",
         me_streak_zero: "Read one change, study 5 cards or solve the daily puzzle to start a streak",
         me_quests: "Today's quests",
-        me_week: "This week: {t} Claude turns \xB7 {p} of changes read",
+        me_week: "This week: {t} Claude {t:turn|turns} \xB7 {p} of changes read",
         me_week_none: "No code changes from Claude this week yet",
         me_ach: "Achievements {n}/{m}",
         me_ach_recent: "latest: {name}",
@@ -829,7 +1054,7 @@ var init_i18n = __esm({
         set_titles: "Keep turn titles",
         set_update: "Check for updates",
         set_motion: "Animation (typing, blinking)",
-        set_mouse: "Mouse clicks (off: drag selects text without Shift)",
+        set_mouse: "Mouse clicks (off: drag to select text)",
         set_keys: "\u2191\u2193 select \xB7 Enter toggle \xB7 Esc back",
         ach_title: "Achievements {n}/{m}",
         ach_keys: "\u2191\u2193 scroll \xB7 Esc back",
@@ -848,7 +1073,7 @@ var init_i18n = __esm({
         ln_done: "Nothing due in this deck right now \u{1F389}",
         ln_done_hint: "Press d for another deck, or t to have AI write one on any topic.",
         ln_generating: "\u23F3 Writing cards\u2026 keep studying meanwhile",
-        ln_generated: '\u2713 New deck "{t}" with {n} cards, switched to it',
+        ln_generated: '\u2713 New deck "{t}" with {n} {n:card|cards}, switched to it',
         ln_failed: "Could not generate: {e}",
         ln_no_provider: "AI decks need ANTHROPIC_API_KEY or a signed-in claude CLI",
         ln_no_changes: "Claude has not changed any code yet",
@@ -856,7 +1081,7 @@ var init_i18n = __esm({
         ln_gained: "+{n}\u26A1",
         ln_quick: "too quick to count, no \u26A1",
         gm_hub: "Play",
-        gm_hub_keys: "1-4 pick a game \xB7 \u2191\u2193 Enter",
+        gm_hub_keys: "1-4 pick a game \xB7 \u2191\u2193 move \xB7 Enter open",
         gm_back_hub: "Esc game list",
         gm_cost: "{n}\u26A1",
         gm_free_daily: "free today",
@@ -867,7 +1092,7 @@ var init_i18n = __esm({
         gs_name: "Code Sprint",
         gs_desc: "type 5 lines of code \xB7 1 min",
         gm_rec_endings: "endings {n}/{m}",
-        gm_rec_wins: "{n} dungeon wins",
+        gm_rec_wins: "{n} dungeon {n:win|wins}",
         fr_name: "Friday Ship",
         fr_desc: "pixel visual novel \xB7 a shift a day \xB7 3 min",
         fr_title: "Friday Ship",
@@ -878,10 +1103,10 @@ var init_i18n = __esm({
         fr_cost: "this shift {n}\u26A1",
         fr_status_day: "{d} \xB7 day {n}/{m}",
         fr_day_of: "Day {d} of {n}",
-        fr_real: "Out here: Claude changed {f} files today, and you read {r}.",
+        fr_real: "Out here: Claude changed {f} {f:file|files} today, and you read {r}.",
         fr_insight_on: "Insight on: you read {n} changed files today, so each choice shows which way it moves the meters.",
         fr_insight_off: "Read {n} more of Claude's changes to turn on Insight: see which way each choice moves the meters.",
-        fr_insight_hint: "Read {n} more changed files to see \u25B2\u25BC here",
+        fr_insight_hint: "Read {n} more changed {n:file|files} to see \u25B2\u25BC here",
         fr_work_key: "Enter start the shift",
         fr_next_key: "Enter next",
         fr_choose_keys: "{k} choose",
@@ -900,7 +1125,7 @@ var init_i18n = __esm({
         fr_new_ending: "new ending +{e}\u26A1",
         fr_done_key: "Enter back to the start",
         fr_rec: "endings {n}/{m} \xB7 made it to Friday {w}\xD7",
-        gm_rec_puzzle: "{n} puzzle days",
+        gm_rec_puzzle: "{n} puzzle {n:day|days}",
         gm_rec_wpm: "best {n} WPM",
         gm_poor_any: "\u26A1 too low: read a few changes (+1\u26A1 each) or study a few cards (+1\u26A1 each). Review first, then play :)",
         gm_title: "Debug Dungeon",
@@ -911,7 +1136,7 @@ var init_i18n = __esm({
         gm_poor: "\u26A1 too low to start: review changes (+1~2\u26A1) or study cards (+1\u26A1). Review first, then play :)",
         gm_owned: "Gear: {list}",
         gm_owned_none: "No gear yet",
-        gm_record: "{w} wins \xB7 deepest floor {f} \xB7 {r} runs",
+        gm_record: "{w} {w:win|wins} \xB7 deepest floor {f} \xB7 {r} {r:run|runs}",
         gm_floor: "Floor {f}/{n}",
         gm_intent: "Intent",
         gm_atk: "attack {d}",
@@ -947,8 +1172,8 @@ var init_i18n = __esm({
         pz_stack: "Stack",
         pz_top: "\u2190 top is on the right",
         pz_level: "level {n}/3",
-        pz_steps: "{n} steps \xB7 par {p}",
-        pz_solved: "\u2713 Solved! {stars} \xB7 {n} steps",
+        pz_steps: "{n} {n:step|steps} \xB7 par {p}",
+        pz_solved: "\u2713 Solved! {stars} \xB7 {n} {n:step|steps}",
         pz_share: "Share: {s}",
         pz_keys: "numbers press \xB7 \u232B undo \xB7 r restart \xB7 h hint \xB7 Esc list",
         pz_done_keys: "p another practice puzzle \xB7 Esc game list",
@@ -994,7 +1219,7 @@ var init_i18n = __esm({
         ph_s_macos15: "macOS 15 or newer (it has iPhone Mirroring)",
         ph_s_ios18: "iPhone on iOS 18 or newer, same Apple Account as the Mac, locked and nearby",
         ph_s_access: "Let the terminal control windows: System Settings \u2192 Privacy & Security \u2192 Accessibility",
-        ph_h_access: "So Cowait can place the phone next to the panel and hide it when Claude finishes.",
+        ph_h_access: "So Cowait can place the phone next to the panel and hide it when Claude finishes. When macOS asks to let the terminal control System Events and Finder, allow that too.",
         ph_s_scrcpy: "Install scrcpy (free and open source)",
         ph_h_scrcpy: "In a terminal: {cmd}",
         ph_s_usbdebug: "Turn on USB debugging on the phone",
@@ -1028,22 +1253,70 @@ var init_i18n = __esm({
         ph_keys_pane: "Enter open phone \xB7 p Pane path \xB7 f follow Claude \xB7 c other phone",
         ph_keys_on: "h hide \xB7 r back beside the panel \xB7 f follow Claude",
         ph_keys_hidden: "Enter show \xB7 r back beside the panel \xB7 f follow Claude",
-        wl_lead: "You give Claude a task and it goes off to write code. Cowait gives you something to do meanwhile:",
+        wl_lead: "While Claude writes code, Cowait gives you something to do:",
         wl_s1: "Read",
-        wl_s1_d: "Each file Claude changes becomes a card. Glance at it, press y if it looks fine; n to write one line, and Claude sees it on its next step.",
+        wl_s1_d: "Each file Claude changes is a card: y if it looks fine, n to tell Claude in one line.",
         wl_s2: "Play",
-        wl_s2_d: "What you really read earns \u26A1 to play games with. Or study flashcards, or put your phone on the screen.",
+        wl_s2_d: "Changes you really read earn \u26A1 for games; or study flashcards, or mirror your phone.",
         wl_s3: "Return",
-        wl_s3_d: "The moment Claude finishes, the panel rings you back to look.",
+        wl_s3_d: "When Claude finishes, the panel rings you back.",
         wl_mouse: "Keyboard or mouse: click any line below.",
-        wl_demo: "See a demo first (made-up data, changes nothing; q comes back)",
+        wl_demo: "See a demo first (made-up data, changes nothing)",
         demo_tag: "demo \xB7 q quits",
         demo_tag_back: "demo \xB7 q back to Cowait",
         tip_review: "New here? Each file Claude changes is a card. Read it, then y if fine or n to write one line; the keys at the bottom are clickable too. Only what you really read earns \u26A1.",
         tip_game: "Spend \u26A1 here. The first Friday Ship shift each day is free, and so is the daily puzzle. Click a game to start.",
         tip_learn: "Flashcards: think of the answer, press Space to flip, then grade how well you knew it.",
-        tip_me: "Your level, streak and daily quests. Settings are below: click one to change it.",
-        tip_close: "Got it \u2715"
+        tip_me: "Your level, streak and daily quests. Press s (or click it in the footer) for settings.",
+        tip_close: "Got it \u2715",
+        stopped: "\u26A0 Claude stopped on an error: {msg}",
+        rv_cut: "\u2026 {n} more lines not shown (open the file)",
+        not_tty: "The Cowait panel needs an interactive terminal (it reads single keys), and this is not one.\nRun cowait in a terminal pane next to Claude Code, or run cowait split to open that pane.",
+        not_tty_win: "Git Bash in its own window (mintty) does not count: open it in Windows Terminal.",
+        crashed: "The Cowait panel crashed. Please report the text above at https://github.com/JaspinXu/Cowait/issues",
+        too_narrow: "Cowait needs at least {min} columns (now {n}): widen this pane",
+        save_failed: "\u26A0 Couldn't save progress ({e}); trying again soon",
+        state_restored: "State file was damaged: restored the last backup",
+        state_reset: "State file was damaged, no backup: starting over",
+        dropped: "Queue full: {n} older changes were archived unread",
+        rv_queued_quick: "\u270E Noted for Claude (too quick to count as read: no \u26A1)",
+        deck_ready: "New deck ready: now the current one (Learn tab)",
+        rc_quiet: "No code changes from Claude last week.",
+        ph_path_keys: "Enter save \xB7 Esc cancel",
+        rv_flag_local: "\u270E Flagged +{n}\u26A1, not sent: relay is off (Me \u2192 Settings)",
+        rv_flag_local_quick: "\u270E Flagged, not sent (relay is off). Too quick to count as read",
+        rv_note_local: "\u270E Note (relay is off, it stays here): ",
+        wl_home: "This is your home folder, not a project: run cowait in your project folder, or press g to hook up every project.",
+        i_home: "Home folder, not a project: run cowait in your project folder",
+        rv_setup_home: "This is your home folder: run cowait in your project folder, or cowait install to hook up every project.",
+        rv_wait: "Hooked up: waiting for Claude Code\u2019s first event",
+        rv_wait_d: "Send Claude a message and it shows up here. Nothing after that? Open a new Claude Code session.",
+        ai_try_cli: "if Claude Code works here, try: cowait config llm claude-cli",
+        ai_cut: "The answer was cut off before a single card was complete. Try fewer cards.",
+        ai_refusal: "The model declined to write these cards. Try another topic.",
+        fr_fixed_restart: "Friday Ship was updated: today's shift starts over, free",
+        fr_fixed_dropped: "Friday Ship was updated: this week can't go on, start anew",
+        gm_crashed: "This game hit a problem and cannot show its save.",
+        gm_crashed_keys: "Esc back to the game list",
+        ai_timeout: "claude -p ran too long and was stopped. Try again in a while.",
+        ai_login: "sign in again: run claude, then /login",
+        pz_menu_yesterday: "y finish yesterday's puzzle #{n} (counts for yesterday)",
+        ln_repeat: "this card already counted today, no \u26A1",
+        ph_err_xdotool: "Cowait can't move windows here: xdotool is missing. Install it ({cmd}), then press Enter.",
+        ph_err_x11: "Cowait moves windows through X11, and this session has none (Wayland?). Log in with an Xorg session, or open {tool} yourself.",
+        ph_err_mac: "macOS won't let Cowait move windows. In System Settings \u2192 Privacy & Security \u2192 Automation, let your terminal control System Events and Finder (and allow it under Accessibility), then press Enter.",
+        ph_err_helper: "Cowait can't move windows here: Windows PowerShell would not start (blocked by a policy?).",
+        ph_err_exited: "{tool} quit right after starting. Is the phone plugged in, unlocked and allowed?",
+        ph_err_running: "{tool} is running, but Cowait can't find its window. Close {tool} (in Task Manager or Activity Monitor if you can't see it), then press Enter.",
+        ph_s_xdotool: "Install xdotool (Cowait moves the phone window with it)",
+        ph_s_x11: "An X11 session: Cowait can't move windows on Wayland",
+        ph_h_x11: "Log out and pick an Xorg (X11) session on the login screen.",
+        ph_s_many: "Connect just one phone: adb sees several devices",
+        ph_h_many: "{list}. Unplug the others, close the emulator or turn off wireless debugging.",
+        ph_err_many: "adb sees more than one device, and scrcpy would not know which to show: keep only your phone connected.",
+        ph_s_adb: "Install adb (scrcpy reaches the phone through it)",
+        ph_path_nopane: "No Pane.exe in that folder",
+        ph_path_notexe: "That is not an .exe file: choose Pane.exe itself"
       }
     };
   }
@@ -1229,108 +1502,259 @@ var init_state = __esm({
   }
 });
 
-// src/engine/store.ts
-import fs3 from "node:fs";
-function loadState() {
-  return normalizeState(readJson(paths.state(), null));
-}
-function saveState(s) {
-  writeJsonAtomic(paths.state(), s);
-}
-function readNewEvents(offset) {
-  const file = paths.events();
-  let size;
-  try {
-    size = fs3.statSync(file).size;
-  } catch {
-    return { events: [], offset: 0 };
+// src/testdetect.ts
+function positional(words, valueFlags) {
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    if (!words[i].startsWith("-")) out.push(words[i]);
+    else if (valueFlags?.has(words[i])) i++;
   }
-  if (size < offset) offset = 0;
-  if (size === offset) return { events: [], offset };
-  const fd = fs3.openSync(file, "r");
-  try {
-    const buf = Buffer.alloc(size - offset);
-    fs3.readSync(fd, buf, 0, buf.length, offset);
-    const lastNl = buf.lastIndexOf(10);
-    if (lastNl < 0) return { events: [], offset };
-    const text = buf.subarray(0, lastNl).toString("utf8");
-    const events = [];
-    for (const line of text.split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        events.push(JSON.parse(line));
-      } catch {
-      }
-    }
-    return { events, offset: offset + lastNl + 1 };
-  } finally {
-    fs3.closeSync(fd);
-  }
+  return out;
 }
-function rotateIfLarge(offset) {
-  const file = paths.events();
-  let size = 0;
-  try {
-    size = fs3.statSync(file).size;
-  } catch {
-    return { events: [], rotated: false };
+function segmentIsTest(segment) {
+  const w = segment.trim().split(/\s+/).filter(Boolean);
+  for (let guard = 0; guard < 6 && w.length; guard++) {
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || WRAPPERS.has(w[0])) w.shift();
+    else if (RUN_WRAPPERS.has(w[0]) && w[1] === "run") w.splice(0, 2);
+    else if ((w[0] === "pnpm" || w[0] === "yarn") && (w[1] === "exec" || w[1] === "dlx")) w.splice(0, 2);
+    else if (w[0] === "bundle" && w[1] === "exec") w.splice(0, 2);
+    else if (PYTHON.test(w[0]) && w[1] === "-m") w.splice(0, 2);
+    else break;
   }
-  if (size < ROTATE_BYTES || offset < size) return { events: [], rotated: false };
-  const old = `${file}.${Date.now()}.old`;
-  try {
-    fs3.renameSync(file, old);
-  } catch {
-    return { events: [], rotated: false };
+  if (!w.length) return false;
+  const cmd = w[0].split(/[\\/]/).pop().replace(/\.(cmd|exe|bat)$/i, "");
+  const args = w.slice(1).filter((a) => !a.startsWith("-"));
+  if (RUNNERS.has(cmd)) return true;
+  if (cmd === "playwright") return args[0] === "test";
+  if (["npm", "pnpm", "yarn", "bun"].includes(cmd)) {
+    const a = positional(w.slice(1), VALUE_FLAGS[cmd]);
+    if (a[0] === "test" || a[0] === "t" || a[0]?.startsWith("test:")) return true;
+    if (a[0] === "run") return /^test(\b|:)/.test(a[1] ?? "");
+    return cmd !== "npm" && RUNNERS.has(a[0] ?? "");
   }
-  const events = [];
-  try {
-    const rest = fs3.readFileSync(old).subarray(offset).toString("utf8");
-    for (const line of rest.split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        events.push(JSON.parse(line));
-      } catch {
-      }
-    }
-    fs3.unlinkSync(old);
-  } catch {
-  }
-  return { events, rotated: true };
+  if (cmd === "manage.py") return args[0] === "test";
+  if (PYTHON.test(cmd)) return /(^|[\\/])manage\.py$/.test(args[0] ?? "") && args[1] === "test";
+  if (TEST_VERB.has(cmd)) return args[0] === "test";
+  if (cmd === "cargo") return args[0] === "test" || args[0] === "nextest";
+  if (cmd === "make") return args.includes("test") || args.includes("check");
+  if (/^mvnw?$/.test(cmd)) return args.includes("test") || args.includes("verify");
+  if (/^gradlew?$/.test(cmd)) return args.some((a) => a === "test" || a === "check" || a.endsWith(":test"));
+  return false;
 }
-function pidAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e?.code === "EPERM";
-  }
+function isTestCommand(command) {
+  return command.split(/&&|\|\||;|\||\n/).some(segmentIsTest);
 }
-function acquireLock() {
-  ensureDir(dataDir());
-  const file = paths.lock();
-  const cur = readJson(file, {});
-  if (cur.pid && cur.pid !== process.pid && pidAlive(cur.pid)) return { ok: false, pid: cur.pid };
-  writeJsonAtomic(file, { pid: process.pid, t: Date.now() });
-  return { ok: true };
+function testOutcome(output) {
+  if (!output) return "unknown";
+  if (FAIL_PATTERNS.some((r) => r.test(output))) return "fail";
+  if (PASS_PATTERNS.some((r) => r.test(output))) return "pass";
+  return "unknown";
 }
-function releaseLock() {
-  const cur = readJson(paths.lock(), {});
-  if (cur.pid === process.pid) {
-    try {
-      fs3.unlinkSync(paths.lock());
-    } catch {
-    }
-  }
-}
-var ROTATE_BYTES;
-var init_store = __esm({
-  "src/engine/store.ts"() {
+var RUNNERS, WRAPPERS, RUN_WRAPPERS, VALUE_FLAGS, TEST_VERB, PYTHON, FAIL_PATTERNS, PASS_PATTERNS;
+var init_testdetect = __esm({
+  "src/testdetect.ts"() {
     "use strict";
-    init_paths();
-    init_fsutil();
-    init_state();
-    init_paths();
-    ROTATE_BYTES = 2 * 1024 * 1024;
+    RUNNERS = /* @__PURE__ */ new Set(["jest", "vitest", "mocha", "ava", "pytest", "py.test", "tox", "nox", "rspec", "phpunit", "ctest", "unittest"]);
+    WRAPPERS = /* @__PURE__ */ new Set(["npx", "bunx", "uvx", "time", "sudo", "exec", "env", "command"]);
+    RUN_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry", "pipenv", "pdm", "hatch", "rye"]);
+    VALUE_FLAGS = {
+      npm: /* @__PURE__ */ new Set(["-w", "--workspace", "--prefix"]),
+      pnpm: /* @__PURE__ */ new Set(["-F", "--filter", "-C", "--dir"]),
+      yarn: /* @__PURE__ */ new Set(["--cwd"]),
+      bun: /* @__PURE__ */ new Set(["-F", "--filter", "--cwd"])
+    };
+    TEST_VERB = /* @__PURE__ */ new Set(["go", "dotnet", "deno", "swift", "mix", "flutter", "dart"]);
+    PYTHON = /^python(\d+(\.\d+)?)?(\.exe)?$|^py$/;
+    FAIL_PATTERNS = [
+      /\b[1-9]\d*\s+(failed|failing|failures?)\b/i,
+      /\b[1-9]\d*\s+errors?\b(?!\s*=\s*0)/i,
+      /^\s*FAIL\b/m,
+      /^--- FAIL/m,
+      /test result: FAILED/,
+      /\bFAILED\s*\((failures|errors)=/,
+      /^FAILED\b/m,
+      /Tests?:\s+[^\n]*\b[1-9]\d* failed/i,
+      /BUILD FAILURE/
+    ];
+    PASS_PATTERNS = [
+      /\b\d+\s+(passed|passing)\b/i,
+      /test result: ok\b/,
+      /^ok\s+\S+/m,
+      /^\s*PASS\b/m,
+      /^OK(\s*\(|\s*$)/m,
+      /\ball tests passed\b/i,
+      /BUILD SUCCESS/,
+      /Tests?:\s+\d+ passed/i
+    ];
+  }
+});
+
+// src/events.ts
+function safeText(s, multiline = false) {
+  const out = s.replace(ESC_SEQ, "\u241B");
+  return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "");
+}
+function clip(s, max = MAX_TEXT) {
+  const str2 = typeof s === "string" ? s : "";
+  return str2.length > max ? str2.slice(0, max) + "\n\u2026" : str2;
+}
+function body(s, max = MAX_TEXT) {
+  const full = str(s);
+  if (full.length <= max) return { text: safeText(full, true), cut: 0 };
+  const end = full.lastIndexOf("\n", max);
+  const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
+  return { text: safeText(kept, true), cut: lineCount(full) - lineCount(kept) };
+}
+function str(v) {
+  return typeof v === "string" ? v : "";
+}
+function machinePrompt(prompt) {
+  return MACHINE.test(str(prompt));
+}
+function promptTitle(prompt) {
+  const line = str(prompt).split(/\r?\n/).map((x) => safeText(x).replace(/\s+/g, " ").trim()).find(Boolean);
+  if (!line) return void 0;
+  const chars = Array.from(line);
+  return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join("") + "\u2026" : line;
+}
+function readPatch(resp, cut) {
+  const sp = resp?.structuredPatch;
+  if (!Array.isArray(sp) || sp.length === 0) return void 0;
+  const out = [];
+  let budget = MAX_PATCH_LINES;
+  for (const h of sp) {
+    if (!h || !Array.isArray(h.lines)) continue;
+    const all = h.lines.filter((l5) => typeof l5 === "string");
+    const lines = all.slice(0, Math.max(0, budget));
+    budget -= lines.length;
+    for (const l5 of all.slice(lines.length)) {
+      if (l5[0] === "+") cut.add++;
+      else if (l5[0] === "-") cut.del++;
+    }
+    if (lines.length) out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l5) => safeText(clip(l5, 400))) });
+  }
+  return out.length ? out : void 0;
+}
+function hunk(old, next, cut, max = MAX_TEXT) {
+  const o = body(old, max);
+  const n = body(next, max);
+  cut.del += o.cut;
+  cut.add += n.cut;
+  return { old: o.text, new: n.text };
+}
+function editInfo(tool, input, resp) {
+  const file = safeText(str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath));
+  if (!file) return void 0;
+  const cut = { add: 0, del: 0 };
+  const patch = readPatch(resp, cut);
+  let info2;
+  switch (tool) {
+    case "Edit":
+      info2 = { file, kind: "edit", patch, hunks: patch ? void 0 : [hunk(input?.old_string, input?.new_string, cut)] };
+      break;
+    case "MultiEdit": {
+      const edits = Array.isArray(input?.edits) ? input.edits : [];
+      if (!patch)
+        for (const e of edits.slice(12)) {
+          cut.del += lineCount(str(e?.old_string));
+          cut.add += lineCount(str(e?.new_string));
+        }
+      info2 = { file, kind: "multiedit", patch, hunks: patch ? void 0 : edits.slice(0, 12).map((e) => hunk(e?.old_string, e?.new_string, cut, 1500)) };
+      break;
+    }
+    case "Write": {
+      const created = resp?.type === "create";
+      if (patch && !created) info2 = { file, kind: "write", patch };
+      else {
+        cut.add = cut.del = 0;
+        info2 = { file, kind: "write", created, hunks: [hunk("", input?.content, cut)] };
+      }
+      break;
+    }
+    case "NotebookEdit":
+      cut.add = cut.del = 0;
+      info2 = { file, kind: "notebook", hunks: [hunk("", input?.new_source, cut)] };
+      break;
+    default:
+      return void 0;
+  }
+  if (cut.add || cut.del) info2.clip = cut;
+  return info2;
+}
+function bashInfo(input, resp) {
+  const cmd = str(input?.command);
+  if (!cmd) return void 0;
+  const test = isTestCommand(cmd);
+  let result2 = "unknown";
+  if (test && !resp?.interrupted) {
+    const out = typeof resp === "string" ? resp : `${str(resp?.stdout)}
+${str(resp?.stderr)}
+${str(resp?.output)}`;
+    result2 = testOutcome(out);
+  }
+  return { test, result: result2 };
+}
+function asksForYou(type) {
+  return !type || ASKS.has(type);
+}
+function toEvent(p, now, opts = {}) {
+  if (!p || typeof p !== "object") return null;
+  const sid = str(p.session_id) || "unknown";
+  const cwd2 = safeText(str(p.cwd));
+  switch (p.hook_event_name) {
+    case "UserPromptSubmit": {
+      if (machinePrompt(p.prompt)) return { t: now, k: "prompt", sid, cwd: cwd2, sys: true };
+      const ev = { t: now, k: "prompt", sid, cwd: cwd2 };
+      const title = opts.titles === false ? void 0 : promptTitle(p.prompt);
+      if (title) ev.p = title;
+      return ev;
+    }
+    case "PostToolUse": {
+      const tool = safeText(str(p.tool_name)) || "tool";
+      const ev = { t: now, k: "tool", sid, cwd: cwd2, tool };
+      const edit = editInfo(tool, p.tool_input, p.tool_response);
+      if (edit) ev.edit = edit;
+      if (SHELL_TOOLS.has(tool)) {
+        const bash = bashInfo(p.tool_input, p.tool_response);
+        if (bash) ev.bash = bash;
+      }
+      return ev;
+    }
+    case "Stop":
+      return { t: now, k: "stop", sid, cwd: cwd2 };
+    case "StopFailure": {
+      const err = str(p.error);
+      const ev = { t: now, k: "stop", sid, cwd: cwd2, err: /^[a-z_]{1,40}$/.test(err) ? err : "unknown" };
+      const why = str(p.last_assistant_message).split(/\r?\n/).map((x) => safeText(x).trim()).find(Boolean);
+      if (why) ev.why = Array.from(why).slice(0, 120).join("");
+      return ev;
+    }
+    case "Notification": {
+      const ev = { t: now, k: "notify", sid, cwd: cwd2, msg: safeText(clip(p.message, 200)) };
+      const nt = str(p.notification_type);
+      if (nt) ev.nt = nt.slice(0, 40);
+      return ev;
+    }
+    case "SessionEnd":
+      return { t: now, k: "end", sid };
+    default:
+      return null;
+  }
+}
+var MAX_TEXT, MAX_PATCH_LINES, ESC_SEQ, CONTROLS, lineCount, TITLE_MAX, MACHINE, ASKS, SHELL_TOOLS;
+var init_events = __esm({
+  "src/events.ts"() {
+    "use strict";
+    init_testdetect();
+    MAX_TEXT = 4e3;
+    MAX_PATCH_LINES = 240;
+    ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
+    CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+    lineCount = (s) => s ? s.split("\n").length : 0;
+    TITLE_MAX = 60;
+    MACHINE = /^\s*<(agent-message|task-notification|cross-session-message|teammate-message)[\s>]/;
+    ASKS = /* @__PURE__ */ new Set(["permission_prompt", "idle_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input", "quota_auto_resume_stale"]);
+    SHELL_TOOLS = /* @__PURE__ */ new Set(["Bash", "PowerShell"]);
   }
 });
 
@@ -1633,26 +2057,52 @@ function applyVerdict(s, cardId, verdict, opts = {}) {
     gain = ECON.reviewOk;
     track(s, "reviewed", now);
   } else if (verdict === "flag") {
-    s.totals.flagged++;
     card2.note = opts.note;
     card2.noteId = opts.noteId;
-    gain = ECON.reviewFlag;
-    track(s, "flagged", now);
-    track(s, "note", now);
+    if (opts.quick) {
+      card2.quick = true;
+      s.totals.skimmed++;
+      track(s, "skimmed", now);
+      dayOf(s, now).notes++;
+    } else {
+      s.totals.flagged++;
+      gain = ECON.reviewFlag;
+      track(s, "flagged", now);
+      track(s, "note", now);
+    }
   } else {
     s.totals.skipped++;
     track(s, "skipped", now);
   }
   s.energy += gain;
-  const meta = turnByKey(s, card2.turn);
-  if (meta && !meta.full && verdict !== "skip" && !card2.quick) {
-    const mates = s.review.filter((c) => c.turn === card2.turn);
-    if (mates.every((c) => (c.status === "ok" || c.status === "flag") && !c.quick)) {
-      meta.full = true;
-      track(s, "fullTurn", now);
-    }
-  }
+  checkFullTurn(s, card2.turn, now);
   return gain;
+}
+function checkFullTurn(s, key2, now) {
+  const meta = turnByKey(s, key2);
+  if (!meta || meta.full || meta.end === void 0 || meta.lost) return false;
+  const mates = s.review.filter((c) => c.turn === key2);
+  if (!mates.length || !mates.every((c) => (c.status === "ok" || c.status === "flag") && !c.quick)) return false;
+  meta.full = true;
+  track(s, "fullTurn", now);
+  return true;
+}
+function reopenCard(s, card2, now) {
+  if (card2.status === "new") return;
+  const take = (k, today = true) => {
+    s.totals[k] = Math.max(0, s.totals[k] - 1);
+    if (today) dayOf(s, now)[k] = Math.max(0, dayOf(s, now)[k] - 1);
+  };
+  if (card2.expired) {
+    take("skipped", false);
+    s.totals.expired = Math.max(0, s.totals.expired - 1);
+  } else if (card2.quick) take("skimmed");
+  else if (card2.status === "ok") take("reviewed");
+  else if (card2.status === "flag") take("flagged");
+  else take("skipped");
+  card2.status = "new";
+  card2.quick = void 0;
+  card2.expired = void 0;
 }
 function expireOld(s, now) {
   let n = 0;
@@ -1705,19 +2155,491 @@ var init_economy = __esm({
   }
 });
 
-// src/install.ts
+// src/engine/reducer.ts
+function session(s, sid, cwd2, t2) {
+  let x = s.sessions[sid];
+  if (!x) {
+    x = { cwd: cwd2, status: "idle", lastAt: t2, tools: 0, edits: 0, pass: false, fail: false };
+    s.sessions[sid] = x;
+  }
+  if (cwd2) x.cwd = cwd2;
+  return x;
+}
+function trimTurns(s) {
+  let extra = s.turns.length - MAX_TURNS;
+  if (extra <= 0) return;
+  const keep = new Set(s.review.map((c) => c.turn));
+  for (const [sid, x] of Object.entries(s.sessions)) if (x.turnStart !== void 0) keep.add(sid + "@" + x.turnStart);
+  s.turns = s.turns.filter((m) => !(extra > 0 && !keep.has(m.key) && extra-- > 0));
+}
+function turnOf(s, sid, x, t2) {
+  const start = x.turnStart ?? t2;
+  const key2 = sid + "@" + start;
+  let m = turnByKey(s, key2);
+  if (!m) {
+    m = { key: key2, sid, cwd: x.cwd, start, files: 0 };
+    s.turns.push(m);
+    trimTurns(s);
+  }
+  return m;
+}
+function openTurn(s, sid) {
+  for (let i = s.turns.length - 1; i >= 0; i--) if (s.turns[i].sid === sid) return s.turns[i].end === void 0 ? s.turns[i] : void 0;
+  return void 0;
+}
+function closeTurn(s, sid, x) {
+  const m = x.turnStart !== void 0 ? turnByKey(s, sid + "@" + x.turnStart) : openTurn(s, sid);
+  if (!m || m.end !== void 0) return;
+  m.end = Math.max(m.start, x.lastAt);
+  checkFullTurn(s, m.key, x.lastAt);
+}
+function addPart(card2, edit) {
+  const more = card2.more ??= [];
+  more.push(edit);
+  if (more.length < MAX_PARTS) return;
+  const next = more.shift();
+  Object.assign(card2, { hunks: void 0, patch: void 0, created: void 0 }, next, { file: card2.file });
+  card2.older = (card2.older ?? 0) + 1;
+}
+function trimCards(s) {
+  if (s.review.length <= ECON.maxCards) return 0;
+  const overflow = s.review.length - ECON.maxCards;
+  const doneIdx = s.review.map((c, i) => c.status !== "new" ? i : -1).filter((i) => i >= 0);
+  const drop = new Set(doneIdx.slice(0, overflow));
+  let unread = 0;
+  for (let i = 0; i < s.review.length && drop.size < overflow; i++) {
+    if (drop.has(i)) continue;
+    drop.add(i);
+    const c = s.review[i];
+    s.totals.skipped++;
+    s.totals.expired++;
+    const m = turnByKey(s, c.turn);
+    if (m) m.lost = (m.lost ?? 0) + 1;
+    unread++;
+  }
+  s.review = s.review.filter((_, i) => !drop.has(i));
+  return unread;
+}
+function applyEvents(s, events) {
+  const out = [];
+  let newCards = 0;
+  let lastEdit = 0;
+  let dropped = 0;
+  for (const e of events) {
+    switch (e.k) {
+      case "prompt": {
+        const x = session(s, e.sid, e.cwd, e.t);
+        if (e.sys && x.status !== "idle" && x.turnStart !== void 0) {
+          x.lastAt = e.t;
+          break;
+        }
+        closeTurn(s, e.sid, x);
+        Object.assign(x, { status: "busy", turnStart: e.t, lastAt: e.t, tools: 0, edits: 0, pass: false, fail: false });
+        const m = turnOf(s, e.sid, x, e.t);
+        if (e.p) m.title = e.p;
+        out.push({ type: "turn_start", t: e.t, sid: e.sid, cwd: x.cwd });
+        break;
+      }
+      case "tool": {
+        const x = session(s, e.sid, e.cwd, e.t);
+        if (x.status !== "busy") {
+          x.status = "busy";
+          x.turnStart ??= e.t;
+        }
+        x.lastAt = e.t;
+        x.tools++;
+        if (e.bash?.test) {
+          if (e.bash.result === "pass") x.pass = true;
+          else if (e.bash.result === "fail") x.fail = true;
+        }
+        if (e.edit) {
+          x.edits++;
+          newCards++;
+          lastEdit = e.t;
+          const edit = e.edit;
+          const file = normPath(edit.file);
+          const turn = turnOf(s, e.sid, x, e.t);
+          let card2;
+          for (let i = s.review.length - 1; i >= 0 && !card2; i--) if (s.review[i].turn === turn.key && normPath(s.review[i].file) === file) card2 = s.review[i];
+          if (card2) {
+            reopenCard(s, card2, e.t);
+            addPart(card2, edit);
+            card2.last = e.t;
+          } else {
+            s.seq++;
+            s.review.push({ ...edit, id: e.t.toString(36) + "-" + s.seq, t: e.t, sid: e.sid, cwd: x.cwd, turn: turn.key, status: "new" });
+            s.totals.cards++;
+            turn.files++;
+            dayOf(s, e.t).files++;
+            dropped += trimCards(s);
+          }
+        }
+        break;
+      }
+      case "stop": {
+        const x = session(s, e.sid, e.cwd, e.t);
+        const m = x.turnStart !== void 0 ? turnOf(s, e.sid, x, e.t) : openTurn(s, e.sid);
+        if (m) {
+          const ms = Math.max(0, e.t - m.start);
+          const coins = e.err ? 0 : turnCoins(x.tools, x.pass);
+          s.coins += coins;
+          s.totals.turns++;
+          if (x.pass) s.totals.testsPassed++;
+          if (x.tools > 0) {
+            if (!e.err) {
+              s.history.push({ cwd: x.cwd, ms, t: e.t });
+              if (s.history.length > 200) s.history = s.history.slice(-200);
+            }
+            dayOf(s, e.t).turns++;
+          }
+          Object.assign(m, { end: e.t, pass: x.pass || void 0, fail: x.fail || void 0 });
+          checkFullTurn(s, m.key, e.t);
+          const sig = { type: "turn_done", t: e.t, sid: e.sid, cwd: x.cwd, turn: m.key, ms, coins, pass: x.pass, fail: x.fail, edits: x.edits };
+          if (e.err) Object.assign(sig, { err: e.err, why: e.why });
+          out.push(sig);
+        }
+        Object.assign(x, { status: "idle", turnStart: void 0, lastAt: e.t });
+        break;
+      }
+      case "notify": {
+        const x = session(s, e.sid, e.cwd, e.t);
+        if (x.status === "busy" && asksForYou(e.nt)) {
+          x.status = "attention";
+          x.lastAt = e.t;
+          out.push({ type: "attention", t: e.t, sid: e.sid, cwd: x.cwd, msg: e.msg });
+        }
+        break;
+      }
+      case "end": {
+        const x = s.sessions[e.sid];
+        if (x) closeTurn(s, e.sid, x);
+        delete s.sessions[e.sid];
+        break;
+      }
+      case "delivered": {
+        const ids = new Set(e.ids);
+        for (const c of s.review) if (c.noteId && ids.has(c.noteId)) c.delivered = true;
+        for (const n of s.notes) if (ids.has(n.id)) n.delivered = true;
+        s.totals.delivered += e.ids.length;
+        if (e.ids.length) out.push({ type: "delivered", t: e.t, count: e.ids.length });
+        break;
+      }
+    }
+  }
+  if (newCards) out.push({ type: "new_card", t: lastEdit, count: newCards });
+  if (dropped) out.push({ type: "dropped", t: lastEdit, count: dropped });
+  return out;
+}
+function sweep(s, now) {
+  let changed = expireOld(s, now) > 0;
+  for (const [sid, x] of Object.entries(s.sessions)) {
+    const quiet = now - x.lastAt;
+    if (x.status === "busy" && quiet > STALE_BUSY_MS) {
+      closeTurn(s, sid, x);
+      Object.assign(x, { status: "idle", turnStart: void 0 });
+      changed = true;
+    } else if (x.status === "attention" && quiet > STALE_BUSY_MS) {
+      x.status = "idle";
+      changed = true;
+    } else if (x.status === "idle" && quiet > FORGET_IDLE_MS) {
+      closeTurn(s, sid, x);
+      delete s.sessions[sid];
+      changed = true;
+    }
+  }
+  return changed;
+}
+var STALE_BUSY_MS, FORGET_IDLE_MS, MAX_PARTS;
+var init_reducer = __esm({
+  "src/engine/reducer.ts"() {
+    "use strict";
+    init_events();
+    init_paths();
+    init_economy();
+    init_state();
+    STALE_BUSY_MS = 15 * 60 * 1e3;
+    FORGET_IDLE_MS = 24 * 60 * 60 * 1e3;
+    MAX_PARTS = 20;
+  }
+});
+
+// src/engine/store.ts
 import fs4 from "node:fs";
+import path5 from "node:path";
+function readStateFile(file) {
+  let text;
+  try {
+    text = fs4.readFileSync(file, "utf8");
+  } catch (e) {
+    return e?.code === "ENOENT" ? "missing" : "bad";
+  }
+  try {
+    const raw = parseJson(text);
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : "bad";
+  } catch {
+    return "bad";
+  }
+}
+function readPatiently(file) {
+  const first2 = readStateFile(file);
+  if (first2 !== "bad") return first2;
+  pause(50);
+  return readStateFile(file);
+}
+function loadState() {
+  const raw = readPatiently(paths.state());
+  if (raw === "missing") return normalizeState(null);
+  if (raw !== "bad") return normalizeState(raw);
+  const bak = readStateFile(backupOf(paths.state()));
+  return normalizeState(typeof bak === "object" ? bak : null);
+}
+function currentState(now = Date.now()) {
+  const s = loadState();
+  const { events, offset } = readNewEvents(s.offset);
+  applyEvents(s, events);
+  s.offset = offset;
+  sweep(s, now);
+  return s;
+}
+function chooseDeck(id) {
+  writeJsonAtomic(deckRequest(), { deck: id });
+}
+function takeDeckRequest() {
+  const file = deckRequest();
+  let raw = null;
+  try {
+    raw = parseJson(fs4.readFileSync(file, "utf8"));
+  } catch (e) {
+    if (e?.code === "ENOENT") return null;
+  }
+  try {
+    fs4.unlinkSync(file);
+  } catch {
+  }
+  return typeof raw?.deck === "string" ? raw.deck : null;
+}
+function openState(now = Date.now()) {
+  const file = paths.state();
+  const raw = readPatiently(file);
+  if (raw === "missing") return { state: normalizeState(null) };
+  if (raw !== "bad") return { state: normalizeState(raw) };
+  let kept = `${file}.corrupt-${stamp(now)}`;
+  try {
+    fs4.renameSync(file, kept);
+  } catch {
+    try {
+      fs4.copyFileSync(file, kept);
+    } catch {
+      kept = null;
+    }
+  }
+  const bak = readStateFile(backupOf(file));
+  if (typeof bak === "object") return { state: normalizeState(bak), recovered: { from: "backup", kept } };
+  return { state: normalizeState(null), recovered: { from: "none", kept } };
+}
+function saveState(s) {
+  writeJsonAtomic(paths.state(), s, false, { backup: backupOf(paths.state()) });
+}
+function sizeOf(file) {
+  try {
+    return fs4.statSync(file).size;
+  } catch {
+    return 0;
+  }
+}
+function parseLines(buf) {
+  const events = [];
+  for (const line of buf.toString("utf8").split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+    }
+  }
+  return events;
+}
+function endsLine(file, offset) {
+  if (offset === 0) return true;
+  try {
+    const fd = fs4.openSync(file, "r");
+    try {
+      const b = Buffer.alloc(1);
+      return fs4.readSync(fd, b, 0, 1, offset - 1) === 1 && b[0] === 10;
+    } finally {
+      fs4.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+function readChunk(file, offset, max) {
+  const size = sizeOf(file);
+  if (size <= offset) return { events: [], offset };
+  const fd = fs4.openSync(file, "r");
+  try {
+    const len = Math.min(size - offset, max);
+    const buf = Buffer.alloc(len);
+    const n = fs4.readSync(fd, buf, 0, len, offset);
+    const lastNl = buf.subarray(0, n).lastIndexOf(10);
+    if (lastNl >= 0) return { events: parseLines(buf.subarray(0, lastNl)), offset: offset + lastNl + 1 };
+    if (n < max) return { events: [], offset };
+    for (let at = offset + n; at < size; at += buf.length) {
+      const m = fs4.readSync(fd, buf, 0, buf.length, at);
+      const nl = buf.subarray(0, m).indexOf(10);
+      if (nl >= 0) return { events: [], offset: at + nl + 1 };
+      if (m === 0) break;
+    }
+    return { events: [], offset };
+  } finally {
+    fs4.closeSync(fd);
+  }
+}
+function readNewEvents(offset, max = READ_MAX) {
+  const file = paths.events();
+  const size = sizeOf(file);
+  if (size === offset) return { events: [], offset };
+  if (size < offset || !endsLine(file, offset)) {
+    const prev = paths.eventsPrev();
+    const rest = sizeOf(prev) - offset;
+    const events = offset > 0 && rest > 0 && rest <= PREV_MAX && endsLine(prev, offset) ? readChunk(prev, offset, PREV_MAX).events : [];
+    return { events, offset: 0 };
+  }
+  return readChunk(file, offset, max);
+}
+function rotateIfLarge(offset) {
+  const file = paths.events();
+  let size = 0;
+  try {
+    size = fs4.statSync(file).size;
+  } catch {
+    return { events: [], rotated: false };
+  }
+  if (size < ROTATE_BYTES || offset < size) return { events: [], rotated: false };
+  const old = `${file}.${Date.now()}.old`;
+  try {
+    fs4.renameSync(file, old);
+  } catch {
+    return { events: [], rotated: false };
+  }
+  let events = [];
+  try {
+    const rest = sizeOf(old) - offset;
+    if (rest > 0 && rest <= PREV_MAX) {
+      const fd = fs4.openSync(old, "r");
+      try {
+        const buf = Buffer.alloc(rest);
+        const n = fs4.readSync(fd, buf, 0, rest, offset);
+        events = parseLines(buf.subarray(0, n));
+      } finally {
+        fs4.closeSync(fd);
+      }
+    }
+  } catch {
+  }
+  for (const f2 of [old, paths.eventsPrev()]) fs4.rmSync(f2, { force: true });
+  return { events, rotated: true };
+}
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e?.code === "EPERM";
+  }
+}
+function lockHolder() {
+  const file = paths.lock();
+  let age;
+  try {
+    age = Date.now() - fs4.statSync(file).mtimeMs;
+  } catch {
+    return null;
+  }
+  const cur = readJson(file, {});
+  if (!cur.pid || cur.pid === process.pid || age > LOCK_STALE_MS) return null;
+  return pidAlive(cur.pid) ? cur.pid : null;
+}
+function acquireLock() {
+  ensureDir(dataDir());
+  const holder = lockHolder();
+  if (holder) return { ok: false, pid: holder };
+  writeJsonAtomic(paths.lock(), { pid: process.pid, t: Date.now() });
+  return { ok: true };
+}
+function touchLock() {
+  const file = paths.lock();
+  if (readJson(file, {}).pid !== process.pid) return;
+  try {
+    const now = /* @__PURE__ */ new Date();
+    fs4.utimesSync(file, now, now);
+  } catch {
+  }
+}
+function releaseLock() {
+  const cur = readJson(paths.lock(), {});
+  if (cur.pid === process.pid) {
+    try {
+      fs4.unlinkSync(paths.lock());
+    } catch {
+    }
+  }
+}
+var backupOf, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, LOCK_BEAT_MS, LOCK_STALE_MS;
+var init_store = __esm({
+  "src/engine/store.ts"() {
+    "use strict";
+    init_paths();
+    init_fsutil();
+    init_state();
+    init_reducer();
+    init_paths();
+    backupOf = (file) => file + ".bak";
+    deckRequest = () => path5.join(dataDir(), "deck-request.json");
+    stamp = (now) => {
+      const d = new Date(now);
+      const p = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    };
+    READ_MAX = 4 * 1024 * 1024;
+    PREV_MAX = 8 * 1024 * 1024;
+    ROTATE_BYTES = 2 * 1024 * 1024;
+    LOCK_BEAT_MS = 1e4;
+    LOCK_STALE_MS = 3e4;
+  }
+});
+
+// src/install.ts
+import fs5 from "node:fs";
 import os2 from "node:os";
-import path4 from "node:path";
+import path6 from "node:path";
 import { spawnSync } from "node:child_process";
 function claudeSettingsPath(scope, cwd2 = process.cwd()) {
-  if (scope === "project") return path4.join(cwd2, ".claude", "settings.local.json");
-  const dir = process.env.CLAUDE_CONFIG_DIR || path4.join(os2.homedir(), ".claude");
-  return path4.join(dir, "settings.json");
+  if (scope === "project") return path6.join(cwd2, ".claude", "settings.local.json");
+  const dir = process.env.CLAUDE_CONFIG_DIR || path6.join(os2.homedir(), ".claude");
+  return path6.join(dir, "settings.json");
 }
 function hookExec() {
   if (isCompiled()) return { command: process.execPath, args: ["hook", HOOK_MARK] };
-  return { command: process.execPath, args: [path4.join(packageRoot(), "dist", "hook.js"), HOOK_MARK] };
+  return { command: stableNode(), args: [path6.join(packageRoot(), "dist", "hook.js"), HOOK_MARK] };
+}
+function stableNode(execPath = process.execPath) {
+  const name = process.platform === "win32" ? "node.exe" : "node";
+  for (const dir of (process.env.PATH ?? "").split(path6.delimiter)) {
+    if (!dir || !path6.isAbsolute(dir)) continue;
+    const entry = path6.join(dir, name);
+    try {
+      if (!fs5.statSync(entry).isFile()) continue;
+    } catch {
+      continue;
+    }
+    const norm2 = (p) => process.platform === "win32" ? realOr(p).toLowerCase() : realOr(p);
+    return norm2(entry) === norm2(execPath) ? entry : execPath;
+  }
+  return execPath;
+}
+function missingFile(e) {
+  for (const p of [e.command, ...e.args.filter((a) => /\.[cm]?js$/i.test(a))]) if (path6.isAbsolute(p) && !fs5.existsSync(p)) return p;
+  return null;
 }
 function showExec(e) {
   return [e.command, ...e.args].map((a) => /[\s"]/.test(a) ? `"${a}"` : a).join(" ");
@@ -1730,7 +2652,7 @@ function portableCommand(program, args, byName, platform2 = process.platform) {
 }
 function statuslineCommand() {
   if (isCompiled()) return portableCommand(process.execPath, ["statusline", STATUS_MARK], "cowait");
-  return portableCommand(process.execPath, [path4.join(packageRoot(), "dist", "cli.js"), "statusline", STATUS_MARK], "node");
+  return portableCommand(stableNode(), [path6.join(packageRoot(), "dist", "cli.js"), "statusline", STATUS_MARK], "node");
 }
 function splitCommandLine(line) {
   const out = [];
@@ -1750,11 +2672,18 @@ function removeHooks(settings) {
   if (Object.keys(s.hooks).length === 0) delete s.hooks;
   return s;
 }
-function addHooks(settings, exec3) {
+function lineCommand(e, platform2 = process.platform) {
+  return portableCommand(e.command, e.args, isCompiled() ? "cowait" : "node", platform2);
+}
+function hookForm(v) {
+  return v && olderThan(v, MIN_CLAUDE) ? "line" : "exec";
+}
+function addHooks(settings, exec3, form = "exec") {
   const s = removeHooks(settings);
   s.hooks ??= {};
+  const hook = form === "exec" ? { type: "command", command: exec3.command, args: exec3.args, timeout: 10 } : { type: "command", command: lineCommand(exec3), timeout: 10 };
   for (const [ev, matcher] of HOOK_EVENTS) {
-    const entry = { hooks: [{ type: "command", command: exec3.command, args: exec3.args, timeout: 10 }] };
+    const entry = { hooks: [{ ...hook }] };
     if (matcher) entry.matcher = "*";
     s.hooks[ev] = [...Array.isArray(s.hooks[ev]) ? s.hooks[ev] : [], entry];
   }
@@ -1763,14 +2692,15 @@ function addHooks(settings, exec3) {
 function hookStatus(settings) {
   const installed = [];
   const missing = [];
+  const later = [];
   let old = false;
   for (const [ev] of HOOK_EVENTS) {
     const arr = settings?.hooks?.[ev];
     const mine = Array.isArray(arr) ? arr.flatMap((e) => Array.isArray(e?.hooks) ? e.hooks : []).filter((h) => ours(h, HOOK_MARK)) : [];
     if (mine.some(outdated)) old = true;
-    (mine.length ? installed : missing).push(ev);
+    (mine.length ? installed : LATER.has(ev) ? later : missing).push(ev);
   }
-  return { installed, missing, outdated: old };
+  return { installed, missing, later, outdated: old };
 }
 function ourHook(settings) {
   for (const arr of Object.values(settings?.hooks ?? {})) {
@@ -1786,8 +2716,8 @@ function ourHook(settings) {
   return null;
 }
 function readSettings(file) {
-  if (!fs4.existsSync(file)) return { settings: {}, existed: false };
-  const raw = fs4.readFileSync(file, "utf8");
+  if (!fs5.existsSync(file)) return { settings: {}, existed: false };
+  const raw = fs5.readFileSync(file, "utf8");
   if (!raw.trim()) return { settings: {}, existed: true };
   try {
     return { settings: parseJson(raw), existed: true };
@@ -1798,28 +2728,52 @@ function readSettings(file) {
 function writeSettings(file, s) {
   let real = file;
   try {
-    real = fs4.realpathSync(file);
+    real = fs5.realpathSync(file);
   } catch {
   }
   writeJsonAtomic(real, s, true);
 }
-function stamp(d = /* @__PURE__ */ new Date()) {
+function stamp2(d = /* @__PURE__ */ new Date()) {
   const n = (x) => String(x).padStart(2, "0");
   return `${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}`;
 }
 function backupSettings(file, scope, cwd2) {
-  const dir = path4.join(dataDir(), "backups");
+  const dir = path6.join(dataDir(), "backups");
   ensureDir(dir);
-  const project = scope === "project" ? `${path4.basename(path4.resolve(cwd2 ?? process.cwd())).replace(/[^\w.-]+/g, "_")}-` : "";
-  const base = path4.join(dir, `${scope}-${project}${path4.basename(file)}-${stamp()}`);
+  const project = scope === "project" ? `${path6.basename(path6.resolve(cwd2 ?? process.cwd())).replace(/[^\w.-]+/g, "_")}-` : "";
+  const base = path6.join(dir, `${scope}-${project}${path6.basename(file)}-${stamp2()}`);
   for (let i = 1; ; i++) {
     const target = i === 1 ? base : `${base}-${i}`;
     try {
-      fs4.copyFileSync(file, target, fs4.constants.COPYFILE_EXCL);
+      fs5.copyFileSync(file, target, fs5.constants.COPYFILE_EXCL);
       return target;
     } catch (e) {
       if (e?.code !== "EEXIST" || i > 50) throw e;
     }
+  }
+}
+function keepOutOfGit(file) {
+  const dir = path6.dirname(file);
+  const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 5e3, windowsHide: true });
+  try {
+    if (git("check-ignore", "-q", path6.basename(file)).status !== 1) return null;
+    const where = git("rev-parse", "--git-path", "info/exclude");
+    if (where.status !== 0 || !where.stdout.trim()) return null;
+    const exclude = path6.resolve(dir, where.stdout.trim());
+    let text = "";
+    try {
+      text = fs5.readFileSync(exclude, "utf8");
+    } catch {
+    }
+    if (text.split(/\r?\n/).some((l5) => l5.trim() === LOCAL_SETTINGS_RULE)) return null;
+    ensureDir(path6.dirname(exclude));
+    const sep = text && !text.endsWith("\n") ? "\n" : "";
+    fs5.appendFileSync(exclude, `${sep}# Cowait: per-machine Claude Code settings (absolute paths)
+${LOCAL_SETTINGS_RULE}
+`);
+    return exclude;
+  } catch {
+    return null;
   }
 }
 function install(opts) {
@@ -1827,7 +2781,8 @@ function install(opts) {
   const { settings, existed } = readSettings(file);
   let backup;
   if (existed) backup = backupSettings(file, opts.scope, opts.cwd);
-  let next = addHooks(settings, hookExec());
+  const form = hookForm((opts.version ?? claudeVersion)());
+  let next = addHooks(settings, hookExec(), form);
   let status = "not-requested";
   if (opts.statusline) {
     const cur = next.statusLine;
@@ -1840,7 +2795,8 @@ function install(opts) {
     }
   }
   writeSettings(file, next);
-  return { file, backup, statusline: status };
+  const excluded = opts.scope === "project" ? keepOutOfGit(file) ?? void 0 : void 0;
+  return { file, backup, statusline: status, excluded, form };
 }
 function uninstall(opts) {
   const file = claudeSettingsPath(opts.scope, opts.cwd);
@@ -1868,12 +2824,15 @@ function olderThan(v, min) {
   return false;
 }
 function claudeVersion() {
-  const r = spawnSync("claude --version", { shell: true, encoding: "utf8", timeout: 15e3, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: "1" } });
-  const m = /(\d+)\.(\d+)\.(\d+)/.exec(r.stdout ?? "");
-  return r.status === 0 && m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  const given = process.env.COWAIT_CLAUDE_VERSION;
+  if (given !== void 0) return parseVersion(given);
+  if (knownClaude !== void 0) return knownClaude;
+  const r = spawnSync("claude --version", { shell: shellExe(), encoding: "utf8", timeout: 15e3, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: "1" } });
+  knownClaude = r.status === 0 ? parseVersion(r.stdout ?? "") : null;
+  return knownClaude;
 }
 function refreshHooks(scope, cwd2, opts = {}) {
-  if ((opts.platform ?? process.platform) !== "win32") return null;
+  const platform2 = opts.platform ?? process.platform;
   const file = claudeSettingsPath(scope, cwd2);
   let read2;
   try {
@@ -1882,24 +2841,57 @@ function refreshHooks(scope, cwd2, opts = {}) {
     return null;
   }
   const { settings, existed } = read2;
+  if (!existed) return null;
   const exec3 = ourHook(settings);
-  const hooksOld = !!exec3 && hookStatus(settings).outdated;
+  const dead = !!exec3 && missingFile(exec3) !== null;
+  const old = !!exec3 && !dead && platform2 === "win32" && hookStatus(settings).outdated;
   const line = settings.statusLine;
   let statusCmd = null;
   if (line && ours(line, STATUS_MARK) && typeof line.command === "string") {
     const [program, ...args] = splitCommandLine(line.command);
-    const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? "node" : "cowait", "win32");
-    if (cmd !== line.command) statusCmd = cmd;
+    if (missingFile({ command: program, args })) statusCmd = statuslineCommand();
+    else if (platform2 === "win32") {
+      const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? "node" : "cowait", "win32");
+      if (cmd !== line.command) statusCmd = cmd;
+    }
   }
-  if (!existed || !hooksOld && !statusCmd) return null;
-  const v = hooksOld ? (opts.version ?? claudeVersion)() : null;
-  const convert = hooksOld && !!exec3 && !(v && olderThan(v, MIN_CLAUDE));
-  if (!convert && !statusCmd) return null;
-  let next = convert && exec3 ? addHooks(settings, exec3) : settings;
+  if (!dead && !old && !statusCmd) return null;
+  const form = dead || old ? hookForm((opts.version ?? claudeVersion)()) : "exec";
+  let next = settings;
+  if (dead) next = addHooks(settings, hookExec(), form);
+  else if (old && exec3 && form === "exec") next = addHooks(settings, exec3);
   if (statusCmd) next = { ...next, statusLine: { ...line, command: statusCmd } };
+  if (next === settings) return null;
   const backup = backupSettings(file, scope, cwd2);
   writeSettings(file, next);
   return { file, backup };
+}
+function managedSettingsDir(platform2 = process.platform) {
+  if (platform2 === "win32") return "C:\\Program Files\\ClaudeCode";
+  if (platform2 === "darwin") return "/Library/Application Support/ClaudeCode";
+  return "/etc/claude-code";
+}
+function readQuiet(file) {
+  try {
+    const s = parseJson(fs5.readFileSync(file, "utf8"));
+    return s && typeof s === "object" && !Array.isArray(s) ? s : null;
+  } catch {
+    return null;
+  }
+}
+function hooksOff(cwd2 = process.cwd(), managedDir = managedSettingsDir()) {
+  let dropIns = [];
+  try {
+    dropIns = fs5.readdirSync(path6.join(managedDir, "managed-settings.d")).filter((f2) => f2.endsWith(".json") && !f2.startsWith(".")).sort().map((f2) => path6.join(managedDir, "managed-settings.d", f2));
+  } catch {
+  }
+  const read2 = (file) => ({ file, s: readQuiet(file) });
+  const managed = [path6.join(managedDir, "managed-settings.json"), ...dropIns].reverse().map(read2);
+  const mine = [claudeSettingsPath("project", cwd2), path6.join(cwd2, ".claude", "settings.json"), claudeSettingsPath("user", cwd2)].map(read2);
+  const only = managed.find((m) => typeof m.s?.allowManagedHooksOnly === "boolean");
+  if (only?.s?.allowManagedHooksOnly === true) return { key: "allowManagedHooksOnly", file: only.file };
+  const off = [...managed, ...mine].find((m) => typeof m.s?.disableAllHooks === "boolean");
+  return off?.s?.disableAllHooks === true ? { key: "disableAllHooks", file: off.file } : null;
 }
 function readClaudeSettings(scope, cwd2) {
   try {
@@ -1908,12 +2900,13 @@ function readClaudeSettings(scope, cwd2) {
     return {};
   }
 }
-var HOOK_MARK, STATUS_MARK, HOOK_EVENTS, fwd, ours, outdated, prevStatusFile, MIN_CLAUDE;
+var HOOK_MARK, STATUS_MARK, HOOK_EVENTS, LATER, fwd, realOr, ours, outdated, prevStatusFile, LOCAL_SETTINGS_RULE, MIN_CLAUDE, parseVersion, knownClaude;
 var init_install = __esm({
   "src/install.ts"() {
     "use strict";
     init_paths();
     init_runtime();
+    init_exepath();
     init_fsutil();
     HOOK_MARK = "--cowait-hook";
     STATUS_MARK = "--cowait-statusline";
@@ -1921,138 +2914,377 @@ var init_install = __esm({
       ["UserPromptSubmit", false],
       ["PostToolUse", true],
       ["Stop", false],
+      // Instead of Stop when a turn ends on an API error (a usage limit, an overloaded server).
+      ["StopFailure", false],
       ["Notification", false],
       ["SessionEnd", false]
     ];
+    LATER = /* @__PURE__ */ new Set(["StopFailure"]);
     fwd = (p) => p.replace(/\\/g, "/");
+    realOr = (p) => {
+      try {
+        return fs5.realpathSync(p);
+      } catch {
+        return p;
+      }
+    };
     ours = (h, mark) => !!h && (typeof h.command === "string" && h.command.includes(mark) || Array.isArray(h.args) && h.args.includes(mark));
     outdated = (h) => ours(h, HOOK_MARK) && !Array.isArray(h.args);
-    prevStatusFile = () => path4.join(dataDir(), "statusline.prev.json");
+    prevStatusFile = () => path6.join(dataDir(), "statusline.prev.json");
+    LOCAL_SETTINGS_RULE = "**/.claude/settings.local.json";
     MIN_CLAUDE = [2, 1, 139];
+    parseVersion = (s) => {
+      const m = /(\d+)\.(\d+)\.(\d+)/.exec(s);
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+    };
   }
 });
 
 // src/learn/llm.ts
-import { spawn, spawnSync as spawnSync2 } from "node:child_process";
+import { spawn } from "node:child_process";
+import fs6 from "node:fs";
 import os3 from "node:os";
-function hasClaudeCli() {
-  if (cliAvailable === void 0) {
-    const r = process.platform === "win32" ? spawnSync2("claude --version", { shell: true, timeout: 1e4, stdio: "ignore", windowsHide: true }) : spawnSync2("claude", ["--version"], { timeout: 1e4, stdio: "ignore" });
-    cliAvailable = r.status === 0;
-  }
-  return cliAvailable;
+import path8 from "node:path";
+function shimTarget(text, dir) {
+  const m = /"%~?dp0%?\\((?:[^"%]*\\)?claude\.exe)"/i.exec(text);
+  return m ? path8.join(dir, m[1]) : null;
 }
-function detectProvider(cfg) {
-  if (cfg.llm === "off") return null;
-  if ((cfg.llm === "auto" || cfg.llm === "anthropic") && process.env.ANTHROPIC_API_KEY) return "anthropic";
-  if ((cfg.llm === "auto" || cfg.llm === "claude-cli") && hasClaudeCli()) return "claude-cli";
+function claudeCommand(platform2 = process.platform, env2 = process.env) {
+  if (platform2 !== "win32") return { file: "claude", shell: false };
+  const dirs = (env2.PATH ?? env2.Path ?? "").split(";").map((d) => d.trim().replace(/^"(.*)"$/, "$1")).filter(Boolean);
+  const exts = (env2.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean);
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const file = path8.join(dir, "claude" + ext.toLowerCase());
+      if (!fs6.existsSync(file)) continue;
+      if (/\.(exe|com)$/i.test(file)) return { file, shell: false };
+      if (!/\.(cmd|bat)$/i.test(file)) continue;
+      let target = null;
+      try {
+        target = shimTarget(fs6.readFileSync(file, "utf8"), dir);
+      } catch {
+      }
+      return target && fs6.existsSync(target) ? { file: target, shell: false } : { file, shell: true };
+    }
+  }
   return null;
 }
-async function viaApi(prompt, cfg) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": process.env.ANTHROPIC_API_KEY ?? "",
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json"
-    },
-    body: JSON.stringify({ model: cfg.model, max_tokens: 3e3, messages: [{ role: "user", content: prompt }] })
-  });
-  if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const json = await res.json();
-  return (json.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
+function spawnClaude(cmd, args, opts) {
+  if (!cmd.shell) return spawn(cmd.file, args, opts);
+  return spawn([`"${cmd.file}"`, ...args.map(cmdArg)].join(" "), { ...opts, shell: shellExe() });
 }
-function viaCli(prompt, cfg) {
-  return new Promise((resolve, reject) => {
-    const model = /^[\w.-]+$/.test(cfg.cliModel) ? cfg.cliModel : "haiku";
-    const args = ["-p", "--model", model, "--output-format", "text"];
-    const opts = { cwd: os3.tmpdir(), env: { ...process.env, COWAIT_INTERNAL: "1" }, windowsHide: true };
-    const child = process.platform === "win32" ? spawn(["claude", ...args].join(" "), { ...opts, shell: true }) : spawn("claude", args, opts);
-    let out = "";
-    let err = "";
+function stopTree(child) {
+  if (process.platform === "win32" && child.pid) {
+    const taskkill = path8.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
+    spawn(taskkill, ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("error", () => child.kill());
+  } else child.kill();
+}
+function hasClaudeCli() {
+  const key2 = process.env.PATH ?? "";
+  if (!cliCheck || cliCheck.path !== key2) cliCheck = { path: key2, ok: probeCli() };
+  return cliCheck.ok;
+}
+function probeCli() {
+  const cmd = claudeCommand();
+  if (!cmd) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawnClaude(cmd, ["--version"], { stdio: "ignore", windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: "1" } });
+    } catch {
+      return resolve(false);
+    }
     const timer = setTimeout(() => {
-      child.kill();
-      reject(new Error("claude -p timed out"));
-    }, 18e4);
-    child.stdout.on("data", (d) => out += d);
-    child.stderr.on("data", (d) => err += d);
-    child.on("error", (e) => {
+      stopTree(child);
+      resolve(false);
+    }, 1e4);
+    child.on("error", () => {
       clearTimeout(timer);
-      reject(e);
+      resolve(false);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve(out);
-      else reject(new Error(err.trim().slice(0, 200) || `claude exited with code ${code}`));
+      resolve(code === 0);
+    });
+  });
+}
+function aiErrorText(e, lang) {
+  if (e instanceof AiError) {
+    if (e.kind === "api") return `${e.detail} \xB7 ${t(lang, "ai_try_cli")}`;
+    if (e.kind === "cut") return t(lang, "ai_cut");
+    if (e.kind === "refusal") return t(lang, "ai_refusal");
+    if (e.kind === "timeout") return t(lang, "ai_timeout");
+    if (/\/login|not logged in|log ?in again|sign ?in|oauth|invalid api key|authenticat/i.test(e.detail)) return `${e.detail} \xB7 ${t(lang, "ai_login")}`;
+    return e.detail || String(e.message);
+  }
+  const m = String(e?.message ?? e);
+  if (m === "NO_PROVIDER") return t(lang, "ln_no_provider");
+  if (m === "NO_CHANGES") return t(lang, "ln_no_changes");
+  return m;
+}
+function apiHost() {
+  const base = process.env.ANTHROPIC_BASE_URL;
+  if (!base) return null;
+  try {
+    return new URL(base).host;
+  } catch {
+    return base;
+  }
+}
+async function detectProvider(cfg) {
+  if (cfg.llm === "off") return null;
+  if (cfg.llm === "auto" && apiKey() || cfg.llm === "anthropic" && (apiKey() || authToken())) return "anthropic";
+  if ((cfg.llm === "auto" || cfg.llm === "claude-cli") && await hasClaudeCli()) return "claude-cli";
+  if (cfg.llm === "auto" && authToken()) return "anthropic";
+  return null;
+}
+function apiModel(cfg) {
+  const mapped = process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL;
+  return cfg.model === DEFAULT_CONFIG.model && mapped ? mapped : cfg.model;
+}
+function takesEffort(model) {
+  const m = /^claude-(?:[a-z]+-)?(\d+)/.exec(model);
+  return !!m && Number(m[1]) >= 5;
+}
+function apiRequest(prompt, cfg) {
+  const model = apiModel(cfg);
+  return {
+    model,
+    max_tokens: 16e3,
+    ...takesEffort(model) ? { output_config: { effort: "low" } } : {},
+    messages: [{ role: "user", content: prompt }]
+  };
+}
+async function viaApi(prompt, cfg) {
+  const base = (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/+$/, "");
+  const headers = { "anthropic-version": "2023-06-01", "content-type": "application/json" };
+  if (apiKey()) headers["x-api-key"] = apiKey();
+  if (authToken()) headers.authorization = `Bearer ${authToken()}`;
+  let res;
+  try {
+    res = await fetch(`${base}/v1/messages`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(apiRequest(prompt, cfg))
+    });
+  } catch (e) {
+    throw new AiError("api", `${apiHost() ?? "api.anthropic.com"}: ${String(e?.cause?.code ?? e?.cause?.message ?? e?.message ?? e)}`);
+  }
+  if (!res.ok) {
+    const body2 = await res.text();
+    let why = body2;
+    try {
+      why = JSON.parse(body2)?.error?.message ?? body2;
+    } catch {
+    }
+    throw new AiError("api", `API ${res.status}: ${why.slice(0, 160)}`);
+  }
+  const json = await res.json();
+  if (json.stop_reason === "refusal") throw new AiError("refusal");
+  const text = (json.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
+  return { text, cut: json.stop_reason === "max_tokens" };
+}
+function cliFailure(stderr, stdout, code) {
+  const said = stderr.trim() || stdout.trim().split(/\r?\n/).slice(-3).join(" ").trim();
+  return said ? said.slice(-300) : `claude exited with code ${code}`;
+}
+function viaCli(prompt, cfg, timeoutMs) {
+  const cmd = claudeCommand();
+  if (!cmd) return Promise.reject(new AiError("cli", "claude is not on PATH"));
+  const dir = fs6.mkdtempSync(path8.join(os3.tmpdir(), "cowait-cards-"));
+  const settings = path8.join(dir, "cowait-settings.json");
+  fs6.writeFileSync(settings, CLI_SETTINGS);
+  const model = /^[\w.-]+$/.test(cfg.cliModel) ? cfg.cliModel : "haiku";
+  const args = ["-p", "--model", model, "--output-format", "text", "--tools", "", "--strict-mcp-config", "--setting-sources", "user", "--settings", cmd.shell && settings.includes("%") ? path8.basename(settings) : settings, "--no-session-persistence"];
+  const cleanup = () => {
+    try {
+      fs6.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+    }
+  };
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawnClaude(cmd, args, { cwd: dir, env: { ...process.env, COWAIT_INTERNAL: "1", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" }, windowsHide: true });
+    } catch (e) {
+      cleanup();
+      return reject(new AiError("cli", String(e?.message ?? e)));
+    }
+    let out = "";
+    let err = "";
+    let done = false;
+    const finish2 = (fn) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      fn();
+    };
+    const timer = setTimeout(() => {
+      stopTree(child);
+      finish2(() => reject(new AiError("timeout")));
+    }, timeoutMs);
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (d) => out += d);
+    child.stderr.on("data", (d) => err += d);
+    child.stdin.on("error", () => void 0);
+    child.on("error", (e) => {
+      cleanup();
+      finish2(() => reject(new AiError("cli", String(e?.message ?? e))));
+    });
+    child.on("close", (code) => {
+      cleanup();
+      finish2(() => code === 0 ? resolve(out) : reject(new AiError("cli", cliFailure(err, out, code))));
     });
     child.stdin.end(prompt);
   });
 }
-async function complete(prompt, cfg) {
-  const p = detectProvider(cfg);
+async function complete(prompt, cfg, opts = {}) {
+  const p = await detectProvider(cfg);
   if (!p) throw new Error("NO_PROVIDER");
-  return p === "anthropic" ? viaApi(prompt, cfg) : viaCli(prompt, cfg);
+  return p === "anthropic" ? viaApi(prompt, cfg) : { text: await viaCli(prompt, cfg, opts.timeoutMs ?? 18e4), cut: false };
 }
-var cliAvailable;
+var cmdArg, cliCheck, AiError, apiKey, authToken, CLI_SETTINGS;
 var init_llm = __esm({
   "src/learn/llm.ts"() {
     "use strict";
+    init_config();
+    init_i18n();
+    init_exepath();
+    cmdArg = (a) => /^[\w.:\\/,=-]+$/.test(a) ? a : `"${a}"`;
+    AiError = class extends Error {
+      constructor(kind, detail = "") {
+        super(detail ? `${kind}: ${detail}` : kind);
+        this.kind = kind;
+        this.detail = detail;
+      }
+      kind;
+      detail;
+    };
+    apiKey = () => process.env.ANTHROPIC_API_KEY || "";
+    authToken = () => process.env.ANTHROPIC_AUTH_TOKEN || "";
+    CLI_SETTINGS = JSON.stringify({ disableAllHooks: true, autoMemoryEnabled: false });
   }
 });
 
 // src/feedback.ts
-import fs5 from "node:fs";
-import path6 from "node:path";
-function isFor(note, cwd2, sid) {
-  if (note.sid && sid && note.sid === sid) return true;
+import fs7 from "node:fs";
+import path9 from "node:path";
+function sessionEnded(sid, now = Date.now()) {
+  ensureDir(endedDir());
+  fs7.writeFileSync(endedFile(sid), "");
+  for (const f2 of fs7.readdirSync(endedDir())) {
+    try {
+      const file = path9.join(endedDir(), f2);
+      if (now - fs7.statSync(file).mtimeMs > ENDED_KEEP_MS) fs7.unlinkSync(file);
+    } catch {
+    }
+  }
+}
+function sessionActive(sid) {
+  fs7.rmSync(endedFile(sid), { force: true });
+}
+function isFor(note, cwd2, sid, now) {
+  if (note.sid && sid) {
+    if (note.sid === sid) return true;
+    if (now - note.t < NOTE_WAIT_MS && !fs7.existsSync(endedFile(note.sid))) return false;
+  }
   if (!note.cwd || !cwd2) return true;
   return within(cwd2, note.cwd);
 }
 function addNote(note) {
   const dir = paths.feedback();
   ensureDir(dir);
-  const file = path6.join(dir, `${note.t}-${note.id}.json`);
+  const file = path9.join(dir, `${note.t}-${note.id}.json`);
   const tmp = file + ".tmp";
-  fs5.writeFileSync(tmp, JSON.stringify(note));
-  fs5.renameSync(tmp, file);
+  fs7.writeFileSync(tmp, JSON.stringify(note), { mode: privateMode(tmp, "file") });
+  fs7.renameSync(tmp, file);
 }
 function noteFiles() {
   try {
-    return fs5.readdirSync(paths.feedback()).filter((f2) => f2.endsWith(".json")).sort();
+    return fs7.readdirSync(paths.feedback()).filter((f2) => f2.endsWith(".json")).sort();
   } catch {
     return [];
   }
 }
-function claimNotes(cwd2, sid) {
+function takeClaim(src) {
+  const claim = `${src}.claim`;
+  const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    fs7.writeFileSync(claim, token, { flag: "wx" });
+    return true;
+  } catch (e) {
+    if (e?.code !== "EEXIST") return false;
+  }
+  try {
+    const old = fs7.readFileSync(claim, "utf8").replace(/[^\w-]/g, "").slice(0, 40);
+    if (Date.now() - fs7.statSync(claim).mtimeMs < STALE_CLAIM_MS) return false;
+    fs7.writeFileSync(`${claim}.${old || "empty"}`, "", { flag: "wx" });
+    fs7.writeFileSync(claim, token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function removeNote(dir, f2) {
+  fs7.rmSync(path9.join(dir, f2), { force: true });
+  for (const x of fs7.readdirSync(dir)) if (x.startsWith(`${f2}.claim`)) fs7.rmSync(path9.join(dir, x), { force: true });
+}
+function takeNotes(cwd2, sid, now = Date.now()) {
   const dir = paths.feedback();
-  const out = [];
+  const notes = [];
+  const files = [];
   for (const f2 of noteFiles()) {
-    const src = path6.join(dir, f2);
+    const src = path9.join(dir, f2);
     let note = null;
     try {
-      note = parseJson(fs5.readFileSync(src, "utf8"));
+      note = parseJson(fs7.readFileSync(src, "utf8"));
     } catch {
     }
-    if (note && typeof note.text === "string" && !isFor(note, cwd2, sid)) continue;
-    const claimed = `${src}.claimed-${process.pid}`;
+    if (note && typeof note.text === "string" && !isFor(note, cwd2, sid, now)) continue;
+    if (!takeClaim(src)) continue;
+    let text;
     try {
-      fs5.renameSync(src, claimed);
-    } catch {
+      text = fs7.readFileSync(src, "utf8");
+    } catch (e) {
+      if (e?.code === "ENOENT") removeNote(dir, f2);
+      else fs7.rmSync(`${src}.claim`, { force: true });
       continue;
     }
     try {
-      note ??= parseJson(fs5.readFileSync(claimed, "utf8"));
+      note = parseJson(text);
       if (!note || typeof note.text !== "string") throw new Error("not a note");
-      out.push(note);
-      fs5.unlinkSync(claimed);
+      notes.push(note);
+      files.push(f2);
     } catch {
       try {
-        fs5.renameSync(claimed, `${src}.unreadable`);
+        fs7.renameSync(src, `${src}.unreadable`);
+      } catch {
+      }
+      fs7.rmSync(`${src}.claim`, { force: true });
+    }
+  }
+  let open = true;
+  const finish2 = (fn) => {
+    if (!open) return;
+    open = false;
+    for (const f2 of files) {
+      try {
+        fn(f2);
       } catch {
       }
     }
-  }
-  return out;
+  };
+  return {
+    notes,
+    done: () => finish2((f2) => removeNote(dir, f2)),
+    release: () => finish2((f2) => fs7.rmSync(path9.join(dir, `${f2}.claim`), { force: true }))
+  };
+}
+function claimNotes(cwd2, sid, now = Date.now()) {
+  const c = takeNotes(cwd2, sid, now);
+  c.done();
+  return c.notes;
 }
 function formatNotes(notes) {
   const lines = notes.map((n) => `- ${n.file ? `${n.file}: ` : ""}"${n.text.replace(/\s+/g, " ").trim()}"`);
@@ -2062,11 +3294,17 @@ function formatNotes(notes) {
     ...lines
   ].join("\n");
 }
+var NOTE_WAIT_MS, STALE_CLAIM_MS, ENDED_KEEP_MS, endedDir, endedFile;
 var init_feedback = __esm({
   "src/feedback.ts"() {
     "use strict";
     init_paths();
     init_fsutil();
+    NOTE_WAIT_MS = 30 * 60 * 1e3;
+    STALE_CLAIM_MS = 60 * 1e3;
+    ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
+    endedDir = () => path9.join(dataDir(), "ended");
+    endedFile = (sid) => path9.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
   }
 });
 
@@ -2458,8 +3696,8 @@ var require_react_production = __commonJS({
     exports.unstable_useCacheRefresh = function() {
       return ReactSharedInternals.H.useCacheRefresh();
     };
-    exports.use = function(usable2) {
-      return ReactSharedInternals.H.use(usable2);
+    exports.use = function(usable3) {
+      return ReactSharedInternals.H.use(usable3);
     };
     exports.useActionState = function(action, initialState, permalink) {
       return ReactSharedInternals.H.useActionState(action, initialState, permalink);
@@ -2720,7 +3958,7 @@ __export(base_exports, {
   synchronizedOutput: () => synchronizedOutput
 });
 import process2 from "node:process";
-import os4 from "node:os";
+import os5 from "node:os";
 var ESC, OSC, BEL, SEP, isTerminalApp, isWindows2, isTmux, cwdFunction, wrapOsc, cursorTo, cursorMove, cursorUp, cursorDown, cursorForward, cursorBackward, cursorLeft, cursorSavePosition, cursorRestorePosition, cursorGetPosition, cursorNextLine, cursorPrevLine, cursorHide, cursorShow, eraseLines, eraseEndLine, eraseStartLine, eraseLine, eraseDown, eraseUp, eraseScreen, scrollUp, scrollDown, clearScreen, clearViewport, isOldWindows, clearTerminal, enterAlternativeScreen, exitAlternativeScreen, beginSynchronizedOutput, endSynchronizedOutput, synchronizedOutput, beep, link, image, iTerm, ConEmu, setCwd;
 var init_base = __esm({
   "node_modules/ansi-escapes/base.js"() {
@@ -2803,7 +4041,7 @@ var init_base = __esm({
       if (isBrowser || !isWindows2) {
         return false;
       }
-      const parts2 = os4.release().split(".");
+      const parts2 = os5.release().split(".");
       const major = Number(parts2[0]);
       const build = Number(parts2[2] ?? 0);
       if (major < 10) {
@@ -2874,14 +4112,11 @@ var init_ansi_escapes = __esm({
   }
 });
 
-// node_modules/is-in-ci/index.js
-import { env } from "node:process";
-var check, isInCi, is_in_ci_default;
+// stub-ci:is-in-ci
+var is_in_ci_default;
 var init_is_in_ci = __esm({
-  "node_modules/is-in-ci/index.js"() {
-    check = (key2) => key2 in env && env[key2] !== "0" && env[key2] !== "false";
-    isInCi = check("CI") || check("CONTINUOUS_INTEGRATION");
-    is_in_ci_default = isInCi;
+  "stub-ci:is-in-ci"() {
+    is_in_ci_default = false;
   }
 });
 
@@ -5320,18 +6555,18 @@ var init_wrap_ansi = __esm({
 // node_modules/terminal-size/index.js
 import process3 from "node:process";
 import { execFileSync } from "node:child_process";
-import fs6 from "node:fs";
+import fs10 from "node:fs";
 import tty from "node:tty";
 function terminalSize() {
-  const { env: env3, stdout, stderr } = process3;
+  const { env: env2, stdout, stderr } = process3;
   if (stdout?.columns && stdout?.rows) {
     return create(stdout.columns, stdout.rows);
   }
   if (stderr?.columns && stderr?.rows) {
     return create(stderr.columns, stderr.rows);
   }
-  if (env3.COLUMNS && env3.LINES) {
-    return create(env3.COLUMNS, env3.LINES);
+  if (env2.COLUMNS && env2.LINES) {
+    return create(env2.COLUMNS, env2.LINES);
   }
   const fallback = {
     columns: defaultColumns,
@@ -5350,12 +6585,12 @@ var init_terminal_size = __esm({
   "node_modules/terminal-size/index.js"() {
     defaultColumns = 80;
     defaultRows = 24;
-    exec2 = (command, arguments_, { shell, env: env3 } = {}) => execFileSync(command, arguments_, {
+    exec2 = (command, arguments_, { shell, env: env2 } = {}) => execFileSync(command, arguments_, {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
       timeout: 500,
       shell,
-      env: env3
+      env: env2
     }).trim();
     create = (columns, rows) => ({
       columns: Number.parseInt(columns, 10),
@@ -5376,7 +6611,7 @@ var init_terminal_size = __esm({
         return true;
       }
       try {
-        const statContents = fs6.readFileSync("/proc/self/stat", "utf8");
+        const statContents = fs10.readFileSync("/proc/self/stat", "utf8");
         const closingParenthesisIndex = statContents.lastIndexOf(") ");
         if (closingParenthesisIndex === -1) {
           return false;
@@ -5397,8 +6632,8 @@ var init_terminal_size = __esm({
     };
     devTty = () => {
       try {
-        const flags = process3.platform === "darwin" ? fs6.constants.O_EVTONLY | fs6.constants.O_NONBLOCK : fs6.constants.O_NONBLOCK;
-        const { columns, rows } = tty.WriteStream(fs6.openSync("/dev/tty", flags));
+        const flags = process3.platform === "darwin" ? fs10.constants.O_EVTONLY | fs10.constants.O_NONBLOCK : fs10.constants.O_NONBLOCK;
+        const { columns, rows } = tty.WriteStream(fs10.openSync("/dev/tty", flags));
         return { columns, rows };
       } catch {
       }
@@ -7771,12 +9006,12 @@ var require_react_reconciler_production = __commonJS({
         null === (null === workInProgressHook ? index.memoizedState : workInProgressHook.next) && (index = index.alternate, ReactSharedInternals.H = null === index || null === index.memoizedState ? HooksDispatcherOnMount : HooksDispatcherOnUpdate);
         return thenable;
       }
-      function use(usable2) {
-        if (null !== usable2 && "object" === typeof usable2) {
-          if ("function" === typeof usable2.then) return useThenable(usable2);
-          if (usable2.$$typeof === REACT_CONTEXT_TYPE) return readContext(usable2);
+      function use(usable3) {
+        if (null !== usable3 && "object" === typeof usable3) {
+          if ("function" === typeof usable3.then) return useThenable(usable3);
+          if (usable3.$$typeof === REACT_CONTEXT_TYPE) return readContext(usable3);
         }
-        throw Error(formatProdErrorMessage(438, String(usable2)));
+        throw Error(formatProdErrorMessage(438, String(usable3)));
       }
       function useMemoCache(size) {
         var memoCache = null, updateQueue = currentlyRenderingFiber.updateQueue;
@@ -8452,10 +9687,10 @@ var require_react_reconciler_production = __commonJS({
           var alternate = fiber.alternate;
           if (0 === fiber.lanes && (null === alternate || 0 === alternate.lanes) && (alternate = queue.lastRenderedReducer, null !== alternate))
             try {
-              var currentState = queue.lastRenderedState, eagerState = alternate(currentState, action);
+              var currentState2 = queue.lastRenderedState, eagerState = alternate(currentState2, action);
               update.hasEagerState = true;
               update.eagerState = eagerState;
-              if (objectIs(eagerState, currentState))
+              if (objectIs(eagerState, currentState2))
                 return enqueueUpdate$1(fiber, queue, update, 0), null === workInProgressRoot && finishQueueingConcurrentUpdates(), false;
             } catch (error) {
             } finally {
@@ -12206,10 +13441,10 @@ var require_react_reconciler_production = __commonJS({
           var tag = node.tag;
           if ((0 === tag || 11 === tag || 15 === tag) && node.flags & 16384 && (tag = node.updateQueue, null !== tag && (tag = tag.stores, null !== tag)))
             for (var i = 0; i < tag.length; i++) {
-              var check2 = tag[i], getSnapshot = check2.getSnapshot;
-              check2 = check2.value;
+              var check = tag[i], getSnapshot = check.getSnapshot;
+              check = check.value;
               try {
-                if (!objectIs(getSnapshot(), check2)) return false;
+                if (!objectIs(getSnapshot(), check)) return false;
               } catch (error) {
                 return false;
               }
@@ -15825,8 +17060,8 @@ var init_ink_devtools = __esm({
 
 // node_modules/ink/build/reconciler.js
 async function loadPackageJson() {
-  const fs12 = await import("node:fs");
-  const content = fs12.readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const fs15 = await import("node:fs");
+  const content = fs15.readFileSync(new URL("../package.json", import.meta.url), "utf8");
   return JSON.parse(content);
 }
 var import_react_reconciler, import_constants, Scheduler, import_react, diff, cleanupYogaNode, currentUpdatePriority, currentRootNode, packageJson, reconciler_default;
@@ -16436,7 +17671,7 @@ var init_ansi_styles2 = __esm({
 
 // node_modules/chalk/source/vendor/supports-color/index.js
 import process5 from "node:process";
-import os5 from "node:os";
+import os6 from "node:os";
 import tty2 from "node:tty";
 function hasFlag(flag2, argv = globalThis.Deno ? globalThis.Deno.args : process5.argv) {
   const prefix = flag2.startsWith("-") ? "" : flag2.length === 1 ? "-" : "--";
@@ -16445,14 +17680,14 @@ function hasFlag(flag2, argv = globalThis.Deno ? globalThis.Deno.args : process5
   return position !== -1 && (terminatorPosition === -1 || position < terminatorPosition);
 }
 function envForceColor() {
-  if ("FORCE_COLOR" in env2) {
-    if (env2.FORCE_COLOR === "true") {
+  if ("FORCE_COLOR" in env) {
+    if (env.FORCE_COLOR === "true") {
       return 1;
     }
-    if (env2.FORCE_COLOR === "false") {
+    if (env.FORCE_COLOR === "false") {
       return 0;
     }
-    return env2.FORCE_COLOR.length === 0 ? 1 : Math.min(Number.parseInt(env2.FORCE_COLOR, 10), 3);
+    return env.FORCE_COLOR.length === 0 ? 1 : Math.min(Number.parseInt(env.FORCE_COLOR, 10), 3);
   }
 }
 function translateLevel(level) {
@@ -16483,50 +17718,50 @@ function _supportsColor(haveStream, { streamIsTTY, sniffFlags = true } = {}) {
       return 2;
     }
   }
-  if ("TF_BUILD" in env2 && "AGENT_NAME" in env2) {
+  if ("TF_BUILD" in env && "AGENT_NAME" in env) {
     return 1;
   }
   if (haveStream && !streamIsTTY && forceColor === void 0) {
     return 0;
   }
   const min = forceColor || 0;
-  if (env2.TERM === "dumb") {
+  if (env.TERM === "dumb") {
     return min;
   }
   if (process5.platform === "win32") {
-    const osRelease = os5.release().split(".");
+    const osRelease = os6.release().split(".");
     if (Number(osRelease[0]) >= 10 && Number(osRelease[2]) >= 10586) {
       return Number(osRelease[2]) >= 14931 ? 3 : 2;
     }
     return 1;
   }
-  if ("CI" in env2) {
-    if (["GITHUB_ACTIONS", "GITEA_ACTIONS", "CIRCLECI"].some((key2) => key2 in env2)) {
+  if ("CI" in env) {
+    if (["GITHUB_ACTIONS", "GITEA_ACTIONS", "CIRCLECI"].some((key2) => key2 in env)) {
       return 3;
     }
-    if (["TRAVIS", "APPVEYOR", "GITLAB_CI", "BUILDKITE", "DRONE"].some((sign) => sign in env2) || env2.CI_NAME === "codeship") {
+    if (["TRAVIS", "APPVEYOR", "GITLAB_CI", "BUILDKITE", "DRONE"].some((sign) => sign in env) || env.CI_NAME === "codeship") {
       return 1;
     }
     return min;
   }
-  if ("TEAMCITY_VERSION" in env2) {
-    return /^(9\.(0*[1-9]\d*)\.|\d{2,}\.)/.test(env2.TEAMCITY_VERSION) ? 1 : 0;
+  if ("TEAMCITY_VERSION" in env) {
+    return /^(9\.(0*[1-9]\d*)\.|\d{2,}\.)/.test(env.TEAMCITY_VERSION) ? 1 : 0;
   }
-  if (env2.COLORTERM === "truecolor") {
+  if (env.COLORTERM === "truecolor") {
     return 3;
   }
-  if (env2.TERM === "xterm-kitty") {
+  if (env.TERM === "xterm-kitty") {
     return 3;
   }
-  if (env2.TERM === "xterm-ghostty") {
+  if (env.TERM === "xterm-ghostty") {
     return 3;
   }
-  if (env2.TERM === "wezterm") {
+  if (env.TERM === "wezterm") {
     return 3;
   }
-  if ("TERM_PROGRAM" in env2) {
-    const version2 = Number.parseInt((env2.TERM_PROGRAM_VERSION || "").split(".")[0], 10);
-    switch (env2.TERM_PROGRAM) {
+  if ("TERM_PROGRAM" in env) {
+    const version2 = Number.parseInt((env.TERM_PROGRAM_VERSION || "").split(".")[0], 10);
+    switch (env.TERM_PROGRAM) {
       case "iTerm.app": {
         return version2 >= 3 ? 3 : 2;
       }
@@ -16535,13 +17770,13 @@ function _supportsColor(haveStream, { streamIsTTY, sniffFlags = true } = {}) {
       }
     }
   }
-  if (/-256(color)?$/i.test(env2.TERM)) {
+  if (/-256(color)?$/i.test(env.TERM)) {
     return 2;
   }
-  if (/^screen|^xterm|^vt100|^vt220|^rxvt|color|ansi|cygwin|linux/i.test(env2.TERM)) {
+  if (/^screen|^xterm|^vt100|^vt220|^rxvt|color|ansi|cygwin|linux/i.test(env.TERM)) {
     return 1;
   }
-  if ("COLORTERM" in env2) {
+  if ("COLORTERM" in env) {
     return 1;
   }
   return min;
@@ -16553,10 +17788,10 @@ function createSupportsColor(stream, options = {}) {
   });
   return translateLevel(level);
 }
-var env2, flagForceColor, supportsColor, supports_color_default;
+var env, flagForceColor, supportsColor, supports_color_default;
 var init_supports_color = __esm({
   "node_modules/chalk/source/vendor/supports-color/index.js"() {
-    ({ env: env2 } = process5);
+    ({ env } = process5);
     if (hasFlag("no-color") || hasFlag("no-colors") || hasFlag("color=false") || hasFlag("color=never")) {
       flagForceColor = 0;
     } else if (hasFlag("color") || hasFlag("colors") || hasFlag("color=true") || hasFlag("color=always")) {
@@ -18653,7 +19888,7 @@ var init_Text = __esm({
 });
 
 // node_modules/ink/build/components/ErrorOverview.js
-import * as fs7 from "node:fs";
+import * as fs11 from "node:fs";
 import { cwd } from "node:process";
 function ErrorOverview({ error }) {
   const stack = error.stack ? error.stack.split("\n").slice(1) : void 0;
@@ -18661,8 +19896,8 @@ function ErrorOverview({ error }) {
   const filePath = cleanupPath(origin?.file);
   let excerpt;
   let lineWidth = 0;
-  if (filePath && origin?.line && fs7.existsSync(filePath)) {
-    const sourceCode = fs7.readFileSync(filePath, "utf8");
+  if (filePath && origin?.line && fs11.existsSync(filePath)) {
+    const sourceCode = fs11.readFileSync(filePath, "utf8");
     excerpt = dist_default3(sourceCode, origin.line);
     if (excerpt) {
       for (const { line } of excerpt) {
@@ -18763,8 +19998,8 @@ var init_ErrorOverview = __esm({
     init_dist3();
     init_Box();
     init_Text();
-    cleanupPath = (path13) => {
-      return path13?.replace(`file://${cwd()}/`, "");
+    cleanupPath = (path17) => {
+      return path17?.replace(`file://${cwd()}/`, "");
     };
     stackUtils = new import_stack_utils.default({
       cwd: cwd(),
@@ -20667,158 +21902,6 @@ var init_build2 = __esm({
   }
 });
 
-// src/engine/reducer.ts
-function session(s, sid, cwd2, t2) {
-  let x = s.sessions[sid];
-  if (!x) {
-    x = { cwd: cwd2, status: "idle", lastAt: t2, tools: 0, edits: 0, pass: false, fail: false };
-    s.sessions[sid] = x;
-  }
-  if (cwd2) x.cwd = cwd2;
-  return x;
-}
-function turnOf(s, sid, x, t2) {
-  const start = x.turnStart ?? t2;
-  const key2 = sid + "@" + start;
-  let m = turnByKey(s, key2);
-  if (!m) {
-    m = { key: key2, sid, cwd: x.cwd, start, files: 0 };
-    s.turns.push(m);
-    if (s.turns.length > MAX_TURNS) s.turns = s.turns.slice(-MAX_TURNS);
-  }
-  return m;
-}
-function trimCards(s) {
-  if (s.review.length <= ECON.maxCards) return;
-  const overflow = s.review.length - ECON.maxCards;
-  const doneIdx = s.review.map((c, i) => c.status !== "new" ? i : -1).filter((i) => i >= 0);
-  const drop = new Set(doneIdx.slice(0, overflow));
-  if (drop.size < overflow) {
-    for (let i = 0; i < s.review.length && drop.size < overflow; i++) drop.add(i);
-  }
-  s.review = s.review.filter((_, i) => !drop.has(i));
-}
-function applyEvents(s, events) {
-  const out = [];
-  let newCards = 0;
-  let lastEdit = 0;
-  for (const e of events) {
-    switch (e.k) {
-      case "prompt": {
-        const x = session(s, e.sid, e.cwd, e.t);
-        Object.assign(x, { status: "busy", turnStart: e.t, lastAt: e.t, tools: 0, edits: 0, pass: false, fail: false });
-        const m = turnOf(s, e.sid, x, e.t);
-        if (e.p) m.title = e.p;
-        out.push({ type: "turn_start", t: e.t, sid: e.sid, cwd: x.cwd });
-        break;
-      }
-      case "tool": {
-        const x = session(s, e.sid, e.cwd, e.t);
-        if (x.status !== "busy") {
-          x.status = "busy";
-          x.turnStart ??= e.t;
-        }
-        x.lastAt = e.t;
-        x.tools++;
-        if (e.bash?.test) {
-          if (e.bash.result === "pass") x.pass = true;
-          else if (e.bash.result === "fail") x.fail = true;
-        }
-        if (e.edit) {
-          x.edits++;
-          newCards++;
-          lastEdit = e.t;
-          const edit = e.edit;
-          const file = normPath(edit.file);
-          const turn = turnOf(s, e.sid, x, e.t);
-          const open = s.review.find(
-            (c) => c.status === "new" && c.turn === turn.key && normPath(c.file) === file && (c.more?.length ?? 0) < MAX_PARTS - 1
-          );
-          if (open) {
-            (open.more ??= []).push(edit);
-            open.last = e.t;
-          } else {
-            s.seq++;
-            s.review.push({ ...edit, id: e.t.toString(36) + "-" + s.seq, t: e.t, sid: e.sid, cwd: x.cwd, turn: turn.key, status: "new" });
-            s.totals.cards++;
-            turn.files++;
-            dayOf(s, e.t).files++;
-            trimCards(s);
-          }
-        }
-        break;
-      }
-      case "stop": {
-        const x = session(s, e.sid, e.cwd, e.t);
-        if (x.turnStart !== void 0) {
-          const ms = Math.max(0, e.t - x.turnStart);
-          const coins = turnCoins(x.tools, x.pass);
-          s.coins += coins;
-          s.totals.turns++;
-          if (x.pass) s.totals.testsPassed++;
-          if (x.tools > 0) {
-            s.history.push({ cwd: x.cwd, ms, t: e.t });
-            if (s.history.length > 200) s.history = s.history.slice(-200);
-            dayOf(s, e.t).turns++;
-          }
-          const m = turnOf(s, e.sid, x, e.t);
-          Object.assign(m, { end: e.t, pass: x.pass || void 0, fail: x.fail || void 0 });
-          out.push({ type: "turn_done", t: e.t, sid: e.sid, cwd: x.cwd, turn: m.key, ms, coins, pass: x.pass, fail: x.fail, edits: x.edits });
-        }
-        Object.assign(x, { status: "idle", turnStart: void 0, lastAt: e.t });
-        break;
-      }
-      case "notify": {
-        const x = session(s, e.sid, e.cwd, e.t);
-        if (x.status === "busy") {
-          x.status = "attention";
-          x.lastAt = e.t;
-          out.push({ type: "attention", t: e.t, sid: e.sid, cwd: x.cwd, msg: e.msg });
-        }
-        break;
-      }
-      case "end":
-        delete s.sessions[e.sid];
-        break;
-      case "delivered": {
-        const ids = new Set(e.ids);
-        for (const c of s.review) if (c.noteId && ids.has(c.noteId)) c.delivered = true;
-        for (const n of s.notes) if (ids.has(n.id)) n.delivered = true;
-        s.totals.delivered += e.ids.length;
-        if (e.ids.length) out.push({ type: "delivered", t: e.t, count: e.ids.length });
-        break;
-      }
-    }
-  }
-  if (newCards) out.push({ type: "new_card", t: lastEdit, count: newCards });
-  return out;
-}
-function sweep(s, now) {
-  let changed = expireOld(s, now) > 0;
-  for (const [sid, x] of Object.entries(s.sessions)) {
-    if (x.status !== "idle" && now - x.lastAt > STALE_BUSY_MS) {
-      Object.assign(x, { status: "idle", turnStart: void 0 });
-      changed = true;
-    } else if (x.status === "idle" && now - x.lastAt > FORGET_IDLE_MS) {
-      delete s.sessions[sid];
-      changed = true;
-    }
-  }
-  return changed;
-}
-var STALE_BUSY_MS, FORGET_IDLE_MS, MAX_PARTS;
-var init_reducer = __esm({
-  "src/engine/reducer.ts"() {
-    "use strict";
-    init_paths();
-    init_economy();
-    init_state();
-    STALE_BUSY_MS = 15 * 60 * 1e3;
-    FORGET_IDLE_MS = 24 * 60 * 60 * 1e3;
-    MAX_PARTS = 20;
-  }
-});
-
 // src/engine/predict.ts
 function median(xs) {
   const a = [...xs].sort((x, y) => x - y);
@@ -20963,16 +22046,16 @@ var init_base2 = __esm({
           }
         }
       }
-      addToPath(path13, added, removed, oldPosInc, options) {
-        const last2 = path13.lastComponent;
+      addToPath(path17, added, removed, oldPosInc, options) {
+        const last2 = path17.lastComponent;
         if (last2 && !options.oneChangePerToken && last2.added === added && last2.removed === removed) {
           return {
-            oldPos: path13.oldPos + oldPosInc,
+            oldPos: path17.oldPos + oldPosInc,
             lastComponent: { count: last2.count + 1, added, removed, previousComponent: last2.previousComponent }
           };
         } else {
           return {
-            oldPos: path13.oldPos + oldPosInc,
+            oldPos: path17.oldPos + oldPosInc,
             lastComponent: { count: 1, added, removed, previousComponent: last2 }
           };
         }
@@ -21192,14 +22275,14 @@ function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, ne
             for (const line of contextLines(lines.slice(0, contextSize))) {
               curRange.push(line);
             }
-            const hunk = {
+            const hunk2 = {
               oldStart: oldRangeStart,
               oldLines: oldLine - oldRangeStart + contextSize,
               newStart: newRangeStart,
               newLines: newLine - newRangeStart + contextSize,
               lines: curRange
             };
-            hunks.push(hunk);
+            hunks.push(hunk2);
             oldRangeStart = 0;
             newRangeStart = 0;
             curRange = [];
@@ -21209,12 +22292,12 @@ function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, ne
         newLine += lines.length;
       }
     }
-    for (const hunk of hunks) {
-      for (let i = 0; i < hunk.lines.length; i++) {
-        if (hunk.lines[i].endsWith("\n")) {
-          hunk.lines[i] = hunk.lines[i].slice(0, -1);
+    for (const hunk2 of hunks) {
+      for (let i = 0; i < hunk2.lines.length; i++) {
+        if (hunk2.lines[i].endsWith("\n")) {
+          hunk2.lines[i] = hunk2.lines[i].slice(0, -1);
         } else {
-          hunk.lines.splice(i + 1, 0, "\\ No newline at end of file");
+          hunk2.lines.splice(i + 1, 0, "\\ No newline at end of file");
           i++;
         }
       }
@@ -21362,14 +22445,22 @@ function fromPatchLines(oldStart, newStart, lines, out) {
   }
 }
 function cardDiff(card2) {
-  const out = editDiff(card2);
+  const skipped = card2.older ?? 0;
+  const out = skipped ? [{ type: "sep", text: "", no: skipped + 1 }] : [];
+  out.push(...editDiff(card2));
   (card2.more ?? []).forEach((e, i) => {
-    out.push({ type: "sep", text: "", no: i + 2 });
+    out.push({ type: "sep", text: "", no: skipped + i + 2 });
     out.push(...editDiff(e));
   });
   return out;
 }
 function editDiff(card2) {
+  const out = shownDiff(card2);
+  const c = card2.clip;
+  if (c && c.add + c.del > 0) out.push({ type: "cut", text: "", no: c.add + c.del, hidden: { add: c.add, del: c.del } });
+  return out;
+}
+function shownDiff(card2) {
   const out = [];
   if (card2.patch?.length) {
     for (const h of card2.patch) fromPatchLines(h.oldStart, h.newStart, h.lines, out);
@@ -21393,11 +22484,11 @@ function editDiff(card2) {
 function diffRows(lines, width) {
   const out = [];
   for (const d of lines) {
-    if (d.type === "hunk" || d.type === "sep") {
+    if (d.type === "hunk" || d.type === "sep" || d.type === "cut") {
       out.push({ type: d.type, text: d.text, no: d.no });
       continue;
     }
-    splitByWidth(d.text.replace(/\t/g, "  "), width).forEach(
+    splitByWidth(safeText(d.text).replace(/\t/g, "  "), width).forEach(
       (text, i) => out.push(i === 0 ? { type: d.type, text, no: d.no } : { type: d.type, text, cont: true })
     );
   }
@@ -21409,6 +22500,10 @@ function diffStats(lines) {
   for (const d of lines) {
     if (d.type === "add") add++;
     else if (d.type === "del") del++;
+    else if (d.hidden) {
+      add += d.hidden.add;
+      del += d.hidden.del;
+    }
   }
   return { add, del };
 }
@@ -21418,6 +22513,11 @@ function diffText(file, lines, maxChars) {
   for (const d of lines) {
     if (d.type === "sep") {
       s += `--- edit #${d.no} ---
+`;
+      continue;
+    }
+    if (d.type === "cut") {
+      s += `\u2026 ${d.no} more changed lines not shown
 `;
       continue;
     }
@@ -21431,6 +22531,7 @@ var init_diff2 = __esm({
   "src/engine/diff.ts"() {
     "use strict";
     init_libesm();
+    init_events();
     init_text();
   }
 });
@@ -21512,11 +22613,11 @@ function Para({ text, width, ...style }) {
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { ...style, children: wrapText2(text, width).join("\n") });
 }
 function Labeled({ label, text, width, labelColor }) {
-  const body = wrapText2(label + text, width).join("\n");
-  const cut = body.startsWith(label) ? label.length : label.trimEnd().length;
+  const body2 = wrapText2(label + text, width).join("\n");
+  const cut = body2.startsWith(label) ? label.length : label.trimEnd().length;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: labelColor, bold: true, children: body.slice(0, cut) }),
-    body.slice(cut)
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: labelColor, bold: true, children: body2.slice(0, cut) }),
+    body2.slice(cut)
   ] });
 }
 function fit(options, width) {
@@ -21885,7 +22986,7 @@ var init_Today = __esm({
 });
 
 // src/ui/Review.tsx
-import path7 from "node:path";
+import path11 from "node:path";
 function startDwell(key2) {
   stopDwell();
   showing = { key: key2, since: Date.now() };
@@ -21912,7 +23013,7 @@ function reviewGroups(s) {
 }
 function rel(file, cwd2) {
   if (cwd2 && normPath(file).startsWith(normPath(cwd2) + "/")) {
-    const r = path7.relative(cwd2, file);
+    const r = path11.relative(cwd2, file);
     if (r && !r.startsWith("..")) return r.replace(/\\/g, "/");
   }
   return file.replace(/\\/g, "/");
@@ -21957,21 +23058,24 @@ function Chips({ lines, hidden, current: current2, pick: pick3 }) {
     ] }) }) : null
   ] }, i)) });
 }
+function isRunning(m, st) {
+  const session2 = m ? st.sessions[m.sid] : void 0;
+  return !!m && !m.end && session2?.status !== "idle" && session2?.turnStart === m.start;
+}
 function turnLine(g, st, lang, now, manyProjects) {
   const m = g.meta;
   const start = m?.start ?? g.cards[0].t;
   const bits = [];
-  const session2 = m ? st.sessions[m.sid] : void 0;
-  const running = !!m && !m.end && session2?.status !== "idle" && session2?.turnStart === m.start;
+  const running = isRunning(m, st);
   bits.push(running ? t(lang, "rv_running") : t(lang, "rv_ago", { t: fmtAgo(now - (m?.end ?? g.cards[g.cards.length - 1].last ?? start), lang) }));
   if (m?.end) bits.push(t(lang, "rv_took", { t: fmtDur(m.end - m.start) }));
   if (m?.pass) bits.push(t(lang, "rv_pass"));
   else if (m?.fail) bits.push(t(lang, "rv_fail"));
   bits.push(t(lang, "rv_files", { n: g.cards.length }));
-  if (manyProjects) bits.push(path7.basename(g.cards[0].cwd));
+  if (manyProjects) bits.push(safeText(path11.basename(g.cards[0].cwd)));
   return bits.join(" \xB7 ");
 }
-function Review({ st, update, lang, active, blocked, width, height, now, busy, setTyping, setupHint, toast, setHint, focusTurn, clearFocus }) {
+function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, toast, setHint, focusTurn, clearFocus }) {
   const groups = (0, import_react31.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
   const flat = (0, import_react31.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState(null);
@@ -22074,18 +23178,26 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
     const target = noteCard.current;
     setTyping(false);
     if (!target || !text) return;
+    const relay = cfg.feedback;
     const noteId = newNoteId();
     const at = Date.now();
     const cwd2 = target.cwd || void 0;
-    addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd: cwd2, sid: target.sid });
+    if (relay) addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd: cwd2, sid: target.sid });
     let gain = 0;
+    let quick = false;
     const next = neighbour(target.id);
     update((s) => {
-      gain = applyVerdict(s, target.id, "flag", { note: text, noteId });
-      recordNote(s, { id: noteId, t: at, text, file: target.file, cwd: cwd2 });
+      const c = s.review.find((x) => x.id === target.id);
+      quick = !!c && isSkim(changedLines(c), shownMs(contentKey(c)));
+      gain = applyVerdict(s, target.id, "flag", { note: text, noteId: relay ? noteId : void 0, quick });
+      if (relay) recordNote(s, { id: noteId, t: at, text, file: target.file, cwd: cwd2 });
     });
     if (selRef.current === target.id) setSel(next);
-    toast(t(lang, busy ? "rv_queued_busy" : "rv_queued_idle", { n: gain }), "cyan");
+    const owner = target.sid ? st.sessions[target.sid] : void 0;
+    const soon = owner ? owner.status !== "idle" : busy;
+    if (!relay) toast(t(lang, quick ? "rv_flag_local_quick" : "rv_flag_local", { n: gain }), "yellow");
+    else if (quick) toast(t(lang, "rv_queued_quick"), "yellow");
+    else toast(t(lang, soon ? "rv_queued_busy" : "rv_queued_idle", { n: gain }), "cyan");
     setScroll(0);
   };
   use_input_default(
@@ -22120,18 +23232,23 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
   useHint(setHint, hint2, active);
   const paraW = width - 1;
   if (!card2 || !group) {
-    const last2 = [...st.turns].reverse().find((m) => m.files > 0);
+    const found = [...st.turns].reverse().find((m) => m.files > 0);
+    const last2 = found?.title ? { ...found, title: safeText(found.title) } : found;
+    const lastAt = last2 ? last2.end ?? Math.max(last2.start, ...st.review.filter((c) => c.turn === last2.key).map((c) => c.last ?? c.t)) : 0;
     return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
-      setupHint ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+      setup === "wait" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rv_wait") }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_wait_d"), width: paraW, color: "gray" })
+      ] }) : setup ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "rv_setup") }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: paraW }) }),
+        setup === "hook" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: paraW }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_home"), width: paraW }),
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_then"), width: paraW, color: "gray" })
       ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: last2 ? "green" : void 0, children: t(lang, last2 ? "rv_empty" : "rv_empty_first") }),
         last2 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
           Para,
           {
-            text: last2.end ? t(lang, "rv_last", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files, ago: fmtAgo(now - last2.end, lang) }) : t(lang, "rv_last_running", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files }),
+            text: isRunning(last2, st) ? t(lang, "rv_last_running", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files }) : t(lang, "rv_last", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files, ago: fmtAgo(now - lastAt, lang) }),
             width: paraW,
             color: "gray"
           }
@@ -22142,9 +23259,9 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
     ] });
   }
   const gi = groups.findIndex((g) => g.key === group.key);
-  const title = group.meta?.title ?? t(lang, "rv_untitled");
+  const title = safeText(group.meta?.title ?? t(lang, "rv_untitled"));
   const pos = groups.length > 1 ? t(lang, "rv_turn", { i: gi + 1, n: groups.length }) : "";
-  const file = rel(card2.file, card2.cwd);
+  const file = safeText(rel(card2.file, card2.cwd));
   const n = parts(card2);
   const kind = n > 1 ? t(lang, "rv_parts", { n }) : card2.created ? t(lang, "rv_new_file") : t(lang, `kind_${card2.kind}`);
   const shownRows = rows.slice(sc, sc + view);
@@ -22189,6 +23306,8 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
         return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
       if (r.type === "sep")
         return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_part", { n: r.no ?? 0 }) }, k);
+      if (r.type === "cut")
+        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "yellow", wrap: "truncate-end", children: t(lang, "rv_cut", { n: r.no ?? 0 }) }, k);
       const color = r.type === "add" ? "green" : r.type === "del" ? "red" : void 0;
       const sign = r.cont ? " " : r.type === "add" ? "+" : r.type === "del" ? "-" : " ";
       const no = r.no !== void 0 ? String(r.no).padStart(4) : "    ";
@@ -22204,7 +23323,7 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
         ] })
       ] }, k);
     }) }),
-    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(InputLine, { prompt: t(lang, "rv_note"), value: line.value }) : below > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey(KEY.space), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: t(lang, "rv_more", { n: below }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " })
+    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(InputLine, { prompt: t(lang, cfg.feedback ? "rv_note" : "rv_note_local"), value: line.value }) : below > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey(KEY.space), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: t(lang, "rv_more", { n: below }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " })
   ] });
 }
 var import_react31, import_jsx_runtime4, dwell, showing, parts, contentKey, changedLines, turnKeyOf, short, baseName, MARK;
@@ -22218,6 +23337,7 @@ var init_Review = __esm({
     init_economy();
     init_diff2();
     init_feedback();
+    init_events();
     init_paths();
     init_i18n();
     await init_common();
@@ -22226,7 +23346,7 @@ var init_Review = __esm({
     import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
     dwell = /* @__PURE__ */ new Map();
     showing = null;
-    parts = (c) => 1 + (c.more?.length ?? 0);
+    parts = (c) => 1 + (c.more?.length ?? 0) + (c.older ?? 0);
     contentKey = (c) => `${c.id}:${parts(c)}`;
     changedLines = (c) => {
       const s = diffStats(cardDiff(c));
@@ -22234,7 +23354,7 @@ var init_Review = __esm({
     };
     turnKeyOf = (c) => c.turn ?? `legacy:${c.sid}`;
     short = (s, n) => Array.from(s).length > n ? Array.from(s).slice(0, n - 1).join("") + "\u2026" : s;
-    baseName = (f2) => f2.replace(/\\/g, "/").split("/").pop() || f2;
+    baseName = (f2) => safeText(f2.replace(/\\/g, "/").split("/").pop() || f2);
     MARK = {
       new: ["\u25CF", "yellow"],
       ok: ["\u2713", "green"],
@@ -22254,8 +23374,8 @@ __export(decks_exports, {
   saveDeck: () => saveDeck,
   tx: () => tx
 });
-import fs8 from "node:fs";
-import path8 from "node:path";
+import fs12 from "node:fs";
+import path12 from "node:path";
 function tx(t2, lang) {
   return typeof t2 === "string" ? t2 : t2[lang];
 }
@@ -22270,14 +23390,14 @@ function loadUserDecks() {
   const dir = paths.decks();
   let files = [];
   try {
-    files = fs8.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
+    files = fs12.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
   } catch {
     return [];
   }
   const out = [];
   for (const f2 of files) {
     try {
-      const d = parseJson(fs8.readFileSync(path8.join(dir, f2), "utf8"));
+      const d = parseJson(fs12.readFileSync(path12.join(dir, f2), "utf8"));
       if (d && d.id && Array.isArray(d.cards) && d.cards.length) out.push(d);
     } catch {
     }
@@ -22289,7 +23409,7 @@ function allDecks() {
 }
 function saveDeck(d) {
   ensureDir(paths.decks());
-  writeJsonAtomic(path8.join(paths.decks(), `${d.id}.json`), d, true);
+  writeJsonAtomic(path12.join(paths.decks(), `${d.id}.json`), d, true);
 }
 var BUILTIN_DECKS;
 var init_decks = __esm({
@@ -22618,6 +23738,9 @@ function rate(prev, r, now) {
   const next = r === "again" ? 0 : r === "good" ? Math.min(box + 1, 5) : Math.min(box + 2, 5);
   return { box: next, due: now + BOX_INTERVALS[next], seen: (prev?.seen ?? 0) + 1 };
 }
+function lastRated(e) {
+  return e.due - (BOX_INTERVALS[e.box] ?? 0);
+}
 function nextCard(ids, srs, now) {
   let best = null;
   let bestDue = Infinity;
@@ -22651,7 +23774,8 @@ __export(generate_exports, {
   describeChanges: () => describeChanges,
   generateCodebaseDeck: () => generateCodebaseDeck,
   generateTopicDeck: () => generateTopicDeck,
-  parseCards: () => parseCards
+  parseCards: () => parseCards,
+  wholeCards: () => wholeCards
 });
 function parseCards(text) {
   const start = text.indexOf("[");
@@ -22659,8 +23783,42 @@ function parseCards(text) {
   if (start < 0 || end <= start) throw new Error("No JSON array in model output");
   const arr = JSON.parse(text.slice(start, end + 1));
   if (!Array.isArray(arr)) throw new Error("Model output is not an array");
-  const cards = arr.filter((c) => c && typeof c.q === "string" && typeof c.a === "string" && c.q.trim() && c.a.trim()).map((c) => ({ q: c.q.trim(), a: c.a.trim() }));
+  const cards = usable(arr);
   if (!cards.length) throw new Error("Model returned no usable cards");
+  return cards;
+}
+function wholeCards(text) {
+  const start = text.indexOf("[");
+  if (start < 0) return [];
+  const found = [];
+  let depth = 0;
+  let from = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = start + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{") {
+      if (depth++ === 0) from = i;
+    } else if (ch === "}" && depth > 0) {
+      if (--depth === 0) {
+        try {
+          found.push(JSON.parse(text.slice(from, i + 1)));
+        } catch {
+        }
+      }
+    } else if (ch === "]" && depth === 0) break;
+  }
+  return usable(found);
+}
+function cardsFrom(reply) {
+  if (!reply.cut) return parseCards(reply.text);
+  const cards = wholeCards(reply.text);
+  if (!cards.length) throw new AiError("cut");
   return cards;
 }
 function slug(s) {
@@ -22678,7 +23836,7 @@ async function generateTopicDeck(topic, n, lang, cfg) {
     "Each question must be answerable in one breath; each answer is 1-3 accurate, concrete sentences. No numbering, no markdown.",
     FORMAT
   ].join("\n");
-  const cards = parseCards(await complete(prompt, cfg));
+  const cards = cardsFrom(await complete(prompt, cfg));
   return toDeck(`topic-${slug(topic)}-${Date.now().toString(36)}`, topic, cards);
 }
 function describeChanges(cards, budget) {
@@ -22705,18 +23863,21 @@ async function generateCodebaseDeck(recent, n, lang, cfg) {
     "</changes>",
     FORMAT
   ].join("\n");
-  const cards = parseCards(await complete(prompt, cfg));
-  const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ");
+  const cards = cardsFrom(await complete(prompt, cfg));
+  const d = /* @__PURE__ */ new Date();
+  const day = `${localDay(d.getTime())} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   const title = lang === "zh" ? `\u770B\u61C2\u6700\u8FD1\u7684\u6539\u52A8 \xB7 ${day}` : `Recent changes \xB7 ${day}`;
   return toDeck(`changes-${Date.now().toString(36)}`, title, cards);
 }
-var LANG_NAME, FORMAT;
+var LANG_NAME, usable, FORMAT;
 var init_generate = __esm({
   "src/learn/generate.ts"() {
     "use strict";
+    init_state();
     init_diff2();
     init_llm();
     LANG_NAME = { zh: "Simplified Chinese", en: "English" };
+    usable = (arr) => arr.filter((c) => c && typeof c.q === "string" && typeof c.a === "string" && c.q.trim() && c.a.trim()).map((c) => ({ q: c.q.trim(), a: c.a.trim() }));
     FORMAT = 'Respond with ONLY a JSON array, no prose before or after: [{"q": "question", "a": "answer"}]';
   }
 });
@@ -22724,7 +23885,7 @@ var init_generate = __esm({
 // src/ui/Learn.tsx
 function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }) {
   const [reload, setReload] = (0, import_react32.useState)(0);
-  const decks = (0, import_react32.useMemo)(() => allDecks(), [reload]);
+  const decks = (0, import_react32.useMemo)(() => allDecks(), [reload, st.learnDeck]);
   const deckId = st.learnDeck === "all" || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : "all";
   const pool = deckId === "all" ? decks : decks.filter((d) => d.id === deckId);
   const cards = (0, import_react32.useMemo)(() => {
@@ -22738,16 +23899,13 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   const [msg, setMsg] = (0, import_react32.useState)("");
   const [busyGen, setBusyGen] = (0, import_react32.useState)(false);
   const topic = useLine();
-  const shownAt = (0, import_react32.useRef)(Date.now());
+  const flippedAt = (0, import_react32.useRef)(0);
   (0, import_react32.useEffect)(() => {
     if (!cur || !cards.has(cur.id)) {
       setCur(nextCard(ids, st.srs, Date.now()));
       setFlipped(false);
     }
   }, [cur, deckId, cards]);
-  (0, import_react32.useEffect)(() => {
-    shownAt.current = Date.now();
-  }, [cur?.id]);
   (0, import_react32.useEffect)(() => {
     if (cur) return;
     const n = nextCard(ids, st.srs, now);
@@ -22765,22 +23923,26 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   const doRate = (r) => {
     if (!curRef.current) return;
     const id = curRef.current.id;
-    const quick = Date.now() - shownAt.current < ECON.minStudyMs;
+    const now2 = Date.now();
+    const quick = now2 - flippedAt.current < ECON.minStudyMs;
+    let repeat = false;
     update((s) => {
-      s.srs[id] = rate(s.srs[id], r, Date.now());
-      if (!quick) {
+      const prev = s.srs[id];
+      repeat = !!prev && localDay(lastRated(prev)) === localDay(now2);
+      s.srs[id] = rate(prev, r, now2);
+      if (!quick && !repeat) {
         s.energy += ECON.learnCard;
         s.totals.learned++;
         track(s, "learned");
       }
     });
-    setMsg(quick ? t(lang, "ln_quick") : t(lang, "ln_gained", { n: ECON.learnCard }));
+    setMsg(t(lang, quick ? "ln_quick" : repeat ? "ln_repeat" : "ln_gained", { n: ECON.learnCard }));
     setFlipped(false);
     setCur(null);
   };
-  const run2 = async (make) => {
+  const run = async (make) => {
     if (busyGen) return;
-    if (!detectProvider(cfg)) {
+    if (!await detectProvider(cfg)) {
       setMsg(t(lang, "ln_no_provider"));
       return;
     }
@@ -22796,7 +23958,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
       setCur(null);
       setMsg(t(lang, "ln_generated", { t: tx(d.title, lang), n: d.cards.length }));
     } catch (e) {
-      setMsg(t(lang, "ln_failed", { e: String(e?.message ?? e).slice(0, 120) }));
+      setMsg(t(lang, "ln_failed", { e: aiErrorText(e, lang) }));
     } finally {
       setBusyGen(false);
     }
@@ -22811,7 +23973,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
           (text) => {
             const q2 = text.trim();
             setTyping(false);
-            if (q2) void run2(() => generateTopicDeck(q2, 12, lang, cfg));
+            if (q2) void run(() => generateTopicDeck(q2, 12, lang, cfg));
           },
           () => setTyping(false)
         );
@@ -22825,10 +23987,13 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
       }
       if (input === "g") {
         if (!st.review.length) return setMsg(t(lang, "ln_no_changes"));
-        return void run2(() => generateCodebaseDeck(st.review.slice(-8), 8, lang, cfg));
+        return void run(() => generateCodebaseDeck(st.review.slice(-8), 8, lang, cfg));
       }
       if (!curRef.current) return;
-      if (!flippedRef.current && (input === " " || key2.return)) return setFlipped(true);
+      if (!flippedRef.current && (input === " " || key2.return)) {
+        flippedAt.current = Date.now();
+        return setFlipped(true);
+      }
       if (flippedRef.current) {
         if (input === "1") doRate("again");
         else if (input === "2" || input === " " || key2.return) doRate("good");
@@ -22889,6 +24054,7 @@ var init_Learn = __esm({
     await init_build2();
     init_decks();
     init_srs();
+    init_state();
     init_economy();
     init_progress();
     init_llm();
@@ -22901,31 +24067,31 @@ var init_Learn = __esm({
 });
 
 // src/game/engine.ts
-function rand(run2) {
-  run2.rng = run2.rng + 1831565813 >>> 0;
-  let t2 = run2.rng;
+function rand(run) {
+  run.rng = run.rng + 1831565813 >>> 0;
+  let t2 = run.rng;
   t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
   t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
   return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
 }
-function pick(run2, xs) {
-  return xs[Math.floor(rand(run2) * xs.length)];
+function pick(run, xs) {
+  return xs[Math.floor(rand(run) * xs.length)];
 }
-function shuffle(run2, xs) {
+function shuffle(run, xs) {
   const a = [...xs];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand(run2) * (i + 1));
+    const j = Math.floor(rand(run) * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
 }
-function say(run2, msg) {
-  run2.log.push(msg);
-  if (run2.log.length > 5) run2.log = run2.log.slice(-5);
+function say(run, msg) {
+  run.log.push(msg);
+  if (run.log.length > 5) run.log = run.log.slice(-5);
 }
 function newRun(seed, relics, overtime = false) {
   const maxHp = BASE_HP + (has(relics, "headphones") ? 8 : 0);
-  const run2 = {
+  const run = {
     overtime: overtime || void 0,
     seed,
     rng: seed >>> 0,
@@ -22939,15 +24105,15 @@ function newRun(seed, relics, overtime = false) {
     log: [],
     kills: 0
   };
-  startBattle(run2, relics);
-  return run2;
+  startBattle(run, relics);
+  return run;
 }
-function attackBonus(run2, def) {
-  return (def.boss ? 0 : run2.floor - 1) + (run2.overtime ? 2 : 0);
+function attackBonus(run, def) {
+  return (def.boss ? 0 : run.floor - 1) + (run.overtime ? 2 : 0);
 }
-function computeIntent(run2, e) {
+function computeIntent(run, e) {
   const def = ENEMIES[e.id];
-  const bonus = attackBonus(run2, def);
+  const bonus = attackBonus(run, def);
   const t2 = e.turn;
   switch (e.id) {
     case "nullptr":
@@ -22968,15 +24134,15 @@ function computeIntent(run2, e) {
       return { kind: "attack", dmg: 5, times: 1 };
   }
 }
-function startBattle(run2, relics) {
-  const id = pick(run2, FLOOR_POOLS[Math.min(run2.floor, FLOORS) - 1]);
+function startBattle(run, relics) {
+  const id = pick(run, FLOOR_POOLS[Math.min(run.floor, FLOORS) - 1]);
   const def = ENEMIES[id];
-  const hp = Math.round((def.boss ? def.hp : def.hp * (1 + 0.15 * (run2.floor - 1))) * (run2.overtime ? 1.3 : 1));
+  const hp = Math.round((def.boss ? def.hp : def.hp * (1 + 0.15 * (run.floor - 1))) * (run.overtime ? 1.3 : 1));
   const enemy = { id, hp, maxHp: hp, block: 0, vuln: 0, weak: 0, depth: 0, turn: 1, intent: { kind: "mystery" } };
-  enemy.intent = computeIntent(run2, enemy);
-  run2.battle = {
+  enemy.intent = computeIntent(run, enemy);
+  run.battle = {
     enemy,
-    draw: shuffle(run2, run2.deck),
+    draw: shuffle(run, run.deck),
     hand: [],
     discard: [],
     exhausted: [],
@@ -22988,24 +24154,24 @@ function startBattle(run2, relics) {
     missed: false,
     turn: 0
   };
-  run2.phase = "battle";
-  run2.reward = null;
-  say(run2, l2(`\u7B2C ${run2.floor} \u5C42\uFF1A${def.name.zh} \u51FA\u73B0\u4E86\uFF01`, `Floor ${run2.floor}: a wild ${def.name.en} appears!`));
-  startPlayerTurn(run2, relics);
+  run.phase = "battle";
+  run.reward = null;
+  say(run, l2(`\u7B2C ${run.floor} \u5C42\uFF1A${def.name.zh} \u51FA\u73B0\u4E86\uFF01`, `Floor ${run.floor}: a wild ${def.name.en} appears!`));
+  startPlayerTurn(run, relics);
 }
-function drawCards(run2, n) {
-  const b = run2.battle;
+function drawCards(run, n) {
+  const b = run.battle;
   for (let i = 0; i < n && b.hand.length < 8; i++) {
     if (b.draw.length === 0) {
       if (b.discard.length === 0) break;
-      b.draw = shuffle(run2, b.discard);
+      b.draw = shuffle(run, b.discard);
       b.discard = [];
     }
     b.hand.push(b.draw.pop());
   }
 }
-function startPlayerTurn(run2, relics) {
-  const b = run2.battle;
+function startPlayerTurn(run, relics) {
+  const b = run.battle;
   b.turn++;
   b.block = b.blockNext + (b.turn === 1 && has(relics, "chair") ? 6 : 0);
   b.blockNext = 0;
@@ -23013,10 +24179,10 @@ function startPlayerTurn(run2, relics) {
   b.observed = false;
   b.missed = false;
   b.double = false;
-  drawCards(run2, HAND + (has(relics, "keyboard") ? 1 : 0));
+  drawCards(run, HAND + (has(relics, "keyboard") ? 1 : 0));
 }
-function hitEnemy(run2, base, times) {
-  const b = run2.battle;
+function hitEnemy(run, base, times) {
+  const b = run.battle;
   const e = b.enemy;
   const mult = b.double ? 2 : 1;
   b.double = false;
@@ -23024,7 +24190,7 @@ function hitEnemy(run2, base, times) {
   for (let i = 0; i < times && e.hp > 0; i++) {
     if (e.id === "heisen" && !b.observed && !b.missed) {
       b.missed = true;
-      say(run2, l2("\u6D77\u68EE\u5821\u866B\u5728\u4F60\u6CA1\u76EF\u7740\u5B83\u65F6\u8EB2\u5F00\u4E86\uFF01", "The Heisenbug dodged \u2014 you were not observing it!"));
+      say(run, l2("\u6D77\u68EE\u5821\u866B\u5728\u4F60\u6CA1\u76EF\u7740\u5B83\u65F6\u8EB2\u5F00\u4E86\uFF01", "The Heisenbug dodged \u2014 you were not observing it!"));
       continue;
     }
     let dmg = base * mult;
@@ -23034,14 +24200,14 @@ function hitEnemy(run2, base, times) {
     e.hp = Math.max(0, e.hp - (dmg - absorbed));
     dealt += dmg - absorbed;
   }
-  if (dealt > 0) say(run2, l2(`\u9020\u6210 ${dealt} \u4F24\u5BB3`, `Dealt ${dealt} damage`));
+  if (dealt > 0) say(run, l2(`\u9020\u6210 ${dealt} \u4F24\u5BB3`, `Dealt ${dealt} damage`));
 }
-function heal(run2, n) {
-  run2.hp = Math.min(run2.maxHp, run2.hp + n);
+function heal(run, n) {
+  run.hp = Math.min(run.maxHp, run.hp + n);
 }
-function playCard(run2, handIndex, relics) {
-  if (run2.phase !== "battle" || !run2.battle) return { ok: false, reason: l2("\u73B0\u5728\u4E0D\u5728\u6218\u6597\u4E2D", "Not in a fight") };
-  const b = run2.battle;
+function playCard(run, handIndex, relics) {
+  if (run.phase !== "battle" || !run.battle) return { ok: false, reason: l2("\u73B0\u5728\u4E0D\u5728\u6218\u6597\u4E2D", "Not in a fight") };
+  const b = run.battle;
   const id = b.hand[handIndex];
   if (!id) return { ok: false, reason: l2("\u6CA1\u6709\u8FD9\u5F20\u724C", "No such card") };
   const c = CARDS[id];
@@ -23053,39 +24219,39 @@ function playCard(run2, handIndex, relics) {
   switch (id) {
     case "log":
       b.observed = true;
-      hitEnemy(run2, 5, 1);
+      hitEnemy(run, 5, 1);
       break;
     case "bp":
       b.block += 5;
       break;
     case "duck":
-      heal(run2, 3);
-      drawCards(run2, 1);
-      say(run2, l2("\u4F60\u5BF9\u7740\u5C0F\u9EC4\u9E2D\u8BB2\u4E86\u4E00\u904D\uFF0C\u601D\u8DEF\u6E05\u6670\u4E86", "You explained it to the duck. Clarity!"));
+      heal(run, 3);
+      drawCards(run, 1);
+      say(run, l2("\u4F60\u5BF9\u7740\u5C0F\u9EC4\u9E2D\u8BB2\u4E86\u4E00\u904D\uFF0C\u601D\u8DEF\u6E05\u6670\u4E86", "You explained it to the duck. Clarity!"));
       break;
     case "unittest":
-      hitEnemy(run2, 3, 2);
+      hitEnemy(run, 3, 2);
       break;
     case "refactor":
-      hitEnemy(run2, 8, 1);
+      hitEnemy(run, 8, 1);
       b.block += 5;
       break;
     case "hotfix":
-      hitEnemy(run2, 6, 1);
+      hitEnemy(run, 6, 1);
       break;
     case "review":
       e.vuln += 2;
       b.observed = true;
-      say(run2, l2("\u4EE3\u7801\u5BA1\u67E5\u53D1\u73B0\u4E86\u5F31\u70B9\uFF1A\u654C\u4EBA\u6613\u4F24", "Review found a weakness: enemy is Vulnerable"));
+      say(run, l2("\u4EE3\u7801\u5BA1\u67E5\u53D1\u73B0\u4E86\u5F31\u70B9\uFF1A\u654C\u4EBA\u6613\u4F24", "Review found a weakness: enemy is Vulnerable"));
       break;
     case "typecheck":
       b.block += 9;
       break;
     case "docs":
-      drawCards(run2, 3);
+      drawCards(run, 3);
       break;
     case "lint":
-      hitEnemy(run2, 3, 1);
+      hitEnemy(run, 3, 1);
       e.weak += 2;
       break;
     case "defensive":
@@ -23096,93 +24262,93 @@ function playCard(run2, handIndex, relics) {
       b.focus += 2;
       break;
     case "rmrf":
-      hitEnemy(run2, 20, 1);
-      run2.hp = Math.max(1, run2.hp - 4);
+      hitEnemy(run, 20, 1);
+      run.hp = Math.max(1, run.hp - 4);
       break;
     case "parallel":
-      hitEnemy(run2, 4, 3);
+      hitEnemy(run, 4, 3);
       break;
     case "pair":
       b.double = true;
-      say(run2, l2("\u7ED3\u5BF9\u4E2D\uFF1A\u4E0B\u4E00\u5F20\u653B\u51FB\u724C\u4F24\u5BB3\u7FFB\u500D", "Pairing: next attack deals double"));
+      say(run, l2("\u7ED3\u5BF9\u4E2D\uFF1A\u4E0B\u4E00\u5F20\u653B\u51FB\u724C\u4F24\u5BB3\u7FFB\u500D", "Pairing: next attack deals double"));
       break;
     case "bisect":
-      hitEnemy(run2, e.vuln > 0 ? 12 : 4, 1);
+      hitEnemy(run, e.vuln > 0 ? 12 : 4, 1);
       break;
     case "ship":
-      hitEnemy(run2, 14, 1);
+      hitEnemy(run, 14, 1);
       b.discard.push("incident");
-      say(run2, l2("\u4E0A\u7EBF\u6210\u529F\u2026\u2026\u987A\u4FBF\u5E26\u6765\u4E86\u4E00\u8D77\u7EBF\u4E0A\u4E8B\u6545", "Shipped! \u2026and caused an incident"));
+      say(run, l2("\u4E0A\u7EBF\u6210\u529F\u2026\u2026\u987A\u4FBF\u5E26\u6765\u4E86\u4E00\u8D77\u7EBF\u4E0A\u4E8B\u6545", "Shipped! \u2026and caused an incident"));
       break;
     case "revert":
-      heal(run2, 7);
+      heal(run, 7);
       break;
   }
   if (c.attack && id !== "pair") b.double = false;
   (c.exhaust ? b.exhausted : b.discard).push(id);
-  if (e.hp <= 0) winBattle(run2, relics);
+  if (e.hp <= 0) winBattle(run, relics);
   return { ok: true };
 }
-function winBattle(run2, relics) {
-  const def = ENEMIES[run2.battle.enemy.id];
-  run2.kills++;
-  if (has(relics, "espresso")) heal(run2, 4);
-  run2.battle = null;
-  say(run2, l2(`\u51FB\u8D25\u4E86${def.name.zh}\uFF01`, `Squashed the ${def.name.en}!`));
-  if (run2.floor >= FLOORS) {
-    run2.phase = "victory";
+function winBattle(run, relics) {
+  const def = ENEMIES[run.battle.enemy.id];
+  run.kills++;
+  if (has(relics, "espresso")) heal(run, 4);
+  run.battle = null;
+  say(run, l2(`\u51FB\u8D25\u4E86${def.name.zh}\uFF01`, `Squashed the ${def.name.en}!`));
+  if (run.floor >= FLOORS) {
+    run.phase = "victory";
     return;
   }
-  run2.phase = "reward";
+  run.phase = "reward";
   const options = /* @__PURE__ */ new Set();
   while (options.size < 3) {
-    options.add(rand(run2) < 0.3 ? pick(run2, RARE) : pick(run2, COMMON));
+    options.add(rand(run) < 0.3 ? pick(run, RARE) : pick(run, COMMON));
   }
-  run2.reward = [...options];
+  run.reward = [...options];
 }
-function chooseReward(run2, choice, relics) {
-  if (run2.phase !== "reward" || !run2.reward) return false;
-  if (choice >= 0 && choice < run2.reward.length) run2.deck.push(run2.reward[choice]);
-  else if (choice === run2.reward.length) heal(run2, REST_HEAL);
+function chooseReward(run, choice, relics) {
+  if (run.phase !== "reward" || !run.reward) return false;
+  if (choice >= 0 && choice < run.reward.length) run.deck.push(run.reward[choice]);
+  else if (choice === run.reward.length) heal(run, REST_HEAL);
   else return false;
-  run2.floor++;
-  startBattle(run2, relics);
+  run.floor++;
+  startBattle(run, relics);
   return true;
 }
-function hitPlayer(run2, dmg) {
-  const b = run2.battle;
+function hitPlayer(run, dmg) {
+  const b = run.battle;
   if (b.enemy.weak > 0) dmg = Math.floor(dmg * 0.75);
   const absorbed = Math.min(b.block, dmg);
   b.block -= absorbed;
   const lost = dmg - absorbed;
-  run2.hp = Math.max(0, run2.hp - lost);
+  run.hp = Math.max(0, run.hp - lost);
   return lost;
 }
-function endTurn(run2, relics) {
-  if (run2.phase !== "battle" || !run2.battle) return;
-  const b = run2.battle;
+function endTurn(run, relics) {
+  if (run.phase !== "battle" || !run.battle) return;
+  const b = run.battle;
   const e = b.enemy;
   b.discard.push(...b.hand);
   b.hand = [];
   e.block = 0;
   let intent = e.intent;
   if (intent.kind === "mystery") {
-    const bonus = attackBonus(run2, ENEMIES[e.id]);
-    intent = rand(run2) < 0.5 ? { kind: "attack", dmg: 10 + bonus, times: 1 } : { kind: "attack", dmg: 3 + bonus, times: 3 };
+    const bonus = attackBonus(run, ENEMIES[e.id]);
+    intent = rand(run) < 0.5 ? { kind: "attack", dmg: 10 + bonus, times: 1 } : { kind: "attack", dmg: 3 + bonus, times: 3 };
   }
   const name = ENEMIES[e.id].name;
   if (intent.kind === "attack") {
     let lost = 0;
-    for (let i = 0; i < intent.times && run2.hp > 0; i++) lost += hitPlayer(run2, intent.dmg);
-    say(run2, l2(`${name.zh} \u653B\u51FB\uFF0C\u4F60\u5931\u53BB ${lost} \u751F\u547D`, `${name.en} attacks: you lose ${lost} HP`));
+    for (let i = 0; i < intent.times && run.hp > 0; i++) lost += hitPlayer(run, intent.dmg);
+    say(run, l2(`${name.zh} \u653B\u51FB\uFF0C\u4F60\u5931\u53BB ${lost} \u751F\u547D`, `${name.en} attacks: you lose ${lost} HP`));
     if (e.id === "stackoverflow") e.depth += 1;
   } else if (intent.kind === "block") {
     e.block += intent.amt;
-    say(run2, l2(`${name.zh} \u83B7\u5F97 ${intent.amt} \u683C\u6321`, `${name.en} gains ${intent.amt} block`));
+    say(run, l2(`${name.zh} \u83B7\u5F97 ${intent.amt} \u683C\u6321`, `${name.en} gains ${intent.amt} block`));
   } else if (intent.kind === "recurse") {
     e.block += intent.block;
     e.depth += 2;
-    say(run2, l2("\u6808\u6EA2\u51FA\u53C8\u9012\u5F52\u4E86\u4E00\u5C42\uFF01", "Stack Overflow recurses deeper!"));
+    say(run, l2("\u6808\u6EA2\u51FA\u53C8\u9012\u5F52\u4E86\u4E00\u5C42\uFF01", "Stack Overflow recurses deeper!"));
   }
   if (e.id === "leak") {
     e.maxHp += 2;
@@ -23190,18 +24356,18 @@ function endTurn(run2, relics) {
   }
   if (e.vuln > 0) e.vuln--;
   if (e.weak > 0) e.weak--;
-  if (run2.hp <= 0) {
-    run2.phase = "dead";
-    run2.battle = null;
-    say(run2, l2("\u4F60\u88AB Bug \u51FB\u5012\u4E86\u2026\u2026", "The bugs got you\u2026"));
+  if (run.hp <= 0) {
+    run.phase = "dead";
+    run.battle = null;
+    say(run, l2("\u4F60\u88AB Bug \u51FB\u5012\u4E86\u2026\u2026", "The bugs got you\u2026"));
     return;
   }
   e.turn++;
-  e.intent = computeIntent(run2, e);
-  startPlayerTurn(run2, relics);
+  e.intent = computeIntent(run, e);
+  startPlayerTurn(run, relics);
 }
-function incoming(run2) {
-  const b = run2.battle;
+function incoming(run) {
+  const b = run.battle;
   if (!b) return null;
   const it = b.enemy.intent;
   if (it.kind !== "attack") return it.kind === "mystery" ? null : 0;
@@ -23371,9 +24537,9 @@ function solve(start, target, buttons, maxDepth = HINT_DEPTH, budget = HINT_BUDG
         if (parent.has(k)) continue;
         parent.set(k, [sk, i]);
         if (k === goal) {
-          const path13 = [];
-          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path13.push(at[1]);
-          return path13.reverse();
+          const path17 = [];
+          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path17.push(at[1]);
+          return path17.reverse();
         }
         if (left > 0 && Math.abs(r.length - target.length) <= left) next.push([r, k]);
       }
@@ -23470,70 +24636,70 @@ function tryGenerate(seed, difficulty) {
 }
 function generatePuzzle(seed, difficulty) {
   seed >>>= 0;
-  let body = null;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS && !body; attempt++) {
-    body = tryGenerate(attempt === 0 ? seed : fmix32(seed ^ Math.imul(attempt, 2654435769)), difficulty);
+  let body2 = null;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS && !body2; attempt++) {
+    body2 = tryGenerate(attempt === 0 ? seed : fmix32(seed ^ Math.imul(attempt, 2654435769)), difficulty);
   }
-  const b = body ?? FALLBACK[difficulty];
+  const b = body2 ?? FALLBACK[difficulty];
   return { id: `p${difficulty}-${seed}`, seed, difficulty, start: [...b.start], target: [...b.target], buttons: [...b.buttons], par: b.par };
 }
 function newPuzzleRun(puzzle, mode, now, day) {
-  const run2 = { puzzle, prog: [], stack: [...puzzle.start], mode, solved: false, startedAt: now, presses: 0, hints: 0 };
-  if (day !== void 0) run2.day = day;
-  return run2;
+  const run = { puzzle, prog: [], stack: [...puzzle.start], mode, solved: false, startedAt: now, presses: 0, hints: 0 };
+  if (day !== void 0) run.day = day;
+  return run;
 }
-function press(run2, i) {
-  if (run2.solved) return false;
-  const o = run2.puzzle.buttons[i];
+function press(run, i) {
+  if (run.solved) return false;
+  const o = run.puzzle.buttons[i];
   if (!o) {
-    run2.error = l3("\u6CA1\u6709\u8FD9\u4E2A\u6309\u94AE", "No such button");
+    run.error = l3("\u6CA1\u6709\u8FD9\u4E2A\u6309\u94AE", "No such button");
     return false;
   }
-  const r = step(run2.stack, o);
+  const r = step(run.stack, o);
   if (!r.ok) {
-    run2.error = r.reason;
+    run.error = r.reason;
     return false;
   }
-  run2.stack = r.stack;
-  run2.prog.push(i);
-  run2.presses++;
-  delete run2.error;
-  if (sameStack(run2.stack, run2.puzzle.target)) run2.solved = true;
+  run.stack = r.stack;
+  run.prog.push(i);
+  run.presses++;
+  delete run.error;
+  if (sameStack(run.stack, run.puzzle.target)) run.solved = true;
   return true;
 }
-function replay(run2) {
-  let s = [...run2.puzzle.start];
-  for (let k = 0; k < run2.prog.length; k++) {
-    const o = run2.puzzle.buttons[run2.prog[k]];
+function replay(run) {
+  let s = [...run.puzzle.start];
+  for (let k = 0; k < run.prog.length; k++) {
+    const o = run.puzzle.buttons[run.prog[k]];
     const r = o ? apply(s, o) : UNDERFLOW;
     if (typeof r === "number") {
-      run2.prog.length = k;
+      run.prog.length = k;
       break;
     }
     s = r;
   }
-  run2.stack = s;
+  run.stack = s;
 }
-function undo(run2) {
-  if (run2.solved || !run2.prog.length) return false;
-  run2.prog.pop();
-  replay(run2);
-  delete run2.error;
+function undo(run) {
+  if (run.solved || !run.prog.length) return false;
+  run.prog.pop();
+  replay(run);
+  delete run.error;
   return true;
 }
-function reset(run2) {
-  if (run2.solved) return false;
-  run2.prog = [];
-  run2.stack = [...run2.puzzle.start];
-  delete run2.error;
+function reset(run) {
+  if (run.solved) return false;
+  run.prog = [];
+  run.stack = [...run.puzzle.start];
+  delete run.error;
   return true;
 }
-function hint(run2) {
-  if (run2.solved) return null;
-  const path13 = solve(run2.stack, run2.puzzle.target, run2.puzzle.buttons, HINT_DEPTH);
-  if (!path13 || !path13.length) return null;
-  run2.hints++;
-  return path13[0];
+function hint(run) {
+  if (run.solved) return null;
+  const path17 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
+  if (!path17 || !path17.length) return null;
+  run.hints++;
+  return path17[0];
 }
 function stars(puzzle, len, hints) {
   if (len <= puzzle.par && hints === 0) return 3;
@@ -23565,21 +24731,21 @@ function puzzleNumber(day) {
 function dailyPuzzle(day) {
   return { ...generatePuzzle(dailySeed(day), dailyDifficulty(day)), id: `daily-${day}` };
 }
-function shareText(run2, lang) {
-  const par = run2.puzzle.par;
-  const daily = run2.mode === "daily" && run2.day !== void 0;
-  const num = daily ? ` #${puzzleNumber(run2.day)}` : "";
-  const len = run2.prog.length;
-  const n = run2.solved ? stars(run2.puzzle, len, run2.hints) : 0;
+function shareText(run, lang) {
+  const par = run.puzzle.par;
+  const daily = run.mode === "daily" && run.day !== void 0;
+  const num = daily ? ` #${puzzleNumber(run.day)}` : "";
+  const len = run.prog.length;
+  const n = run.solved ? stars(run.puzzle, len, run.hints) : 0;
   const starText2 = "\u2605".repeat(n) + "\u2606".repeat(3 - n);
   if (lang === "zh") {
     const head2 = `Cowait \u6808\u673A\u8C1C\u9898${num}${daily ? " " : "\uFF08\u7EC3\u4E60\uFF09"}`;
-    if (!run2.solved) return `${head2}\u8FD8\u6CA1\u89E3\u51FA\uFF08\u6807\u51C6 ${par}\uFF09`;
-    return `${head2}${starText2} ${len} \u6B65\uFF08\u6807\u51C6 ${par}${run2.hints ? `\uFF0C\u63D0\u793A ${run2.hints} \u6B21` : ""}\uFF09`;
+    if (!run.solved) return `${head2}\u8FD8\u6CA1\u89E3\u51FA\uFF08\u6807\u51C6 ${par}\uFF09`;
+    return `${head2}${starText2} ${len} \u6B65\uFF08\u6807\u51C6 ${par}${run.hints ? `\uFF0C\u63D0\u793A ${run.hints} \u6B21` : ""}\uFF09`;
   }
   const head = `Cowait Stack Puzzle${num}${daily ? "" : " (practice)"}`;
-  if (!run2.solved) return `${head} not solved yet (par ${par})`;
-  const hints = run2.hints ? `, ${run2.hints} hint${run2.hints > 1 ? "s" : ""}` : "";
+  if (!run.solved) return `${head} not solved yet (par ${par})`;
+  const hints = run.hints ? `, ${run.hints} hint${run.hints > 1 ? "s" : ""}` : "";
   return `${head} ${starText2} in ${len} (par ${par}${hints})`;
 }
 var l3, MAX_DEPTH, MAX_VALUE, HINT_DEPTH, HINT_BUDGET, TARGET_MAX, op, OPS, KIND_ORDER, BINARY, SHUFFLE, NEED, UNDERFLOW, TOO_DEEP, OVERFLOW, norm, key, DIFFICULTY, pick2, MAX_ATTEMPTS, fixed, FALLBACK, EPOCH, DAY_MS;
@@ -24207,17 +25373,17 @@ function parseStory(src) {
   });
   return story;
 }
-function rand2(run2) {
-  run2.rng = run2.rng + 1831565813 >>> 0;
-  let t2 = run2.rng;
+function rand2(run) {
+  run.rng = run.rng + 1831565813 >>> 0;
+  let t2 = run.rng;
   t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
   t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
   return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
 }
-function holds(run2, conds) {
+function holds(run, conds) {
   return conds.every((c) => {
-    if (c.kind === "flag") return run2.flags.includes(c.flag) !== c.not;
-    const v = c.key === "day" ? run2.day : run2.meters[c.key];
+    if (c.kind === "flag") return run.flags.includes(c.flag) !== c.not;
+    const v = c.key === "day" ? run.day : run.meters[c.key];
     switch (c.op) {
       case "<":
         return v < c.n;
@@ -24232,22 +25398,22 @@ function holds(run2, conds) {
     }
   });
 }
-function apply2(run2, fxs) {
+function apply2(run, fxs) {
   const moved = {};
-  const live = fxs.filter((fx) => holds(run2, fx.if));
+  const live = fxs.filter((fx) => holds(run, fx.if));
   for (const fx of live) {
     for (const m of METERS) {
       const d = fx.delta[m];
       if (!d) continue;
-      const before = run2.meters[m];
-      run2.meters[m] = clamp(before + d);
-      moved[m] = (moved[m] ?? 0) + run2.meters[m] - before;
+      const before = run.meters[m];
+      run.meters[m] = clamp(before + d);
+      moved[m] = (moved[m] ?? 0) + run.meters[m] - before;
     }
-    for (const f2 of fx.set) if (!run2.flags.includes(f2)) run2.flags.push(f2);
-    run2.flags = run2.flags.filter((f2) => !fx.clear.includes(f2));
+    for (const f2 of fx.set) if (!run.flags.includes(f2)) run.flags.push(f2);
+    run.flags = run.flags.filter((f2) => !fx.clear.includes(f2));
     for (const l5 of fx.later) {
-      if (l5.days === 0) run2.deck.unshift(l5.card);
-      else run2.queue.push({ card: l5.card, day: run2.day + l5.days });
+      if (l5.days === 0) run.deck.unshift(l5.card);
+      else run.queue.push({ card: l5.card, day: run.day + l5.days });
     }
   }
   for (const m of METERS) if (moved[m] === 0) delete moved[m];
@@ -24275,21 +25441,21 @@ function newWeek(seed) {
     ending: null
   };
 }
-function buildDeck(run2) {
+function buildDeck(run) {
   const cards = STORY.order.map((id) => STORY.cards[id]);
-  const onDay = (c) => !c.days || run2.day >= c.days[0] && run2.day <= c.days[1];
-  const ok2 = (c) => onDay(c) && holds(run2, c.if) && !run2.used.includes(c.id);
+  const onDay = (c) => !c.days || run.day >= c.days[0] && run.day <= c.days[1];
+  const ok2 = (c) => onDay(c) && holds(run, c.if) && !run.used.includes(c.id);
   const am = cards.filter((c) => c.fixed && !c.pm && ok2(c)).map((c) => c.id);
   const pm = cards.filter((c) => c.fixed && c.pm && ok2(c)).map((c) => c.id);
-  const due = run2.queue.filter((q2) => q2.day <= run2.day).map((q2) => q2.card);
-  run2.queue = run2.queue.filter((q2) => q2.day > run2.day);
-  const later = [...new Set(due)].filter((id) => STORY.cards[id] && holds(run2, STORY.cards[id].if));
+  const due = run.queue.filter((q2) => q2.day <= run.day).map((q2) => q2.card);
+  run.queue = run.queue.filter((q2) => q2.day > run.day);
+  const later = [...new Set(due)].filter((id) => STORY.cards[id] && holds(run, STORY.cards[id].if));
   const pool = cards.filter((c) => !c.fixed && !c.later && ok2(c));
   const picked = [];
   let room = SHIFT_CARDS - am.length - pm.length - later.length;
   while (room-- > 0 && pool.length) {
     const sum = pool.reduce((a, c) => a + c.weight, 0);
-    let r = rand2(run2) * sum;
+    let r = rand2(run) * sum;
     const i = Math.max(
       0,
       pool.findIndex((c) => (r -= c.weight) < 0)
@@ -24298,90 +25464,90 @@ function buildDeck(run2) {
   }
   return [...am, ...later, ...picked, ...pm];
 }
-function beginShift(run2) {
-  if (run2.phase !== "intro") return;
-  run2.deck = buildDeck(run2);
-  run2.total = run2.deck.length;
-  run2.pos = 0;
-  run2.today = [];
-  run2.start = { ...run2.meters };
-  nextCard2(run2);
+function beginShift(run) {
+  if (run.phase !== "intro") return;
+  run.deck = buildDeck(run);
+  run.total = run.deck.length;
+  run.pos = 0;
+  run.today = [];
+  run.start = { ...run.meters };
+  nextCard2(run);
 }
-function nextCard2(run2) {
-  run2.choice = null;
-  run2.shown = {};
-  while (run2.deck.length) {
-    const id = run2.deck.shift();
+function nextCard2(run) {
+  run.choice = null;
+  run.shown = {};
+  while (run.deck.length) {
+    const id = run.deck.shift();
     const c = STORY.cards[id];
-    if (!c || run2.used.includes(id) || !holds(run2, c.if)) {
-      run2.total = Math.max(run2.pos, run2.total - 1);
+    if (!c || run.used.includes(id) || !holds(run, c.if)) {
+      run.total = Math.max(run.pos, run.total - 1);
       continue;
     }
-    run2.used.push(id);
-    run2.card = id;
-    run2.pos++;
-    run2.total = Math.max(run2.total, run2.pos + run2.deck.length);
-    run2.phase = "card";
-    run2.shown = apply2(run2, c.fx);
-    if (zeroed(run2)) finish(run2);
+    run.used.push(id);
+    run.card = id;
+    run.pos++;
+    run.total = Math.max(run.total, run.pos + run.deck.length);
+    run.phase = "card";
+    run.shown = apply2(run, c.fx);
+    if (zeroed(run)) finish(run);
     return;
   }
-  run2.card = null;
-  if (run2.day >= DAYS) return finish(run2);
-  run2.worked = apply2(run2, [{ delta: DAILY_WORK, set: [], clear: [], later: [], if: [] }]);
-  run2.phase = "report";
+  run.card = null;
+  if (run.day >= DAYS) return finish(run);
+  run.worked = apply2(run, [{ delta: DAILY_WORK, set: [], clear: [], later: [], if: [] }]);
+  run.phase = "report";
 }
-function zeroed(run2) {
-  return METERS.find((m) => run2.meters[m] <= 0) ?? null;
+function zeroed(run) {
+  return METERS.find((m) => run.meters[m] <= 0) ?? null;
 }
-function finish(run2) {
-  run2.ending = endingFor(run2).id;
-  run2.phase = "ending";
+function finish(run) {
+  run.ending = endingFor(run).id;
+  run.phase = "ending";
 }
-function endingFor(run2) {
-  const z = zeroed(run2);
+function endingFor(run) {
+  const z = zeroed(run);
   if (z) return STORY.endings.find((e) => e.over === z);
-  return STORY.endings.find((e) => !e.over && holds(run2, e.if));
+  return STORY.endings.find((e) => !e.over && holds(run, e.if));
 }
-function choose(run2, i) {
-  if (run2.phase !== "card" || !run2.card) return false;
-  const c = STORY.cards[run2.card];
+function choose(run, i) {
+  if (run.phase !== "card" || !run.card) return false;
+  const c = STORY.cards[run.card];
   const o = c.options[i];
   if (!o) return false;
-  const delta = apply2(run2, o.fx);
-  run2.choice = i;
-  run2.today.push({ card: c.id, choice: i, delta });
-  run2.phase = "react";
+  const delta = apply2(run, o.fx);
+  run.choice = i;
+  run.today.push({ card: c.id, choice: i, delta });
+  run.phase = "react";
   return true;
 }
-function advance(run2) {
-  if (run2.phase === "card" && run2.card && !STORY.cards[run2.card].options.length) {
-    run2.phase = "react";
+function advance(run) {
+  if (run.phase === "card" && run.card && !STORY.cards[run.card].options.length) {
+    run.phase = "react";
   }
-  if (run2.phase !== "react") return;
-  if (zeroed(run2)) return finish(run2);
-  nextCard2(run2);
+  if (run.phase !== "react") return;
+  if (zeroed(run)) return finish(run);
+  nextCard2(run);
 }
-function nextDay(run2) {
-  if (run2.phase !== "report") return;
-  run2.day++;
-  run2.phase = "intro";
-  run2.card = null;
-  run2.choice = null;
+function nextDay(run) {
+  if (run.phase !== "report") return;
+  run.day++;
+  run.phase = "intro";
+  run.card = null;
+  run.choice = null;
 }
-function linesNow(run2) {
-  if (run2.phase === "ending" && run2.ending) return STORY.endings.find((e) => e.id === run2.ending).lines.filter((l5) => holds(run2, l5.if));
-  if (!run2.card) return [];
-  const c = STORY.cards[run2.card];
-  const lines = run2.phase === "react" && run2.choice !== null ? c.options[run2.choice].lines : c.lines;
-  return lines.filter((l5) => holds(run2, l5.if));
+function linesNow(run) {
+  if (run.phase === "ending" && run.ending) return STORY.endings.find((e) => e.id === run.ending).lines.filter((l5) => holds(run, l5.if));
+  if (!run.card) return [];
+  const c = STORY.cards[run.card];
+  const lines = run.phase === "react" && run.choice !== null ? c.options[run.choice].lines : c.lines;
+  return lines.filter((l5) => holds(run, l5.if));
 }
-function optionMeters(run2, card2, i) {
+function optionMeters(run, card2, i) {
   const o = STORY.cards[card2]?.options[i];
   const out = {};
   if (!o) return out;
   for (const fx of o.fx) {
-    if (!holds(run2, fx.if)) continue;
+    if (!holds(run, fx.if)) continue;
     for (const m of METERS) if (fx.delta[m]) out[m] = (out[m] ?? 0) + fx.delta[m];
   }
   return out;
@@ -24393,6 +25559,33 @@ function clockAt(pos, total) {
 }
 function endingById(id) {
   return STORY.endings.find((e) => e.id === id);
+}
+function checkRun(run) {
+  if (!run) return { run, fixed: null };
+  const known = (id) => typeof id === "string" && !!STORY.cards[id];
+  const pickOk = (p) => !!p && known(p.card) && !!STORY.cards[p.card].options[p.choice];
+  const meters = (m) => !!m && METERS.every((k) => typeof m[k] === "number");
+  if (typeof run !== "object" || !Number.isInteger(run.day) || run.day < 1 || run.day > DAYS || !meters(run.meters) || !meters(run.start)) return { run: null, fixed: "dropped" };
+  if (run.phase === "ending") return endingById(run.ending) ? { run, fixed: null } : { run: null, fixed: "dropped" };
+  const today = Array.isArray(run.today) ? run.today : [];
+  const lists = [run.used, run.queue, run.deck];
+  const tidy = lists.every(Array.isArray) && run.used.every(known) && run.queue.every((q2) => known(q2?.card)) && run.deck.every(known);
+  const shiftOk = run.phase === "intro" || run.phase === "report" && today.every(pickOk) || (run.phase === "card" || run.phase === "react") && known(run.card) && today.every(pickOk) && (run.phase === "card" || run.choice !== null && !!STORY.cards[run.card].options[run.choice]);
+  if (tidy && shiftOk && Array.isArray(run.today)) return { run, fixed: null };
+  const r = structuredClone(run);
+  r.used = (Array.isArray(r.used) ? r.used : []).filter(known);
+  r.queue = (Array.isArray(r.queue) ? r.queue : []).filter((q2) => known(q2?.card));
+  r.deck = (Array.isArray(r.deck) ? r.deck : []).filter(known);
+  r.today = today;
+  if (r.phase === "report") {
+    r.today = today.filter(pickOk);
+    return { run: r, fixed: null };
+  }
+  if (shiftOk) return { run: r, fixed: null };
+  const played = /* @__PURE__ */ new Set([...today.map((p) => p?.card), r.card]);
+  r.used = r.used.filter((id) => !played.has(id));
+  Object.assign(r, { meters: { ...r.start }, phase: "intro", card: null, choice: null, deck: [], pos: 0, total: 0, shown: {}, today: [], worked: void 0 });
+  return { run: r, fixed: "restarted" };
 }
 var METERS, METER_MAX, METER_START, DAYS, SHIFT_CARDS, DAILY_WORK, CAST, MOODS, l4, CAST_INFO, METER_NAME, WEEKDAY, STORY, clamp, ENDINGS;
 var init_friday = __esm({
@@ -24504,7 +25697,7 @@ function intentText(it, lang) {
 function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHint, onExit }) {
   const [screen, setScreen] = (0, import_react33.useState)("main");
   const [msg, setMsg] = (0, import_react33.useState)("");
-  const run2 = st.game;
+  const run = st.game;
   const act = (fn) => update((s) => {
     const before = snapshot(s);
     fn(s);
@@ -24544,7 +25737,7 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
         } else if (/^[1-9]$/.test(input)) buy(Number(input) - 1);
         return;
       }
-      if (run2?.phase === "battle") {
+      if (run?.phase === "battle") {
         if (input === "e") {
           act((s) => endTurn(s.game, s.relics));
           setMsg("");
@@ -24557,9 +25750,9 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
         }
         return;
       }
-      if (run2?.phase === "reward") {
+      if (run?.phase === "reward") {
         const n = Number(input);
-        if (n >= 1 && n <= (run2.reward?.length ?? 0) + 1) act((s) => void chooseReward(s.game, n - 1, s.relics));
+        if (n >= 1 && n <= (run.reward?.length ?? 0) + 1) act((s) => void chooseReward(s.game, n - 1, s.relics));
         return;
       }
       if (input === "n") startRun();
@@ -24571,15 +25764,15 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     },
     { isActive: active }
   );
-  const hint2 = screen === "shop" ? t(lang, "gm_back") : run2?.phase === "battle" ? t(lang, "gm_keys") : run2?.phase === "reward" ? t(lang, "gm_back_hub") : t(lang, "gm_menu_keys");
+  const hint2 = screen === "shop" ? t(lang, "gm_back") : run?.phase === "battle" ? t(lang, "gm_keys") : run?.phase === "reward" ? t(lang, "gm_back_hub") : t(lang, "gm_menu_keys");
   useHint(setHint, hint2, active);
   const title = /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
     /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "gm_title") }),
-    run2 && (run2.phase === "battle" || run2.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+    run && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
       " \xB7 ",
-      t(lang, "gm_floor", { f: run2.floor, n: FLOORS })
+      t(lang, "gm_floor", { f: run.floor, n: FLOORS })
     ] }) : null,
-    run2?.overtime && (run2.phase === "battle" || run2.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "magenta", children: [
+    run?.overtime && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "magenta", children: [
       " \xB7 ",
       t(lang, "gm_overtime_tag")
     ] }) : null
@@ -24616,11 +25809,11 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
       msgLine
     ] });
   }
-  if (run2?.phase === "battle" && run2.battle) {
-    const b = run2.battle;
+  if (run?.phase === "battle" && run.battle) {
+    const b = run.battle;
     const e = b.enemy;
     const def = ENEMIES[e.id];
-    const inc = incoming(run2);
+    const inc = incoming(run);
     const logRoom = Math.max(1, height - 13 - b.hand.length);
     const boxW = Math.min(width - 2, 72);
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
@@ -24665,11 +25858,11 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
       /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_you") }),
         " HP ",
-        run2.hp,
+        run.hp,
         "/",
-        run2.maxHp,
+        run.maxHp,
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Bar, { value: run2.hp, max: run2.maxHp, width: 12, color: "green" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Bar, { value: run.hp, max: run.maxHp, width: 12, color: "green" }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "blue", children: [
           " ",
           t(lang, "gm_block"),
@@ -24701,20 +25894,20 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { dimColor: !can, wrap: "truncate-end", children: c.desc[lang] })
         ] }, i);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: run2.log.slice(-logRoom).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: run.log.slice(-logRoom).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
         "\xB7 ",
         m[lang]
       ] }, i)) }),
       msgLine
     ] });
   }
-  if (run2?.phase === "reward" && run2.reward) {
+  if (run?.phase === "reward" && run.reward) {
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: run2.log[run2.log.length - 1]?.[lang] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: run.log[run.log.length - 1]?.[lang] }),
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_reward") }),
-      run2.reward.map((id, i) => {
+      run.reward.map((id, i) => {
         const c = CARDS[id];
         return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: i + 1 }) }),
@@ -24726,14 +25919,14 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { wrap: "truncate-end", children: c.desc[lang] })
         ] }, id);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey(String(run2.reward.length + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: t(lang, "gm_rest", { k: String(run2.reward.length + 1).padEnd(3), n: REST_HEAL }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey(String(run.reward.length + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: t(lang, "gm_rest", { k: String(run.reward.length + 1).padEnd(3), n: REST_HEAL }) }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
           "   ",
           "\u2764 ",
-          run2.hp,
+          run.hp,
           "/",
-          run2.maxHp
+          run.maxHp
         ] })
       ] }) }),
       msgLine
@@ -24743,9 +25936,9 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
   return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
     title,
     /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-    run2?.phase === "dead" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_dead", { f: run2.floor }) }) : null,
-    run2?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy }) }) : null,
-    !run2 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    run?.phase === "dead" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_dead", { f: run.floor }) }) : null,
+    run?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy }) }) : null,
+    !run ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_intro"), width: width - 1 }),
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_intro2"), width: width - 1, color: "gray" })
     ] }) : null,
@@ -24782,11 +25975,16 @@ var init_Dungeon = __esm({
 function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit }) {
   const [msg, setMsg] = (0, import_react34.useState)(null);
   const today = localDay(now);
-  const run2 = st.puzzle;
+  const run = st.puzzle;
   const day = st.days[today];
   const dailyStars = day?.puzzle ?? 0;
-  const live = run2 && !run2.solved && (run2.mode === "practice" || run2.day === today) ? run2 : null;
-  const justSolved = run2?.solved && (run2.mode === "practice" || run2.day === today) ? run2 : null;
+  const [resumed, setResumed] = (0, import_react34.useState)(null);
+  const onScreen = (0, import_react34.useRef)(null);
+  const leftover = run && run.mode === "daily" && !run.solved && run.day === dayBefore(today) ? run : null;
+  const kept = (r) => !!r?.day && (r.day === today || r.day === dayBefore(today) && (resumed === r.day || onScreen.current === r.day));
+  const live = run && !run.solved && (run.mode === "practice" || kept(run)) ? run : null;
+  const justSolved = run?.solved && (run.mode === "practice" || kept(run)) ? run : null;
+  onScreen.current = (live ?? justSolved)?.mode === "daily" ? (live ?? justSolved).day ?? null : null;
   const act = (fn) => update((s) => {
     const r = s.puzzle;
     if (!r) return;
@@ -24795,11 +25993,16 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
     if (!was && r.solved) {
       const n = stars(r.puzzle, r.prog.length, r.hints);
       s.totals.puzzles++;
-      if (r.mode === "daily" && r.day === localDay(Date.now())) track(s, "puzzle", Date.now(), n);
+      if (r.mode === "daily" && r.day && (r.day === localDay(Date.now()) || r.day === dayBefore(localDay(Date.now())))) track(s, "puzzle", noonOf(r.day), n);
       else track(s, "practice");
       if (n === 3) unlock(s, "puzzle_perfect");
     }
   });
+  const resumeYesterday = () => {
+    if (!leftover) return;
+    setResumed(leftover.day);
+    setMsg(null);
+  };
   const startDaily = () => {
     if (dailyStars) return setMsg({ text: t(lang, "pz_daily_done", { stars: starText(dailyStars) }), color: "green" });
     update((s) => {
@@ -24845,6 +26048,7 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
         return;
       }
       if (key2.return) startDaily();
+      else if (input === "y") resumeYesterday();
       else if (input === "p") startPractice();
     },
     { isActive: active }
@@ -24857,7 +26061,7 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
       /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "pz_title") }),
       /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
-        r?.mode === "practice" ? t(lang, "pz_practice") : t(lang, "pz_daily", { n: puzzleNumber(today) })
+        r?.mode === "practice" ? t(lang, "pz_practice") : t(lang, "pz_daily", { n: puzzleNumber(r?.mode === "daily" && r.day ? r.day : today) })
       ] })
     ] }) }),
     r ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, "pz_level", { n: r.puzzle.difficulty }) }) : null
@@ -24919,12 +26123,13 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
     /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_intro"), width: w }),
     /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
     dailyStars ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_daily_done", { stars: starText(dailyStars) }), width: w, color: "green" }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "pz_menu_daily") }) }),
+    leftover ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey("y"), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_yesterday", { n: puzzleNumber(leftover.day) }) }) }) : null,
     /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey("p"), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }) }),
     /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
     msgLine
   ] });
 }
-var import_react34, import_jsx_runtime7, starText, stackText;
+var import_react34, import_jsx_runtime7, starText, stackText, noonOf, dayBefore;
 var init_Puzzle = __esm({
   async "src/ui/Puzzle.tsx"() {
     "use strict";
@@ -24940,11 +26145,13 @@ var init_Puzzle = __esm({
     import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
     starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
     stackText = (xs) => xs.length ? `[ ${xs.join("  ")} ]` : "[ ]";
+    noonOf = (day) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12).getTime();
+    dayBefore = (day) => localDay(noonOf(day) - 24 * 60 * 60 * 1e3);
   }
 });
 
 // src/game/sprint.ts
-function usable(line) {
+function usable2(line) {
   return line.length >= CHANGE_MIN && line.length <= CHANGE_MAX && PRINTABLE.test(line) && (line.match(/[A-Za-z]/g)?.length ?? 0) >= 4 && !COMMENT.test(line);
 }
 function textLines(text) {
@@ -24968,7 +26175,7 @@ function linesFromChanges(cards, max = 20) {
     for (const edit of [card2, ...card2.more ?? []]) {
       for (const raw of addedLines(edit)) {
         const line = raw.replace(/\t/g, "  ").trim();
-        if (usable(line)) all.push(line);
+        if (usable2(line)) all.push(line);
       }
     }
   }
@@ -25235,10 +26442,10 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
     setMsg("");
     render2((x) => x + 1);
   };
-  const finish2 = (run2) => {
-    const r = result(run2);
+  const finish2 = (run) => {
+    const r = result(run);
     const prev = st.best.wpm;
-    const best = isPersonalBest(prev, run2);
+    const best = isPersonalBest(prev, run);
     update((s) => {
       s.sprint = null;
       s.totals.sprints++;
@@ -25246,23 +26453,23 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
       if (best) s.best.wpm = r.wpm;
     });
     ref.current = null;
-    setDone({ wpm: r.wpm, acc: r.accuracy, best, prevBest: prev, source: run2.source });
+    setDone({ wpm: r.wpm, acc: r.accuracy, best, prevBest: prev, source: run.source });
     setTyping(false);
   };
   use_input_default(
     (input, key2) => {
       if (blocked()) return;
-      const run2 = ref.current;
-      if (run2 && !run2.done) {
+      const run = ref.current;
+      if (run && !run.done) {
         if (key2.escape) {
           save();
           setTyping(false);
           return onExit();
         }
         const now = Date.now();
-        if (key2.backspace || key2.delete) backspace(run2, now);
-        else if (input && !key2.ctrl && !key2.meta) typeChar(run2, input, now);
-        if (run2.done) finish2(run2);
+        if (key2.backspace || key2.delete) backspace(run, now);
+        else if (input && !key2.ctrl && !key2.meta) typeChar(run, input, now);
+        if (run.done) finish2(run);
         render2((x) => x + 1);
         return;
       }
@@ -25595,10 +26802,10 @@ var init_fridayArt = __esm({
 });
 
 // src/ui/Pixel.tsx
-function canDrawPixels(env3 = process.env) {
-  if (env3.FORCE_COLOR === "0") return false;
-  if ("NO_COLOR" in env3 && !env3.FORCE_COLOR) return false;
-  return env3.TERM !== "dumb";
+function canDrawPixels(env2 = process.env) {
+  if (env2.FORCE_COLOR === "0") return false;
+  if ("NO_COLOR" in env2 && !env2.FORCE_COLOR) return false;
+  return env2.TERM !== "dumb";
 }
 function pixelRows(rows, palette) {
   const out = [];
@@ -25733,8 +26940,18 @@ function speakerOf(line, lang) {
   return { name: c.name[lang], role: c.role[lang], color: c.color };
 }
 function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, onExit }) {
-  const run2 = st.friday;
+  const checked = checkRun(st.friday);
+  const run = checked.run;
   const today = localDay(now);
+  (0, import_react37.useEffect)(() => {
+    if (!checked.fixed && checked.run === st.friday) return;
+    update((s) => {
+      const c = checkRun(s.friday);
+      s.friday = c.run;
+      if (c.fixed === "restarted" && s.fridayFree === localDay(Date.now())) s.fridayFree = "";
+    });
+    if (checked.fixed) toast(t(lang, checked.fixed === "restarted" ? "fr_fixed_restart" : "fr_fixed_dropped"), "yellow");
+  }, [st.friday]);
   const dayStat = st.days[today];
   const reads = (dayStat?.reviewed ?? 0) + (dayStat?.flagged ?? 0);
   const insight = reads >= INSIGHT_READS;
@@ -25746,8 +26963,8 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     const n = Math.min(PORTRAIT_ROWS, height - 2 - belowRows2);
     return wide && n >= MIN_PORTRAIT_ROWS ? n : 0;
   };
-  const beat = run2 ? `${run2.day}|${run2.pos}|${run2.card}|${run2.phase}|${run2.choice}|${run2.ending}` : "menu";
-  const lines = run2 ? linesNow(run2) : [];
+  const beat = run ? `${run.day}|${run.pos}|${run.card}|${run.phase}|${run.choice}|${run.ending}` : "menu";
+  const lines = run ? linesNow(run) : [];
   const [posState, setPos, posRef] = useRefState({ beat, line: 0, chars: motion ? 0 : Infinity });
   const fresh = (b) => ({ beat: b, line: 0, chars: motion ? 0 : Infinity });
   const pos = posState.beat === beat ? posState : fresh(beat);
@@ -25759,7 +26976,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const [titled, setTitled, titledRef] = useRefState(false);
   (0, import_react37.useEffect)(() => {
     if (posRef.current.beat !== beat) setPos(fresh(beat));
-    if (run2?.phase !== "ending") setTitled(false);
+    if (run?.phase !== "ending") setTitled(false);
   }, [beat]);
   (0, import_react37.useEffect)(() => {
     if (!motion || !typing2 || !active) return;
@@ -25806,11 +27023,11 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       if (blocked()) return;
       if (key2.escape) return onExit();
       const go = key2.return || input === " ";
-      if (!run2) {
+      if (!run) {
         if (key2.return) startShift();
         return;
       }
-      switch (run2.phase) {
+      switch (run.phase) {
         case "intro":
           if (key2.return) startShift();
           return;
@@ -25820,10 +27037,10 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
             const done = p.line >= lines.length - 1 && p.chars >= Array.from(lines[p.line]?.text[lang] ?? "").length;
             if (!done && lines.length) return;
             const i = Number(input) - 1;
-            if (i < STORY.cards[run2.card].options.length) act((r) => void choose(r, i));
+            if (i < STORY.cards[run.card].options.length) act((r) => void choose(r, i));
             return;
           }
-          if (go && nextBeat() === "end" && !STORY.cards[run2.card].options.length) act((r) => advance(r));
+          if (go && nextBeat() === "end" && !STORY.cards[run.card].options.length) act((r) => advance(r));
           return;
         }
         case "react":
@@ -25848,9 +27065,9 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     },
     { isActive: active }
   );
-  const card2 = run2?.card ? STORY.cards[run2.card] : null;
+  const card2 = run?.card ? STORY.cards[run.card] : null;
   const nOpts = card2?.options.length ?? 0;
-  const hint2 = !run2 ? `${t(lang, "fr_start_key")} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "intro" ? `${t(lang, "fr_work_key")} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "card" && allShown && nOpts ? `${t(lang, "fr_choose_keys", { k: nOpts > 1 ? `1-${nOpts}` : "1" })} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "report" ? `${t(lang, "fr_tomorrow_key")} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "ending" && titled ? t(lang, "fr_done_key") : `${t(lang, "fr_next_key")} \xB7 ${t(lang, "gm_back_hub")}`;
+  const hint2 = !run ? `${t(lang, "fr_start_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "intro" ? `${t(lang, "fr_work_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "card" && allShown && nOpts ? `${t(lang, "fr_choose_keys", { k: nOpts > 1 ? `1-${nOpts}` : "1" })} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "report" ? `${t(lang, "fr_tomorrow_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "ending" && titled ? t(lang, "fr_done_key") : `${t(lang, "fr_next_key")} \xB7 ${t(lang, "gm_back_hub")}`;
   useHint(setHint, hint2, active);
   const records = t(lang, "fr_rec", { n: Object.keys(st.endings).length, m: ENDINGS.length, w: st.totals.survived });
   const costLine = free ? t(lang, "fr_free") : t(lang, "fr_cost", { n: ECON.shiftCost });
@@ -25908,7 +27125,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: label2 }) }) }),
     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2 }) })
   ] });
-  if (!run2) {
+  if (!run) {
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "fr_title") }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
@@ -25921,17 +27138,17 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records })
     ] });
   }
-  const dayName = WEEKDAY[run2.day - 1][lang];
-  if (run2.phase === "intro") {
-    const dayTitle = STORY.days[run2.day][lang];
+  const dayName = WEEKDAY[run.day - 1][lang];
+  if (run.phase === "intro") {
+    const dayTitle = STORY.days[run.day][lang];
     const real = dayStat?.files ? t(lang, "fr_real", { f: dayStat.files, r: reads }) : "";
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-      header(run2, t(lang, "fr_title")),
+      header(run, t(lang, "fr_title")),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: dayTitle }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_day_of", { d: run2.day, n: DAYS }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_day_of", { d: run.day, n: DAYS }) }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(WeekStrip, { day: run2.day, lang }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(WeekStrip, { day: run.day, lang }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
       real ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: real, width: w, color: "gray" }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: insight ? t(lang, "fr_insight_on", { n: reads }) : t(lang, "fr_insight_off", { n: INSIGHT_READS - reads }), width: w, color: insight ? "green" : "yellow" }),
@@ -25942,13 +27159,13 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       ] }) })
     ] });
   }
-  if (run2.phase === "report") {
+  if (run.phase === "report") {
     const nameW = Math.max(10, w - 22);
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-      header(run2, t(lang, "fr_report", { d: dayName })),
+      header(run, t(lang, "fr_report", { d: dayName })),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: t(lang, "fr_report_picks") }),
-      run2.today.map((p, i) => {
+      run.today.map((p, i) => {
         const label2 = STORY.cards[p.card].options[p.choice].label[lang];
         return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
           /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
@@ -25961,24 +27178,24 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_today") }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: Object.fromEntries(METERS.map((m) => [m, run2.meters[m] - run2.start[m]])), lang })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: Object.fromEntries(METERS.map((m) => [m, run.meters[m] - run.start[m]])), lang })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_tomorrow", { d: STORY.days[run2.day + 1]?.[lang] ?? "" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_tomorrow", { d: STORY.days[run.day + 1]?.[lang] ?? "" }) }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_tomorrow_key") }) })
     ] });
   }
-  if (run2.phase === "ending") {
-    const e = endingById(run2.ending);
+  if (run.phase === "ending") {
+    const e = endingById(run.ending);
     if (!titled)
       return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-        header(run2, t(lang, "fr_ending_label")),
+        header(run, t(lang, "fr_ending_label")),
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
         stage(lines, pos.line, pos.chars, null, 0)
       ] });
     const seen = Object.keys(st.endings).length;
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-      header(run2, t(lang, "fr_title")),
+      header(run, t(lang, "fr_title")),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { borderStyle: "round", borderColor: e.over ? "red" : "magenta", paddingX: 1, width: Math.min(w, 56), flexDirection: "column", children: [
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, e.over ? "fr_week_over" : "fr_week_done", { d: dayName }) }),
@@ -25991,15 +27208,15 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_done_key") }) })
     ] });
   }
-  const label = `${dayName} ${clockAt(run2.pos, run2.total)}`;
+  const label = `${dayName} ${clockAt(run.pos, run.total)}`;
   const optW = w - 4;
-  const lastPick = run2.today[run2.today.length - 1];
-  const moved = run2.phase === "react" ? lastPick?.delta : run2.shown;
-  const baseRows = run2.phase === "card" ? 1 + Math.max(nOpts, 1) : 3;
-  const hintInsight = run2.phase === "card" && !insight && nOpts > 0 && (!wide || portraitRows(baseRows + 1) === portraitRows(baseRows));
+  const lastPick = run.today[run.today.length - 1];
+  const moved = run.phase === "react" ? lastPick?.delta : run.shown;
+  const baseRows = run.phase === "card" ? 1 + Math.max(nOpts, 1) : 3;
+  const hintInsight = run.phase === "card" && !insight && nOpts > 0 && (!wide || portraitRows(baseRows + 1) === portraitRows(baseRows));
   const belowRows = baseRows + (hintInsight ? 1 : 0);
-  const below = run2.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
-    const ms = optionMeters(run2, card2.id, i);
+  const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
+    const ms = optionMeters(run, card2.id, i);
     const tags = METERS.filter((m) => ms[m]).map((m) => ({ m, s: METER_NAME[m][lang] + (insight ? ms[m] > 0 ? "\u25B2" : "\u25BC" : "") }));
     const tagW = tags.reduce((a, x) => a + stringWidth2(x.s) + 1, 0);
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Click, { width: w, onClick: () => pressKey(String(i + 1)), children: [
@@ -26012,12 +27229,12 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     ] }, i);
   }).concat(
     hintInsight ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: "    " + t(lang, "fr_insight_hint", { n: INSIGHT_READS - reads }) }, "hint") : []
-  ) : Object.keys(run2.shown).length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: run2.shown, lang }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit([t(lang, "fr_you_chose", { o: card2.options[run2.choice].label[lang] }), card2.options[run2.choice].label[lang]], w) }),
+  ) : Object.keys(run.shown).length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: run.shown, lang }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit([t(lang, "fr_you_chose", { o: card2.options[run.choice].label[lang] }), card2.options[run.choice].label[lang]], w) }),
     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: lastPick?.delta ?? {}, lang })
   ] });
   return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-    header(run2, label, moved),
+    header(run, label, moved),
     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
     stage(lines, pos.line, pos.chars, below, belowRows)
   ] });
@@ -26047,6 +27264,20 @@ var init_Friday = __esm({
 });
 
 // src/ui/Game.tsx
+function GameCrashed({ lang, active, blocked, width, setHint, onExit }) {
+  use_input_default(
+    (_input, key2) => {
+      if (!blocked() && key2.escape) onExit();
+    },
+    { isActive: active }
+  );
+  useHint(setHint, t(lang, "gm_crashed_keys"), active);
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Para, { text: t(lang, "gm_crashed"), width: width - 1, color: "yellow" }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "cyan", children: t(lang, "gm_crashed_keys") }) })
+  ] });
+}
 function Game(props) {
   const { st, update, cfg, lang, active, blocked, width, now, setHint } = props;
   const [cursor, setCursor] = (0, import_react38.useState)(() => Math.max(0, GAMES.findIndex((g) => g.id === st.arcade)));
@@ -26066,14 +27297,13 @@ function Game(props) {
   );
   useHint(setHint, t(lang, "gm_hub_keys"), active && !arcade);
   const exit = () => openGame(null);
-  if (arcade === "friday") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Friday, { ...props, onExit: exit });
-  if (arcade === "dungeon") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Dungeon, { ...props, onExit: exit });
-  if (arcade === "puzzle") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Puzzle, { ...props, onExit: exit });
-  if (arcade === "sprint") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Sprint, { ...props, onExit: exit });
+  const screen = arcade === "friday" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Friday, { ...props, onExit: exit }) : arcade === "dungeon" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Dungeon, { ...props, onExit: exit }) : arcade === "puzzle" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Puzzle, { ...props, onExit: exit }) : arcade === "sprint" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Sprint, { ...props, onExit: exit }) : null;
+  if (screen)
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(GameGuard, { fallback: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(GameCrashed, { ...props, onExit: exit }), children: screen }, arcade);
   const today = localDay(now);
   const status = (id) => {
     if (id === "friday") {
-      const r = st.friday;
+      const r = checkRun(st.friday).run;
       if (r && r.phase !== "ending") return [t(lang, "fr_status_day", { d: WEEKDAY[r.day - 1][lang], n: r.day, m: DAYS }), "yellow"];
       if (st.fridayFree !== today) return [t(lang, "gm_free_daily"), "green"];
       return [t(lang, "gm_cost", { n: ECON.shiftCost }), st.energy >= ECON.shiftCost ? "cyan" : "gray"];
@@ -26126,7 +27356,7 @@ function Game(props) {
     records.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
   ] });
 }
-var import_react38, import_jsx_runtime11, GAMES;
+var import_react38, import_jsx_runtime11, GAMES, GameGuard;
 var init_Game = __esm({
   async "src/ui/Game.tsx"() {
     "use strict";
@@ -26151,6 +27381,15 @@ var init_Game = __esm({
       { id: "puzzle", name: "gp_name", desc: "gp_desc" },
       { id: "sprint", name: "gs_name", desc: "gs_desc" }
     ];
+    GameGuard = class extends import_react38.default.Component {
+      state = { failed: false };
+      static getDerivedStateFromError() {
+        return { failed: true };
+      }
+      render() {
+        return this.state.failed ? this.props.fallback : this.props.children;
+      }
+    };
   }
 });
 
@@ -26202,24 +27441,25 @@ function Me(props) {
   useHint(setHint, hint2, active);
   const w = width - 1;
   if (screen === "settings") {
-    const labelW = Math.min(30, Math.max(16, w - 14));
+    const valueW = Math.max(...toggles.map((x) => stringWidth2(x.value(cfg))));
+    const labelW = Math.max(8, Math.min(w - 2 - valueW, Math.max(...toggles.map((x) => stringWidth2(t(lang, x.label)))) + 2));
     return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
       /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
       /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
       toggles.map((x, i) => {
         const on = i === cursor;
-        return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
           Click,
           {
             onClick: () => {
               setCursor(i);
               setCfg(x.next(cfg));
             },
-            children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: on, children: padTo(t(lang, x.label), labelW) }),
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: 2, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: labelW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, x.label), width: labelW - 1, bold: on }) }),
               /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: on ? "cyan" : "gray", children: x.value(cfg) })
-            ] })
+            ]
           },
           x.key
         );
@@ -26272,6 +27512,7 @@ var init_Me = __esm({
     init_state();
     init_runtime();
     init_i18n();
+    init_string_width2();
     await init_common();
     await init_mouse();
     await init_Today();
@@ -26288,19 +27529,15 @@ function parseScreen(line) {
   if (n.length < 9 || n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0) return null;
   return { term: { x: n[0], y: n[1], w: n[2], h: n[3] }, work: { x: n[4], y: n[5], w: n[6], h: n[7] }, scale: n[8] > 0 ? n[8] / 96 : 1 };
 }
-function run(bin, args, timeoutMs = 8e3) {
-  return new Promise((resolve) => {
-    execFile(bin, args, { timeout: timeoutMs, windowsHide: true }, (err, stdout) => resolve({ ok: !err, out: String(stdout ?? "").trim() }));
-  });
-}
 function winCtl() {
   current ??= process.platform === "win32" ? new WindowsCtl() : process.platform === "darwin" ? new MacCtl() : new XdoCtl();
   return current;
 }
-var PS_SCRIPT, WindowsCtl, q, MacCtl, XdoCtl, current;
+var PS_SCRIPT, WindowsCtl, runCmd, q, MacCtl, XdoCtl, current;
 var init_winctl = __esm({
   "src/winctl.ts"() {
     "use strict";
+    init_exepath();
     PS_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -26400,11 +27637,13 @@ public static class CowaitWin {
     return IsIconic(h) ? "min" : "shown";
   }
 
-  public static bool Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
+  public static string Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
     if (IsIconic(h)) ShowWindow(h, activate ? 9 : 4);
+    IntPtr before = MonitorFromWindow(h, 2);
     bool ok = SetWindowPos(h, TOPMOST, x, y, w, hh, SHOWWINDOW | (activate ? 0 : NOACTIVATE));
     if (activate) SetForegroundWindow(h);
-    return ok;
+    // "Moved": it crossed onto another monitor, which may have another scale (see place() below).
+    return !ok ? "False" : MonitorFromWindow(h, 2) != before ? "Moved" : "True";
   }
 
   public static bool Show(IntPtr h, bool activate) {
@@ -26437,6 +27676,7 @@ while ($true) {
       'place' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Place($h, [int]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], $a[8] -eq '1') } }
       'show' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Show($h, $a[4] -eq '1') } }
       'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
+      'ping' { $out = 'ok' }
     }
   } catch { $out = 'err ' + $_.Exception.Message }
   [Console]::Out.WriteLine($a[0] + $tab + $out)
@@ -26444,6 +27684,11 @@ while ($true) {
 }
 `;
     WindowsCtl = class {
+      /** `send`: tests answer for the PowerShell helper, one reply line per command. */
+      constructor(send) {
+        this.send = send;
+      }
+      send;
       ps;
       pending = /* @__PURE__ */ new Map();
       seq = 0;
@@ -26451,7 +27696,7 @@ while ($true) {
       start() {
         if (this.ps) return this.ps;
         const encoded = Buffer.from(PS_SCRIPT, "utf16le").toString("base64");
-        const ps = spawn2("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], { windowsHide: true });
+        const ps = spawn2(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], { windowsHide: true });
         ps.stdout.setEncoding("utf8");
         ps.stdout.on("data", (chunk) => {
           this.buf += chunk;
@@ -26486,6 +27731,7 @@ while ($true) {
         return ps;
       }
       call(args, timeoutMs = 15e3) {
+        if (this.send) return this.send(args);
         const ps = this.start();
         const id = ++this.seq;
         return new Promise((resolve) => {
@@ -26506,6 +27752,9 @@ while ($true) {
       who(t2) {
         return [Buffer.from(t2.title ?? "", "utf8").toString("base64"), t2.cls ?? ""];
       }
+      async check() {
+        return await this.call(["ping"]) === "ok" ? null : "helper";
+      }
       async screen() {
         return parseScreen(await this.call(["screen", "", "", process.pid]));
       }
@@ -26514,7 +27763,10 @@ while ($true) {
         return r === "min" || r === "shown" ? r : "none";
       }
       async place(t2, r, activate) {
-        return await this.call(["place", ...this.who(t2), r.x, r.y, r.w, r.h, activate ? 1 : 0]) === "True";
+        const args = ["place", ...this.who(t2), r.x, r.y, r.w, r.h, activate ? 1 : 0];
+        let res = await this.call(args);
+        if (res === "Moved") res = await this.call(args);
+        return res === "True" || res === "Moved";
       }
       async show(t2, activate) {
         return await this.call(["show", ...this.who(t2), activate ? 1 : 0]) === "True";
@@ -26531,10 +27783,28 @@ while ($true) {
         this.ps = void 0;
       }
     };
+    runCmd = (bin, args, timeoutMs = 8e3) => new Promise((resolve) => {
+      execFile(
+        bin,
+        args,
+        { timeout: timeoutMs, windowsHide: true },
+        (err, stdout) => resolve({ ok: !err, out: String(stdout ?? "").trim(), missing: err?.code === "ENOENT" })
+      );
+    });
     q = (s) => `"${s.replace(/["\\]/g, "")}"`;
     MacCtl = class {
-      osa(script) {
-        return run("osascript", ["-e", script]);
+      constructor(run = runCmd) {
+        this.run = run;
+      }
+      run;
+      osa(script, timeoutMs) {
+        return this.run("osascript", ["-e", script], timeoutMs);
+      }
+      async check() {
+        for (const ask of ['tell application "System Events" to count processes', 'tell application "Finder" to get bounds of window of desktop']) {
+          if (!(await this.osa(ask, 6e4)).ok) return "mac";
+        }
+        return null;
       }
       async screen() {
         const r = await this.osa(
@@ -26593,39 +27863,54 @@ end tell`);
       }
     };
     XdoCtl = class {
-      async id(t2) {
+      constructor(run = runCmd, env2 = process.env) {
+        this.run = run;
+        this.env = env2;
+      }
+      run;
+      env;
+      async check() {
+        if (!this.env.DISPLAY) return "x11";
+        const r = await this.run("xdotool", ["getdisplaygeometry"]);
+        return r.ok ? null : r.missing ? "xdotool" : "x11";
+      }
+      async id(t2, visible = false) {
         if (!t2.title) return null;
-        const r = await run("xdotool", ["search", "--name", `^${t2.title.replace(/[^\w ]/g, ".")}`]);
+        const r = await this.run("xdotool", ["search", ...visible ? ["--onlyvisible"] : [], "--name", `^${t2.title.replace(/[^\w ]/g, ".")}`]);
         return r.ok && r.out ? r.out.split("\n")[0] : null;
       }
       async screen() {
-        const a = await run("xdotool", ["getactivewindow", "getwindowgeometry", "--shell"]);
-        const d = await run("xdotool", ["getdisplaygeometry"]);
+        const a = await this.run("xdotool", ["getactivewindow", "getwindowgeometry", "--shell"]);
+        const d = await this.run("xdotool", ["getdisplaygeometry"]);
         if (!a.ok || !d.ok) return null;
         const v = (k) => Number(new RegExp(`^${k}=(-?\\d+)`, "m").exec(a.out)?.[1] ?? NaN);
         const [dw, dh] = d.out.split(/\s+/).map(Number);
         return parseScreen(`${v("X")} ${v("Y")} ${v("WIDTH")} ${v("HEIGHT")} 0 0 ${dw} ${dh} 96`);
       }
       async state(t2) {
-        return await this.id(t2) ? "shown" : "none";
+        const id = await this.id(t2);
+        if (!id) return "none";
+        const p = await this.run("xprop", ["-id", id, "_NET_WM_STATE"]);
+        if (p.ok) return /_NET_WM_STATE_HIDDEN/.test(p.out) ? "min" : "shown";
+        return await this.id(t2, true) ? "shown" : "min";
       }
       async place(t2, r, activate) {
         const id = await this.id(t2);
         if (!id) return false;
-        await run("xdotool", ["windowmap", id, "windowmove", id, String(r.x), String(r.y), "windowsize", id, String(r.w), String(r.h)]);
-        if (activate) await run("xdotool", ["windowactivate", id]);
+        await this.run("xdotool", ["windowmap", id, "windowmove", id, String(r.x), String(r.y), "windowsize", id, String(r.w), String(r.h)]);
+        if (activate) await this.run("xdotool", ["windowactivate", id]);
         return true;
       }
       async show(t2, activate) {
         const id = await this.id(t2);
         if (!id) return false;
-        await run("xdotool", activate ? ["windowactivate", id] : ["windowmap", id]);
+        await this.run("xdotool", activate ? ["windowactivate", id] : ["windowmap", id]);
         return true;
       }
       async hide(t2) {
         const id = await this.id(t2);
         if (!id) return false;
-        return (await run("xdotool", ["windowminimize", id])).ok;
+        return (await this.run("xdotool", ["windowminimize", id])).ok;
       }
       dispose() {
       }
@@ -26634,10 +27919,10 @@ end tell`);
 });
 
 // src/phone.ts
-import fs9 from "node:fs";
+import fs13 from "node:fs";
 import net from "node:net";
-import os6 from "node:os";
-import path9 from "node:path";
+import os7 from "node:os";
+import path13 from "node:path";
 import { execFile as execFile2, spawn as spawn3 } from "node:child_process";
 function toolFor(kind, platform2 = process.platform) {
   if (kind === "android") return "scrcpy";
@@ -26651,49 +27936,76 @@ function tested(tool, platform2 = process.platform) {
 function installCommand(platform2 = process.platform) {
   return platform2 === "win32" ? "winget install Genymobile.scrcpy" : platform2 === "darwin" ? "brew install scrcpy" : "sudo apt install scrcpy";
 }
-function findPane(given, home = os6.homedir()) {
-  if (given) return exists(given) ? given : void 0;
-  const dirs = [path9.join(home, "Downloads"), path9.join(home, "Desktop"), path9.join(process.env.LOCALAPPDATA ?? path9.join(home, "AppData", "Local"), "Programs", "Pane")];
+function findPane(given, home = os7.homedir(), folders2 = []) {
+  if (given) return paneAt(given).path;
+  return newestPane([
+    ...folders2,
+    path13.join(home, "Downloads"),
+    path13.join(home, "Desktop"),
+    path13.join(process.env.LOCALAPPDATA ?? path13.join(home, "AppData", "Local"), "Programs", "Pane")
+  ]);
+}
+function shellFolders(run) {
+  if (!run) return folders ??= shellFolders(runCmd);
+  const encoded = Buffer.from(FOLDERS_PS, "utf16le").toString("base64");
+  return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], 1e4).then(
+    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path13.win32.isAbsolute(l5)) : []
+  );
+}
+function newestPane(dirs) {
   let best;
   for (const dir of dirs) {
     let names = [];
     try {
-      names = fs9.readdirSync(dir);
+      names = fs13.readdirSync(dir);
     } catch {
       continue;
     }
     for (const n of names) {
       if (!PANE_NAME.test(n)) continue;
-      const p = path9.join(dir, n);
+      const p = path13.join(dir, n);
       try {
-        const t2 = fs9.statSync(p).mtimeMs;
-        if (!best || t2 > best.t) best = { p, t: t2 };
+        const st = fs13.statSync(p);
+        if (st.isFile() && (!best || st.mtimeMs > best.t)) best = { p, t: st.mtimeMs };
       } catch {
       }
     }
   }
   return best?.p;
 }
+function paneAt(p) {
+  let st;
+  try {
+    st = fs13.statSync(p);
+  } catch {
+    return { why: "none" };
+  }
+  if (st.isDirectory()) {
+    const found = newestPane([p]);
+    return found ? { path: found } : { why: "nopane" };
+  }
+  return st.isFile() && /\.exe$/i.test(p) ? { path: p } : { why: "notexe" };
+}
 function findBin(name) {
   const win = process.platform === "win32";
   const exe = win ? `${name}.exe` : name;
-  const dirs = (process.env.PATH ?? "").split(path9.delimiter).filter(Boolean);
-  if (win) dirs.push(path9.join(process.env.LOCALAPPDATA ?? path9.join(os6.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
+  const dirs = (process.env.PATH ?? "").split(path13.delimiter).filter((d) => path13.isAbsolute(d));
+  if (win) dirs.push(path13.join(process.env.LOCALAPPDATA ?? path13.join(os7.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
   else dirs.push("/opt/homebrew/bin", "/usr/local/bin", "/snap/bin");
   for (const d of dirs) {
-    const p = path9.join(d, exe);
+    const p = path13.join(d, exe);
     if (exists(p)) return p;
   }
   return void 0;
 }
 function appleService() {
-  const local = process.env.LOCALAPPDATA ?? path9.join(os6.homedir(), "AppData", "Local");
+  const local = process.env.LOCALAPPDATA ?? path13.join(os7.homedir(), "AppData", "Local");
   try {
-    if (fs9.readdirSync(path9.join(local, "Packages")).some((n) => /^AppleInc\.(AppleDevices|iTunes)_/i.test(n))) return Promise.resolve(true);
+    if (fs13.readdirSync(path13.join(local, "Packages")).some((n) => /^AppleInc\.(AppleDevices|iTunes)_/i.test(n))) return Promise.resolve(true);
   } catch {
   }
   const common = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
-  if (exists(path9.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return Promise.resolve(true);
+  if (exists(path13.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return Promise.resolve(true);
   return new Promise((resolve) => {
     const s = net.connect({ host: "127.0.0.1", port: 27015 });
     const end = (ok2) => {
@@ -26705,67 +28017,90 @@ function appleService() {
     s.on("error", () => end(false));
   });
 }
-function parseAdb(out) {
+function adbList(out) {
   const lines = out.split(/\r?\n/);
   const head = lines.findIndex((l5) => l5.startsWith("List of devices"));
-  return lines.slice(head + 1).map((l5) => l5.trim().split(/\s+/)).filter((p) => p.length >= 2 && p[0] && !p[0].startsWith("*")).map((p) => p[1]);
+  return lines.slice(head + 1).map((l5) => l5.trim().split(/\s+/)).filter((p) => p.length >= 2 && p[0] && !p[0].startsWith("*")).map((p) => ({ serial: p[0], state: p[1] }));
 }
-function adbDevices(scrcpy) {
-  let adb = findBin("adb");
+function readAdb(out) {
+  const list = adbList(out);
+  if (list.length <= 1) return { devices: list.map((d) => d.state) };
+  const cable = list.filter((d) => !d.serial.startsWith("emulator-") && !d.serial.includes(":") && !d.serial.includes("._adb-tls-"));
+  if (cable.length === 1) return { devices: [cable[0].state], serial: cable[0].serial };
+  return { devices: list.map((d) => d.state), many: list.map((d) => d.serial) };
+}
+function findAdb(scrcpy, platform2 = process.platform, home = os7.homedir()) {
+  const name = platform2 === "win32" ? "adb.exe" : "adb";
   try {
-    const sibling = path9.join(path9.dirname(fs9.realpathSync(scrcpy)), process.platform === "win32" ? "adb.exe" : "adb");
-    if (exists(sibling)) adb = sibling;
+    const sibling = scrcpy && path13.join(path13.dirname(fs13.realpathSync(scrcpy)), name);
+    if (sibling && exists(sibling)) return sibling;
   } catch {
   }
-  if (!adb) return Promise.resolve([]);
+  const sdk = path13.join(home, "Library", "Android", "sdk", "platform-tools", name);
+  if (platform2 === "darwin" && exists(sdk)) return sdk;
+  return findBin("adb");
+}
+function adbDevices(adb) {
   return new Promise((resolve) => {
-    execFile2(adb, ["devices"], { timeout: 5e3, windowsHide: true }, (err, stdout) => resolve(err ? [] : parseAdb(String(stdout))));
+    execFile2(adb, ["devices"], { timeout: 5e3, windowsHide: true }, (err, stdout) => resolve(err ? { devices: [] } : readAdb(String(stdout))));
   });
 }
 async function detect(kind, panePath) {
   const platform2 = process.platform;
-  const env3 = { platform: platform2 };
+  const env2 = { platform: platform2 };
   if (kind === "iphone" && platform2 === "win32") {
-    env3.pane = findPane(panePath);
-    env3.apple = await appleService();
+    const [folders2, apple] = await Promise.all([panePath ? [] : shellFolders(), appleService()]);
+    env2.pane = findPane(panePath, os7.homedir(), folders2);
+    env2.apple = apple;
   } else if (kind === "iphone" && platform2 === "darwin") {
-    env3.mirroring = exists(MIRRORING_APP);
+    env2.mirroring = exists(MIRRORING_APP);
   } else if (kind === "android") {
-    env3.scrcpy = findBin("scrcpy");
-    env3.devices = env3.scrcpy ? await adbDevices(env3.scrcpy) : [];
+    env2.scrcpy = findBin("scrcpy");
+    env2.adb = findAdb(env2.scrcpy);
+    Object.assign(env2, env2.scrcpy && env2.adb ? await adbDevices(env2.adb) : { devices: [] });
+    if (platform2 === "linux") {
+      env2.xdotool = findBin("xdotool");
+      env2.x11 = !!process.env.DISPLAY;
+    }
   }
-  return env3;
+  return env2;
 }
-function steps(kind, env3) {
-  const tool = toolFor(kind, env3.platform);
+function steps(kind, env2) {
+  const tool = toolFor(kind, env2.platform);
   if (tool === "pane")
     return [
-      { id: "apple", state: env3.apple ? "ok" : "todo", action: { kind: "url", url: APPLE_DEVICES_URL } },
-      { id: "pane", state: env3.pane ? "ok" : "todo", action: { kind: "url", url: PANE_URL } },
+      { id: "apple", state: env2.apple ? "ok" : "todo", action: { kind: "url", url: APPLE_DEVICES_URL } },
+      { id: "pane", state: env2.pane ? "ok" : "todo", action: { kind: "url", url: PANE_URL } },
       { id: "ios27", state: "manual" },
       { id: "trust", state: "manual" }
     ];
   if (tool === "mirroring")
     return [
-      { id: "macos15", state: env3.mirroring ? "ok" : "todo" },
+      { id: "macos15", state: env2.mirroring ? "ok" : "todo" },
       { id: "ios18", state: "manual" },
       { id: "access", state: "manual", action: { kind: "url", url: ACCESSIBILITY_URL } }
     ];
   if (tool === "scrcpy") {
-    const d = env3.devices ?? [];
+    const d = env2.devices ?? [];
     return [
-      { id: "scrcpy", state: env3.scrcpy ? "ok" : "todo", action: { kind: "copy", text: installCommand(env3.platform) } },
+      { id: "scrcpy", state: env2.scrcpy ? "ok" : "todo", action: { kind: "copy", text: installCommand(env2.platform) } },
+      // macOS: adb is a separate install there (elsewhere it comes with scrcpy).
+      ...env2.platform === "darwin" ? [{ id: "adb", state: env2.adb ? "ok" : "todo", action: { kind: "copy", text: ADB_COMMAND } }] : [],
+      // Linux: Cowait moves the window with xdotool, which works on X11 only.
+      ...env2.platform !== "linux" ? [] : env2.x11 === false ? [{ id: "x11", state: "todo" }] : [{ id: "xdotool", state: env2.xdotool ? "ok" : "todo", action: { kind: "copy", text: XDOTOOL_COMMAND } }],
       { id: "usbdebug", state: d.length ? "ok" : "manual" },
-      { id: "allow", state: d.includes("device") ? "ok" : d.includes("unauthorized") ? "todo" : "manual" }
+      // Several devices and none clearly on the cable: scrcpy would not know which to show.
+      env2.many ? { id: "many", state: "todo", detail: env2.many.join(", ") } : { id: "allow", state: d.includes("device") ? "ok" : d.includes("unauthorized") ? "todo" : "manual" }
     ];
   }
   return [];
 }
-function ready(kind, env3) {
-  const tool = toolFor(kind, env3.platform);
-  if (tool === "pane") return !!env3.pane;
-  if (tool === "mirroring") return !!env3.mirroring;
-  if (tool === "scrcpy") return !!env3.scrcpy;
+function ready(kind, env2) {
+  const tool = toolFor(kind, env2.platform);
+  if (tool === "pane") return !!env2.pane;
+  if (tool === "mirroring") return !!env2.mirroring;
+  if (tool === "scrcpy")
+    return !!env2.scrcpy && !env2.many && (env2.platform !== "darwin" || !!env2.adb) && (env2.platform !== "linux" || !!env2.xdotool && env2.x11 !== false);
   return false;
 }
 function dock(s, tool) {
@@ -26779,20 +28114,27 @@ function dock(s, tool) {
   if (termRight + m + w <= s.work.x + s.work.w) return { x: termRight + m, y, w, h };
   return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
 }
-function scrcpyArgs(r) {
+function scrcpyArgs(r, serial) {
   const args = ["--window-title=Cowait Phone", "--always-on-top", "--stay-awake"];
+  if (serial) args.push(`--serial=${serial}`);
   if (r) args.push(`--window-x=${r.x}`, `--window-y=${r.y}`, `--window-width=${r.w}`, `--window-height=${r.h}`);
   return args;
 }
+function openCommand(url, platform2 = process.platform, env2 = process.env) {
+  return platform2 === "win32" ? [systemExe("explorer", env2), [url]] : platform2 === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+}
+function clipboardCommand(platform2 = process.platform, env2 = process.env) {
+  return platform2 === "win32" ? [systemExe("clip", env2), []] : platform2 === "darwin" ? ["pbcopy", []] : ["xclip", ["-selection", "clipboard"]];
+}
 function openUrl(url) {
-  const [bin, args] = process.platform === "win32" ? ["explorer.exe", [url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  const [bin, args] = openCommand(url);
   try {
     spawn3(bin, args, { detached: true, stdio: "ignore" }).unref();
   } catch {
   }
 }
 function copyText(text) {
-  const [bin, args] = process.platform === "win32" ? ["clip.exe", []] : process.platform === "darwin" ? ["pbcopy", []] : ["xclip", ["-selection", "clipboard"]];
+  const [bin, args] = clipboardCommand();
   return new Promise((resolve) => {
     try {
       const p = spawn3(bin, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
@@ -26804,26 +28146,17 @@ function copyText(text) {
     }
   });
 }
-function launch(tool, env3, rect) {
-  const start = (bin, args) => {
-    try {
-      const p = spawn3(bin, args, { detached: true, stdio: "ignore" });
-      p.on("error", () => void 0);
-      p.unref();
-      return void 0;
-    } catch {
-      return "spawn";
-    }
-  };
-  if (tool === "pane") return env3.pane ? start(env3.pane, []) : "missing";
-  if (tool === "mirroring") return env3.mirroring ? start("open", ["-a", "iPhone Mirroring"]) : "missing";
-  return env3.scrcpy ? start(env3.scrcpy, scrcpyArgs(rect)) : "missing";
+function startApp(bin, args, env2) {
+  const p = spawn3(bin, args, { detached: true, stdio: "ignore", env: env2 && { ...process.env, ...env2 } });
+  p.unref();
+  return p;
 }
-var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, exists, PANE_NAME, ASPECT, sleep, PhoneSession, phone;
+var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, ADB_COMMAND, XDOTOOL_COMMAND, exists, PANE_NAME, FOLDERS_PS, folders, ASPECT, sleep, PhoneSession, phone;
 var init_phone = __esm({
   "src/phone.ts"() {
     "use strict";
     init_winctl();
+    init_exepath();
     PANE_URL = "https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/latest";
     APPLE_DEVICES_URL = "ms-windows-store://pdp/?productid=9NP83LWLPZ9K";
     ACCESSIBILITY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
@@ -26833,14 +28166,21 @@ var init_phone = __esm({
       mirroring: { app: "iPhone Mirroring" },
       scrcpy: { title: "Cowait Phone", app: "scrcpy" }
     };
+    ADB_COMMAND = "brew install --cask android-platform-tools";
+    XDOTOOL_COMMAND = "sudo apt install xdotool";
     exists = (p) => {
       try {
-        return fs9.existsSync(p);
+        return fs13.existsSync(p);
       } catch {
         return false;
       }
     };
     PANE_NAME = /^pane(?:[ _-]?v?\d+(?:\.\d+)*)?(?: ?\(\d+\))?\.exe$/i;
+    FOLDERS_PS = [
+      "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+      "$k = Get-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders' -ErrorAction SilentlyContinue",
+      "foreach ($n in 'Desktop', '{374DE290-123F-4565-9164-39C4925E467B}') { if ($k -and $k.$n) { [Environment]::ExpandEnvironmentVariables($k.$n) } }"
+    ].join("\n");
     ASPECT = {
       // Pane: the phone plus its button bar beside it. scrcpy: just the screen (about 9 : 19.5) and a title bar.
       pane: 0.62,
@@ -26861,6 +28201,11 @@ var init_phone = __esm({
       waitMs = 25e3;
       /** What is installed and plugged in; tests and the screenshots swap in a fixed answer. */
       detect = detect;
+      start = startApp;
+      /** The phone app Cowait started last: while it runs, Enter does not start a second copy. */
+      app;
+      /** Counts opens and releases: an open whose number is no longer current was cancelled. */
+      gen = 0;
       subscribe(fn) {
         this.subs.add(fn);
         return () => this.subs.delete(fn);
@@ -26870,23 +28215,43 @@ var init_phone = __esm({
         for (const f2 of this.subs) f2();
       }
       /** Open the phone (or take over its window if it is already open), place it and bring it to the front. */
-      async open(tool, env3) {
+      async open(tool, env2) {
         if (this.view.status === "starting") return;
+        const gen = ++this.gen;
+        const stale = () => gen !== this.gen;
+        const end = (error) => {
+          if (!stale()) this.set({ status: "off", error });
+        };
         this.set({ status: "starting", tool, error: void 0 });
         const ctl = this.ctl();
+        const target = TARGETS[tool];
+        const letGo = async () => {
+          if (this.view.tool !== tool) await ctl.hide(target);
+        };
+        const problem = await ctl.check();
+        if (problem) return end(problem);
         const screen = await ctl.screen();
         const rect = screen ? dock(screen, tool) : null;
-        const target = TARGETS[tool];
+        if (stale()) return;
         let st = await ctl.state(target);
+        if (stale()) return;
         if (st === "none") {
-          const err = launch(tool, env3, rect);
-          if (err) return this.set({ status: "off", error: err });
+          if (!this.running(tool)) {
+            const err = this.launch(tool, env2, rect);
+            if (err) return end(err);
+          }
           const until = Date.now() + this.waitMs;
-          while ((st = await ctl.state(target)) === "none" && Date.now() < until) await sleep(400);
-          if (st === "none") return this.set({ status: "off", error: "nowindow" });
+          while ((st = await ctl.state(target)) === "none" && Date.now() < until) {
+            const failed = this.app?.tool === tool ? this.app.failed : void 0;
+            if (failed) return end(failed);
+            await sleep(400);
+          }
+          if (st === "none") return end(this.running(tool) ? "running" : "nowindow");
+          if (stale()) return letGo();
         }
         if (rect) await ctl.place(target, rect, true);
         else await ctl.show(target, true);
+        if (stale()) return letGo();
         this.byUs = false;
         this.set({ status: "on" });
       }
@@ -26897,9 +28262,9 @@ var init_phone = __esm({
        */
       chain = Promise.resolve();
       serial(fn) {
-        const run2 = this.chain.then(fn);
-        this.chain = run2.catch(() => void 0);
-        return run2;
+        const run = this.chain.then(fn);
+        this.chain = run.catch(() => void 0);
+        return run;
       }
       hide(byUs = false) {
         return this.serial(() => this.doHide(byUs));
@@ -26910,8 +28275,10 @@ var init_phone = __esm({
       async doHide(byUs) {
         const tool = this.view.tool;
         if (!tool || this.view.status !== "on") return;
-        if (!await this.ctl().hide(TARGETS[tool])) return this.set({ status: "off" });
-        this.byUs = byUs;
+        const ctl = this.ctl();
+        const was = await ctl.state(TARGETS[tool]);
+        if (was === "none" || was === "shown" && !await ctl.hide(TARGETS[tool])) return this.set({ status: "off" });
+        this.byUs = byUs && was === "shown";
         this.set({ status: "hidden" });
       }
       async doShow(activate) {
@@ -26948,13 +28315,17 @@ var init_phone = __esm({
           }
         });
       }
-      /** You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it be. */
+      /**
+       * You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it
+       * be. One still opening stops where it is (see open).
+       */
       release() {
+        this.gen++;
         return this.serial(async () => {
           const tool = this.view.tool;
           if (tool && this.view.status === "on") await this.ctl().hide(TARGETS[tool]);
           this.byUs = false;
-          if (this.view.status !== "starting") this.set({ status: "off", tool: void 0, error: void 0 });
+          this.set({ status: "off", tool: void 0, error: void 0 });
         });
       }
       /** Claude finished or needs you: the phone steps aside so the panel can tell you. */
@@ -26968,9 +28339,38 @@ var init_phone = __esm({
         });
       }
       reset() {
+        this.gen++;
         this.chain = Promise.resolve();
         this.view = { status: "off" };
         this.byUs = false;
+        this.app = void 0;
+      }
+      running(tool) {
+        return this.app?.tool === tool && this.app.running;
+      }
+      /** Start the tool. Returns why it could not, or nothing; a failure after that shows up in `app.failed`. */
+      launch(tool, env2, rect) {
+        const how = tool === "pane" ? env2.pane ? [env2.pane, []] : null : tool === "mirroring" ? env2.mirroring ? ["open", ["-a", "iPhone Mirroring"]] : null : env2.scrcpy ? [env2.scrcpy, scrcpyArgs(rect, env2.serial)] : null;
+        if (!how) return "missing";
+        if (tool === "scrcpy" && env2.many) return "many";
+        let p;
+        try {
+          p = this.start(...how, tool === "scrcpy" && env2.adb ? { ADB: env2.adb } : void 0);
+        } catch {
+          return "spawn";
+        }
+        const app = { tool, running: true };
+        this.app = app;
+        p.on("error", () => {
+          app.running = false;
+          app.failed ??= "spawn";
+        });
+        p.on("exit", (code) => {
+          app.running = false;
+          if (tool !== "mirroring") app.failed ??= "exited";
+          else if (code) app.failed ??= "spawn";
+        });
+        return void 0;
       }
     };
     phone = new PhoneSession();
@@ -26978,8 +28378,7 @@ var init_phone = __esm({
 });
 
 // src/ui/Phone.tsx
-import fs10 from "node:fs";
-import os7 from "node:os";
+import os8 from "node:os";
 function usePhone() {
   const [v, setV] = (0, import_react40.useState)(phone.view);
   (0, import_react40.useEffect)(() => phone.subscribe(() => setV(phone.view)), []);
@@ -26989,7 +28388,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
   const view = usePhone();
   const kind = cfg.phone || null;
   const [pick3, setPick] = (0, import_react40.useState)("iphone");
-  const [env3, setEnv] = (0, import_react40.useState)(null);
+  const [env2, setEnv] = (0, import_react40.useState)(null);
   const line = useLine();
   const tool = kind ? toolFor(kind) : null;
   const w = width - 1;
@@ -27011,8 +28410,8 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
       clearInterval(id);
     };
   }, [kind, active, cfg.panePath]);
-  const list = kind && env3 ? steps(kind, env3) : [];
-  const canOpen = !!(kind && env3 && ready(kind, env3));
+  const list = kind && env2 ? steps(kind, env2) : [];
+  const canOpen = !!(kind && env2 && ready(kind, env2));
   const choose2 = (k) => {
     if (k !== kind && phone.view.status !== "off") void phone.release();
     setEnv(null);
@@ -27027,16 +28426,17 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
     }
   };
   const openPhone = () => {
-    if (!tool || !env3) return;
-    if (tool === "pane" && env3.pane && !cfg.panePath) setCfg({ ...cfg, panePath: env3.pane });
-    void phone.open(tool, env3);
+    if (!tool || !env2) return;
+    if (tool === "pane" && env2.pane && !cfg.panePath) setCfg({ ...cfg, panePath: env2.pane });
+    void phone.open(tool, env2);
   };
   const submitPath = (raw) => {
     setTyping(false);
     const p = raw.trim().replace(/^["']|["']$/g, "");
     if (!p) return;
-    if (!fs10.existsSync(p)) return toast(t(lang, "ph_path_bad"), "yellow");
-    setCfg({ ...cfg, panePath: p });
+    const found = paneAt(p);
+    if (!found.path) return toast(t(lang, found.why === "nopane" ? "ph_path_nopane" : found.why === "notexe" ? "ph_path_notexe" : "ph_path_bad"), "yellow");
+    setCfg({ ...cfg, panePath: found.path });
     toast(t(lang, "ph_path_ok"), "green");
   };
   use_input_default(
@@ -27068,7 +28468,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
     { isActive: active }
   );
   const status = view.tool === tool ? view.status : "off";
-  const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? "" : status === "on" ? t(lang, "ph_keys_on") : status === "hidden" ? t(lang, "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
+  const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? t(lang, "ph_path_keys") : status === "on" ? t(lang, "ph_keys_on") : status === "hidden" ? t(lang, "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
   useHint(setHint, hint2, active);
   const follow = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("f"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { children: [
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: cfg.phoneFollow ? "green" : "gray", children: cfg.phoneFollow ? "[\u2713] " : "[ ] " }),
@@ -27113,7 +28513,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
   const actW = (s) => s.action && s.state !== "ok" ? stringWidth2(t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url")) + 3 : 0;
   return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
     header,
-    !env3 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_checking") }) : list.map((s, i) => {
+    !env2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_checking") }) : list.map((s, i) => {
       const how = HOW[s.id];
       const label = s.action ? t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url") : "";
       return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", marginTop: i === 0 ? 1 : 0, children: [
@@ -27126,16 +28526,16 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
             "]"
           ] }) }) : null
         ] }),
-        how && s.state !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, how, { cmd: s.action?.kind === "copy" ? s.action.text : "" }), width: w - 5, color: "gray" }) }) : null,
-        s.id === "pane" && s.state === "ok" && env3.pane ? (
+        how && s.state !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, how, { cmd: s.action?.kind === "copy" ? s.action.text : "", list: s.detail ?? "" }), width: w - 5, color: "gray" }) }) : null,
+        s.id === "pane" && s.state === "ok" && env2.pane ? (
           // Cowait starts this file: say which one, so a stray download is never run unseen.
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_runs", { path: tidyPath(env3.pane) }), width: w - 5, color: "gray" }) })
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_runs", { path: tidyPath(env2.pane) }), width: w - 5, color: "gray" }) })
         ) : null,
         s.id === "pane" && s.state === "todo" && cfg.panePath ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_gone", { path: tidyPath(cfg.panePath) }), width: w - 5, color: "yellow" }) }) : null
       ] }, s.id);
     }),
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginTop: 1, children: status === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "yellow", children: t(lang, "ph_opening") }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, bold: true, color: canOpen ? "green" : "gray", children: t(lang, "ph_open") }) }) }),
-    view.error && view.tool === tool && status === "off" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_err_${view.error}`, { tool: name }), width: w, color: "yellow" }) : null,
+    view.error && view.tool === tool && status === "off" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_err_${view.error}`, { tool: name, cmd: XDOTOOL_COMMAND }), width: w, color: "yellow" }) : null,
     line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InputLine, { prompt: t(lang, "ph_path_prompt"), value: line.value }) : follow,
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_third", { tool: name }), width: w, color: "gray" }),
@@ -27155,7 +28555,7 @@ var init_Phone = __esm({
     await init_mouse();
     import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
     tidyPath = (p) => {
-      const home = os7.homedir();
+      const home = os8.homedir();
       return p.toLowerCase().startsWith(home.toLowerCase()) ? "~" + p.slice(home.length) : p;
     };
     toolName = (tool, lang) => tool === "pane" ? "Pane" : tool === "scrcpy" ? "scrcpy" : lang === "zh" ? "iPhone \u955C\u50CF" : "iPhone Mirroring";
@@ -27164,6 +28564,10 @@ var init_Phone = __esm({
       ios27: "ph_h_ios27",
       access: "ph_h_access",
       scrcpy: "ph_h_scrcpy",
+      adb: "ph_h_scrcpy",
+      xdotool: "ph_h_scrcpy",
+      x11: "ph_h_x11",
+      many: "ph_h_many",
       usbdebug: "ph_h_usbdebug"
     };
   }
@@ -27172,9 +28576,33 @@ var init_Phone = __esm({
 // src/ui/App.tsx
 var App_exports = {};
 __export(App_exports, {
-  App: () => App2
+  App: () => App2,
+  projectFolder: () => projectFolder,
+  toastLines: () => toastLines
 });
-import path10 from "node:path";
+import os9 from "node:os";
+import path14 from "node:path";
+function projectFolder(cwd2, home = os9.homedir()) {
+  const dir = path14.resolve(cwd2);
+  return path14.parse(dir).root !== dir && normPath(dir) !== normPath(path14.resolve(home));
+}
+function shortPath(p, room) {
+  const home = os9.homedir();
+  const s = home && within(p, home) ? "~" + p.slice(home.length) : p;
+  if (stringWidth2(s) <= room) return s;
+  if (room < 8) return "";
+  const chars = Array.from(s);
+  let tail = "";
+  for (let i = chars.length - 1; i >= 0 && stringWidth2(chars[i] + tail) <= room - 1; i--) tail = chars[i] + tail;
+  return "\u2026" + tail;
+}
+function toastLines(text, width) {
+  const lines = wrapText2(text, width);
+  if (lines.length <= TOAST_LINES) return lines;
+  const kept = lines.slice(0, TOAST_LINES);
+  kept[TOAST_LINES - 1] = splitByWidth(kept[TOAST_LINES - 1], width - 1)[0] + "\u2026";
+  return kept;
+}
 function useSize() {
   const { stdout } = use_stdout_default();
   const [size, setSize] = (0, import_react41.useState)({ cols: stdout.columns || 100, rows: stdout.rows || 30 });
@@ -27192,7 +28620,7 @@ function noteTarget(s) {
   if (!all.length) return {};
   const [sid, pick3] = [...all].sort(([, a], [, b]) => Number(b.status !== "idle") - Number(a.status !== "idle") || b.lastAt - a.lastAt)[0];
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
-  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path10.basename(pick3.cwd) : void 0 };
+  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path14.basename(pick3.cwd) : void 0 };
 }
 function Help({ lang, width }) {
   const h = helpContent(lang);
@@ -27208,42 +28636,55 @@ function Help({ lang, width }) {
     ] }, sec.title))
   ] });
 }
-function Welcome({ lang, width, hooked, cwd: cwd2 }) {
+function Welcome({ lang, width, height, hooked, cwd: cwd2, inProject }) {
   const stepsList = [
     [t(lang, "wl_s1"), t(lang, "wl_s1_d")],
     [t(lang, "wl_s2"), t(lang, "wl_s2_d")],
     [t(lang, "wl_s3"), t(lang, "wl_s3_d")]
   ];
-  const labW = lang === "zh" ? 7 : 11;
+  const labW = lang === "zh" ? 6 : 9;
   const keyW = 7;
-  const opt2 = (k, press2, text, color, strong = false) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Click, { onClick: () => pressKey(press2), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "cyan", bold: true, children: k }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text, width: width - keyW, color, bold: strong })
-  ] });
+  const here = t(lang, "wl_here");
+  const folder = shortPath(cwd2, width - keyW - stringWidth2(here) - 2);
+  const opts = hooked ? [["Enter", KEY.enter, t(lang, "wl_start"), void 0, true]] : inProject ? [
+    ["Enter", KEY.enter, folder ? `${here}  ${folder}` : here, void 0, true],
+    ["g", "g", t(lang, "wl_global"), "gray", false]
+  ] : (
+    // The home folder is no project: there is no "this project" to offer.
+    [["g", "g", t(lang, "wl_global"), void 0, true]]
+  );
+  opts.push(["d", "d", t(lang, "wl_demo"), "gray", false]);
+  if (!hooked) opts.push(["Esc", KEY.esc, t(lang, "wl_later"), "gray", false]);
+  opts.push(["L", "L", t(lang, "wl_lang"), "gray", false]);
+  const status = t(lang, hooked ? "wl_ready" : inProject ? "wl_connect" : "wl_home");
+  const lines = (s, w) => wrapText2(s, w).length;
+  const introH = lines(t(lang, "wl_lead"), width) + 2 + stepsList.reduce((n, [, d]) => n + lines(d, width - labW), 0) + 1;
+  const choicesH = lines(status, width) + lines(t(lang, "wl_mouse"), width) + opts.reduce((n, o) => n + lines(o[2], width - keyW), 0);
+  const intro = 1 + introH + choicesH <= height;
   return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
     /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "wl_title") }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_lead"), width }),
-    stepsList.map(([k, d], i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { marginTop: 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: labW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: `${i + 1} ${k}` }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: d, width: width - labW })
-    ] }, k)),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
-    hooked ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_ready"), width, color: "green" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "wl_connect") }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "wl_mouse") }),
-    hooked ? opt2("Enter", KEY.enter, t(lang, "wl_start"), void 0, true) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-      opt2("Enter", KEY.enter, `${t(lang, "wl_here")}  ${cwd2}`, void 0, true),
-      opt2("g", "g", t(lang, "wl_global"), "gray")
-    ] }),
-    opt2("d", "d", t(lang, "wl_demo"), "gray"),
-    hooked ? null : opt2("Esc", KEY.esc, t(lang, "wl_later"), "gray"),
-    opt2("L", "L", t(lang, "wl_lang"), "gray")
+    intro ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_lead"), width }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+      stepsList.map(([k, d], i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: labW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: `${i + 1} ${k}` }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: d, width: width - labW })
+      ] }, k)),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " })
+    ] }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: status, width, color: hooked ? "green" : "yellow", bold: !hooked }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_mouse"), width, color: "gray" }),
+    opts.map(([k, press2, text, color, strong]) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Click, { onClick: () => pressKey(press2), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "cyan", bold: true, children: k }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text, width: width - keyW, color, bold: strong })
+    ] }, k))
   ] });
 }
 function RecapView({ r, lang, width }) {
   const md = (d) => d.slice(5).replace("-", "/");
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, "0")}/${String(end.getDate()).padStart(2, "0")}`;
-  const verdict = r.files === 0 ? "rc_none" : (r.coverage ?? 0) >= 0.8 ? "rc_hi" : (r.coverage ?? 0) >= 0.5 ? "rc_mid" : "rc_lo";
+  const verdict = r.files === 0 ? r.learned > 0 ? "rc_none" : "rc_quiet" : (r.coverage ?? 0) >= 0.8 ? "rc_hi" : (r.coverage ?? 0) >= 0.5 ? "rc_mid" : "rc_lo";
   return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
     /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
     /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
@@ -27258,6 +28699,8 @@ function RecapView({ r, lang, width }) {
 function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, notice }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
+  const narrowRef = (0, import_react41.useRef)(false);
+  narrowRef.current = cols < PANEL_MIN_COLS;
   const [cfg, setCfgState] = (0, import_react41.useState)(initialCfg);
   const lang = cfg.lang === "zh" || cfg.lang === "en" ? cfg.lang : autoLang;
   const [st, setSt] = (0, import_react41.useState)(initial);
@@ -27278,6 +28721,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const [recap] = (0, import_react41.useState)(() => initial.onboarded ? recapDue(initial) : null);
   const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : recap ? "recap" : null);
   const [hooked, setHooked] = (0, import_react41.useState)(!setupHint);
+  const [inProject] = (0, import_react41.useState)(() => projectFolder(cwd2));
   const [typing2, setTyping] = (0, import_react41.useState)(false);
   const typingRef = (0, import_react41.useRef)(false);
   typingRef.current = typing2;
@@ -27323,10 +28767,19 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   };
   const dirty = (0, import_react41.useRef)(false);
   const lastSave = (0, import_react41.useRef)(0);
+  const saveFailed = (0, import_react41.useRef)(false);
   const persist = (s) => {
-    saveState(s);
-    dirty.current = false;
     lastSave.current = Date.now();
+    try {
+      saveState(s);
+    } catch (e) {
+      dirty.current = true;
+      if (!saveFailed.current) pushToast({ text: t(lang, "save_failed", { e: String(e?.code ?? e?.message ?? e).slice(0, 24) }), color: "red", kind: "reward" });
+      saveFailed.current = true;
+      return;
+    }
+    saveFailed.current = false;
+    dirty.current = false;
   };
   const commit = (s, lazy = false) => {
     ref.current = s;
@@ -27369,7 +28822,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
-        const dir = sig.cwd ? path10.basename(sig.cwd) : "";
+        const dir = sig.cwd ? path14.basename(sig.cwd) : "";
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
         const waiting = pendingCards(s).filter((c) => c.turn === sig.turn).length;
@@ -27377,6 +28830,16 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         if (sig.pass) sub.push(t(lang, "done_pass"));
         else if (sig.fail) sub.push(t(lang, "done_fail"));
         if (waiting) sub.push(t(lang, "done_pending", { n: waiting }));
+        if (sig.err) {
+          setAlert({
+            kind: "attention",
+            text: t(lang, "stopped", { msg: sig.why ?? sig.err.replace(/_/g, " ") }),
+            sub: waiting ? t(lang, "done_pending", { n: waiting }) : void 0,
+            turn: waiting ? sig.turn : void 0
+          });
+          ring();
+          continue;
+        }
         setAlert({
           kind: "done",
           text: t(lang, "done", { t: fmtDur(sig.ms) }) + (files ? t(lang, files === 1 ? "done_edit1" : "done_edits", { n: files }) : "") + (multi && dir ? t(lang, "done_cwd", { dir }) : ""),
@@ -27401,10 +28864,12 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const s = structuredClone(ref.current);
     celebrate(settleProgress(s));
     commit(s);
-    if (notice) pushToast({ text: notice, color: "yellow", kind: "reward" });
+    for (const text of [notice ?? []].flat()) if (text) pushToast({ text, color: "yellow", kind: "reward" });
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate().then((u) => {
-        if (u) pushToast({ text: t(lang, "update_avail", { v: u.version, cmd: u.command }), color: "magenta", kind: "reward" });
+        if (!u) return;
+        const cmd = stringWidth2(u.command) <= 30 ? u.command : "cowait update";
+        pushToast({ text: t(lang, "update_avail", { v: u.version, cmd }), color: "magenta", kind: "reward" });
       }).catch(() => void 0);
     }
     return () => clearTimeout(toastTimer.current);
@@ -27445,15 +28910,24 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
     if (sigs.length) onSignals(sigs, s ?? cur);
     if (archived) showToast(t(lang, "expired", { n: archived }), "gray");
+    const dropped = sigs.reduce((n, x) => n + (x.type === "dropped" ? x.count : 0), 0);
+    if (dropped) pushToast({ text: t(lang, "dropped", { n: dropped }), color: "yellow", kind: "reward" });
     if (evs.length) celebrate(evs);
+    const deck2 = takeDeckRequest();
+    if (deck2) {
+      update((x) => {
+        x.learnDeck = deck2;
+      });
+      showToast(t(lang, "deck_ready"), "cyan");
+    }
     setNow(Math.floor(t0 / 1e3) * 1e3);
   };
   const tickRef = (0, import_react41.useRef)(tick2);
   tickRef.current = tick2;
   (0, import_react41.useEffect)(() => {
-    const run2 = () => tickRef.current();
-    run2();
-    const id = setInterval(run2, pollMs);
+    const run = () => tickRef.current();
+    run();
+    const id = setInterval(run, pollMs);
     return () => {
       clearInterval(id);
       if (dirty.current) persist(ref.current);
@@ -27541,6 +29015,10 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     setMouseReporting(cfg.mouse !== false);
   }, [cfg.mouse]);
   use_input_default((input, key2) => {
+    if (narrowRef.current) {
+      if (input === "q") exit();
+      return;
+    }
     if (note.isOpen()) {
       note.handle(input, key2, sendNote, () => setTypingNow(false));
       return;
@@ -27552,6 +29030,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     if (overlay2 === "welcome") {
       if (input === "L") setCfg({ ...cfg, lang: lang === "zh" ? "en" : "zh" });
       else if (key2.return) {
+        if (!hooked && !inProject) return showToast(t(lang, "i_home"), "yellow");
         if (!hooked) hookUp("project");
         finishWelcome();
       } else if (input === "g" && !hooked) {
@@ -27560,7 +29039,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       } else if (input === "d" && onDemo) {
         onDemo();
         exit();
-      } else if (key2.escape) finishWelcome();
+      } else if (key2.escape || input === "q") finishWelcome();
       return;
     }
     if (overlay2 === "recap") return closeRecap();
@@ -27594,8 +29073,10 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     } else if (input === "a") {
       setCfg({ ...cfg, autoMode: !cfg.autoMode });
       showToast(t(lang, cfg.autoMode ? "auto_off" : "auto_on"), "gray");
-    } else if (input === "i" && !hooked) hookUp("project");
-    else if (input === "?") setOverlay("help");
+    } else if (input === "i" && !hooked) {
+      if (inProject) hookUp("project");
+      else showToast(t(lang, "i_home"), "yellow");
+    } else if (input === "?") setOverlay("help");
     else if (input === "q") exit();
   });
   const busy = busySessions(st);
@@ -27641,23 +29122,33 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   }
   const notesWaiting = waitingNotes(st).length;
   const sk = streak(st, now);
-  const tabs = MODES.map((m) => {
+  const tabText = MODES.map((m) => {
     const label = t(lang, m === "review" ? "mode_review" : m === "game" ? "mode_game" : m === "learn" ? "mode_learn" : m === "phone" ? "mode_phone" : "mode_me");
-    const badge = m === "review" && pending ? ` ${pending}` : "";
-    const on = m === mode && overlay !== "help";
-    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => goMode(m), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: ` ${label}${badge} ` }) }, m);
+    return ` ${label}${m === "review" && pending ? ` ${pending}` : ""} `;
   });
-  const width = Math.max(40, cols);
+  const tabs = MODES.map((m, i) => {
+    const on = m === mode && overlay !== "help";
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => goMode(m), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: tabText[i] }) }, m);
+  });
+  if (cols < PANEL_MIN_COLS) {
+    tipShown.current = null;
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "too_narrow", { min: PANEL_MIN_COLS, n: cols }), width: cols, color: "yellow" });
+  }
+  const width = cols;
+  const autoTag = cfg.autoMode ? `${t(lang, "auto")} ` : "";
+  const switchHint = fit([`${autoTag}Tab \u21C4`, "Tab \u21C4", "\u21C4", ""], width - 2 - tabText.reduce((a, s) => a + stringWidth2(s), 0));
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
-  const footerLines = noteOpen ? 2 : 1;
+  const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
+  const footerLines = noteOpen ? 2 : Math.max(1, toastRows.length);
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
   const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : void 0;
   const tipText = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : "";
   const closeW = lang === "zh" ? 10 : 9;
   const tipLines = tipText ? wrapText2(tipText, width - 1 - closeW).length + 1 : 0;
   tipShown.current = tipText ? mode : null;
-  const showSetup = !hooked && st.offset === 0 && Object.keys(st.sessions).length === 0;
+  const neverHeard = st.offset === 0 && Object.keys(st.sessions).length === 0 && st.totals.turns === 0 && st.totals.cards === 0;
+  const setup = !neverHeard ? null : !hooked ? inProject ? "hook" : "home" : demo ? null : "wait";
   const modeProps = {
     st,
     update,
@@ -27670,7 +29161,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
-    setupHint: showSetup,
+    setup,
     toast: showToast,
     setHint,
     setCfg,
@@ -27724,13 +29215,10 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
       /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { children: tabs }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => !note.isOpen() && !typingRef.current && pressKey(KEY.tab), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
-        cfg.autoMode ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "green", children: [
-          t(lang, "auto"),
-          " "
-        ] }) : null,
+      switchHint ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => !note.isOpen() && !typingRef.current && pressKey(KEY.tab), children: switchHint === "\u21C4" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: cfg.autoMode ? "green" : "gray", children: "\u21C4" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
+        autoTag && switchHint !== "Tab \u21C4" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "green", children: autoTag }) : null,
         "Tab \u21C4"
-      ] }) })
+      ] }) }) : null
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: rule }),
     alert ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
@@ -27755,7 +29243,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         ]
       }
     ) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Welcome, { lang, width: width - 1, hooked, cwd: cwd2 }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Welcome, { lang, width: width - 1, height: bodyH, hooked, cwd: cwd2, inProject }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
       tipText ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Click, { width: width - 1, marginBottom: 1, onClick: () => seeTip(mode), children: [
         /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: tipText, width: width - 1 - closeW, color: "yellow" }) }),
         /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexShrink: 0, width: closeW, justifyContent: "flex-end", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "tip_close") }) })
@@ -27765,14 +29253,15 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     noteOpen ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
       /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(InputLine, { prompt: target.dir ? t(lang, "note_prompt_to", { dir: target.dir }) : t(lang, "note_prompt"), value: note.value ?? "" }),
       /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HintBar, { hint: t(lang, "note_hint"), width: width - 1 })
-    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: toast.color, wrap: "truncate-end", children: toast.text }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HintBar, { hint: footer || " ", width: width - 1 })
+    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: toast.color, children: toastRows.join("\n") }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HintBar, { hint: footer || " ", width: width - 1 })
   ] });
 }
-var import_react41, import_jsx_runtime14, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, TIPS, inFight;
+var import_react41, import_jsx_runtime14, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, TOAST_LINES, TIPS, inFight;
 var init_App2 = __esm({
   async "src/ui/App.tsx"() {
     "use strict";
     import_react41 = __toESM(require_react(), 1);
+    init_string_width2();
     await init_build2();
     init_config();
     init_reducer();
@@ -27783,6 +29272,7 @@ var init_App2 = __esm({
     init_feedback();
     init_install();
     init_paths();
+    init_runtime();
     init_i18n();
     await init_Review();
     await init_Learn();
@@ -27798,6 +29288,7 @@ var init_App2 = __esm({
     FEEDBACK_MS = 2500;
     REWARD_MS = 3500;
     STALE_MS = 15e3;
+    TOAST_LINES = 3;
     TIPS = { review: "tip_review", game: "tip_game", learn: "tip_learn", me: "tip_me" };
     inFight = (m, s) => m === "game" && (s.arcade === "dungeon" && (s.game?.phase === "battle" || s.game?.phase === "reward") || s.arcade === "friday" && (s.friday?.phase === "card" || s.friday?.phase === "react" || s.friday?.phase === "ending"));
   }
@@ -27962,7 +29453,7 @@ __export(report_exports, {
   reportHtml: () => reportHtml,
   reportMarkdown: () => reportMarkdown
 });
-import path11 from "node:path";
+import path15 from "node:path";
 function buildReport(s, days, now = Date.now()) {
   const list = [];
   const end = new Date(now);
@@ -27977,7 +29468,7 @@ function buildReport(s, days, now = Date.now()) {
   const row = (dir) => {
     let r = byDir.get(dir);
     if (!r) {
-      r = { name: path11.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
+      r = { name: path15.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
       byDir.set(dir, r);
     }
     return r;
@@ -27988,7 +29479,7 @@ function buildReport(s, days, now = Date.now()) {
     const r = row(c.cwd);
     r.files++;
     if (c.status === "ok" && !c.quick) r.read++;
-    else if (c.status === "flag") {
+    else if (c.status === "flag" && !c.quick) {
       r.read++;
       r.flagged++;
     } else if (c.status === "new") r.pending++;
@@ -27996,6 +29487,8 @@ function buildReport(s, days, now = Date.now()) {
   }
   const files = sum((d) => d.files);
   const read2 = sum((d) => d.reviewed + d.flagged);
+  const projects = [...byDir.values()].filter((p) => p.files > 0).sort((a, b) => b.files - a.files);
+  const kept = projects.reduce((n, p) => n + p.files, 0);
   return {
     from,
     to: list[list.length - 1].day,
@@ -28008,7 +29501,8 @@ function buildReport(s, days, now = Date.now()) {
     learned: sum((d) => d.learned),
     activeDays: list.filter((d) => d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0).length,
     coverage: files > 0 ? Math.min(1, read2 / files) : null,
-    projects: [...byDir.values()].filter((p) => p.files > 0).sort((a, b) => b.files - a.files),
+    projects,
+    projectsKept: kept < files ? { kept, of: files } : null,
     level: levelInfo(s.xp).level,
     bestStreak: s.bestStreak
   };
@@ -28031,6 +29525,7 @@ function reportMarkdown(r, lang, version2, now = Date.now()) {
     ""
   ];
   if (r.projects.length) {
+    if (r.projectsKept) lines.push(`_${x.kept(r.projectsKept.kept, r.projectsKept.of)}_`, "");
     lines.push(`| ${x.project} | ${x.files} | ${x.read} | ${x.flagged} | ${x.unread} | ${x.pending} |`, "|---|---:|---:|---:|---:|---:|");
     for (const p of r.projects) lines.push(`| ${p.name} | ${p.files} | ${p.read} | ${p.flagged} | ${p.unread} | ${p.pending} |`);
     lines.push("");
@@ -28085,7 +29580,7 @@ ${kpi(x.cov, pct2(r.coverage), true)}${kpi(x.turns, String(r.turns))}${kpi(x.fil
 <h2>${esc(x.daily)}</h2>
 <div class="chart">${bars}</div>
 <div class="legend"><i style="background:var(--files)"></i>${esc(x.files)}<i style="background:var(--read)"></i>${esc(x.read)}</div>
-${projects ? `<h2>${esc(x.project)}</h2>${projects}` : ""}
+${projects ? `<h2>${esc(x.project)}</h2>${r.projectsKept ? `<p class="sub">${esc(x.kept(r.projectsKept.kept, r.projectsKept.of))}</p>` : ""}${projects}` : ""}
 <p class="note">${esc(x.note)}<br>${esc(x.gen(version2, localDay(now)))}</p>
 </main></body></html>
 `;
@@ -28112,6 +29607,7 @@ var init_report = __esm({
         project: "\u9879\u76EE",
         unread: "\u6CA1\u770B\u5C31\u8FC7 / \u8DF3\u8FC7",
         pending: "\u5F85\u5BA1",
+        kept: (n, m) => `\u53EA\u7EDF\u8BA1\u8FD8\u4FDD\u7559\u7740\u7684\u6700\u8FD1 ${n} \u4E2A\u6539\u52A8\uFF08\u8FD9\u6BB5\u65F6\u95F4\u5171 ${m} \u4E2A\uFF09`,
         learned: "\u5237\u5361",
         active: "\u6709\u6548\u5929\u6570",
         note: "\u201C\u8BA4\u771F\u770B\u8FC7\u201D\u53EA\u7B97\u5728\u5C4F\u5E55\u4E0A\u505C\u7559\u591F\u4E45\u7684\u6539\u52A8\uFF1B\u626B\u4E00\u773C\u5C31\u901A\u8FC7\u3001\u8DF3\u8FC7\u548C\u8FC7\u671F\u5F52\u6863\u7684\u90FD\u4E0D\u7B97\u3002\u6570\u636E\u53EA\u6765\u81EA\u672C\u673A\u3002",
@@ -28131,6 +29627,7 @@ var init_report = __esm({
         project: "Project",
         unread: "Approved unread / skipped",
         pending: "Pending",
+        kept: (n, m) => `Based on the latest ${n} changes still kept (${m} in this period)`,
         learned: "Flashcards",
         active: "Active days",
         note: '"Read" only counts changes that stayed on screen long enough; quick approvals, skips and archived changes do not. All data comes from this machine.',
@@ -28142,6 +29639,7 @@ var init_report = __esm({
 });
 
 // src/cli.ts
+init_exepath();
 init_config();
 init_i18n();
 init_paths();
@@ -28150,22 +29648,22 @@ init_store();
 init_state();
 init_economy();
 init_install();
-import fs11 from "node:fs";
-import os8 from "node:os";
-import path12 from "node:path";
-import { spawn as spawn4, spawnSync as spawnSync3 } from "node:child_process";
+import fs14 from "node:fs";
+import os10 from "node:os";
+import path16 from "node:path";
+import { spawn as spawn4, spawnSync as spawnSync2 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 // src/statusline.ts
 init_state();
 init_progress();
-import path5 from "node:path";
+import path7 from "node:path";
 function statusLine(input, s, lang) {
   const parts2 = [];
   const model = input?.model?.display_name;
   const dir = input?.workspace?.current_dir || input?.cwd;
   if (model) parts2.push(String(model));
-  if (dir) parts2.push(path5.basename(String(dir)));
+  if (dir) parts2.push(path7.basename(String(dir)));
   const sk = streak(s).days;
   let mine = `${sk ? `\u{1F525}${sk} ` : ""}\u26A1${s.energy} \u{1F4B0}${s.coins}`;
   const pending = pendingCards(s).length;
@@ -28178,214 +29676,78 @@ function statusLine(input, s, lang) {
 init_llm();
 
 // src/hook.ts
+init_exepath();
 init_paths();
 init_fsutil();
-import { pathToFileURL } from "node:url";
-
-// src/testdetect.ts
-var RUNNERS = /* @__PURE__ */ new Set(["jest", "vitest", "mocha", "ava", "pytest", "py.test", "tox", "nox", "rspec", "phpunit", "ctest", "unittest"]);
-var WRAPPERS = /* @__PURE__ */ new Set(["npx", "bunx", "uvx", "time", "sudo", "exec", "env", "command"]);
-var RUN_WRAPPERS = /* @__PURE__ */ new Set(["uv", "poetry", "pipenv", "pdm", "hatch", "rye"]);
-function segmentIsTest(segment) {
-  const w = segment.trim().split(/\s+/).filter(Boolean);
-  for (let guard = 0; guard < 6 && w.length; guard++) {
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || WRAPPERS.has(w[0])) w.shift();
-    else if (RUN_WRAPPERS.has(w[0]) && w[1] === "run") w.splice(0, 2);
-    else if ((w[0] === "pnpm" || w[0] === "yarn") && (w[1] === "exec" || w[1] === "dlx")) w.splice(0, 2);
-    else if (/^python(\d+(\.\d+)?)?(\.exe)?$/.test(w[0]) && w[1] === "-m") w.splice(0, 2);
-    else break;
-  }
-  if (!w.length) return false;
-  const cmd = w[0].split(/[\\/]/).pop().replace(/\.(cmd|exe|bat)$/i, "");
-  const args = w.slice(1).filter((a) => !a.startsWith("-"));
-  if (RUNNERS.has(cmd)) return true;
-  if (cmd === "playwright") return args[0] === "test";
-  if (["npm", "pnpm", "yarn", "bun"].includes(cmd)) {
-    if (args[0] === "test" || args[0] === "t" || args[0]?.startsWith("test:")) return true;
-    return args[0] === "run" && /^test(\b|:)/.test(args[1] ?? "");
-  }
-  if (cmd === "go" || cmd === "dotnet" || cmd === "deno") return args[0] === "test";
-  if (cmd === "cargo") return args[0] === "test" || args[0] === "nextest";
-  if (cmd === "make") return args.includes("test") || args.includes("check");
-  if (/^mvnw?$/.test(cmd)) return args.includes("test") || args.includes("verify");
-  if (/^gradlew?$/.test(cmd)) return args.some((a) => a === "test" || a === "check" || a.endsWith(":test"));
-  return false;
-}
-function isTestCommand(command) {
-  return command.split(/&&|\|\||;|\||\n/).some(segmentIsTest);
-}
-var FAIL_PATTERNS = [
-  /\b[1-9]\d*\s+(failed|failing|failures?)\b/i,
-  /\b[1-9]\d*\s+errors?\b(?!\s*=\s*0)/i,
-  /^\s*FAIL\b/m,
-  /^--- FAIL/m,
-  /test result: FAILED/,
-  /\bFAILED\s*\((failures|errors)=/,
-  /^FAILED\b/m,
-  /Tests?:\s+[^\n]*\b[1-9]\d* failed/i,
-  /BUILD FAILURE/
-];
-var PASS_PATTERNS = [
-  /\b\d+\s+(passed|passing)\b/i,
-  /test result: ok\b/,
-  /^ok\s+\S+/m,
-  /^\s*PASS\b/m,
-  /^OK(\s*\(|\s*$)/m,
-  /\ball tests passed\b/i,
-  /BUILD SUCCESS/,
-  /Tests?:\s+\d+ passed/i
-];
-function testOutcome(output) {
-  if (!output) return "unknown";
-  if (FAIL_PATTERNS.some((r) => r.test(output))) return "fail";
-  if (PASS_PATTERNS.some((r) => r.test(output))) return "pass";
-  return "unknown";
-}
-
-// src/events.ts
-var MAX_TEXT = 4e3;
-var MAX_PATCH_LINES = 240;
-function clip(s, max = MAX_TEXT) {
-  const str2 = typeof s === "string" ? s : "";
-  return str2.length > max ? str2.slice(0, max) + "\n\u2026" : str2;
-}
-function str(v) {
-  return typeof v === "string" ? v : "";
-}
-var TITLE_MAX = 60;
-function promptTitle(prompt) {
-  const line = str(prompt).split(/\r?\n/).map((x) => x.replace(/\s+/g, " ").trim()).find(Boolean);
-  if (!line) return void 0;
-  const chars = Array.from(line);
-  return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join("") + "\u2026" : line;
-}
-function readPatch(resp) {
-  const sp = resp?.structuredPatch;
-  if (!Array.isArray(sp) || sp.length === 0) return void 0;
-  const out = [];
-  let budget = MAX_PATCH_LINES;
-  for (const h of sp) {
-    if (!h || !Array.isArray(h.lines) || budget <= 0) continue;
-    const lines = h.lines.filter((l5) => typeof l5 === "string").slice(0, budget);
-    budget -= lines.length;
-    out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l5) => clip(l5, 400)) });
-  }
-  return out.length ? out : void 0;
-}
-function editInfo(tool, input, resp) {
-  const file = str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath);
-  if (!file) return void 0;
-  const patch = readPatch(resp);
-  switch (tool) {
-    case "Edit":
-      return { file, kind: "edit", patch, hunks: patch ? void 0 : [{ old: clip(input?.old_string), new: clip(input?.new_string) }] };
-    case "MultiEdit": {
-      const edits = Array.isArray(input?.edits) ? input.edits : [];
-      return {
-        file,
-        kind: "multiedit",
-        patch,
-        hunks: patch ? void 0 : edits.slice(0, 12).map((e) => ({ old: clip(e?.old_string, 1500), new: clip(e?.new_string, 1500) }))
-      };
-    }
-    case "Write": {
-      const created = resp?.type === "create";
-      if (patch && !created) return { file, kind: "write", patch };
-      return { file, kind: "write", created, hunks: [{ old: "", new: clip(input?.content) }] };
-    }
-    case "NotebookEdit":
-      return { file, kind: "notebook", hunks: [{ old: "", new: clip(input?.new_source) }] };
-    default:
-      return void 0;
-  }
-}
-function bashInfo(input, resp) {
-  const cmd = str(input?.command);
-  if (!cmd) return void 0;
-  const test = isTestCommand(cmd);
-  let result2 = "unknown";
-  if (test && !resp?.interrupted) {
-    const out = typeof resp === "string" ? resp : `${str(resp?.stdout)}
-${str(resp?.stderr)}
-${str(resp?.output)}`;
-    result2 = testOutcome(out);
-  }
-  return { cmd: clip(cmd, 300), test, result: result2 };
-}
-function toEvent(p, now, opts = {}) {
-  if (!p || typeof p !== "object") return null;
-  const sid = str(p.session_id) || "unknown";
-  const cwd2 = str(p.cwd);
-  switch (p.hook_event_name) {
-    case "UserPromptSubmit": {
-      const ev = { t: now, k: "prompt", sid, cwd: cwd2 };
-      const title = opts.titles === false ? void 0 : promptTitle(p.prompt);
-      if (title) ev.p = title;
-      return ev;
-    }
-    case "PostToolUse": {
-      const tool = str(p.tool_name) || "tool";
-      const ev = { t: now, k: "tool", sid, cwd: cwd2, tool };
-      const edit = editInfo(tool, p.tool_input, p.tool_response);
-      if (edit) ev.edit = edit;
-      if (tool === "Bash") {
-        const bash = bashInfo(p.tool_input, p.tool_response);
-        if (bash) ev.bash = bash;
-      }
-      return ev;
-    }
-    case "Stop":
-      return { t: now, k: "stop", sid, cwd: cwd2 };
-    case "Notification":
-      return { t: now, k: "notify", sid, cwd: cwd2, msg: clip(p.message, 200) };
-    case "SessionEnd":
-      return { t: now, k: "end", sid };
-    default:
-      return null;
-  }
-}
-
-// src/hook.ts
+init_events();
 init_feedback();
+import fs8 from "node:fs";
+import { pathToFileURL } from "node:url";
+var LOG_CAP = 8 * 1024 * 1024;
 function log(ev) {
-  appendLine(paths.events(), JSON.stringify(ev));
+  try {
+    const file = paths.events();
+    appendLine(file, JSON.stringify(ev));
+    if (fs8.statSync(file).size > LOG_CAP) fs8.renameSync(file, paths.eventsPrev());
+  } catch {
+  }
+}
+function tryTo(fn) {
+  try {
+    fn();
+  } catch {
+  }
 }
 function hookConfig() {
   const c = readJson(paths.config(), {});
   return { relay: c.feedback !== false, titles: c.promptTitles !== false };
 }
-function handleHook(raw, now = Date.now()) {
+var nothing = () => ({ out: null, delivered: () => void 0, failed: () => void 0 });
+function hookReply(raw, now = Date.now()) {
   let p;
   try {
     p = JSON.parse(raw);
   } catch {
-    return null;
+    return nothing();
   }
   const name = p?.hook_event_name ?? "";
   const sid = typeof p?.session_id === "string" ? p.session_id : "unknown";
   const cwd2 = typeof p?.cwd === "string" && p.cwd ? p.cwd : void 0;
-  const { relay, titles } = hookConfig();
-  const ev = toEvent(p, now, { titles });
+  const config = hookConfig();
+  const inSubagent = typeof p?.agent_id === "string" && p.agent_id !== "";
+  const relay = config.relay && !inSubagent;
+  const ev = toEvent(p, now, { titles: config.titles });
+  if (!inSubagent && typeof p?.session_id === "string") {
+    if (name === "SessionEnd") tryTo(() => sessionEnded(sid, now));
+    else if (name === "UserPromptSubmit") tryTo(() => sessionActive(sid));
+  }
+  const carry = (claim, out, onFail) => ({
+    out,
+    delivered: () => {
+      claim.done();
+      log({ t: now, k: "delivered", sid, ids: claim.notes.map((n) => n.id) });
+    },
+    failed: () => {
+      claim.release();
+      onFail?.();
+    }
+  });
   if (name === "Stop") {
     if (relay && !p.stop_hook_active) {
-      const notes = claimNotes(cwd2, sid);
-      if (notes.length) {
-        log({ t: now, k: "delivered", sid, ids: notes.map((n) => n.id) });
-        return JSON.stringify({ decision: "block", reason: formatNotes(notes) });
-      }
+      const claim = takeNotes(cwd2, sid, now);
+      if (claim.notes.length) return carry(claim, JSON.stringify({ decision: "block", reason: formatNotes(claim.notes) }), () => ev && log(ev));
+      claim.release();
     }
     if (ev) log(ev);
-    return null;
+    return nothing();
   }
   if (ev) log(ev);
   if (relay && (name === "PostToolUse" || name === "UserPromptSubmit")) {
-    const notes = claimNotes(cwd2, sid);
-    if (notes.length) {
-      log({ t: now, k: "delivered", sid, ids: notes.map((n) => n.id) });
-      return JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(notes) } });
-    }
+    const claim = takeNotes(cwd2, sid, now);
+    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes) } }));
+    claim.release();
   }
-  return null;
+  return nothing();
 }
 function readStdin(timeoutMs) {
   return new Promise((resolve) => {
@@ -28407,8 +29769,18 @@ function readStdin(timeoutMs) {
 async function main() {
   if (process.env.COWAIT_INTERNAL) return;
   const raw = await readStdin(2e3);
-  const out = handleHook(raw);
-  if (out) await new Promise((resolve) => process.stdout.write(out, () => resolve()));
+  const reply = hookReply(raw);
+  if (!reply.out) return;
+  const written = await new Promise((resolve) => {
+    process.stdout.on("error", () => resolve(false));
+    try {
+      process.stdout.write(reply.out, (err) => resolve(!err));
+    } catch {
+      resolve(false);
+    }
+  });
+  if (written) reply.delivered();
+  else reply.failed();
 }
 function runHookProcess() {
   const guard = setTimeout(() => process.exit(0), 4e3);
@@ -28426,6 +29798,9 @@ init_runtime();
 
 // src/update.ts
 init_runtime();
+import fs9 from "node:fs";
+import os4 from "node:os";
+import path10 from "node:path";
 var REGISTRY_LATEST = "https://registry.npmjs.org/cowait-cli/latest";
 var RELEASES = "https://github.com/JaspinXu/Cowait/releases/latest/download";
 function installKind(root = packageRoot(), compiled = isCompiled()) {
@@ -28482,11 +29857,48 @@ function isNewer(a, b) {
   const y = parseSemver(b);
   return !!x && !!y && compare(x, y) > 0;
 }
+function packageManager(root = packageRoot()) {
+  const p = root.replace(/\\/g, "/").toLowerCase();
+  if (p.includes("/.pnpm/") || p.includes("/pnpm/")) return "pnpm";
+  if (p.includes("/.bun/install/global/")) return "bun";
+  if (/\/yarn\/(data\/)?global\//.test(p)) return "yarn";
+  return "npm";
+}
+var GLOBAL_UPDATE = {
+  npm: "npm i -g cowait-cli@latest",
+  pnpm: "pnpm add -g cowait-cli@latest",
+  yarn: "yarn global add cowait-cli@latest",
+  bun: "bun add -g cowait-cli@latest"
+};
+function binaryPlace(o) {
+  const platform2 = o.platform ?? process.platform;
+  const p = platform2 === "win32" ? path10.win32 : path10.posix;
+  let exe = o.execPath;
+  if (exe === void 0) {
+    try {
+      exe = fs9.realpathSync(process.execPath);
+    } catch {
+      exe = process.execPath;
+    }
+  }
+  const env2 = o.env ?? process.env;
+  const home = o.home ?? os4.homedir();
+  const fallback = platform2 === "win32" ? p.join(env2.LOCALAPPDATA || p.join(home, "AppData", "Local"), "Programs", "cowait") : p.join(home, ".cowait", "bin");
+  const dir = p.dirname(exe);
+  const same = platform2 === "win32" ? p.resolve(dir).toLowerCase() === p.resolve(fallback).toLowerCase() : p.resolve(dir) === p.resolve(fallback);
+  return { platform: platform2, exe, dir, isDefault: same, name: p.basename(exe) };
+}
+function replacesInPlace(o = {}) {
+  const b = binaryPlace(o);
+  return b.platform === "win32" ? b.name.toLowerCase() === "cowait.exe" : b.name === "cowait";
+}
 function updateCommand(kind, _lang = "en", opts = {}) {
-  const platform2 = opts.platform ?? process.platform;
-  if (kind === "npm") return "npm i -g cowait-cli@latest";
+  if (kind === "npm") return GLOBAL_UPDATE[packageManager(opts.root ?? packageRoot())];
   if (kind === "clone") return `git -C "${opts.root ?? packageRoot()}" pull --ff-only`;
-  return platform2 === "win32" ? `irm ${RELEASES}/install.ps1 | iex` : `curl -fsSL ${RELEASES}/install.sh | sh`;
+  const b = binaryPlace(opts);
+  const custom = !b.isDefault && replacesInPlace(opts);
+  if (b.platform === "win32") return `${custom ? `$env:COWAIT_INSTALL_DIR='${b.dir.replace(/'/g, "''")}'; ` : ""}irm ${RELEASES}/install.ps1 | iex`;
+  return `curl -fsSL ${RELEASES}/install.sh | ${custom ? `COWAIT_INSTALL_DIR=${shQuote(b.dir)} ` : ""}sh`;
 }
 
 // src/cli.ts
@@ -28502,7 +29914,18 @@ function opt(args, name) {
 var ok = (s) => console.log(`  \x1B[32m\u2713\x1B[0m ${s}`);
 var bad = (s) => console.log(`  \x1B[31m\u2717\x1B[0m ${s}`);
 var info = (s) => console.log(`  \x1B[90m\u2022\x1B[0m ${s}`);
+function hooksOffMessage(off, zh) {
+  if (off.key === "allowManagedHooksOnly")
+    return zh ? `\u4F60\u7684\u7EC4\u7EC7\u53EA\u5141\u8BB8\u5B83\u4E0B\u53D1\u7684 hooks\uFF08${off.file} \u91CC\u7684 allowManagedHooksOnly\uFF09\uFF0CClaude Code \u4E0D\u4F1A\u8FD0\u884C Cowait \u7684 hooks \u2014\u2014 \u8BF7\u8054\u7CFB\u7BA1\u7406\u5458` : `Your organization allows only its own hooks (allowManagedHooksOnly in ${off.file}), so Claude Code will not run Cowait's \u2014 ask your administrator`;
+  return zh ? `Claude Code \u4E0D\u4F1A\u8FD0\u884C\u4EFB\u4F55 hook\uFF1A"disableAllHooks": true \u5728 ${off.file} \u91CC \u2014\u2014 \u5220\u6389\u8FD9\u4E00\u884C\uFF08\u6216\u6539\u6210 false\uFF09` : `Claude Code will not run any hooks: "disableAllHooks": true in ${off.file} \u2014 remove it (or set it to false)`;
+}
 async function runPanel(opts = {}) {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    const lang = resolveLang(loadConfig());
+    console.error(t(lang, "not_tty") + (process.platform === "win32" ? `
+${t(lang, "not_tty_win")}` : ""));
+    process.exit(1);
+  }
   let next = await panelOnce(opts);
   while (next === "demo") {
     await panelOnce({ demo: true, fast: opts.fast, back: true });
@@ -28513,8 +29936,8 @@ async function runPanel(opts = {}) {
 async function panelOnce(opts) {
   const home = process.env.COWAIT_HOME;
   if (opts.demo) {
-    const demoHome = path12.join(dataDir(), "demo");
-    fs11.rmSync(demoHome, { recursive: true, force: true });
+    const demoHome = path16.join(dataDir(), "demo");
+    fs14.rmSync(demoHome, { recursive: true, force: true });
     ensureDir(demoHome);
     process.env.COWAIT_HOME = demoHome;
   }
@@ -28525,13 +29948,19 @@ async function panelOnce(opts) {
     console.error(t(lang, "another", { pid: lock.pid }));
     process.exit(1);
   }
-  const state = loadState();
+  tightenDataDir();
+  const { state, recovered } = openState();
+  const restoredNote = recovered ? t(lang, recovered.from === "backup" ? "state_restored" : "state_reset") : "";
+  if (recovered) console.error(`${restoredNote}${recovered.kept ? `: ${recovered.kept}` : ""}`);
   if (opts.demo) state.onboarded = true;
   const daily = grantDaily(state, Date.now());
-  saveState(state);
+  try {
+    saveState(state);
+  } catch {
+  }
   const refreshed = opts.demo ? [] : ["user", "project"].map((sc) => refreshHooks(sc)).filter((r) => r !== null);
   const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
-  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs11.existsSync(paths.events());
+  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs14.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
   const [{ render: render2 }, React24, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
   let stopDemo;
@@ -28540,9 +29969,20 @@ async function panelOnce(opts) {
   if (alt) process.stdout.write("\x1B[?1049h\x1B[H");
   const { installMouse: installMouse2 } = await init_mouse().then(() => mouse_exports);
   const stopMouse = alt && process.stdin.isTTY ? installMouse2(process.stdin, process.stdout) : () => void 0;
+  const beat = setInterval(touchLock, LOCK_BEAT_MS);
+  beat.unref();
+  let restored = false;
   const restore = () => {
+    if (restored) return;
+    restored = true;
+    clearInterval(beat);
     stopMouse();
-    if (alt) process.stdout.write("\x1B[?1049l");
+    if (alt) {
+      try {
+        process.stdout.write("\x1B[?1049l\x1B[?25h");
+      } catch {
+      }
+    }
     releaseLock();
   };
   process.on("exit", restore);
@@ -28554,7 +29994,7 @@ async function panelOnce(opts) {
       initial: state,
       daily,
       setupHint,
-      notice: refreshed.length ? t(lang, "hooks_refreshed") : void 0,
+      notice: [restoredNote, refreshed.length ? t(lang, "hooks_refreshed") : ""].filter(Boolean),
       cwd: process.cwd(),
       demo: opts.demo ? opts.back ? "back" : "quit" : void 0,
       onDemo: opts.demo ? void 0 : () => result2 = "demo",
@@ -28562,7 +30002,29 @@ async function panelOnce(opts) {
     }),
     { exitOnCtrlC: true }
   );
-  await app.waitUntilExit();
+  const signals = ["SIGHUP", "SIGTERM", "SIGINT", ...process.platform === "win32" ? ["SIGBREAK"] : []];
+  const onSignal = (sig) => {
+    try {
+      app.unmount();
+    } catch {
+    }
+    stopDemo?.();
+    restore();
+    process.exit(128 + (os10.constants.signals[sig] ?? 1));
+  };
+  for (const sig of signals) process.on(sig, onSignal);
+  try {
+    await app.waitUntilExit();
+  } catch (e) {
+    stopDemo?.();
+    restore();
+    console.error(`${e?.stack ?? e}
+
+${t(lang, "crashed")}`);
+    process.exit(1);
+  } finally {
+    for (const sig of signals) process.off(sig, onSignal);
+  }
   stopDemo?.();
   restore();
   process.removeListener("exit", restore);
@@ -28573,7 +30035,7 @@ async function panelOnce(opts) {
   return result2;
 }
 async function checkUpdateCached(lang) {
-  const file = path12.join(dataDir(), "update.json");
+  const file = path16.join(dataDir(), "update.json");
   const cache3 = readJson(file, {});
   let latest = cache3.latest ?? null;
   if (!cache3.at || Date.now() - cache3.at > 24 * 60 * 60 * 1e3) {
@@ -28589,7 +30051,7 @@ async function cmdReport(args, lang) {
   const zh = lang === "zh";
   const days = Math.max(1, Math.min(120, Number(opt(args, "--days") ?? 7) || 7));
   const { buildReport: buildReport2, reportHtml: reportHtml2, reportMarkdown: reportMarkdown2 } = await Promise.resolve().then(() => (init_report(), report_exports));
-  const s = loadState();
+  const s = currentState();
   const r = buildReport2(s, days);
   const pctText = r.coverage === null ? "\u2014" : `${Math.round(r.coverage * 100)}%`;
   console.log(
@@ -28598,10 +30060,10 @@ ${r.from} \u2013 ${r.to}\uFF1AClaude \u5E72\u6D3B ${r.turns} \u8F6E\uFF0C\u6539\
 ${r.from} \u2013 ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} files; you read ${r.read} (${pctText}) and flagged ${r.flagged}`
   );
   const md = flag(args, "--md");
-  const body = md ? reportMarkdown2(r, lang, version()) : reportHtml2(r, lang, version());
-  const out = opt(args, "--out") ?? path12.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
-  ensureDir(path12.dirname(out));
-  fs11.writeFileSync(out, body);
+  const body2 = md ? reportMarkdown2(r, lang, version()) : reportHtml2(r, lang, version());
+  const out = opt(args, "--out") ?? path16.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
+  ensureDir(path16.dirname(out));
+  fs14.writeFileSync(out, body2);
   ok(zh ? `\u62A5\u544A\u5DF2\u4FDD\u5B58\uFF1A${out}` : `Report saved: ${out}`);
   console.log("");
 }
@@ -28620,9 +30082,9 @@ async function cmdInstall(args, lang) {
   const file = claudeSettingsPath(scope);
   const statusline = flag(args, "--statusline");
   console.log(zh ? "\ncowait install \u5C06\u4F1A\uFF1A" : "\ncowait install will:");
-  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs11.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
+  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs14.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
   info(
-    zh ? "\u6DFB\u52A0 5 \u6761 hooks\uFF08UserPromptSubmit / PostToolUse / Stop / Notification / SessionEnd\uFF09\uFF0C" + (scope === "user" ? "\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 Claude Code \u751F\u6548" : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : "add 5 hooks (UserPromptSubmit / PostToolUse / Stop / Notification / SessionEnd), " + (scope === "user" ? "for every project on this machine" : "for this project only")
+    zh ? "\u6DFB\u52A0 6 \u6761 hooks\uFF08UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd\uFF09\uFF0C" + (scope === "user" ? "\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 Claude Code \u751F\u6548" : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : "add 6 hooks (UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd), " + (scope === "user" ? "for every project on this machine" : "for this project only")
   );
   if (statusline) info(zh ? "\u542F\u7528 Cowait \u72B6\u6001\u680F\uFF08\u5DF2\u6709\u81EA\u5B9A\u4E49\u72B6\u6001\u680F\u65F6\u4E0D\u8986\u76D6\uFF0C\u9664\u975E --force\uFF09" : "enable the Cowait status line (an existing one is kept unless --force)");
   info(zh ? "\u5176\u4ED6\u914D\u7F6E\u4E00\u5F8B\u4E0D\u52A8\uFF1B\u6539\u4E4B\u524D\u5148\u5907\u4EFD\u539F\u6587\u4EF6\uFF1B\u968F\u65F6\u53EF\u4EE5 cowait uninstall \u64A4\u9500" : "leave everything else untouched, back the file up first, and can be undone with cowait uninstall");
@@ -28639,15 +30101,23 @@ async function cmdInstall(args, lang) {
     }
   }
   const r = install({ scope, statusline, force: flag(args, "--force") });
-  console.log(zh ? "\nCowait \u5DF2\u63A5\u5165 Claude Code \u2713" : "\nCowait is hooked into Claude Code \u2713");
+  const off = hooksOff();
+  if (off) {
+    console.log(zh ? "\nCowait \u7684 hooks \u5DF2\u5199\u597D\uFF0C\u4F46 Claude Code \u73B0\u5728\u4E0D\u4F1A\u8FD0\u884C\u5B83\u4EEC\uFF1A" : "\nCowait's hooks are written, but Claude Code will not run them yet:");
+    bad(hooksOffMessage(off, zh));
+  } else console.log(zh ? "\nCowait \u5DF2\u63A5\u5165 Claude Code \u2713" : "\nCowait is hooked into Claude Code \u2713");
   ok(`${zh ? "\u914D\u7F6E\u6587\u4EF6" : "settings"}: ${r.file}`);
   if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
+  if (r.excluded)
+    ok(
+      zh ? `\u5DF2\u8BA9 git \u5FFD\u7565 .claude/settings.local.json\uFF08\u89C4\u5219\u5199\u5728 ${r.excluded}\uFF0C\u53EA\u5728\u672C\u673A\uFF0C\u4E0D\u4F1A\u88AB\u63D0\u4EA4\uFF09` : `Kept .claude/settings.local.json out of git (a rule in ${r.excluded}, local to this clone, never committed)`
+    );
   ok(`${zh ? "\u6570\u636E\u76EE\u5F55" : "data folder"}: ${dataDir()}`);
   if (r.statusline === "set") ok(zh ? "\u5DF2\u542F\u7528 Cowait \u72B6\u6001\u680F" : "Cowait status line enabled");
   const cv = claudeVersion();
-  if (cv && olderThan(cv, MIN_CLAUDE))
+  if (r.form === "line" && cv)
     bad(
-      zh ? `\u4F60\u7684 Claude Code \u662F ${cv.join(".")}\uFF0CCowait \u7684 hooks \u9700\u8981 ${MIN_CLAUDE.join(".")} \u6216\u66F4\u65B0 \u2014\u2014 \u5148\u8FD0\u884C claude update` : `Your Claude Code is ${cv.join(".")}; Cowait's hooks need ${MIN_CLAUDE.join(".")} or newer \u2014 run claude update first`
+      zh ? `\u4F60\u7684 Claude Code \u662F ${cv.join(".")}\uFF0C\u6BD4 ${MIN_CLAUDE.join(".")} \u65E7\uFF1Ahooks \u5148\u6309\u65E7\u5199\u6CD5\uFF08\u4E00\u884C\u547D\u4EE4\uFF09\u5199\u5165\uFF0C\u80FD\u7528\uFF1B\u8BF7\u8FD0\u884C claude update` : `Your Claude Code is ${cv.join(".")}, older than ${MIN_CLAUDE.join(".")}: the hooks were written as one command line, which it can run; please run claude update`
     );
   if (r.statusline === "kept-existing")
     info(zh ? "\u4F60\u5DF2\u7ECF\u6709\u81EA\u5B9A\u4E49\u72B6\u6001\u680F\uFF0C\u6CA1\u6709\u8986\u76D6\uFF08\u52A0 --force \u53EF\u66FF\u6362\uFF0C\u5378\u8F7D\u65F6\u4F1A\u8FD8\u539F\uFF09" : "You already have a custom status line; kept it (use --force to replace; uninstall restores it)");
@@ -28656,32 +30126,37 @@ async function cmdInstall(args, lang) {
   );
 }
 function cmdUninstall(args, lang) {
-  const scope = flag(args, "--project") ? "project" : "user";
-  const r = uninstall({ scope });
   const zh = lang === "zh";
-  if (r.changed) ok(zh ? `\u5DF2\u4ECE ${r.file} \u79FB\u9664 Cowait \u7684 hooks\uFF08\u5176\u4ED6\u914D\u7F6E\u539F\u6837\u4FDD\u7559\uFF09` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
-  if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
-  if (!r.changed) info(zh ? `${r.file} \u91CC\u6CA1\u6709 Cowait \u7684\u914D\u7F6E` : `No Cowait entries in ${r.file}`);
+  const only = flag(args, "--project") !== flag(args, "--global");
+  const scopes = only ? [flag(args, "--project") ? "project" : "user"] : ["user", "project"];
+  for (const scope of scopes) {
+    const r = uninstall({ scope });
+    if (r.changed) ok(zh ? `\u5DF2\u4ECE ${r.file} \u79FB\u9664 Cowait \u7684 hooks\uFF08\u5176\u4ED6\u914D\u7F6E\u539F\u6837\u4FDD\u7559\uFF09` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
+    if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
+    if (!r.changed) info(zh ? `${r.file} \u91CC\u6CA1\u6709 Cowait \u7684\u914D\u7F6E` : `No Cowait entries in ${r.file}`);
+  }
+  if (scopes.includes("project")) info(zh ? "\u5176\u4ED6\u9879\u76EE\u4E5F\u63A5\u5165\u8FC7\uFF1F\u5728\u6BCF\u4E2A\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C\u4E00\u6B21 cowait uninstall" : "Hooked up other project folders too? Run cowait uninstall in each of them");
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 function smokeTest(exec3) {
-  const tmp = fs11.mkdtempSync(path12.join(os8.tmpdir(), "cowait-doctor-"));
+  const tmp = fs14.mkdtempSync(path16.join(os10.tmpdir(), "cowait-doctor-"));
   const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "doctor", cwd: process.cwd(), prompt: "doctor" });
   const t0 = Date.now();
-  const r = spawnSync3(exec3.command, exec3.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
+  const r = spawnSync2(exec3.command, exec3.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
   const ms = Date.now() - t0;
   let logged = false;
   try {
-    logged = fs11.readFileSync(path12.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
+    logged = fs14.readFileSync(path16.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
   } catch {
   }
-  fs11.rmSync(tmp, { recursive: true, force: true });
+  fs14.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: "" };
-  return { ok: false, ms, detail: (r.stderr || r.error?.message || `exit ${r.status}`).toString().trim().slice(0, 300) };
+  const detail = (r.stderr ?? "").toString().trim() || r.error?.message || (r.status === 0 ? "it ran but logged no event" : `exit ${r.status}`);
+  return { ok: false, ms, detail: detail.slice(0, 300) };
 }
 var normPath2 = (x) => process.platform === "win32" ? x.replace(/\\/g, "/").toLowerCase() : x;
 var samePath = (a, b) => normPath2(a) === normPath2(b);
-function cmdDoctor(lang) {
+async function cmdDoctor(lang) {
   const zh = lang === "zh";
   console.log(zh ? "\nCowait \u81EA\u68C0\n" : "\nCowait doctor\n");
   if (isCompiled()) {
@@ -28689,8 +30164,8 @@ function cmdDoctor(lang) {
   } else {
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : bad)(`Node ${process.version} ${zh ? "\uFF08\u9700\u8981 \u2265 20\uFF09" : "(need \u2265 20)"}`);
-    const hookJs = path12.join(packageRoot(), "dist", "hook.js");
-    (fs11.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
+    const hookJs = path16.join(packageRoot(), "dist", "hook.js");
+    (fs14.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
   }
   let hook = null;
   let outdated2 = null;
@@ -28705,49 +30180,69 @@ function cmdDoctor(lang) {
       else bad(zh ? `${file} \u91CC\u8FD8\u6CA1\u6709 Cowait \u7684 hooks \u2014\u2014 \u8FD0\u884C cowait install\uFF08\u6216 cowait install --project \u53EA\u88C5\u5F53\u524D\u9879\u76EE\uFF09` : `No Cowait hooks in ${file} \u2014 run cowait install (or cowait install --project)`);
       continue;
     }
-    hook ??= ourHook(s);
-    if (st.outdated) outdated2 ??= scope;
+    const configured = ourHook(s);
+    hook ??= configured;
+    const gone = configured && missingFile(configured);
+    if (st.outdated && !gone) outdated2 ??= scope;
     if (st.missing.length) bad(`${file}: ${zh ? "\u7F3A\u5C11" : "missing"} ${st.missing.join(", ")}`);
-    else ok(`${zh ? "hooks \u5DF2\u914D\u7F6E" : "hooks configured"} (${st.installed.length}/5): ${file}`);
+    else ok(`${zh ? "hooks \u5DF2\u914D\u7F6E" : "hooks configured"} (${st.installed.length}/${st.installed.length + st.later.length}): ${file}`);
+    if (st.later.length)
+      info(
+        zh ? `\u8FD8\u6CA1\u52A0\u4E0A\u65B0\u7684 ${st.later.join(", ")}\uFF08Claude \u51FA\u9519\u505C\u4E0B\u65F6\u63D0\u9192\u4F60\uFF09\u2014\u2014 \u518D\u8FD0\u884C\u4E00\u6B21 cowait install${scope === "project" ? " --project" : ""} \u5C31\u6709\u4E86` : `Not added yet: ${st.later.join(", ")} (tells you when Claude stops on an error) \u2014 run cowait install${scope === "project" ? " --project" : ""} again to add it`
+      );
+    const again = `cowait install${scope === "project" ? " --project" : ""}`;
+    if (gone)
+      bad(
+        zh ? `\u8FD9\u4E9B hooks \u8981\u8FD0\u884C ${gone}\uFF0C\u5B83\u5DF2\u7ECF\u4E0D\u5728\u4E86 \u2014\u2014 \u8FD0\u884C ${again}\uFF08\u6216\u6253\u5F00\u4E00\u6B21\u9762\u677F\uFF0C\u4F1A\u81EA\u52A8\u4FEE\u597D\uFF09` : `These hooks run ${gone}, which no longer exists \u2014 run ${again} (or open the panel once; it repairs them)`
+      );
   }
-  if (outdated2)
+  const off = hooksOff();
+  if (off) bad(hooksOffMessage(off, zh));
+  const mine = hookExec();
+  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
+    info(
+      zh ? `\u5DF2\u914D\u7F6E\u7684 hook \u6307\u5411\u522B\u5904\uFF08\u81EA\u68C0\u4E0D\u8FD0\u884C\u5B83\uFF09\uFF1A${showExec(hook)}\uFF1Bcowait install \u4F1A\u6539\u6210\u6307\u5411\u8FD9\u4E00\u4EFD` : `Configured hook points elsewhere (doctor does not run it): ${showExec(hook)}; cowait install points it here`
+    );
+  const cv = claudeVersion();
+  if (outdated2 && process.platform === "win32" && !(cv && olderThan(cv, MIN_CLAUDE)))
     bad(
       zh ? `\u8FD9\u4E9B hooks \u662F\u65E7\u7248\u5199\u6CD5\uFF08\u4E00\u884C\u547D\u4EE4\uFF09\uFF0CClaude Code \u7528 PowerShell \u8DD1 hook \u65F6\u4F1A\u5931\u8D25 \u2014\u2014 \u6253\u5F00\u4E00\u6B21\u9762\u677F\u4F1A\u81EA\u52A8\u66F4\u65B0\uFF0C\u6216\u8FD0\u884C cowait install${outdated2 === "project" ? " --project" : ""}` : `These hooks use the old one-line command, which fails when Claude Code runs hooks in PowerShell \u2014 open the panel once (it updates them) or run cowait install${outdated2 === "project" ? " --project" : ""}`
     );
-  const mine = hookExec();
-  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
-    info(zh ? `\u5DF2\u914D\u7F6E\u7684 hook \u6307\u5411\u522B\u5904\uFF1A${showExec(hook)}` : `Configured hook points elsewhere: ${showExec(hook)}`);
-  const cv = claudeVersion();
   if (!cv) info(zh ? "\u6CA1\u627E\u5230 claude \u547D\u4EE4\uFF0C\u6CA1\u6CD5\u68C0\u67E5 Claude Code \u7684\u7248\u672C" : "claude is not on PATH; could not check the Claude Code version");
   else if (olderThan(cv, MIN_CLAUDE))
     bad(
       zh ? `Claude Code ${cv.join(".")} \u592A\u65E7\uFF0CCowait \u7684 hooks \u9700\u8981 ${MIN_CLAUDE.join(".")} \u6216\u66F4\u65B0 \u2014\u2014 \u8FD0\u884C claude update` : `Claude Code ${cv.join(".")} is too old: Cowait's hooks need ${MIN_CLAUDE.join(".")} or newer \u2014 run claude update`
     );
   else ok(`Claude Code ${cv.join(".")}`);
-  const smoke = smokeTest(hook ?? mine);
+  const smoke = smokeTest(mine);
   if (smoke.ok) ok(zh ? `hook \u5B9E\u6D4B\u901A\u8FC7\uFF08${smoke.ms}ms\uFF09` : `hook smoke test passed (${smoke.ms}ms)`);
-  else bad(`${zh ? "hook \u5B9E\u6D4B\u5931\u8D25" : "hook smoke test failed"}: ${smoke.detail}`);
+  else
+    bad(
+      zh ? `hook \u5B9E\u6D4B\u5931\u8D25\uFF1A${smoke.detail} \u2014\u2014 \u91CD\u65B0\u5B89\u88C5 Cowait\uFF0C\u518D\u8FD0\u884C cowait install` : `hook smoke test failed: ${smoke.detail} \u2014 reinstall Cowait, then run cowait install`
+    );
   try {
     ensureDir(dataDir());
-    fs11.accessSync(dataDir(), fs11.constants.W_OK);
+    fs14.accessSync(dataDir(), fs14.constants.W_OK);
     ok(`${zh ? "\u6570\u636E\u76EE\u5F55\u53EF\u5199" : "data folder writable"}: ${dataDir()}`);
   } catch {
     bad(`${zh ? "\u6570\u636E\u76EE\u5F55\u4E0D\u53EF\u5199" : "data folder not writable"}: ${dataDir()}`);
   }
   try {
-    const m = fs11.statSync(paths.events()).mtimeMs;
+    const m = fs14.statSync(paths.events()).mtimeMs;
     info(`${zh ? "\u6700\u8FD1\u4E00\u6B21\u6536\u5230 Claude Code \u7684\u4E8B\u4EF6" : "last event from Claude Code"}: ${fmtDur(Date.now() - m)} ${zh ? "\u524D" : "ago"}`);
   } catch {
-    info(zh ? "\u8FD8\u6CA1\u6536\u5230\u8FC7 Claude Code \u7684\u4E8B\u4EF6\uFF08\u88C5\u597D\u540E\u91CD\u542F Claude Code\uFF0C\u53D1\u4E00\u6761\u6D88\u606F\u8BD5\u8BD5\uFF09" : "No events from Claude Code yet (restart Claude Code after installing and send a message)");
+    info(
+      zh ? "\u8FD8\u6CA1\u6536\u5230\u8FC7 Claude Code \u7684\u4E8B\u4EF6\uFF08\u7ED9 Claude Code \u53D1\u4E00\u6761\u6D88\u606F\u8BD5\u8BD5\uFF1B\u6CA1\u53CD\u5E94\u5C31\u91CD\u5F00\u4E00\u4E2A\u4F1A\u8BDD\uFF09" : "No events from Claude Code yet (send Claude Code a message; if nothing arrives, open a new session)"
+    );
   }
-  const prov = detectProvider(loadConfig());
+  const prov = await detectProvider(loadConfig());
   info(
-    `${zh ? "AI \u51FA\u9898" : "AI flashcards"}: ${prov === "anthropic" ? "ANTHROPIC_API_KEY" : prov === "claude-cli" ? zh ? "claude \u547D\u4EE4\uFF08\u7528\u4F60\u5DF2\u767B\u5F55\u7684\u8D26\u53F7\uFF09" : "claude CLI (your signed-in account)" : zh ? "\u4E0D\u53EF\u7528\uFF08\u5185\u7F6E\u5361\u7EC4\u7167\u5E38\u80FD\u7528\uFF09" : "unavailable (built-in decks still work)"}`
+    `${zh ? "AI \u51FA\u9898" : "AI flashcards"}: ${prov === "anthropic" ? (process.env.ANTHROPIC_API_KEY ? "ANTHROPIC_API_KEY" : "ANTHROPIC_AUTH_TOKEN") + (apiHost() ? ` \u2192 ${apiHost()}` : "") : prov === "claude-cli" ? zh ? "claude \u547D\u4EE4\uFF08\u7528\u4F60\u5DF2\u767B\u5F55\u7684\u8D26\u53F7\uFF09" : "claude CLI (your signed-in account)" : zh ? "\u4E0D\u53EF\u7528\uFF08\u5185\u7F6E\u5361\u7EC4\u7167\u5E38\u80FD\u7528\uFF09" : "unavailable (built-in decks still work)"}`
   );
   console.log("");
 }
 function cmdStats(lang) {
-  const s = loadState();
+  const s = currentState();
   const zh = lang === "zh";
   const cov = coverage(s);
   const T2 = s.totals;
@@ -28779,24 +30274,70 @@ async function cmdLearn(args, lang) {
   }
   const n = Math.max(3, Math.min(30, Number(opt(args, "-n") ?? 12) || 12));
   const cfg = loadConfig();
-  if (!detectProvider(cfg)) {
+  if (!await detectProvider(cfg)) {
     console.log(t(lang, "ln_no_provider"));
     process.exit(1);
   }
   console.log(zh ? `\u6B63\u5728\u4E3A\u300C${topic}\u300D\u51FA ${n} \u5F20\u5361\u2026\u2026` : `Writing ${n} cards on "${topic}"\u2026`);
   const { generateTopicDeck: generateTopicDeck2 } = await Promise.resolve().then(() => (init_generate(), generate_exports));
   const { saveDeck: saveDeck2 } = await Promise.resolve().then(() => (init_decks(), decks_exports));
-  const d = await generateTopicDeck2(topic, n, lang, cfg);
+  let d;
+  try {
+    d = await generateTopicDeck2(topic, n, lang, cfg);
+  } catch (e) {
+    console.log(t(lang, "ln_failed", { e: aiErrorText(e, lang) }));
+    process.exit(1);
+  }
   saveDeck2(d);
-  const s = loadState();
-  s.learnDeck = d.id;
-  saveState(s);
+  chooseDeck(d.id);
   ok(zh ? `\u597D\u4E86\uFF0C\u5171 ${d.cards.length} \u5F20\uFF0C\u5DF2\u8BBE\u4E3A\u5F53\u524D\u5361\u7EC4` : `Done: ${d.cards.length} cards, set as the current deck`);
 }
 var SPLIT_NAMES = { tmux: "tmux", zellij: "zellij", wezterm: "WezTerm", kitty: "kitty", iterm2: "iTerm2", "windows-terminal": "Windows Terminal" };
-function cmdSplit(lang) {
+function spawnDetached(bin, args) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 3e3);
+    const done = (e) => {
+      clearTimeout(timer);
+      resolve(e);
+    };
+    try {
+      const child = spawn4(bin, args, { detached: true, stdio: "ignore" });
+      child.once("spawn", () => done(null));
+      child.once("error", (e) => done(e));
+      child.unref();
+    } catch (e) {
+      done(e);
+    }
+  });
+}
+async function cmdSplit(lang) {
   const zh = lang === "zh";
-  const plan = splitPlan(selfCommand(), process.cwd());
+  const holder = lockHolder();
+  if (holder) {
+    bad(t(lang, "another", { pid: holder }));
+    info(zh ? "\u5728\u90A3\u4E2A\u9762\u677F\u91CC\u6309 q \u9000\u51FA\u540E\uFF0C\u518D\u8FD0\u884C cowait split" : "Press q in that panel to quit it, then run cowait split again");
+    process.exitCode = 1;
+    return;
+  }
+  const env2 = process.env;
+  let procVersion = "";
+  try {
+    if (process.platform === "linux") procVersion = fs14.readFileSync("/proc/version", "utf8");
+  } catch {
+  }
+  const ctx = {
+    wsl: isWsl(env2, process.platform, procVersion),
+    cols: process.stdout.isTTY ? process.stdout.columns : void 0,
+    // tmux before 3.1 rejects `-l 40%`.
+    tmuxVersion: env2.TMUX ? spawnSync2("tmux", ["-V"], { encoding: "utf8", timeout: 5e3 }).stdout?.trim() : void 0
+  };
+  const plan = splitPlan(selfCommand(), process.cwd(), env2, ctx);
+  if (!plan && ctx.wsl && env2.WT_SESSION) {
+    console.log(
+      zh ? "\u5728 WSL \u91CC Cowait \u6CA1\u6CD5\u81EA\u5DF1\u6253\u5F00 Windows Terminal \u5206\u5C4F\u3002\u6309 Alt+Shift+D \u5206\u51FA\u4E00\u4E2A\u7A97\u683C\uFF0C\u5728\u91CC\u9762\u8FDB\u5165\u9879\u76EE\u76EE\u5F55\u8FD0\u884C\uFF1Acowait" : "Inside WSL, Cowait cannot open a Windows Terminal pane by itself. Press Alt+Shift+D to split this pane, then run this in your project folder there: cowait"
+    );
+    return;
+  }
   if (!plan) {
     console.log(
       zh ? "\u6CA1\u68C0\u6D4B\u5230\u80FD\u81EA\u52A8\u5206\u5C4F\u7684\u7EC8\u7AEF\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\uFF09\u3002\u8BF7\u81EA\u5DF1\u5F00\u4E00\u4E2A\u65B0\u7EC8\u7AEF\u7A97\u53E3\u6216\u5206\u5C4F\uFF0C\u8FD0\u884C\uFF1Acowait" : "No terminal that Cowait can split was detected (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2). Open another pane and run: cowait"
@@ -28805,19 +30346,25 @@ function cmdSplit(lang) {
   }
   const name = SPLIT_NAMES[plan.via];
   const opened = () => ok(zh ? `\u5DF2\u5728 ${name} \u53F3\u4FA7\u5206\u5C4F\u6253\u5F00 Cowait` : `Opened Cowait in a ${name} split`);
-  if (plan.detached) {
-    const child = spawn4(plan.bin, plan.args, { detached: true, stdio: "ignore" });
-    child.on("error", () => void 0);
-    child.unref();
-    opened();
-    return;
+  const bin = process.platform === "win32" ? onPath(plan.bin) : plan.bin;
+  let failure;
+  if (!bin) failure = zh ? `PATH \u91CC\u627E\u4E0D\u5230 ${plan.bin}` : `${plan.bin} is not on PATH`;
+  else if (plan.detached) {
+    const err = await spawnDetached(bin, plan.args);
+    if (!err) {
+      opened();
+      return;
+    }
+    failure = err.message;
+  } else {
+    const r = spawnSync2(bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3 });
+    if (r.status === 0) {
+      opened();
+      return;
+    }
+    failure = (r.error?.message || r.stderr || `exit ${r.status}`).toString();
   }
-  const r = spawnSync3(plan.bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3 });
-  if (r.status === 0) {
-    opened();
-    return;
-  }
-  bad(`${zh ? `${name} \u5206\u5C4F\u5931\u8D25` : `${name} split failed`}: ${(r.error?.message || r.stderr || `exit ${r.status}`).toString().trim().slice(0, 300)}`);
+  bad(`${zh ? `${name} \u5206\u5C4F\u5931\u8D25` : `${name} split failed`}: ${failure.trim().slice(0, 300)}`);
   if (plan.via === "kitty")
     info(
       zh ? "kitty \u9700\u8981\u5F00\u542F\u8FDC\u7A0B\u63A7\u5236\uFF1A\u5728 kitty.conf \u91CC\u52A0 allow_remote_control yes\uFF08\u5DE6\u53F3\u5206\u5C4F\u8FD8\u8981 enabled_layouts splits\uFF09\uFF0C\u7136\u540E\u91CD\u542F kitty" : "kitty needs remote control: add `allow_remote_control yes` to kitty.conf (and `enabled_layouts splits` for a side-by-side split), then restart kitty"
@@ -28833,9 +30380,10 @@ async function cmdUpdate(args, lang) {
   const zh = lang === "zh";
   const kind = installKind();
   const current2 = version();
+  const pm = packageManager();
   const kindName = {
     binary: zh ? "\u72EC\u7ACB\u53EF\u6267\u884C\u6587\u4EF6" : "standalone binary",
-    npm: zh ? "npm \u5168\u5C40\u5B89\u88C5" : "npm global install",
+    npm: zh ? `${pm} \u5168\u5C40\u5B89\u88C5` : `${pm} global install`,
     clone: zh ? "git \u514B\u9686" : "git clone"
   }[kind];
   console.log(zh ? `
@@ -28854,7 +30402,7 @@ Cowait v${current2} (${kindName})`);
     }
     console.log(`
 > ${cmd}`);
-    const r = spawnSync3("git", ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
+    const r = spawnSync2("git", ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
     if (r.status !== 0) {
       bad(zh ? "git pull \u6CA1\u6709\u6210\u529F\uFF0C\u89C1\u4E0A\u9762\u7684\u8F93\u51FA" : "git pull did not succeed, see above");
       process.exitCode = 1;
@@ -28864,7 +30412,13 @@ Cowait v${current2} (${kindName})`);
     console.log("");
     return;
   }
-  if (latest === null || isNewer(latest, current2)) info(zh ? `\u66F4\u65B0\u547D\u4EE4\uFF1A${cmd}` : `To update, run: ${cmd}`);
+  if (latest === null || isNewer(latest, current2)) {
+    info(zh ? `\u66F4\u65B0\u547D\u4EE4\uFF1A${cmd}` : `To update, run: ${cmd}`);
+    if (kind === "binary" && !replacesInPlace())
+      info(
+        zh ? `\u8FD9\u4E00\u4EFD\uFF08${process.execPath}\uFF09\u662F\u624B\u52A8\u4E0B\u8F7D\u7684\uFF1A\u5B89\u88C5\u811A\u672C\u4F1A\u53E6\u88C5\u4E00\u4EFD\u65B0\u7684\u3002\u88C5\u597D\u540E\u7528\u65B0\u7684\u90A3\u4EFD\u8FD0\u884C cowait install\uFF08\u63A5\u5165\u8FC7\u7684\u9879\u76EE\u91CC\u518D\u8FD0\u884C cowait install --project\uFF09\uFF0CClaude Code \u624D\u4F1A\u7528\u4E0A\u5B83` : `This copy (${process.execPath}) was downloaded by hand, so the installer adds a new one. Then run cowait install with the new copy (and cowait install --project in projects you hooked up) so Claude Code uses it`
+      );
+  }
   console.log("");
 }
 function cmdConfig(args, lang) {
@@ -28875,15 +30429,26 @@ function cmdConfig(args, lang) {
     console.log(JSON.stringify(cfg, null, 2));
     return;
   }
+  const zh = lang === "zh";
   if (!(key2 in DEFAULT_CONFIG)) {
-    console.log(lang === "zh" ? `\u6CA1\u6709\u8FD9\u4E2A\u914D\u7F6E\u9879\uFF1A${key2}` : `Unknown key: ${key2}`);
+    console.log(zh ? `\u6CA1\u6709\u8FD9\u4E2A\u914D\u7F6E\u9879\uFF1A${key2}\uFF08\u53EF\u7528\u7684\uFF1A${Object.keys(DEFAULT_CONFIG).join(", ")}\uFF09` : `Unknown key: ${key2} (keys: ${Object.keys(DEFAULT_CONFIG).join(", ")})`);
     process.exit(1);
   }
-  const def = DEFAULT_CONFIG[key2];
-  const v = typeof def === "boolean" ? ["1", "true", "on", "yes"].includes(String(value).toLowerCase()) : typeof def === "number" ? Number(value) : value;
-  const next = { ...cfg, [key2]: v };
-  saveConfig(next);
-  ok(`${key2} = ${JSON.stringify(v)}`);
+  const k = key2;
+  if (value === void 0) {
+    console.log(`${k} = ${JSON.stringify(cfg[k])}`);
+    return;
+  }
+  const v = parseSetting(k, value);
+  if (v === void 0) {
+    const rule = SETTING_RULES[k];
+    const allowed = rule.kind === "bool" ? zh ? "true / false\uFF08\u6216 on / off\uFF09" : "true / false (or on / off)" : rule.kind === "enum" ? rule.values.join(" / ") : rule.kind === "int" ? zh ? `${rule.unit ? "\u79D2\u6570\uFF0C" : ""}${rule.min} \u5230 ${rule.max} \u7684\u6574\u6570` : `${rule.unit ? `${rule.unit}, ` : ""}a whole number from ${rule.min} to ${rule.max}` : zh ? "\u4E0D\u80FD\u4E3A\u7A7A" : "any text, not empty";
+    bad(zh ? `${k} \u4E0D\u80FD\u8BBE\u4E3A ${JSON.stringify(value)}\uFF0C\u53EF\u4EE5\u662F\uFF1A${allowed}\uFF08\u4EC0\u4E48\u90FD\u6CA1\u6539\uFF09` : `${k} cannot be ${JSON.stringify(value)}; allowed: ${allowed} (nothing was changed)`);
+    process.exitCode = 1;
+    return;
+  }
+  saveConfig({ ...cfg, [k]: v });
+  ok(`${k} = ${JSON.stringify(v)}`);
 }
 async function cmdStatusline() {
   let raw = "";
@@ -28906,6 +30471,118 @@ async function cmdStatusline() {
   }
   process.stdout.write(statusLine(input, loadState(), resolveLang(loadConfig())));
 }
+var COMMANDS = {
+  panel: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait\n\n\u6253\u5F00\u9762\u677F\uFF08\u653E\u5728 Claude Code \u65C1\u8FB9\u7684\u5206\u5C4F\u91CC\uFF09\u3002\u4E5F\u53EF\u4EE5\u5199 cowait panel \u6216 cowait start\u3002",
+    en: "Usage: cowait\n\nOpens the panel (put it in a pane next to Claude Code). Also: cowait panel, cowait start."
+  },
+  install: {
+    options: ["--project", "--global", "--statusline", "--force", "--yes", "-y"],
+    zh: `\u7528\u6CD5\uFF1Acowait install [--project] [--statusline [--force]] [--yes]
+
+\u63A5\u5165 Claude Code\uFF1A\u5148\u5217\u51FA\u8981\u6539\u4EC0\u4E48\uFF0C\u95EE\u8FC7\u4F60\u518D\u6539\uFF0C\u6539\u4E4B\u524D\u5148\u5907\u4EFD\u3002
+  \uFF08\u4E0D\u52A0\u53C2\u6570\uFF09    \u5199\u5165 ~/.claude/settings.json\uFF0C\u5BF9\u6240\u6709\u9879\u76EE\u751F\u6548
+  --project      \u53EA\u88C5\u5230\u5F53\u524D\u9879\u76EE\uFF08.claude/settings.local.json\uFF0C\u4F1A\u8BA9 git \u5FFD\u7565\u5B83\uFF09
+  --statusline   \u540C\u65F6\u542F\u7528 Cowait \u72B6\u6001\u680F\uFF08\u5DF2\u6709\u7684\u4E0D\u8986\u76D6\uFF0C\u9664\u975E\u52A0 --force\uFF09
+  --yes, -y      \u4E0D\u518D\u8BE2\u95EE\uFF08\u811A\u672C\u91CC\u7528\uFF09`,
+    en: `Usage: cowait install [--project] [--statusline [--force]] [--yes]
+
+Hooks Cowait into Claude Code. Shows what will change and asks first; backs the file up.
+  (no option)    ~/.claude/settings.json, for every project
+  --project      only this project (.claude/settings.local.json, kept out of git)
+  --statusline   also enable the Cowait status line (yours is kept unless --force)
+  --yes, -y      do not ask (for scripts)`
+  },
+  uninstall: {
+    options: ["--project", "--global"],
+    zh: `\u7528\u6CD5\uFF1Acowait uninstall [--global | --project]
+
+\u4ECE\u7528\u6237\u914D\u7F6E\uFF08~/.claude/settings.json\uFF09\u548C\u5F53\u524D\u9879\u76EE\uFF08.claude/settings.local.json\uFF09\u91CC
+\u79FB\u9664 Cowait \u7684 hooks \u548C\u72B6\u6001\u680F\uFF0C\u5176\u4ED6\u914D\u7F6E\u4E0D\u52A8\u3002\u5378\u8F7D Cowait \u4E4B\u524D\u5148\u8FD0\u884C\u5B83\u3002
+  --global       \u53EA\u5904\u7406\u7528\u6237\u914D\u7F6E
+  --project      \u53EA\u5904\u7406\u5F53\u524D\u9879\u76EE`,
+    en: `Usage: cowait uninstall [--global | --project]
+
+Removes Cowait's hooks and status line from your user settings (~/.claude/settings.json)
+and this project's (.claude/settings.local.json); nothing else is touched.
+Run it before removing Cowait.
+  --global       only the user settings
+  --project      only this project`
+  },
+  doctor: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait doctor\n\n\u81EA\u68C0\uFF1ANode\u3001hooks \u7684\u914D\u7F6E\u3001\u5B9E\u9645\u8FD0\u884C\u4E00\u6B21 Cowait \u81EA\u5DF1\u7684 hook\u3001\u6570\u636E\u76EE\u5F55\u3001Claude Code \u7684\u7248\u672C\u3002",
+    en: "Usage: cowait doctor\n\nChecks the setup: Node, the hooks in Claude Code's settings, a real run of Cowait's own hook, the data folder, Claude Code's version."
+  },
+  demo: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait demo [--fast]\n\n\u7528\u6A21\u62DF\u7684 Claude \u4F1A\u8BDD\u8BD5\u73A9\u9762\u677F\uFF0C\u6570\u636E\u662F\u5047\u7684\u3001\u5355\u72EC\u5B58\u653E\uFF0C\u4E0D\u9700\u8981 Claude Code\u3002\n  --fast         \u6A21\u62DF\u7684\u4F1A\u8BDD\u8D70\u5F97\u66F4\u5FEB",
+    en: "Usage: cowait demo [--fast]\n\nThe panel with a simulated Claude session, in a throwaway data folder; no Claude Code needed.\n  --fast         a faster simulated session"
+  },
+  split: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait split\n\n\u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\uFF09\u3002",
+    en: "Usage: cowait split\n\nOpens the panel in a pane on the right (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2)."
+  },
+  update: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait update [--yes]\n\n\u68C0\u67E5\u65B0\u7248\u672C\uFF0C\u7ED9\u51FA\u8FD9\u79CD\u5B89\u88C5\u65B9\u5F0F\u7684\u66F4\u65B0\u547D\u4EE4\u3002\n  --yes          git \u514B\u9686\u5B89\u88C5\uFF1A\u76F4\u63A5\u8FD0\u884C git pull",
+    en: "Usage: cowait update [--yes]\n\nChecks for a newer version and prints the update command for this install.\n  --yes          for a git clone: run the git pull"
+  },
+  learn: {
+    options: null,
+    zh: '\u7528\u6CD5\uFF1Acowait learn "\u4E3B\u9898" [-n 12]\n\n\u8BA9 AI \u51FA\u4E00\u7EC4\u62BD\u8BA4\u5361\uFF0C\u8BBE\u4E3A\u5F53\u524D\u5361\u7EC4\u3002\n  -n 12          \u5361\u7247\u6570\u91CF\uFF083\u201330\uFF09',
+    en: 'Usage: cowait learn "topic" [-n 12]\n\nHas AI write a flashcard deck and makes it the current one.\n  -n 12          how many cards (3\u201330)'
+  },
+  stats: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait stats\n\n\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001Claude \u7684\u8F6E\u6B21\u3001\u5BA1\u9605\u8986\u76D6\u7387\u3001\u6E38\u620F\u7EAA\u5F55\u3002",
+    en: "Usage: cowait stats\n\nLevel, streak, Claude turns, review coverage, game records."
+  },
+  report: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait report [--days 7] [--md] [--out \u6587\u4EF6]\n\n\u5BA1\u9605\u62A5\u544A\uFF1A\u6BCF\u5929\u3001\u6BCF\u4E2A\u9879\u76EE Claude \u6539\u4E86\u4EC0\u4E48\uFF0C\u4F60\u770B\u4E86\u591A\u5C11\u3002\n  --days 7       \u6700\u8FD1\u51E0\u5929\uFF081\u2013120\uFF09\n  --md           Markdown \u800C\u4E0D\u662F\u7F51\u9875\n  --out \u6587\u4EF6     \u4FDD\u5B58\u5230\u54EA\u91CC\uFF08\u9ED8\u8BA4\u5728\u6570\u636E\u76EE\u5F55\u7684 reports \u91CC\uFF09",
+    en: "Usage: cowait report [--days 7] [--md] [--out file]\n\nA review report: per day and per project, what Claude changed and what you read.\n  --days 7       how many days (1\u2013120)\n  --md           Markdown instead of a web page\n  --out file     where to save it (default: reports in the data folder)"
+  },
+  config: {
+    options: null,
+    zh: `\u7528\u6CD5\uFF1Acowait config [\u952E [\u503C]]
+
+  cowait config           \u6240\u6709\u914D\u7F6E
+  cowait config \u952E        \u8FD9\u4E00\u9879\u73B0\u5728\u7684\u503C
+  cowait config \u952E \u503C     \u4FEE\u6539\uFF08\u4F1A\u68C0\u67E5\u503C\u662F\u5426\u6709\u6548\uFF09
+\u914D\u7F6E\u9879\u89C1 README \u7684\u201C\u914D\u7F6E\u201D\u4E00\u8282\uFF0C\u5927\u90E8\u5206\u4E5F\u80FD\u5728 \u6211 \u2192 \u8BBE\u7F6E \u91CC\u6539\u3002`,
+    en: `Usage: cowait config [key [value]]
+
+  cowait config           all settings
+  cowait config key       one setting's value
+  cowait config key value change it (the value is checked)
+The keys are listed in the README (Configuration); most are also in Me \u2192 Settings.`
+  },
+  statusline: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait statusline\n\nClaude Code \u7684\u72B6\u6001\u680F\u8C03\u7528\u5B83\uFF08stdin \u4F20\u5165 JSON\uFF09\uFF1B\u542F\u7528\uFF1Acowait install --statusline\u3002",
+    en: "Usage: cowait statusline\n\nRun by Claude Code for its status line (JSON on stdin); enable it with cowait install --statusline."
+  }
+};
+COMMANDS.start = COMMANDS.panel;
+function stopBefore(cmd, args, lang) {
+  const c = COMMANDS[cmd];
+  if (!c) return false;
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(c[lang]);
+    return true;
+  }
+  const unknown = c.options ? args.filter((a) => !c.options.includes(a)) : [];
+  if (!unknown.length) return false;
+  console.log(lang === "zh" ? `\u4E0D\u8BA4\u8BC6\u7684\u53C2\u6570\uFF1A${unknown.join(" ")}\uFF08\u4EC0\u4E48\u90FD\u6CA1\u6539\uFF09
+` : `Unknown option: ${unknown.join(" ")} (nothing was changed)
+`);
+  console.log(c[lang]);
+  process.exitCode = 2;
+  return true;
+}
 function help(lang) {
   const zh = lang === "zh";
   console.log(
@@ -28917,7 +30594,8 @@ function help(lang) {
       --project          \u53EA\u88C5\u5230\u5F53\u524D\u9879\u76EE\uFF08.claude/settings.local.json\uFF09
       --yes              \u4E0D\u518D\u8BE2\u95EE\uFF0C\u76F4\u63A5\u5B89\u88C5\uFF08\u811A\u672C\u91CC\u7528\uFF09
       --statusline       \u540C\u65F6\u542F\u7528 Cowait \u72B6\u6001\u680F\uFF08\u4E0D\u4F1A\u8986\u76D6\u4F60\u5DF2\u6709\u7684\u72B6\u6001\u680F\uFF0C\u9664\u975E\u52A0 --force\uFF09
-  cowait uninstall       \u79FB\u9664 hooks\uFF08\u5176\u4ED6\u914D\u7F6E\u4E0D\u52A8\uFF09
+  cowait uninstall       \u4ECE\u7528\u6237\u914D\u7F6E\u548C\u5F53\u524D\u9879\u76EE\u79FB\u9664 hooks\uFF08\u5176\u4ED6\u914D\u7F6E\u4E0D\u52A8\uFF09
+      --global / --project   \u53EA\u5904\u7406\u5176\u4E2D\u4E00\u5904
   cowait doctor          \u81EA\u68C0
   cowait demo [--fast]   \u7528\u6A21\u62DF\u7684 Claude \u4F1A\u8BDD\u8BD5\u73A9\uFF0C\u4E0D\u9700\u8981 Claude Code
   cowait split           \u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2\uFF09
@@ -28925,7 +30603,9 @@ function help(lang) {
   cowait learn "\u4E3B\u9898"    \u8BA9 AI \u51FA\u4E00\u7EC4\u5361\u7247 [-n 12]
   cowait stats           \u67E5\u770B\u7EDF\u8BA1\uFF08\u542B AI \u4EE3\u7801\u4EBA\u5DE5\u5BA1\u9605\u8986\u76D6\u7387\uFF09
   cowait report          \u751F\u6210\u5BA1\u9605\u62A5\u544A\u7F51\u9875 [--days 7] [--md] [--out \u6587\u4EF6]
-  cowait config [\u952E \u503C]  \u67E5\u770B\u6216\u4FEE\u6539\u914D\u7F6E
+  cowait config [\u952E \u503C]  \u67E5\u770B\u6216\u4FEE\u6539\u914D\u7F6E\uFF08\u53EA\u5199\u952E\uFF1A\u770B\u5B83\u73B0\u5728\u7684\u503C\uFF09
+
+\u6BCF\u4E2A\u547D\u4EE4\u7684\u8BE6\u7EC6\u8BF4\u660E\uFF1Acowait <\u547D\u4EE4> --help
 ` : `Cowait v${version()} \u2014 turn time spent waiting on Claude Code into useful time
 
 Usage:
@@ -28934,7 +30614,8 @@ Usage:
       --project          install for the current project only (.claude/settings.local.json)
       --yes              skip the confirmation (for scripts)
       --statusline       also enable the Cowait status line (never replaces yours unless --force)
-  cowait uninstall       remove the hooks (nothing else is touched)
+  cowait uninstall       remove the hooks from your user settings and this project's
+      --global / --project   only one of them (nothing else is touched)
   cowait doctor          check the setup
   cowait demo [--fast]   try it with a simulated Claude session, no Claude Code needed
   cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2)
@@ -28942,7 +30623,9 @@ Usage:
   cowait learn "topic"   have AI write a flashcard deck [-n 12]
   cowait stats           stats, including human review coverage of AI code
   cowait report          a review report page [--days 7] [--md] [--out file]
-  cowait config [k v]    show or change settings
+  cowait config [k [v]]  show or change settings
+
+More on each command: cowait <command> --help
 `
   );
 }
@@ -28950,6 +30633,7 @@ async function main2() {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "hook") return runHookProcess();
   const lang = resolveLang(loadConfig());
+  if (cmd !== void 0 && stopBefore(cmd, args, lang)) return;
   switch (cmd) {
     case void 0:
     case "panel":

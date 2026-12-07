@@ -165,7 +165,7 @@ describe('Stack Puzzle: generation', () => {
       // Both ends of the par range turn up.
       expect(pars.size).toBe(spec.par[1] - spec.par[0] + 1);
     }
-  });
+  }, 30_000); // 600 puzzles; each must still take under 150 ms
 
   it('par agrees with a plain, unpruned BFS', () => {
     for (const d of LEVELS) {
