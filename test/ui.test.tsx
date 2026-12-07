@@ -301,6 +301,27 @@ describe('first run', () => {
     expect(loadState().lastRecap).toBe(weekKey(Date.now()));
     app.unmount();
   });
+
+  it('the recap talks about last week, and only claims learning that happened', async () => {
+    const lastMonday = new Date(weekKey(Date.now()) + 'T12:00:00');
+    lastMonday.setDate(lastMonday.getDate() - 7);
+    // A week of chat-only turns, no flashcards.
+    const quiet = ready();
+    quiet.days[localDay(lastMonday.getTime())] = { ...emptyDayFor(), turns: 3, xp: 10 };
+    let app = render(<App cfg={cfgEn} lang="en" initial={quiet} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('Last week'));
+    expect(app.lastFrame()).not.toContain('kept learning');
+    expect(app.lastFrame()).not.toContain('this week');
+    app.unmount();
+    // Most changes unread.
+    home = tempHome();
+    const lax = ready();
+    lax.days[localDay(lastMonday.getTime())] = { ...emptyDayFor(), turns: 4, files: 10, reviewed: 1, xp: 10 };
+    app = render(<App cfg={cfgEn} lang="en" initial={lax} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('Last week'));
+    expect(app.lastFrame()).toContain('Most changes went unread last week');
+    app.unmount();
+  });
 });
 
 function emptyDayFor() {

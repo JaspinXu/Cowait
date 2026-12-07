@@ -18,6 +18,13 @@ describe('English counts', () => {
     expect(t('en', 'pz_steps', { n: 1, p: 4 })).toBe('1 step · par 4');
   });
 
+  it('the Me tip points at the s key, since the settings are not on that screen', () => {
+    expect(t('en', 'tip_me')).not.toContain('below');
+    expect(t('en', 'tip_me')).toMatch(/\bs\b/);
+    expect(t('zh', 'tip_me')).not.toContain('下面');
+    expect(t('zh', 'tip_me')).toMatch(/\bs\b/);
+  });
+
   it('leave Chinese alone (no plural forms)', () => {
     expect(t('zh', 'rv_files', { n: 1 })).toBe('1 个文件');
     expect(t('zh', 'rv_more', { n: 1 })).toBe('… 还有 1 行（↓）');

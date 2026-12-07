@@ -135,7 +135,7 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
   const hint = !kind
     ? t(lang, 'ph_keys_pick')
     : line.value !== null
-      ? ''
+      ? t(lang, 'ph_path_keys')
       : status === 'on'
         ? t(lang, 'ph_keys_on')
         : status === 'hidden'

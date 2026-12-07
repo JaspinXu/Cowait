@@ -166,7 +166,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   const md = (d: string) => d.slice(5).replace('-', '/');
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, '0')}/${String(end.getDate()).padStart(2, '0')}`;
-  const verdict = r.files === 0 ? 'rc_none' : (r.coverage ?? 0) >= 0.8 ? 'rc_hi' : (r.coverage ?? 0) >= 0.5 ? 'rc_mid' : 'rc_lo';
+  const verdict = r.files === 0 ? (r.learned > 0 ? 'rc_none' : 'rc_quiet') : (r.coverage ?? 0) >= 0.8 ? 'rc_hi' : (r.coverage ?? 0) >= 0.5 ? 'rc_mid' : 'rc_lo';
   return (
     <Box flexDirection="column" width={width}>
       <Text bold color="cyan">

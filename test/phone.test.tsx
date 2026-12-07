@@ -303,6 +303,17 @@ describe('the phone tab', () => {
     expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
   });
 
+  it.runIf(process.platform === 'win32')('the Pane path box shows its keys in the footer', async () => {
+    phone.detect = async () => ({ platform: 'win32', apple: true });
+    await open({ phone: 'iphone' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('p Pane path'));
+    app!.stdin.write('p');
+    await until(() => app!.lastFrame().includes('Path to Pane.exe'));
+    await until(() => app!.lastFrame().includes('Enter save · Esc cancel'));
+    expect(app!.lastFrame()).toContain('Enter save · Esc cancel');
+  });
+
   it('fits the narrow pane in Chinese too', async () => {
     await open({ phone: 'iphone' }, 'zh');
     await clickOn(app!, ' 手机 ');
