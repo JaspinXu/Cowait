@@ -43,6 +43,7 @@
 - `cowait report`: the per-project table can only show the changes still in the review queue (the latest 150); when the period had more, it now says so instead of silently disagreeing with the totals above it.
 - `cowait stats` and `cowait report` now include what Claude did since the panel last ran (they used to show 0 turns after an afternoon with the panel closed). They only read: the panel still counts those turns, with their rewards, when it next opens.
 - `cowait learn "topic"` with the panel open: the new deck now becomes the current one in the panel (with a toast) instead of being undone by the panel's next save.
+- A panel left open overnight now gets the new day's +5⚡ and streak line, and on a new week last week's recap, without a restart (it waits until you finish what you are typing or playing).
 
 ## 1.1.0 · 2026-12-07
 

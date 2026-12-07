@@ -219,13 +219,13 @@ Level and XP, your streak, today's quests, how much Claude did this week and how
 - **Streak 🔥**: a day counts when you read one changed file, study 5 cards or solve the daily puzzle. Playing alone does not count. The 🔥 in the header turns grey while today is still open.
 - **Daily quests**: three a day, one each for reviewing, learning and playing, +2⚡ each.
 - **Levels and achievements**: XP only comes from useful things (files read, problems flagged, cards studied, puzzles solved, shifts worked), from Intern to Legendary Engineer; 24 achievements from "First Look" to "Second Nature".
-- **Weekly recap**: the first time you open the panel in a new week, it tells you how many turns Claude worked last week, how much of it you actually read and how many problems you caught.
+- **Weekly recap**: the first time you open the panel in a new week (or when a new week starts with it open), it tells you how many turns Claude worked last week, how much of it you actually read and how many problems you caught.
 
 ## Two currencies
 
 | | Earned by | Spent on |
 |---|---|---|
-| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon or making it to Friday, +3 for a new ending. Unread approvals, notes on changes you didn't read and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
+| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day (a panel left open overnight gets it when the day changes), +5 for beating the dungeon or making it to Friday, +3 for a new ending. Unread approvals, notes on changes you didn't read and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
 | 💰 **Coins** | **Claude's results only**: +3 for a turn that used tools, +10 more when its tests pass. A chat-only turn earns 0 however long it takes | Permanent Debug Dungeon gear: ergonomic chair, noise-cancelling headphones, espresso machine, second monitor, mechanical keyboard |
 
 ## Open source

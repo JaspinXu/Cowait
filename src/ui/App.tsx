@@ -4,7 +4,8 @@ import { Box, Text, useApp, useInput, useStdout } from 'ink';
 import type { Config } from '../config.js';
 import { saveConfig } from '../config.js';
 import { applyEvents, sweep, type Signal } from '../engine/reducer.js';
-import { busySessions, pendingCards, recordNote, turnByKey, waitingNotes, type State } from '../engine/state.js';
+import { busySessions, localDay, pendingCards, recordNote, turnByKey, waitingNotes, type State } from '../engine/state.js';
+import { grantDaily } from '../engine/economy.js';
 import { readNewEvents, rotateIfLarge, saveState, takeDeckRequest } from '../engine/store.js';
 import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js';
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
@@ -205,7 +206,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   };
   const toastQueue = useRef<Toast[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [recap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
+  const [recap, setRecap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
+  /** The local day the panel last greeted: a panel left open past midnight greets the new one too. */
+  const dayRef = useRef(localDay(Date.now()));
   const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
   const [hooked, setHooked] = useState(!setupHint);
   const [typing, setTyping] = useState(false);
@@ -433,8 +436,30 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       });
       showToast(t(lang, 'deck_ready'), 'cyan');
     }
+    newDay(t0);
     // Second granularity: React skips the re-render when the value has not changed.
     setNow(Math.floor(t0 / 1000) * 1000);
+  };
+  // A new local day while the panel is open: what opening it would have given (the day's bonus and
+  // streak line, and on the first day of a week last week's recap). Waits while you are busy.
+  const newDay = (t0: number) => {
+    const today = localDay(t0);
+    if (today === dayRef.current) return;
+    if (overlayRef.current !== null || alertRef.current || typingRef.current || note.isOpen() || inFight(modeRef.current, ref.current)) return;
+    dayRef.current = today;
+    let bonus = 0;
+    update((x) => {
+      bonus = grantDaily(x, t0);
+    });
+    if (bonus) {
+      const sk = streak(ref.current, t0).days;
+      showToast(sk > 0 ? t(lang, 'daily_streak', { n: bonus, d: sk }) : t(lang, 'daily', { n: bonus }), 'cyan');
+    }
+    const r = ref.current.onboarded ? recapDue(ref.current, t0) : null;
+    if (r) {
+      setRecap(r);
+      setOverlay('recap');
+    }
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
