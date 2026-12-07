@@ -30,6 +30,8 @@
 - If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
+- A damaged progress file (a power cut mid-save, a full disk) no longer resets your level, streak, achievements and flashcards: each save keeps the last good copy as `state.json.bak`, the panel restores it and tells you, and the damaged file is kept as `state.json.corrupt-<time>`. Saves are flushed to disk before they replace the old file.
+- Windows: a save no longer rewrites `state.json` in place when another program (the status line, an antivirus scan) has it open; it waits a moment and replaces it whole. A save that still fails (a full disk, say) no longer crashes the panel: it says so and tries again.
 
 ## 1.1.0 · 2026-12-07
 

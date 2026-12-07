@@ -51,8 +51,8 @@ export interface AppProps {
   demo?: 'quit' | 'back';
   /** The welcome screen asked to see the demo first: called just before the panel exits. */
   onDemo?: () => void;
-  /** Something the panel did on start that the user should hear about (hooks brought up to date). */
-  notice?: string;
+  /** What the panel did on start that the user should hear about (hooks brought up to date, progress restored): one toast each. */
+  notice?: string | string[];
 }
 
 function useSize() {
@@ -269,10 +269,20 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // since a crash just replays them from the log (the saved offset only moves with them).
   const dirty = useRef(false);
   const lastSave = useRef(0);
+  const saveFailed = useRef(false);
   const persist = (s: State) => {
-    saveState(s);
-    dirty.current = false;
     lastSave.current = Date.now();
+    try {
+      saveState(s);
+    } catch (e: any) {
+      // A full disk, or another program holding the file: keep going and try again on a later poll.
+      dirty.current = true;
+      if (!saveFailed.current) pushToast({ text: t(lang, 'save_failed', { e: String(e?.code ?? e?.message ?? e).slice(0, 24) }), color: 'red', kind: 'reward' });
+      saveFailed.current = true;
+      return;
+    }
+    saveFailed.current = false;
+    dirty.current = false;
   };
   const commit = (s: State, lazy = false) => {
     ref.current = s;
@@ -361,7 +371,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const s = structuredClone(ref.current);
     celebrate(settleProgress(s));
     commit(s);
-    if (notice) pushToast({ text: notice, color: 'yellow', kind: 'reward' });
+    for (const text of [notice ?? []].flat()) if (text) pushToast({ text, color: 'yellow', kind: 'reward' });
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate()
         .then((u) => {

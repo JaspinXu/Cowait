@@ -1,0 +1,133 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { loadState, openState, saveState } from '../src/engine/store.js';
+import { newState } from '../src/engine/state.js';
+import { writeJsonAtomic } from '../src/fsutil.js';
+import { tempHome } from './helpers.js';
+
+let home: string;
+beforeEach(() => {
+  home = tempHome();
+});
+
+/** Weeks of play: what a power cut must not take away. */
+function progress() {
+  const s = newState();
+  Object.assign(s, { xp: 9000, level: 14, bestStreak: 30, energy: 77, coins: 1234, onboarded: true, offset: 265 });
+  s.achievements = { first_review: 1 };
+  return s;
+}
+
+const damage: Record<string, (b: Buffer) => Buffer> = {
+  truncated: (b) => b.subarray(0, Math.floor(b.length * 0.6)),
+  'zero-filled': (b) => Buffer.alloc(b.length), // NTFS after a power cut: the right size, all NULs
+  empty: () => Buffer.alloc(0),
+};
+
+const leftovers = (dir: string) => fs.readdirSync(dir).filter((f) => f.endsWith('.tmp'));
+
+describe('a damaged state.json', () => {
+  for (const [how, hurt] of Object.entries(damage)) {
+    it(`(${how}) is set aside and the last good copy is used, not a fresh start`, () => {
+      const file = path.join(home, 'state.json');
+      saveState(progress());
+      saveState(progress()); // the second save keeps the first as state.json.bak
+      const bad = hurt(fs.readFileSync(file));
+      fs.writeFileSync(file, bad);
+
+      // Commands and the status line fall back to the backup and change nothing on disk.
+      expect(loadState().xp).toBe(9000);
+      expect(fs.readFileSync(file).equals(bad)).toBe(true);
+
+      // The panel's start keeps the damaged bytes aside and carries on from the backup.
+      const { state, recovered } = openState();
+      expect(state.xp).toBe(9000);
+      expect(state.onboarded).toBe(true);
+      expect(state.offset).toBe(265); // the event log is not replayed from the start
+      expect(recovered?.from).toBe('backup');
+      const kept = fs.readdirSync(home).filter((f) => f.startsWith('state.json.corrupt-'));
+      expect(kept).toHaveLength(1);
+      expect(fs.readFileSync(path.join(home, kept[0])).equals(bad)).toBe(true);
+    });
+  }
+
+  it('without a backup starts over, but still keeps the damaged file and says so', () => {
+    const file = path.join(home, 'state.json');
+    fs.writeFileSync(file, '{"xp": 90');
+    const { state, recovered } = openState();
+    expect(state.xp).toBe(0);
+    expect(recovered?.from).toBe('none');
+    expect(fs.readdirSync(home).some((f) => f.startsWith('state.json.corrupt-'))).toBe(true);
+  });
+
+  it('a missing file is a first run, nothing to recover', () => {
+    const { state, recovered } = openState();
+    expect(state.onboarded).toBe(false);
+    expect(recovered).toBeUndefined();
+  });
+});
+
+describe('saving', () => {
+  it('never rewrites the file in place while someone is reading it', () => {
+    const file = path.join(home, 'x.json');
+    writeJsonAtomic(file, { v: 'old' });
+    const fd = fs.openSync(file, 'r'); // the status line, a backup tool, an antivirus scan…
+    let threw: any;
+    try {
+      writeJsonAtomic(file, { v: 'new' });
+    } catch (e) {
+      threw = e;
+    }
+    // The reader keeps the complete old file: it never sees a truncated, half-written one.
+    const buf = Buffer.alloc(100);
+    const n = fs.readSync(fd, buf, 0, 100, 0);
+    fs.closeSync(fd);
+    expect(buf.subarray(0, n).toString()).toBe('{"v":"old"}');
+    // Windows refuses to replace an open file: after retrying, the save reports it failed and
+    // leaves the old file and no temp file behind. Elsewhere the rename simply works.
+    if (process.platform === 'win32') {
+      expect(threw?.code).toMatch(/EPERM|EBUSY|EACCES/);
+      expect(fs.readFileSync(file, 'utf8')).toBe('{"v":"old"}');
+    } else {
+      expect(threw).toBeUndefined();
+      expect(fs.readFileSync(file, 'utf8')).toBe('{"v":"new"}');
+    }
+    expect(leftovers(home)).toEqual([]);
+  });
+
+  it('waits for a reader that lets go a moment later, then replaces the file whole', async () => {
+    const file = path.join(home, 'x.json');
+    writeJsonAtomic(file, { v: 'old' });
+    // Another process opens the file, holds it for 150 ms, then reads what it has open.
+    const reader = spawn(
+      process.execPath,
+      [
+        '-e',
+        `const fs=require('fs');const fd=fs.openSync(process.argv[1],'r');process.stdout.write('ready\\n');` +
+          `setTimeout(()=>{const b=Buffer.alloc(100);const n=fs.readSync(fd,b,0,100,0);fs.closeSync(fd);process.stdout.write(b.subarray(0,n).toString())},150)`,
+        file,
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    let out = '';
+    reader.stdout.on('data', (d) => (out += d));
+    await new Promise<void>((res) => {
+      const check = () => (out.includes('ready') ? res() : setTimeout(check, 5));
+      check();
+    });
+    writeJsonAtomic(file, { v: 'new' });
+    await new Promise((res) => reader.on('exit', res));
+    expect(out).toBe('ready\n{"v":"old"}');
+    expect(fs.readFileSync(file, 'utf8')).toBe('{"v":"new"}');
+    expect(leftovers(home)).toEqual([]);
+  });
+
+  it('a save that cannot happen throws and leaves no temp file', () => {
+    const file = path.join(home, 'state.json');
+    fs.mkdirSync(file); // anything that makes the final rename fail for good
+    expect(() => writeJsonAtomic(file, { v: 1 })).toThrow();
+    expect(leftovers(home)).toEqual([]);
+  });
+});

@@ -1,17 +1,88 @@
 /** Disk I/O for the panel: state file, incremental event reading, log rotation, single-instance lock. */
 import fs from 'node:fs';
 import { paths } from '../paths.js';
-import { ensureDir, readJson, writeJsonAtomic } from '../fsutil.js';
+import { ensureDir, parseJson, pause, readJson, writeJsonAtomic } from '../fsutil.js';
 import type { IEvent } from '../events.js';
 import { normalizeState, type State } from './state.js';
 import { dataDir } from '../paths.js';
 
+/** The last good state, refreshed on every save: what a damaged state.json is restored from. */
+const backupOf = (file: string) => file + '.bak';
+
+/** Read a state file: its contents, 'missing', or 'bad' (truncated, empty, zero-filled, unreadable). */
+function readStateFile(file: string): Partial<State> | 'missing' | 'bad' {
+  let text: string;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch (e: any) {
+    return e?.code === 'ENOENT' ? 'missing' : 'bad';
+  }
+  try {
+    const raw = parseJson<unknown>(text);
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Partial<State>) : 'bad';
+  } catch {
+    return 'bad';
+  }
+}
+
+/** A failed read gets one more try a moment later (another program may have had the file open). */
+function readPatiently(file: string): Partial<State> | 'missing' | 'bad' {
+  const first = readStateFile(file);
+  if (first !== 'bad') return first;
+  pause(50);
+  return readStateFile(file);
+}
+
+/**
+ * For commands and the status line: read-only. A damaged file falls back to the backup in memory;
+ * nothing on disk changes (the panel may be saving at this very moment).
+ */
 export function loadState(): State {
-  return normalizeState(readJson<Partial<State> | null>(paths.state(), null));
+  const raw = readPatiently(paths.state());
+  if (raw === 'missing') return normalizeState(null);
+  if (raw !== 'bad') return normalizeState(raw);
+  const bak = readStateFile(backupOf(paths.state()));
+  return normalizeState(typeof bak === 'object' ? bak : null);
+}
+
+export interface Opened {
+  state: State;
+  /** state.json could not be read: where its bytes were kept, and what the panel carries on from. */
+  recovered?: { from: 'backup' | 'none'; kept: string | null };
+}
+
+const stamp = (now: number) => {
+  const d = new Date(now);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+};
+
+/**
+ * The panel's load (it holds the lock and saves right after). A damaged state.json is never
+ * overwritten: its bytes move to state.json.corrupt-<time>, and the last good copy is used.
+ */
+export function openState(now = Date.now()): Opened {
+  const file = paths.state();
+  const raw = readPatiently(file);
+  if (raw === 'missing') return { state: normalizeState(null) };
+  if (raw !== 'bad') return { state: normalizeState(raw) };
+  let kept: string | null = `${file}.corrupt-${stamp(now)}`;
+  try {
+    fs.renameSync(file, kept);
+  } catch {
+    try {
+      fs.copyFileSync(file, kept);
+    } catch {
+      kept = null;
+    }
+  }
+  const bak = readStateFile(backupOf(file));
+  if (typeof bak === 'object') return { state: normalizeState(bak), recovered: { from: 'backup', kept } };
+  return { state: normalizeState(null), recovered: { from: 'none', kept } };
 }
 
 export function saveState(s: State): void {
-  writeJsonAtomic(paths.state(), s);
+  writeJsonAtomic(paths.state(), s, false, { backup: backupOf(paths.state()) });
 }
 
 /** Read complete lines appended to the event log since `offset`. */

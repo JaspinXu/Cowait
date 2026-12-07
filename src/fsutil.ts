@@ -18,22 +18,68 @@ export function readJson<T>(file: string, fallback: T): T {
   }
 }
 
-/** Write JSON via temp file + rename so readers never see a half-written file. */
-export function writeJsonAtomic(file: string, data: unknown, pretty = false): void {
+/** Block this thread for `ms` (short waits in synchronous file code; there is no event loop to yield to). */
+export function pause(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Errors Windows gives while another program has the file open: worth trying again in a moment. */
+const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
+const RENAME_TRIES_MS = 1000;
+
+function renamePatiently(from: string, to: string): void {
+  let waited = 0;
+  let step = 10;
+  for (;;) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (e: any) {
+      if (!BUSY.has(e?.code) || waited >= RENAME_TRIES_MS) throw e;
+      pause(step);
+      waited += step;
+      step = Math.min(step * 2, 200);
+    }
+  }
+}
+
+/**
+ * Write JSON via a temp file + rename, so readers see the old file or the new one, never part of one.
+ * - The temp file is flushed to disk before the rename: after a power cut the file holds the old
+ *   version or the new one, not the empty or zero-filled file a crash can otherwise leave.
+ * - Windows refuses to replace a file another program has open (the status line reading it, an
+ *   antivirus scan): the rename is retried for about a second. It never falls back to writing in
+ *   place. If it still fails, the old file stays as it was, the temp file is removed, and the error
+ *   is thrown for the caller to deal with.
+ * - `backup`: copy the current file there first, so the last good version is always at hand.
+ */
+export function writeJsonAtomic(file: string, data: unknown, pretty = false, opts: { backup?: string } = {}): void {
   ensureDir(path.dirname(file));
   const body = pretty ? JSON.stringify(data, null, 2) + '\n' : JSON.stringify(data);
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, body);
   try {
-    fs.renameSync(tmp, file);
-  } catch {
-    // Windows can refuse the rename if another process holds the file open.
-    fs.writeFileSync(file, body);
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      fs.writeFileSync(fd, body);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    if (opts.backup) {
+      try {
+        fs.copyFileSync(file, opts.backup);
+      } catch {
+        /* no file yet, or the backup is busy: the next save makes one */
+      }
+    }
+    renamePatiently(tmp, file);
+  } catch (e) {
     try {
       fs.unlinkSync(tmp);
     } catch {
-      /* ignore */
+      /* never created */
     }
+    throw e;
   }
 }
 

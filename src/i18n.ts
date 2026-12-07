@@ -375,6 +375,9 @@ const S = {
     tip_learn: '抽认卡：先自己想答案，再按空格翻面，按记住了多少打分。',
     tip_me: '等级、连续天数、今日任务都在这；设置在下面，点一下就能改。',
     tip_close: '知道了 ✕',
+    save_failed: '⚠ 进度没存上（{e}），稍后自动重试',
+    state_restored: '进度文件损坏，已从上次的备份恢复（坏文件已另存）',
+    state_reset: '进度文件损坏且没有备份，只能从头开始（坏文件已另存）',
   },
   en: {
     brand: 'Cowait',
@@ -727,6 +730,9 @@ const S = {
     tip_learn: 'Flashcards: think of the answer, press Space to flip, then grade how well you knew it.',
     tip_me: 'Your level, streak and daily quests. Settings are below: click one to change it.',
     tip_close: 'Got it ✕',
+    save_failed: "⚠ Couldn't save progress ({e}); trying again soon",
+    state_restored: 'State file was damaged: restored the last backup',
+    state_reset: 'State file was damaged, no backup: starting over',
   },
 } as const;
 

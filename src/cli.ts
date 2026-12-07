@@ -8,7 +8,7 @@ import { loadConfig, saveConfig, DEFAULT_CONFIG, type Config } from './config.js
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
-import { acquireLock, loadState, releaseLock, saveState } from './engine/store.js';
+import { acquireLock, loadState, openState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
@@ -62,11 +62,19 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     console.error(t(lang, 'another', { pid: lock.pid }));
     process.exit(1);
   }
-  const state = loadState();
+  // A damaged state.json is set aside, never overwritten, and the last good copy is used.
+  const { state, recovered } = openState();
+  const restoredNote = recovered ? t(lang, recovered.from === 'backup' ? 'state_restored' : 'state_reset') : '';
+  // Printed before the full-screen panel opens, so the path is still there after you quit.
+  if (recovered) console.error(`${restoredNote}${recovered.kept ? `: ${recovered.kept}` : ''}`);
   // The demo shows the product straight away; the welcome screen is for real first runs.
   if (opts.demo) state.onboarded = true;
   const daily = grantDaily(state, Date.now());
-  saveState(state);
+  try {
+    saveState(state);
+  } catch {
+    /* the panel says so and tries again */
+  }
   // Never heard from Claude Code and no hooks here or globally: the panel explains how to connect.
   // (Any past turn or card proves the hooks work somewhere, e.g. in another project folder.)
   // Hooks written by 1.1 or older are a shell command line that PowerShell cannot run: update them
@@ -99,7 +107,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
       initial: state,
       daily,
       setupHint,
-      notice: refreshed.length ? t(lang, 'hooks_refreshed') : undefined,
+      notice: [restoredNote, refreshed.length ? t(lang, 'hooks_refreshed') : ''].filter(Boolean),
       cwd: process.cwd(),
       demo: opts.demo ? (opts.back ? 'back' : 'quit') : undefined,
       onDemo: opts.demo ? undefined : () => (result = 'demo'),
