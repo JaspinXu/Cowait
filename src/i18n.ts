@@ -385,6 +385,7 @@ const S = {
     ai_timeout: 'claude -p 跑得太久，已经停掉了。过会儿再试。',
     ai_login: '重新登录：运行 claude，输入 /login',
     pz_menu_yesterday: 'y 做完昨天的谜题 #{n}（算昨天的）',
+    ln_repeat: '这张今天已经算过了，不再加⚡',
   },
   en: {
     brand: 'Cowait',
@@ -747,6 +748,7 @@ const S = {
     ai_timeout: 'claude -p ran too long and was stopped. Try again in a while.',
     ai_login: 'sign in again: run claude, then /login',
     pz_menu_yesterday: "y finish yesterday's puzzle #{n} (counts for yesterday)",
+    ln_repeat: 'this card already counted today, no ⚡',
   },
 } as const;
 

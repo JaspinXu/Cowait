@@ -14,6 +14,11 @@ export function rate(prev: SrsEntry | undefined, r: Rating, now: number): SrsEnt
   return { box: next, due: now + BOX_INTERVALS[next], seen: (prev?.seen ?? 0) + 1 };
 }
 
+/** When the card was last rated: rate() sets due = that moment + the box's wait. */
+export function lastRated(e: SrsEntry): number {
+  return e.due - (BOX_INTERVALS[e.box] ?? 0);
+}
+
 /** Next card to show: the most overdue known card, otherwise the first unseen one. */
 export function nextCard(ids: string[], srs: Record<string, SrsEntry>, now: number): { id: string; isNew: boolean } | null {
   let best: string | null = null;
