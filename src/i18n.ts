@@ -388,6 +388,8 @@ const S = {
     ph_h_many: '{list}。拔掉其他的、关掉模拟器或无线调试。',
     ph_err_many: 'adb 看到不止一台设备，scrcpy 不知道投哪一台：只连你的手机。',
     ph_s_adb: '装 adb（scrcpy 靠它连手机）',
+    ph_path_nopane: '这个文件夹里没有 Pane.exe',
+    ph_path_notexe: '这不是 .exe 文件：要选 Pane.exe 本身',
   },
   en: {
     brand: 'Cowait',
@@ -753,6 +755,8 @@ const S = {
     ph_h_many: '{list}. Unplug the others, close the emulator or turn off wireless debugging.',
     ph_err_many: 'adb sees more than one device, and scrcpy would not know which to show: keep only your phone connected.',
     ph_s_adb: 'Install adb (scrcpy reaches the phone through it)',
+    ph_path_nopane: 'No Pane.exe in that folder',
+    ph_path_notexe: 'That is not an .exe file: choose Pane.exe itself',
   },
 } as const;
 

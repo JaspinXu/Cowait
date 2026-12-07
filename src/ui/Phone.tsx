@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import fs from 'node:fs';
 import os from 'node:os';
 import stringWidth from 'string-width';
 import { Box, Text, useInput } from 'ink';
 import { t, type Key, type Lang } from '../i18n.js';
-import { copyText, openUrl, phone, ready, steps, tested, toolFor, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
+import { copyText, openUrl, paneAt, phone, ready, steps, tested, toolFor, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
 import { InputLine, Para, useHint, useLine, type ModeProps } from './common.js';
 import { Click, pressKey, KEY } from './mouse.js';
 
@@ -100,8 +99,10 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
     // A file dropped on the terminal arrives as its path, quoted when it has spaces.
     const p = raw.trim().replace(/^["']|["']$/g, '');
     if (!p) return;
-    if (!fs.existsSync(p)) return toast(t(lang, 'ph_path_bad'), 'yellow');
-    setCfg({ ...cfg, panePath: p });
+    // A folder is fine (the Pane.exe inside it is kept); anything that could not be started is refused.
+    const found = paneAt(p);
+    if (!found.path) return toast(t(lang, found.why === 'nopane' ? 'ph_path_nopane' : found.why === 'notexe' ? 'ph_path_notexe' : 'ph_path_bad'), 'yellow');
+    setCfg({ ...cfg, panePath: found.path });
     toast(t(lang, 'ph_path_ok'), 'green');
   };
 

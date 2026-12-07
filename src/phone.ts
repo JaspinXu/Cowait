@@ -103,8 +103,11 @@ const PANE_NAME = /^pane(?:[ _-]?v?\d+(?:\.\d+)*)?(?: ?\(\d+\))?\.exe$/i;
  * choose again.
  */
 export function findPane(given?: string, home = os.homedir()): string | undefined {
-  if (given) return exists(given) ? given : undefined;
-  const dirs = [path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane')];
+  if (given) return paneAt(given).path;
+  return newestPane([path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane')]);
+}
+
+function newestPane(dirs: string[]): string | undefined {
   let best: { p: string; t: number } | undefined;
   for (const dir of dirs) {
     let names: string[] = [];
@@ -117,14 +120,35 @@ export function findPane(given?: string, home = os.homedir()): string | undefine
       if (!PANE_NAME.test(n)) continue;
       const p = path.join(dir, n);
       try {
-        const t = fs.statSync(p).mtimeMs;
-        if (!best || t > best.t) best = { p, t };
+        const st = fs.statSync(p);
+        if (st.isFile() && (!best || st.mtimeMs > best.t)) best = { p, t: st.mtimeMs };
       } catch {
         /* gone */
       }
     }
   }
   return best?.p;
+}
+
+/** Why a path you gave is not a Pane.exe: nothing there, not an .exe file, a folder without Pane.exe in it. */
+export type PaneMiss = 'none' | 'notexe' | 'nopane';
+
+/**
+ * The Pane.exe at a path you gave: the file itself, or the newest Pane.exe in a folder (Explorer's
+ * address bar gives you the folder). Anything else could not be started, so it is refused, with why.
+ */
+export function paneAt(p: string): { path?: string; why?: PaneMiss } {
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(p);
+  } catch {
+    return { why: 'none' };
+  }
+  if (st.isDirectory()) {
+    const found = newestPane([p]);
+    return found ? { path: found } : { why: 'nopane' };
+  }
+  return st.isFile() && /\.exe$/i.test(p) ? { path: p } : { why: 'notexe' };
 }
 
 /** A program on PATH (or where winget and Homebrew put programs, in case PATH has not caught up yet). */

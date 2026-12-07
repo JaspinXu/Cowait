@@ -293,7 +293,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | model for AI decks |
 | `mouse` | `true` | clicks and the wheel; off lets the terminal select text on drag without Shift |
 | `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` |
-| `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop |
+| `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop (**p** on the Phone tab also takes the folder it is in) |
 | `phoneFollow` | `true` | hide the phone when Claude finishes, bring it back on the next task |
 
 ## Privacy

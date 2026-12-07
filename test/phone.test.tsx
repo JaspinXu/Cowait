@@ -8,7 +8,7 @@ import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
-import { detect, dock, findAdb, findPane, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
+import { detect, dock, findAdb, findPane, paneAt, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
 import { MacCtl, parseScreen, setWinCtl, winCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
@@ -118,6 +118,21 @@ describe('which tool for which phone', () => {
     fs.mkdirSync(sdk, { recursive: true });
     fs.writeFileSync(path.join(sdk, 'adb'), '');
     expect(findAdb(undefined, 'darwin', home)).toBe(path.join(sdk, 'adb'));
+  });
+
+  it('a path you give is Pane.exe itself, or a folder with Pane.exe in it, and nothing else', () => {
+    const dir = tempDir('phone-given-');
+    expect(paneAt(dir)).toEqual({ why: 'nopane' });
+    const exe = path.join(dir, 'Pane (1).exe');
+    fs.writeFileSync(exe, '');
+    expect(paneAt(dir)).toEqual({ path: exe });
+    expect(paneAt(exe)).toEqual({ path: exe });
+    const notes = path.join(dir, 'notes.txt');
+    fs.writeFileSync(notes, '');
+    expect(paneAt(notes)).toEqual({ why: 'notexe' });
+    expect(paneAt(path.join(dir, 'gone.exe'))).toEqual({ why: 'none' });
+    // A folder saved by an older version is looked into, not started.
+    expect(findPane(dir)).toBe(exe);
   });
 
   it('reads adb, even when the daemon has just started', () => {
@@ -601,6 +616,34 @@ describe('the phone tab', () => {
     await until(() => app!.lastFrame().includes('Phone is open'));
     expect(loadConfig().panePath).toBe(exe);
     expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+  });
+
+  it.runIf(process.platform === 'win32')('p takes the folder Pane.exe is in, and refuses what will not run', async () => {
+    phone.detect = async () => ({ platform: 'win32', apple: true });
+    await open({ phone: 'iphone' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Download Pane.exe'));
+    const give = async (p: string) => {
+      app!.stdin.write('p');
+      await until(() => app!.lastFrame().includes('Path to Pane.exe'));
+      await sleep(30);
+      app!.stdin.write(p);
+      await sleep(30);
+      app!.stdin.write('\r');
+      await until(() => !app!.lastFrame().includes('Path to Pane.exe'));
+    };
+    // A folder without Pane.exe in it: said so, nothing saved.
+    const empty = tempDir('phone-folder-');
+    await give(empty);
+    await until(() => app!.lastFrame().includes('No Pane.exe'));
+    expect(app!.lastFrame()).toContain('No Pane.exe in that folder');
+    expect(loadConfig().panePath).toBe('');
+    // The folder from Explorer's address bar: the Pane.exe inside it is what is kept.
+    const dir = tempDir('phone-folder-');
+    fs.writeFileSync(path.join(dir, 'Pane.exe'), '');
+    await give(dir);
+    await until(() => loadConfig().panePath !== '');
+    expect(loadConfig().panePath).toBe(path.join(dir, 'Pane.exe'));
   });
 
   it('fits the narrow pane in Chinese too', async () => {

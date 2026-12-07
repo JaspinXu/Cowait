@@ -288,7 +288,7 @@ flowchart LR
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | AI 出题用的模型 |
 | `mouse` | `true` | 鼠标点击和滚轮；关掉后拖动直接选中文字，不用按 Shift |
 | `phone` | （未设） | 「手机」页用哪种手机：`iphone` / `android` |
-| `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要） |
+| `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要；在「手机」页按 **p** 填它所在的文件夹也行） |
 | `phoneFollow` | `true` | Claude 干完时收起手机，派下一个活时弹回来 |
 
 ## 隐私
