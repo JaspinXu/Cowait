@@ -39,6 +39,7 @@
 - More test runs are recognised: `pnpm vitest`, `yarn jest`, monorepo forms (`pnpm --filter api test`, `pnpm -r test`, `npm -w core test`), `bundle exec rspec`, `python manage.py test`, `mix test`, `swift test`, `flutter test` and `dart test`.
 - "Claude needs you" (with the bell) only comes for notifications that ask for you: a permission prompt, an MCP form or link, a background agent's question. An answered MCP question, Claude resuming after a usage limit or a mod's message no longer ring.
 - When a turn ends on an API error (a usage limit, an overloaded server, a billing problem), the panel says so at once ("Claude stopped on an error: …", with one bell) instead of showing "Claude is working" for 15 minutes. Such a turn earns no coins. Cowait now also hooks StopFailure: on Windows opening the panel adds it to older hooks; elsewhere run `cowait install` again (`cowait doctor` says when it's missing).
+- The event log stays small even if you never open the panel: past 8 MB the hook starts a new file and keeps only the previous one. A very large log left by an older version no longer stops the panel from starting ("Cannot create a string longer than…"); the panel reads the log in small pieces.
 
 ## 1.1.0 · 2026-12-07
 

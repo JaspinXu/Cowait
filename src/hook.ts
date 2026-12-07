@@ -11,19 +11,26 @@
  * Two ways in, same code: `node dist/hook.js` (its own tiny bundle, used by clone and
  * npm installs) and `cowait hook` (the standalone binary, which has no separate hook file).
  */
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { paths } from './paths.js';
 import { appendLine, readJson } from './fsutil.js';
 import { toEvent, type IEvent } from './events.js';
 import { formatNotes, sessionActive, sessionEnded, takeNotes, type Claim } from './feedback.js';
 
+/** Past this size the log moves to events.1.jsonl (replacing the one before) and a new file starts. */
+export const LOG_CAP = 8 * 1024 * 1024;
+
 /**
  * Best effort: a full disk, a read-only file or a Windows lock costs a log line, never a note on its
- * way to Claude.
+ * way to Claude. The panel trims the log while it runs; the cap keeps it bounded while it does not
+ * (it reads the moved file's unread tail when it opens).
  */
 function log(ev: IEvent): void {
   try {
-    appendLine(paths.events(), JSON.stringify(ev));
+    const file = paths.events();
+    appendLine(file, JSON.stringify(ev));
+    if (fs.statSync(file).size > LOG_CAP) fs.renameSync(file, paths.eventsPrev());
   } catch {
     /* losing a log line is fine; losing what the user wrote is not */
   }
