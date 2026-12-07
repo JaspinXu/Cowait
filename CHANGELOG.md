@@ -34,6 +34,7 @@
 - The weekly recap says "last week" (it said "this week" about last week) and no longer praises learning in a week without flashcards. The Me tab's first tip points to **s** for settings, and the Pane path box shows its keys (Enter save · Esc cancel).
 - Clicking **Enter** in the Play list footer opens the selected game (it moved the cursor down).
 - Settings in a narrow pane: long labels wrap instead of being cut and running into their value ("drag selecton").
+- Friday Ship portraits follow the colours the panel really draws: NO_COLOR alone no longer hides them while everything else stays coloured.
 
 ## 1.1.0 · 2026-12-07
 
