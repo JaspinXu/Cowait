@@ -9,6 +9,8 @@
  * Two ways in, same code: `node dist/hook.js` (its own tiny bundle, used by clone and
  * npm installs) and `cowait hook` (the standalone binary, which has no separate hook file).
  */
+// First: on Windows, never look for a program in the current folder (the hook starts none today).
+import './exepath.js';
 import { pathToFileURL } from 'node:url';
 import { paths } from './paths.js';
 import { appendLine, readJson } from './fsutil.js';

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { dataDir, packageRoot } from './paths.js';
 import { isCompiled } from './runtime.js';
 import { spawnSync } from 'node:child_process';
+import { shellExe } from './exepath.js';
 import { ensureDir, parseJson, readJson, writeJsonAtomic } from './fsutil.js';
 
 export const HOOK_MARK = '--cowait-hook';
@@ -264,7 +265,7 @@ export function olderThan(v: number[], min: number[]): boolean {
 
 /** Claude Code's version from `claude --version`, or null when it is not on PATH. */
 export function claudeVersion(): [number, number, number] | null {
-  const r = spawnSync('claude --version', { shell: true, encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
+  const r = spawnSync('claude --version', { shell: shellExe(), encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
   const m = /(\d+)\.(\d+)\.(\d+)/.exec(r.stdout ?? '');
   return r.status === 0 && m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }

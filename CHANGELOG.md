@@ -30,6 +30,7 @@
 - If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
+- **Windows: Cowait no longer runs programs from the folder you start it in.** A repository with a `wt.exe`, `claude.bat` or `powershell.exe` at its root could have had it run by `cowait split`, `cowait doctor`, the Learn tab or the Phone tab. Windows' own tools now go by their full path, Windows Terminal is looked up in PATH only, and Cowait turns off Windows' current-folder search for itself and everything it starts.
 
 ## 1.1.0 · 2026-12-07
 

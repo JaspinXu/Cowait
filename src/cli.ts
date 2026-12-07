@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// First: on Windows, stop programs being looked up in the current folder before anything can start one.
+import { onPath } from './exepath.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -387,19 +389,22 @@ function cmdSplit(lang: Lang): void {
   }
   const name = SPLIT_NAMES[plan.via];
   const opened = () => ok(zh ? `已在 ${name} 右侧分屏打开 Cowait` : `Opened Cowait in a ${name} split`);
-  if (plan.detached) {
-    const child = spawn(plan.bin, plan.args, { detached: true, stdio: 'ignore' });
+  // Windows: the launcher's full path from PATH, so a wt.exe in the current folder never stands in for it.
+  const bin = process.platform === 'win32' ? onPath(plan.bin) : plan.bin;
+  if (bin && plan.detached) {
+    const child = spawn(bin, plan.args, { detached: true, stdio: 'ignore' });
     child.on('error', () => undefined);
     child.unref();
     opened();
     return;
   }
-  const r = spawnSync(plan.bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000 });
-  if (r.status === 0) {
+  const r = bin ? spawnSync(bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000 }) : null;
+  if (r?.status === 0) {
     opened();
     return;
   }
-  bad(`${zh ? `${name} 分屏失败` : `${name} split failed`}: ${(r.error?.message || r.stderr || `exit ${r.status}`).toString().trim().slice(0, 300)}`);
+  const why = r ? r.error?.message || r.stderr || `exit ${r.status}` : zh ? `PATH 里找不到 ${plan.bin}` : `${plan.bin} is not on PATH`;
+  bad(`${zh ? `${name} 分屏失败` : `${name} split failed`}: ${why.toString().trim().slice(0, 300)}`);
   if (plan.via === 'kitty')
     info(
       zh

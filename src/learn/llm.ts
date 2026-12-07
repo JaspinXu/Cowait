@@ -7,6 +7,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import type { Config } from '../config.js';
+import { shellExe } from '../exepath.js';
 
 export type Provider = 'anthropic' | 'claude-cli';
 
@@ -15,9 +16,10 @@ let cliAvailable: boolean | undefined;
 export function hasClaudeCli(): boolean {
   if (cliAvailable === undefined) {
     // On Windows `claude` is a .cmd shim, which needs a shell; pass one command string, not an args array.
+    // cmd.exe by its full path; it skips the current folder because the CLI sets NoDefaultCurrentDirectoryInExePath.
     const r =
       process.platform === 'win32'
-        ? spawnSync('claude --version', { shell: true, timeout: 10000, stdio: 'ignore', windowsHide: true })
+        ? spawnSync('claude --version', { shell: shellExe(), timeout: 10000, stdio: 'ignore', windowsHide: true })
         : spawnSync('claude', ['--version'], { timeout: 10000, stdio: 'ignore' });
     cliAvailable = r.status === 0;
   }
@@ -55,7 +57,7 @@ function viaCli(prompt: string, cfg: Config): Promise<string> {
     const args = ['-p', '--model', model, '--output-format', 'text'];
     const opts = { cwd: os.tmpdir(), env: { ...process.env, COWAIT_INTERNAL: '1' }, windowsHide: true };
     // The prompt goes over stdin, so the command line only ever holds these fixed, validated words.
-    const child = process.platform === 'win32' ? spawn(['claude', ...args].join(' '), { ...opts, shell: true }) : spawn('claude', args, opts);
+    const child = process.platform === 'win32' ? spawn(['claude', ...args].join(' '), { ...opts, shell: shellExe() }) : spawn('claude', args, opts);
     let out = '';
     let err = '';
     const timer = setTimeout(() => {
