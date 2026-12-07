@@ -157,11 +157,13 @@ public static class CowaitWin {
     return IsIconic(h) ? "min" : "shown";
   }
 
-  public static bool Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
+  public static string Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
     if (IsIconic(h)) ShowWindow(h, activate ? 9 : 4);
+    IntPtr before = MonitorFromWindow(h, 2);
     bool ok = SetWindowPos(h, TOPMOST, x, y, w, hh, SHOWWINDOW | (activate ? 0 : NOACTIVATE));
     if (activate) SetForegroundWindow(h);
-    return ok;
+    // "Moved": it crossed onto another monitor, which may have another scale (see place() below).
+    return !ok ? "False" : MonitorFromWindow(h, 2) != before ? "Moved" : "True";
   }
 
   public static bool Show(IntPtr h, bool activate) {
@@ -202,11 +204,14 @@ while ($true) {
 }
 `;
 
-class WindowsCtl implements WinCtl {
+export class WindowsCtl implements WinCtl {
   private ps?: ChildProcessWithoutNullStreams;
   private pending = new Map<number, (line: string) => void>();
   private seq = 0;
   private buf = '';
+
+  /** `send`: tests answer for the PowerShell helper, one reply line per command. */
+  constructor(private send?: (args: (string | number)[]) => Promise<string>) {}
 
   private start(): ChildProcessWithoutNullStreams {
     if (this.ps) return this.ps;
@@ -251,6 +256,7 @@ class WindowsCtl implements WinCtl {
   }
 
   private call(args: (string | number)[], timeoutMs = 15_000): Promise<string> {
+    if (this.send) return this.send(args);
     const ps = this.start();
     const id = ++this.seq;
     return new Promise((resolve) => {
@@ -288,7 +294,13 @@ class WindowsCtl implements WinCtl {
     return r === 'min' || r === 'shown' ? r : 'none';
   }
   async place(t: WinTarget, r: Rect, activate: boolean): Promise<boolean> {
-    return (await this.call(['place', ...this.who(t), r.x, r.y, r.w, r.h, activate ? 1 : 0])) === 'True';
+    const args = ['place', ...this.who(t), r.x, r.y, r.w, r.h, activate ? 1 : 0];
+    let res = await this.call(args);
+    // Moved onto another monitor: at another scale there, the app resized itself on the way
+    // (WM_DPICHANGED), so it is the wrong size. Placed again, now on that monitor, it is not.
+    // (Built from the Windows DPI model, as PowerToys FancyZones does; not tried on mixed-scale screens.)
+    if (res === 'Moved') res = await this.call(args);
+    return res === 'True' || res === 'Moved';
   }
   async show(t: WinTarget, activate: boolean): Promise<boolean> {
     return (await this.call(['show', ...this.who(t), activate ? 1 : 0])) === 'True';

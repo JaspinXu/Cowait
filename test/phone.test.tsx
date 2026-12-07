@@ -9,7 +9,7 @@ import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
 import { detect, dock, findAdb, findPane, paneAt, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, shellFolders, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
-import { MacCtl, parseScreen, setWinCtl, winCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
+import { MacCtl, parseScreen, setWinCtl, winCtl, WindowsCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
 import { clickOn, renderSized, widest } from './render.js';
@@ -198,6 +198,24 @@ describe('where the phone goes', () => {
     const hi = dock({ term: { x: 0, y: 0, w: 3200, h: 2000 }, work: { x: 0, y: 0, w: 3840, h: 2080 }, scale: 2 }, 'scrcpy');
     expect(hi.y).toBe(88);
     expect(hi.h).toBe(2000 - 88 - 16);
+  });
+
+  it('Windows: a window moved onto another monitor is placed a second time', async () => {
+    // The helper answers "Moved" when the window ended up on another monitor than it started on:
+    // at another scale there, the app resized itself on the way (WM_DPICHANGED).
+    const sent: string[] = [];
+    const replies = ['Moved', 'True'];
+    const ctl = new WindowsCtl(async (args) => {
+      sent.push(args.join(' '));
+      return args[0] === 'place' ? (replies.shift() ?? 'True') : 'none';
+    });
+    expect(await ctl.place(TARGETS.pane, { x: 1, y: 2, w: 300, h: 600 }, true)).toBe(true);
+    expect(sent.filter((s) => s.startsWith('place'))).toHaveLength(2);
+    expect(sent[1]).toBe(sent[0]);
+    // Same monitor as before: once is enough.
+    sent.length = 0;
+    expect(await ctl.place(TARGETS.pane, { x: 1, y: 2, w: 300, h: 600 }, true)).toBe(true);
+    expect(sent).toHaveLength(1);
   });
 
   it('reads the helper and builds scrcpy flags', () => {
