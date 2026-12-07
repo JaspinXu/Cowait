@@ -30,6 +30,7 @@ const HOW: Partial<Record<Step['id'], Key>> = {
   scrcpy: 'ph_h_scrcpy',
   xdotool: 'ph_h_scrcpy',
   x11: 'ph_h_x11',
+  many: 'ph_h_many',
   usbdebug: 'ph_h_usbdebug',
 };
 
@@ -258,7 +259,7 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
               </Box>
               {how && s.state !== 'ok' ? (
                 <Box marginLeft={5}>
-                  <Para text={t(lang, how, { cmd: s.action?.kind === 'copy' ? s.action.text : '' })} width={w - 5} color="gray" />
+                  <Para text={t(lang, how, { cmd: s.action?.kind === 'copy' ? s.action.text : '', list: s.detail ?? '' })} width={w - 5} color="gray" />
                 </Box>
               ) : null}
               {s.id === 'pane' && s.state === 'ok' && env.pane ? (

@@ -8,7 +8,7 @@ import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
-import { detect, dock, findPane, parseAdb, phone, PhoneSession, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
+import { detect, dock, findPane, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
 import { MacCtl, parseScreen, setWinCtl, winCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
@@ -241,10 +241,12 @@ describe('starting the phone app', () => {
   let ctl: FakeCtl;
   const realStart = phone.start;
   const started: string[] = [];
+  const startedWith: string[][] = [];
   const kids: ChildProcess[] = [];
   /** Stands in for the phone app with a real process: one that stays up, or one that quits at once. */
-  const fakeApp = (script: string) => (bin: string) => {
+  const fakeApp = (script: string) => (bin: string, args: string[] = []) => {
     started.push(bin);
+    startedWith.push(args);
     const p = spawn(process.execPath, ['-e', script], { stdio: 'ignore' });
     kids.push(p);
     return p;
@@ -255,6 +257,7 @@ describe('starting the phone app', () => {
     setWinCtl(ctl);
     phone.reset();
     started.length = 0;
+    startedWith.length = 0;
   });
   afterEach(() => {
     for (const p of kids.splice(0)) p.kill();
@@ -298,6 +301,32 @@ describe('starting the phone app', () => {
     await phone.open('scrcpy', { platform: process.platform, scrcpy: path.join(tempDir('phone-nobin-'), 'scrcpy.exe') });
     expect(phone.view).toMatchObject({ status: 'off', error: 'spawn' });
     expect(Date.now() - t0).toBeLessThan(2500);
+  });
+
+  it('tells scrcpy which phone when adb also sees an emulator or the same phone over Wi-Fi', async () => {
+    const two = readAdb('List of devices attached\nemulator-5554\tdevice\nR58M123ABC\tdevice\n');
+    expect(two).toMatchObject({ serial: 'R58M123ABC', devices: ['device'] });
+    expect(readAdb('List of devices attached\n192.168.1.5:5555\tdevice\nR58M123ABC\tdevice\n').serial).toBe('R58M123ABC');
+    expect(readAdb('List of devices attached\nadb-R58M123ABC-x1y2._adb-tls-connect._tcp\tdevice\nR58M123ABC\tdevice\n').serial).toBe('R58M123ABC');
+    // Just one: scrcpy finds it by itself.
+    expect(readAdb('List of devices attached\nR58M123ABC\tdevice\n')).toEqual({ devices: ['device'] });
+    phone.start = fakeApp('setTimeout(() => {}, 20000)');
+    phone.waitMs = 300;
+    await phone.open('scrcpy', { platform: 'win32', scrcpy: 'C:/x/scrcpy.exe', ...two });
+    expect(startedWith[0]).toContain('--serial=R58M123ABC');
+  });
+
+  it('says which devices are in the way when it cannot tell which one is your phone', async () => {
+    const many = readAdb('List of devices attached\nemulator-5554\tdevice\n192.168.1.5:5555\tdevice\n');
+    expect(many.serial).toBeUndefined();
+    expect(many.many).toEqual(['emulator-5554', '192.168.1.5:5555']);
+    const env: PhoneEnv = { platform: 'win32', scrcpy: 'C:/x/scrcpy.exe', ...many };
+    expect(steps('android', env).at(-1)).toMatchObject({ id: 'many', state: 'todo', detail: 'emulator-5554, 192.168.1.5:5555' });
+    expect(ready('android', env)).toBe(false);
+    phone.start = fakeApp('setTimeout(() => {}, 20000)');
+    await phone.open('scrcpy', env);
+    expect(phone.view).toMatchObject({ status: 'off', error: 'many' });
+    expect(started).toEqual([]);
   });
 
   it('switching to the other phone while one opens leaves its window alone', async () => {
@@ -478,6 +507,16 @@ describe('the phone tab', () => {
     await until(() => app!.lastFrame().includes('xdotool'));
     expect(app!.lastFrame()).toContain('sudo apt install xdotool');
     expect(app!.lastFrame()).not.toContain('plugged in');
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+  });
+
+  it('names the devices that are in the way when adb sees several', async () => {
+    phone.detect = async () => ({ platform: process.platform, scrcpy: 'scrcpy', ...readAdb('List of devices attached\nemulator-5554\tdevice\n192.168.1.5:5555\tdevice\n') });
+    await open({ phone: 'android' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('emulator-5554'));
+    expect(app!.lastFrame()).toContain('Connect just one phone');
+    expect(app!.lastFrame()).toContain('192.168.1.5:5555');
     expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
   });
 

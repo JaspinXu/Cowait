@@ -66,6 +66,10 @@ export interface PhoneEnv {
   scrcpy?: string;
   /** States of the Android phones adb sees: "device" is ready, "unauthorized" waits for the prompt on the phone. */
   devices?: string[];
+  /** The phone scrcpy should show, when adb sees more than one device. */
+  serial?: string;
+  /** Every device adb sees, when there are several and none is clearly the phone on the cable. */
+  many?: string[];
   /** Linux: where xdotool is (Cowait moves windows with it). */
   xdotool?: string;
   /** Linux: false when there is no X11 display to move windows on (Wayland without XWayland). */
@@ -154,18 +158,37 @@ function appleService(): Promise<boolean> {
   });
 }
 
-/** `adb devices` output → each phone's state. The daemon may print "* daemon started" lines first. */
-export function parseAdb(out: string): string[] {
+/** `adb devices` output → each device's serial and state. The daemon may print "* daemon started" lines first. */
+function adbList(out: string): { serial: string; state: string }[] {
   const lines = out.split(/\r?\n/);
   const head = lines.findIndex((l) => l.startsWith('List of devices'));
   return lines
     .slice(head + 1)
     .map((l) => l.trim().split(/\s+/))
     .filter((p) => p.length >= 2 && p[0] && !p[0].startsWith('*'))
-    .map((p) => p[1]);
+    .map((p) => ({ serial: p[0], state: p[1] }));
 }
 
-function adbDevices(scrcpy: string): Promise<string[]> {
+/** `adb devices` output → each phone's state. */
+export function parseAdb(out: string): string[] {
+  return adbList(out).map((d) => d.state);
+}
+
+/**
+ * What adb sees, and which phone scrcpy should show. With more than one device listed (an
+ * emulator running, or the phone over Wi-Fi as well as the cable) scrcpy refuses to guess, so
+ * Cowait picks the one on the cable: not an emulator, not an address, not a Wi-Fi pairing name.
+ * If that is not exactly one device, `many` lists them all and you choose by unplugging.
+ */
+export function readAdb(out: string): Pick<PhoneEnv, 'devices' | 'serial' | 'many'> {
+  const list = adbList(out);
+  if (list.length <= 1) return { devices: list.map((d) => d.state) };
+  const cable = list.filter((d) => !d.serial.startsWith('emulator-') && !d.serial.includes(':') && !d.serial.includes('._adb-tls-'));
+  if (cable.length === 1) return { devices: [cable[0].state], serial: cable[0].serial };
+  return { devices: list.map((d) => d.state), many: list.map((d) => d.serial) };
+}
+
+function adbDevices(scrcpy: string): Promise<Pick<PhoneEnv, 'devices' | 'serial' | 'many'>> {
   // scrcpy's Windows download ships adb next to it; elsewhere adb is a separate install.
   let adb = findBin('adb');
   try {
@@ -174,9 +197,9 @@ function adbDevices(scrcpy: string): Promise<string[]> {
   } catch {
     /* keep PATH's */
   }
-  if (!adb) return Promise.resolve([]);
+  if (!adb) return Promise.resolve({ devices: [] });
   return new Promise((resolve) => {
-    execFile(adb, ['devices'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? [] : parseAdb(String(stdout))));
+    execFile(adb, ['devices'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? { devices: [] } : readAdb(String(stdout))));
   });
 }
 
@@ -190,7 +213,7 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
     env.mirroring = exists(MIRRORING_APP);
   } else if (kind === 'android') {
     env.scrcpy = findBin('scrcpy');
-    env.devices = env.scrcpy ? await adbDevices(env.scrcpy) : [];
+    Object.assign(env, env.scrcpy ? await adbDevices(env.scrcpy) : { devices: [] });
     if (platform === 'linux') {
       env.xdotool = findBin('xdotool');
       env.x11 = !!process.env.DISPLAY;
@@ -201,13 +224,15 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
 
 // ------------------------------------------------------------------ setup steps
 
-export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'xdotool' | 'x11' | 'usbdebug' | 'allow';
+export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'xdotool' | 'x11' | 'usbdebug' | 'allow' | 'many';
 export type StepAction = { kind: 'url'; url: string } | { kind: 'copy'; text: string };
 /** ok: checked and done · todo: checked and missing · manual: Cowait cannot check it, you do. */
 export interface Step {
   id: StepId;
   state: 'ok' | 'todo' | 'manual';
   action?: StepAction;
+  /** What the step's hint names: the devices adb sees, for `many`. */
+  detail?: string;
 }
 
 export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
@@ -236,7 +261,10 @@ export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
           ? [{ id: 'x11', state: 'todo' } as Step]
           : [{ id: 'xdotool', state: env.xdotool ? 'ok' : 'todo', action: { kind: 'copy', text: XDOTOOL_COMMAND } } as Step]),
       { id: 'usbdebug', state: d.length ? 'ok' : 'manual' },
-      { id: 'allow', state: d.includes('device') ? 'ok' : d.includes('unauthorized') ? 'todo' : 'manual' },
+      // Several devices and none clearly on the cable: scrcpy would not know which to show.
+      env.many
+        ? { id: 'many', state: 'todo', detail: env.many.join(', ') }
+        : { id: 'allow', state: d.includes('device') ? 'ok' : d.includes('unauthorized') ? 'todo' : 'manual' },
     ];
   }
   return [];
@@ -247,7 +275,7 @@ export function ready(kind: PhoneKind, env: PhoneEnv): boolean {
   const tool = toolFor(kind, env.platform);
   if (tool === 'pane') return !!env.pane;
   if (tool === 'mirroring') return !!env.mirroring;
-  if (tool === 'scrcpy') return !!env.scrcpy && (env.platform !== 'linux' || (!!env.xdotool && env.x11 !== false));
+  if (tool === 'scrcpy') return !!env.scrcpy && !env.many && (env.platform !== 'linux' || (!!env.xdotool && env.x11 !== false));
   return false;
 }
 
@@ -277,8 +305,9 @@ export function dock(s: Screen, tool: PhoneTool): Rect {
   return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
 }
 
-export function scrcpyArgs(r: Rect | null): string[] {
+export function scrcpyArgs(r: Rect | null, serial?: string): string[] {
   const args = ['--window-title=Cowait Phone', '--always-on-top', '--stay-awake'];
+  if (serial) args.push(`--serial=${serial}`);
   if (r) args.push(`--window-x=${r.x}`, `--window-y=${r.y}`, `--window-width=${r.w}`, `--window-height=${r.h}`);
   return args;
 }
@@ -315,9 +344,10 @@ export type PhoneStatus = 'off' | 'starting' | 'on' | 'hidden';
 /**
  * missing: not installed · spawn: would not start · exited: quit before showing a window ·
  * running: started, but no window Cowait can find · nowindow: no window after the wait ·
+ * many: adb sees several devices and none is clearly your phone ·
  * the rest: Cowait cannot move windows on this computer (see WinProblem).
  */
-export type PhoneError = 'missing' | 'nowindow' | 'spawn' | 'exited' | 'running' | WinProblem;
+export type PhoneError = 'missing' | 'nowindow' | 'spawn' | 'exited' | 'running' | 'many' | WinProblem;
 
 /** Starts a phone app on its own; tests pass a stand-in. */
 export type Starter = (bin: string, args: string[]) => ChildProcess;
@@ -533,9 +563,10 @@ export class PhoneSession {
             ? ['open', ['-a', 'iPhone Mirroring']]
             : null
           : env.scrcpy
-            ? [env.scrcpy, scrcpyArgs(rect)]
+            ? [env.scrcpy, scrcpyArgs(rect, env.serial)]
             : null;
     if (!how) return 'missing';
+    if (tool === 'scrcpy' && env.many) return 'many';
     let p: ChildProcess;
     try {
       p = this.start(...how);

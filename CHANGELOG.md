@@ -35,6 +35,7 @@
 - When Cowait can't move windows (Linux without xdotool or X11, macOS without permission to control System Events and Finder, PowerShell blocked on Windows), the Phone tab says so and what to do, instead of waiting 25 seconds and asking whether the phone is plugged in. Linux has a checklist step for xdotool.
 - Pressing Enter again no longer starts a second copy of the phone app while the first one still runs; an app that won't start or quits at once is reported right away.
 - Switching to the other phone while one is still opening stops that one: its window is no longer put on top beside the panel and kept following Claude.
+- Android: with an emulator running, or the phone connected over Wi-Fi as well as the cable, scrcpy is told to show the phone on the cable (it used to quit every time). When Cowait can't tell which device is your phone, the checklist names the devices in the way.
 
 ## 1.1.0 · 2026-12-07
 

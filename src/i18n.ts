@@ -384,6 +384,9 @@ const S = {
     ph_s_xdotool: '装 xdotool（Cowait 用它移动手机窗口）',
     ph_s_x11: '用 X11 会话：Wayland 下 Cowait 移动不了窗口',
     ph_h_x11: '注销，在登录界面选 Xorg（X11）会话。',
+    ph_s_many: '只连一台手机：adb 看到了好几台设备',
+    ph_h_many: '{list}。拔掉其他的、关掉模拟器或无线调试。',
+    ph_err_many: 'adb 看到不止一台设备，scrcpy 不知道投哪一台：只连你的手机。',
   },
   en: {
     brand: 'Cowait',
@@ -745,6 +748,9 @@ const S = {
     ph_s_xdotool: 'Install xdotool (Cowait moves the phone window with it)',
     ph_s_x11: "An X11 session: Cowait can't move windows on Wayland",
     ph_h_x11: 'Log out and pick an Xorg (X11) session on the login screen.',
+    ph_s_many: 'Connect just one phone: adb sees several devices',
+    ph_h_many: '{list}. Unplug the others, close the emulator or turn off wireless debugging.',
+    ph_err_many: 'adb sees more than one device, and scrcpy would not know which to show: keep only your phone connected.',
   },
 } as const;
 
