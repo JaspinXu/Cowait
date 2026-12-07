@@ -26,8 +26,10 @@ export interface EditInfo {
   created?: boolean;
 }
 
+/** A shell command (Bash or PowerShell tool): was it a test run, and how did it go. */
 export interface BashInfo {
-  cmd: string;
+  /** Logs from 1.1 and older (and the demo's made-up data). The hook no longer keeps command lines: they can hold tokens. */
+  cmd?: string;
   test: boolean;
   result: TestResult;
 }
@@ -117,8 +119,11 @@ function bashInfo(input: any, resp: any): BashInfo | undefined {
     const out = typeof resp === 'string' ? resp : `${str(resp?.stdout)}\n${str(resp?.stderr)}\n${str(resp?.output)}`;
     result = testOutcome(out);
   }
-  return { cmd: clip(cmd, 300), test, result };
+  return { test, result };
 }
+
+/** Claude's shell tools: Bash, and PowerShell on Windows (the only one when Git Bash is missing). Same input and output fields. */
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
 /** Turn a Claude Code hook payload into a compact log event (or null to ignore it). */
 export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): IEvent | null {
@@ -137,7 +142,7 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
       const ev: IEvent = { t: now, k: 'tool', sid, cwd, tool };
       const edit = editInfo(tool, p.tool_input, p.tool_response);
       if (edit) ev.edit = edit;
-      if (tool === 'Bash') {
+      if (SHELL_TOOLS.has(tool)) {
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;
       }

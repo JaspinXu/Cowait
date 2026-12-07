@@ -70,9 +70,33 @@ describe('hook', () => {
     bash('pytest -q', '2 failed, 10 passed in 0.5s', 2);
     bash('ls -la', 'total 0', 3);
     const [p, f, l] = readEvents(home);
-    expect(p.bash).toEqual({ cmd: 'npm test', test: true, result: 'pass' });
-    expect(f.bash).toEqual({ cmd: 'pytest -q', test: true, result: 'fail' });
-    expect(l.bash).toEqual({ cmd: 'ls -la', test: false, result: 'unknown' });
+    expect(p.bash).toEqual({ test: true, result: 'pass' });
+    expect(f.bash).toEqual({ test: true, result: 'fail' });
+    expect(l.bash).toEqual({ test: false, result: 'unknown' });
+  });
+
+  it('never stores the command line itself (tokens, passwords)', () => {
+    const command = 'curl -H "Authorization: Bearer ghp_SECRET123" https://api.github.com/user && export AWS_SECRET_ACCESS_KEY=abc123';
+    handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, tool_response: { stdout: 'ok' } }), 1);
+    const log = fs.readFileSync(path.join(home, 'events.jsonl'), 'utf8');
+    expect(log).not.toContain('ghp_SECRET123');
+    expect(log).not.toContain('abc123');
+    expect(readEvents(home)[0].bash).toEqual({ test: false, result: 'unknown' });
+  });
+
+  it('detects test runs through the PowerShell tool too (Windows without Git Bash)', () => {
+    const ps = (command: string, stdout: string, t: number) =>
+      handleHook(
+        JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'PowerShell', tool_input: { command }, tool_response: { stdout, stderr: '', interrupted: false, isImage: false } }),
+        t,
+      );
+    ps('Set-Location C:\\proj; npm test 2>&1 | Select-Object -Last 4', ' Test Files  3 passed (3)\r\n      Tests  12 passed (12)\r\n', 1);
+    ps('npx vitest run', 'Tests  2 failed | 10 passed (12)', 2);
+    ps('Get-ChildItem', 'Mode  LastWriteTime', 3);
+    const [p, f, l] = readEvents(home);
+    expect(p.bash).toEqual({ test: true, result: 'pass' });
+    expect(f.bash).toEqual({ test: true, result: 'fail' });
+    expect(l.bash).toEqual({ test: false, result: 'unknown' });
   });
 
   it('relays review notes to Claude after the next tool call, exactly once', () => {

@@ -34,6 +34,8 @@
 - A note on one session's change waits for that session: a second Claude tab, a worktree session or a `claude -p` script in the same project no longer takes it (it may once that session has ended, or after 30 minutes). The "Noted" message now says when that session will see it.
 - Windows: a note is no longer handed to Claude two or more times when Claude runs several tools at once.
 - A note is removed only after the hook's reply has been written: a full disk or a failed write no longer loses it at the end of a turn.
+- Windows: tests Claude runs through its PowerShell tool now count ("tests passed" and the +10💰 bonus), like those run through Bash.
+- The event log no longer keeps the command lines Claude runs (they can hold tokens or passwords); only whether a command was a test run and whether it passed.
 
 ## 1.1.0 · 2026-12-07
 
