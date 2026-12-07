@@ -19,6 +19,7 @@ import {
 } from '../game/sprint.js';
 import { t } from '../i18n.js';
 import { Para, useHint, type ModeProps } from './common.js';
+import { Click, KEY, pressKey } from './mouse.js';
 
 type Done = { wpm: number; acc: number; best: boolean; prevBest: number; source: SprintRun['source'] };
 
@@ -210,9 +211,11 @@ export function Sprint({ st, update, lang, active, blocked, width, setTyping, se
         </>
       )}
       <Text> </Text>
-      <Text bold color={st.energy >= ECON.sprintCost ? 'cyan' : 'gray'}>
-        {t(lang, done ? 'sp_start_again' : 'sp_start', { c: ECON.sprintCost })}
-      </Text>
+      <Click onClick={() => pressKey(KEY.enter)}>
+        <Text bold color={st.energy >= ECON.sprintCost ? 'cyan' : 'gray'}>
+          {t(lang, done ? 'sp_start_again' : 'sp_start', { c: ECON.sprintCost })}
+        </Text>
+      </Click>
       <Text> </Text>
       {msg ? <Para text={msg} width={w} color="yellow" /> : null}
     </Box>

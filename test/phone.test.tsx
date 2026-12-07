@@ -1,0 +1,295 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
+import { App } from '../src/ui/App.js';
+import { newState } from '../src/engine/state.js';
+import { loadState } from '../src/engine/store.js';
+import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
+import { detect, dock, findPane, parseAdb, phone, ready, scrcpyArgs, steps, toolFor, type PhoneEnv } from '../src/phone.js';
+import { parseScreen, setWinCtl, type Rect, type Screen, type WinCtl, type WinState } from '../src/winctl.js';
+import { setInjector } from '../src/ui/mouse.js';
+import { tempDir, tempHome } from './helpers.js';
+import { clickOn, renderSized, widest } from './render.js';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const until = async (check: () => boolean, ms = 3000) => {
+  const end = Date.now() + ms;
+  while (!check() && Date.now() < end) await sleep(15);
+};
+
+/** Stands in for the window manager: remembers what was asked of it. */
+class FakeCtl implements WinCtl {
+  st: WinState = 'shown';
+  calls: string[] = [];
+  screenAt: Screen | null = { term: { x: 0, y: 0, w: 1600, h: 1000 }, work: { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1 };
+  async screen() {
+    return this.screenAt;
+  }
+  async state() {
+    return this.st;
+  }
+  async place(_t: unknown, r: Rect, activate: boolean) {
+    this.calls.push(`place ${r.x},${r.y} ${r.w}x${r.h}${activate ? ' focus' : ''}`);
+    this.st = 'shown';
+    return true;
+  }
+  async show(_t: unknown, activate: boolean) {
+    this.calls.push(`show${activate ? ' focus' : ''}`);
+    this.st = 'shown';
+    return true;
+  }
+  async hide() {
+    this.calls.push('hide');
+    this.st = 'min';
+    return true;
+  }
+  dispose() {}
+}
+
+describe('which tool for which phone', () => {
+  it('pairs every phone with a computer', () => {
+    expect(toolFor('iphone', 'win32')).toBe('pane');
+    expect(toolFor('iphone', 'darwin')).toBe('mirroring');
+    expect(toolFor('iphone', 'linux')).toBeNull();
+    for (const os of ['win32', 'darwin', 'linux'] as const) expect(toolFor('android', os)).toBe('scrcpy');
+  });
+
+  it('lists the setup steps, ticking off what it can check', () => {
+    const none: PhoneEnv = { platform: 'win32' };
+    expect(steps('iphone', none).map((s) => `${s.id}:${s.state}`)).toEqual(['apple:todo', 'pane:todo', 'ios27:manual', 'trust:manual']);
+    expect(ready('iphone', none)).toBe(false);
+    const set: PhoneEnv = { platform: 'win32', apple: true, pane: 'C:/x/Pane.exe' };
+    expect(steps('iphone', set).filter((s) => s.state === 'ok').map((s) => s.id)).toEqual(['apple', 'pane']);
+    expect(ready('iphone', set)).toBe(true);
+
+    const android: PhoneEnv = { platform: 'linux', scrcpy: '/usr/bin/scrcpy', devices: ['unauthorized'] };
+    expect(steps('android', android).map((s) => `${s.id}:${s.state}`)).toEqual(['scrcpy:ok', 'usbdebug:ok', 'allow:todo']);
+    expect(steps('android', { platform: 'darwin' })[0].action).toEqual({ kind: 'copy', text: 'brew install scrcpy' });
+    expect(steps('iphone', { platform: 'darwin', mirroring: true })[0].state).toBe('ok');
+  });
+
+  it('reads adb, even when the daemon has just started', () => {
+    const out = '* daemon not running; starting now at tcp:5037\n* daemon started successfully\nList of devices attached\nR58M123\tdevice\nemulator-5554\tunauthorized\n\n';
+    expect(parseAdb(out)).toEqual(['device', 'unauthorized']);
+    expect(parseAdb('List of devices attached\n\n')).toEqual([]);
+  });
+
+  it('finds the newest Pane.exe in Downloads or on the Desktop', () => {
+    const home = tempDir('phone-home-');
+    for (const d of ['Downloads', 'Desktop']) fs.mkdirSync(path.join(home, d));
+    const older = path.join(home, 'Downloads', 'Pane.exe');
+    const newer = path.join(home, 'Desktop', 'Pane (1).exe');
+    fs.writeFileSync(older, '');
+    fs.writeFileSync(path.join(home, 'Downloads', 'Panels.exe'), '');
+    fs.writeFileSync(newer, '');
+    fs.utimesSync(older, new Date(2026, 0, 1), new Date(2026, 0, 1));
+    expect(findPane(undefined, home)).toBe(newer);
+    // A path you gave wins, while it exists.
+    expect(findPane(older, home)).toBe(older);
+    expect(findPane(path.join(home, 'gone.exe'), home)).toBe(newer);
+    expect(findPane(undefined, tempDir('phone-empty-'))).toBeUndefined();
+  });
+});
+
+describe('where the phone goes', () => {
+  it('beside the terminal when the screen has room, else over its right edge (the panel)', () => {
+    const work = { x: 0, y: 0, w: 1920, h: 1040 };
+    const over = dock({ term: { x: 0, y: 0, w: 1600, h: 1000 }, work, scale: 1 }, 'pane');
+    expect(over).toEqual({ x: 1600 - 588 - 8, y: 44, w: 588, h: 948 });
+    const beside = dock({ term: { x: 0, y: 0, w: 1000, h: 900 }, work, scale: 1 }, 'pane');
+    expect(beside.x).toBe(1008);
+    expect(beside.x + beside.w).toBeLessThanOrEqual(1920);
+    // Twice the pixels at 200%: margins and the title bar gap scale too.
+    const hi = dock({ term: { x: 0, y: 0, w: 3200, h: 2000 }, work: { x: 0, y: 0, w: 3840, h: 2080 }, scale: 2 }, 'scrcpy');
+    expect(hi.y).toBe(88);
+    expect(hi.h).toBe(2000 - 88 - 16);
+  });
+
+  it('reads the helper and builds scrcpy flags', () => {
+    expect(parseScreen('10 20 800 600 0 0 1920 1040 144')).toEqual({ term: { x: 10, y: 20, w: 800, h: 600 }, work: { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1.5 });
+    expect(parseScreen('none')).toBeNull();
+    expect(parseScreen('err timeout')).toBeNull();
+    expect(scrcpyArgs({ x: 1, y: 2, w: 3, h: 4 })).toContain('--window-height=4');
+    expect(scrcpyArgs(null)).not.toContain('--window-x=1');
+  });
+});
+
+describe('the phone follows Claude', () => {
+  let ctl: FakeCtl;
+  beforeEach(() => {
+    ctl = new FakeCtl();
+    setWinCtl(ctl);
+    phone.reset();
+  });
+  afterEach(() => {
+    setWinCtl(undefined);
+    phone.reset();
+  });
+
+  it('takes over an open window, steps aside when Claude finishes, comes back on the next task', async () => {
+    await phone.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    expect(phone.view.status).toBe('on');
+    expect(ctl.calls).toEqual(['place 1137,44 455x948 focus']);
+    await phone.claudeDone();
+    expect(phone.view.status).toBe('hidden');
+    await phone.claudeStarted();
+    expect(phone.view.status).toBe('on');
+    // Brought back without taking the keyboard from Claude Code.
+    expect(ctl.calls.at(-1)).toBe('show');
+  });
+
+  it('leaves a phone you put away yourself where it is', async () => {
+    await phone.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    await phone.hide();
+    await phone.claudeStarted();
+    expect(phone.view.status).toBe('hidden');
+    // You closed the window: the tab notices.
+    ctl.st = 'none';
+    await phone.sync();
+    expect(phone.view.status).toBe('off');
+  });
+
+  it('notices a phone closed while you were on another tab', async () => {
+    await phone.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    ctl.hide = async () => false;
+    await phone.claudeDone();
+    expect(phone.view.status).toBe('off');
+  });
+
+  it('says what is missing instead of starting nothing', async () => {
+    ctl.st = 'none';
+    await phone.open('pane', { platform: 'win32' });
+    expect(phone.view).toMatchObject({ status: 'off', error: 'missing' });
+  });
+});
+
+describe('the phone tab', () => {
+  let ctl: FakeCtl;
+  let app: ReturnType<typeof renderSized> | undefined;
+  beforeEach(() => {
+    tempHome();
+    ctl = new FakeCtl();
+    setWinCtl(ctl);
+    phone.reset();
+    // Nothing installed, whatever this machine has.
+    phone.detect = async () => ({ platform: process.platform });
+  });
+  afterEach(() => {
+    app?.unmount();
+    app = undefined;
+    setInjector(null);
+    setWinCtl(undefined);
+    phone.reset();
+    phone.detect = detect;
+  });
+
+  const open = async (cfg: Partial<Config>, lang: 'en' | 'zh' = 'en') => {
+    app = renderSized(
+      <App cfg={{ ...DEFAULT_CONFIG, bell: false, autoMode: false, lang, ...cfg }} lang={lang} initial={{ ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] }} daily={0} pollMs={30} />,
+      60,
+      26,
+    );
+    setInjector((k) => app!.stdin.write(k));
+    await until(() => app!.lastFrame().includes(lang === 'en' ? 'Phone' : '手机'));
+    await sleep(30);
+  };
+
+  it('asks which phone, then shows the steps for it', async () => {
+    await open({});
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Which phone'));
+    await clickOn(app!, 'Android');
+    await until(() => app!.lastFrame().includes('Install scrcpy'));
+    expect(loadConfig().phone).toBe('android');
+    expect(app!.lastFrame()).toContain('Android · mirrored with scrcpy');
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+  });
+
+  it('opens the phone, and Claude finishing tucks it away until the next task', async () => {
+    await open({ phone: 'android' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Install scrcpy'));
+    await clickOn(app!, '▶ Open phone');
+    await until(() => app!.lastFrame().includes('Phone is open'));
+    expect(app!.lastFrame()).toContain('Phone is open (scrcpy)');
+
+    const home = process.env.COWAIT_HOME!;
+    const emit = (ev: object) => fs.appendFileSync(path.join(home, 'events.jsonl'), JSON.stringify(ev) + '\n');
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/p' });
+    emit({ t: t + 1, k: 'stop', sid: 's', cwd: '/p' });
+    await until(() => app!.lastFrame().includes('tucked away'));
+    expect(app!.lastFrame()).toContain('Claude finished');
+    expect(ctl.calls).toContain('hide');
+
+    emit({ t: t + 2, k: 'prompt', sid: 's', cwd: '/p' });
+    await until(() => app!.lastFrame().includes('Phone is open'));
+    expect(ctl.calls.at(-1)).toBe('show');
+  });
+
+  it('a new Claude turn does not take you away from the phone tab', async () => {
+    await open({ phone: 'android', autoMode: true });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Install scrcpy'));
+    const home = process.env.COWAIT_HOME!;
+    const t = Date.now();
+    const emit = (ev: object) => fs.appendFileSync(path.join(home, 'events.jsonl'), JSON.stringify(ev) + '\n');
+    emit({ t, k: 'prompt', sid: 's', cwd: '/p' });
+    emit({ t: t + 1, k: 'tool', sid: 's', cwd: '/p', tool: 'Edit', edit: { file: '/p/a.ts', kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } });
+    await until(() => app!.lastFrame().includes('Review 1'));
+    await sleep(100);
+    expect(app!.lastFrame()).toContain('Install scrcpy');
+  });
+
+  it('fits the narrow pane in Chinese too', async () => {
+    await open({ phone: 'iphone' }, 'zh');
+    await clickOn(app!, ' 手机 ');
+    await until(() => /iPhone · |Linux/.test(app!.lastFrame()));
+    await sleep(100);
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('first steps', () => {
+  let app: ReturnType<typeof renderSized> | undefined;
+  beforeEach(() => {
+    tempHome();
+  });
+  afterEach(() => {
+    app?.unmount();
+    app = undefined;
+    setInjector(null);
+  });
+
+  it('shows a tab its tip once, and any key puts it away for good', async () => {
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+    await until(() => app!.lastFrame().includes('New here?'));
+    expect(app!.lastFrame()).toContain('Got it');
+    app.stdin.write('x');
+    await until(() => !app!.lastFrame().includes('New here?'));
+    expect(loadState().tips).toEqual(['review']);
+  });
+
+  it('a tip counts as seen when you click your way to another tab', async () => {
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+    setInjector((k) => app!.stdin.write(k));
+    await until(() => app!.lastFrame().includes('New here?'));
+    await clickOn(app!, ' Learn ');
+    await until(() => app!.lastFrame().includes('Flashcards: think'));
+    expect(loadState().tips).toEqual(['review']);
+  });
+
+  it('the welcome screen can show the demo first, by key or by click', async () => {
+    let asked = 0;
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={newState()} daily={0} pollMs={30} onDemo={() => asked++} />, 60, 26);
+    setInjector((k) => app!.stdin.write(k));
+    await until(() => app!.lastFrame().includes('See a demo first'));
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+    await clickOn(app!, 'See a demo first');
+    await until(() => asked === 1);
+    expect(asked).toBe(1);
+    // Still not onboarded: after the demo the welcome screen comes back.
+    expect(loadState().onboarded).toBe(false);
+  });
+});

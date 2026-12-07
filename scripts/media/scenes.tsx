@@ -14,6 +14,7 @@ import { CWD, EDITS, TITLES } from '../../src/demo.js';
 import { claimNotes } from '../../src/feedback.js';
 import { saveDeck } from '../../src/learn/decks.js';
 import { beginShift, newWeek } from '../../src/game/friday.js';
+import { phone } from '../../src/phone.js';
 import type { IEvent } from '../../src/events.js';
 import type { Lang } from '../../src/i18n.js';
 import { renderSized } from '../../test/render.js';
@@ -48,6 +49,7 @@ function seasoned(turnMs: number[]): State {
   const s = newState();
   const now = Date.now();
   s.onboarded = true;
+  s.tips = ['review', 'game', 'learn', 'me'];
   s.lastRecap = weekKey(now);
   s.energy = 6;
   s.coins = 37;
@@ -180,6 +182,7 @@ export async function demoGif(home: string, lang: Lang, cols = 80, rows = 28): P
   await keys('1', 2600); // read the codebase first: Zhou approves
   await keys('\x1b', 600);
   await keys('\t', 600);
+  await keys('\t', 900); // Phone: which phone you have
   await keys('\t', 2800); // Me: level, streak, today's quests
   const frames = stop(2400);
   app.unmount();
@@ -243,10 +246,25 @@ export async function meShot(home: string, lang: Lang, cols = 76, rows = 24): Pr
   const { keys } = keyboard(app);
   await sleep(300);
   // Auto mode picks the starting tab; step through until the Me tab is on screen.
-  for (let i = 0; i < 4 && !/github\.com\/JaspinXu\/Cowait/.test(app.lastFrame()); i++) await keys('\t', 300);
+  for (let i = 0; i < 6 && !/github\.com\/JaspinXu\/Cowait/.test(app.lastFrame()); i++) await keys('\t', 300);
   await sleep(300);
   const f = app.lastFrame();
   app.unmount();
+  return f;
+}
+
+/** Phone: an iPhone, everything Cowait can check already in place, one click from opening. */
+export async function phoneShot(home: string, lang: Lang, cols = 76, rows = 24): Promise<string> {
+  const real = phone.detect;
+  phone.detect = async () => ({ platform: process.platform, apple: true, pane: 'Pane.exe', mirroring: true });
+  const { app } = open(home, lang, cols, rows, seasoned([62_000, 75_000, 88_000]), undefined, { phone: 'iphone', autoMode: false });
+  const { keys } = keyboard(app);
+  await sleep(300);
+  for (let i = 0; i < 6 && !/iPhone · /.test(app.lastFrame()); i++) await keys('\t', 300);
+  await sleep(400);
+  const f = app.lastFrame();
+  app.unmount();
+  phone.detect = real;
   return f;
 }
 

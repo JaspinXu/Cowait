@@ -26,7 +26,8 @@ const editEv = (t: number, file: string, old: string, next: string, cwd = '/proj
   edit: { file, kind: 'edit', hunks: [{ old, new: next }] },
 });
 /** Someone who has used the panel before: no welcome screen. */
-const ready = (): State => ({ ...newState(), onboarded: true });
+// Onboarded and past the first-visit tips (they have their own test).
+const ready = (): State => ({ ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] });
 const typeKeys = async (app: { stdin: { write: (s: string) => void } }, keys: string, gap = 15) => {
   for (const k of keys) {
     app.stdin.write(k);
@@ -141,7 +142,8 @@ describe('panel', () => {
     await until(() => loadState().totals.learned === 1);
     expect(loadState().totals.learned).toBe(1);
 
-    // Me: level, streak, quests.
+    // Phone (pick your phone first), then Me: level, streak, quests.
+    await press(app, '\t', 'Which phone');
     await press(app, '\t', 'Lv.');
     f = app.lastFrame()!;
     expect(f).toContain('streak');
@@ -165,6 +167,7 @@ describe('panel', () => {
     await sleep(120);
     app.stdin.write('\t'); // leave review…
     await sleep(40);
+    app.stdin.write('\t');
     app.stdin.write('\t');
     app.stdin.write('\t');
     app.stdin.write('\t'); // …and come back
@@ -581,6 +584,7 @@ describe('settings', () => {
     await sleep(60);
     await press(app, '\t', 'Stack Puzzle');
     await press(app, '\t', 'Q:');
+    await press(app, '\t', 'Which phone');
     await press(app, '\t', "Today's quests");
     await press(app, 's', 'Settings');
     app.stdin.write('\u001B[B'); // ↓ to the bell
@@ -678,6 +682,8 @@ describe('narrow side panel (60 columns)', () => {
       await snap('sprint typed', 'abc');
       await snap('learn', '\x1b\x1b\t');
       await snap('learn flipped', ' ');
+      await snap('phone', '\t');
+      await snap('phone steps', '\r', 300);
       await snap('me', '\t');
       await snap('settings', 's');
       await snap('achievements', '\x1bc');

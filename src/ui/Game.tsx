@@ -7,6 +7,7 @@ import { FLOORS } from '../game/engine.js';
 import { puzzleNumber } from '../game/stack.js';
 import { t, type Key } from '../i18n.js';
 import { useHint, type ModeProps } from './common.js';
+import { Click, pressKey } from './mouse.js';
 import { Dungeon } from './Dungeon.js';
 import { Puzzle } from './Puzzle.js';
 import { Sprint } from './Sprint.js';
@@ -89,7 +90,7 @@ export function Game(props: ModeProps) {
         const on = i === cursor;
         const [right, color] = status(g.id);
         return (
-          <Box key={g.id} flexDirection="column" marginBottom={1}>
+          <Click key={g.id} flexDirection="column" marginBottom={1} onClick={() => pressKey(String(i + 1))}>
             <Box width={w}>
               <Box flexGrow={1}>
                 <Text wrap="truncate-end">
@@ -104,7 +105,7 @@ export function Game(props: ModeProps) {
               {'    '}
               {t(lang, g.desc)}
             </Text>
-          </Box>
+          </Click>
         );
       })}
       {records.length ? (

@@ -17,13 +17,13 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-220%20passing-2ea44f" alt="220 tests passing">
+<img src="https://img.shields.io/badge/tests-245%20passing-2ea44f" alt="245 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
 <h3>
 <a href="#install">Install</a> ·
-<a href="#the-four-tabs">The four tabs</a> ·
+<a href="#the-five-tabs">The five tabs</a> ·
 <a href="#a-reason-to-come-back-every-day">Every day</a> ·
 <a href="#open-source">Open source</a> ·
 <a href="#privacy">Privacy</a>
@@ -62,7 +62,7 @@ How it compares with Claude Code's built-in `/diff`, claudemon, sidequest, sessi
 - [Highlights](#highlights)
 - [Install](#install)
 - [First run](#first-run)
-- [The four tabs](#the-four-tabs)
+- [The five tabs](#the-five-tabs)
 - [A reason to come back every day](#a-reason-to-come-back-every-day)
 - [Two currencies](#two-currencies)
 - [Open source](#open-source)
@@ -95,6 +95,11 @@ How it compares with Claude Code's built-in `/diff`, claudemon, sidequest, sessi
 <td width="33%" valign="top"><b>Rewards for results, not minutes</b><br>💰 coins only come from Claude's results: +3 for a turn that did work, +10 more when its tests pass. Waiting longer never pays more.</td>
 <td width="33%" valign="top"><b>One key to set up, runs anywhere</b><br>Windows, macOS and Linux. The first run hooks up your project with one key; <code>cowait split</code> opens the pane in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2.</td>
 <td width="33%" valign="top"><b>Safe to install</b><br>Backs up <code>settings.json</code> before touching it, never touches your own hooks, uninstalls cleanly. The hook always exits 0 within milliseconds and cannot block Claude.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>Your phone, next to the panel</b><br>Reaching for your phone anyway? The Phone tab puts your iPhone or Android screen beside the panel. When Claude finishes, the phone steps aside and the panel calls you back to review.</td>
+<td width="33%" valign="top"><b>Click or type</b><br>Every tab, button, card and game works with the mouse too: click, scroll, right-click to go back. The keyboard shortcuts all stay.</td>
+<td width="33%" valign="top"><b>An easy first run</b><br>A three-step welcome, a demo with made-up data you can open right from it, and a one-line tip the first time you open each tab.</td>
 </tr>
 </table>
 
@@ -140,13 +145,14 @@ The first time, a welcome screen asks:
 
 - **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`)
 - **g**: hook up every project (backs up `~/.claude/settings.json` first)
+- **d**: see the demo first (made-up data, changes nothing; `q` brings you back here)
 - **Esc**: later; `cowait install` works any time
 
-Restart Claude Code, give it a task, and the panel comes alive. `cowait doctor` checks everything, including a real run of the hook.
+Every line on it is also a button. Restart Claude Code, give it a task, and the panel comes alive. `cowait doctor` checks everything, including a real run of the hook.
 
-## The four tabs
+## The five tabs
 
-`Tab` switches tabs, `m` writes Claude a note, `a` toggles auto-switching, `?` help, `q` quit.
+`Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto-switching, `?` help, `q` quit. The mouse works everywhere: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text while mouse support is on, hold Shift as you drag (or turn the mouse off in settings).
 
 ### Review
 
@@ -187,6 +193,18 @@ Spaced-repetition flashcards with five built-in bilingual decks: Git, networking
 - `g`: a quiz on **Claude's latest changes**: what changed, why, and what is worth double-checking.
 
 AI decks use a small, cheap model (Haiku): through `ANTHROPIC_API_KEY` if set, otherwise your signed-in `claude` CLI.
+
+### Phone
+
+Plenty of people pick up their phone while Claude works. The Phone tab brings it onto the screen instead, so the "Claude is done, come and look" moment still reaches you. Pick your phone once and follow the checklist the tab shows (it ticks off what it can check by itself). Then **Enter**, or click **▶ Open phone**: Cowait starts the mirroring app and puts its window beside the panel, or over the panel's side when the screen is full. With **Follow Claude** on, the phone steps aside when Claude finishes or needs you, and comes back when you give Claude its next task.
+
+| Phone | Computer | Mirrored by | What you need |
+|---|---|---|---|
+| iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) (open source, GPL-3.0; download `Pane.exe` yourself) | iOS 27 or newer with Developer Mode on, the Apple Devices app, a cable the first time |
+| iPhone | macOS | iPhone Mirroring (built into macOS 15+) | iOS 18+, the same Apple Account; Accessibility permission for your terminal so Cowait can move the window |
+| Android | any | [scrcpy](https://github.com/Genymobile/scrcpy) (open source) | USB debugging on |
+
+Cowait mirrors nothing itself and never sees the picture: it starts the app, finds its window, and moves, hides and shows it. Placing, hiding and bringing back the window is tried on Windows; macOS and Android follow the tools' documentation and have not been tried on a device yet.
 
 ### Me
 
@@ -271,6 +289,10 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | `shortWaitSec` | `45` | waits predicted shorter than this get flashcards instead of a game |
 | `llm` | `auto` | where AI decks come from: `auto` / `anthropic` / `claude-cli` / `off` |
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | model for AI decks |
+| `mouse` | `true` | clicks and the wheel; off lets the terminal select text on drag without Shift |
+| `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` |
+| `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop |
+| `phoneFollow` | `true` | hide the phone when Claude finishes, bring it back on the next task |
 
 ## Privacy
 
@@ -291,7 +313,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 220 tests: hook protocol, note routing, turn-based review, progress, the four games, the 60-column UI
+npm test          # build, then 245 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)
@@ -322,6 +344,7 @@ scripts/                build, compile, install scripts, media recording
 - **"Read" is a heuristic.** It knows how long a change was on screen, not where your eyes were.
 - **Test detection is a heuristic.** Unknown test runners count as ordinary commands (no bonus, no penalty).
 - **One panel at a time.** A lock file keeps a second panel from settling rewards twice.
+- **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal; on Linux it needs X11 and `xdotool`. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.
 
 ## License
 

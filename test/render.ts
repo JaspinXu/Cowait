@@ -3,6 +3,9 @@ import { EventEmitter } from 'node:events';
 import { render } from 'ink';
 import stringWidth from 'string-width';
 import type { ReactElement } from 'react';
+import { dispatchMouse } from '../src/ui/mouse.js';
+
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
 class FakeStdout extends EventEmitter {
   isTTY = true;
@@ -58,3 +61,20 @@ export function renderSized(tree: ReactElement, columns: number, rows: number) {
 export function widest(frame: string): number {
   return Math.max(0, ...frame.split('\n').map((l) => stringWidth(l)));
 }
+
+type Term = { stdin: { write: (s: string) => void }; lastFrame: () => string };
+
+/**
+ * Click the first place `text` appears on screen (in its middle), as the terminal would report it.
+ * Waits a beat first: a screen publishes its footer keys in an effect, after it is drawn.
+ */
+export async function clickOn(app: Term, text: string, kind: 'click' | 'right' = 'click'): Promise<boolean> {
+  await sleep(40);
+  const lines = app.lastFrame().split('\n');
+  const y = lines.findIndex((l) => l.includes(text));
+  if (y < 0) throw new Error(`"${text}" is not on screen:\n${app.lastFrame()}`);
+  const line = lines[y];
+  const x = stringWidth(line.slice(0, line.indexOf(text))) + Math.floor(stringWidth(text) / 2);
+  return dispatchMouse({ kind, x, y });
+}
+

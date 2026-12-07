@@ -11,12 +11,16 @@ import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, tra
 import { addNote } from '../feedback.js';
 import { install, type Scope } from '../install.js';
 import { normPath } from '../paths.js';
-import { t, fmtDur, helpContent, pct, type Lang } from '../i18n.js';
+import { t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
 import { Review } from './Review.js';
 import { Learn } from './Learn.js';
 import { Game } from './Game.js';
 import { Me } from './Me.js';
+import { Phone } from './Phone.js';
+import { phone } from '../phone.js';
 import { InputLine, Para, fit, newNoteId, useLine, useRefState } from './common.js';
+import { wrapText } from '../text.js';
+import { Click, HintBar, KEY, pressKey, setMouseReporting, watchMouse } from './mouse.js';
 
 type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string };
 type Toast = { text: string; color: string; kind: 'feedback' | 'reward' };
@@ -43,6 +47,10 @@ export interface AppProps {
   cwd?: string;
   /** Resolves to a line announcing a newer version, if there is one. */
   checkUpdate?: () => Promise<{ version: string; command: string } | null>;
+  /** This is the demo: 'back' if quitting returns to the real panel. */
+  demo?: 'quit' | 'back';
+  /** The welcome screen asked to see the demo first: called just before the panel exits. */
+  onDemo?: () => void;
 }
 
 function useSize() {
@@ -66,6 +74,9 @@ function noteTarget(s: State): { sid?: string; cwd?: string; dir?: string } {
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
   return { sid, cwd: pick.cwd || undefined, dir: many && pick.cwd ? path.basename(pick.cwd) : undefined };
 }
+
+/** A line on what a tab is for, the first time you open it. */
+const TIPS: Partial<Record<Mode, Key>> = { review: 'tip_review', game: 'tip_game', learn: 'tip_learn', me: 'tip_me' };
 
 /** In the middle of something on the Play tab that a tab switch would interrupt (a fight, a conversation). */
 const inFight = (m: Mode, s: State) =>
@@ -97,55 +108,54 @@ function Help({ lang, width }: { lang: Lang; width: number }) {
 }
 
 function Welcome({ lang, width, hooked, cwd }: { lang: Lang; width: number; hooked: boolean; cwd: string }) {
-  const rows: [string, string][] = [
-    [t(lang, 'mode_review'), t(lang, 'wl_review')],
-    [t(lang, 'mode_game'), t(lang, 'wl_game')],
-    [t(lang, 'mode_learn'), t(lang, 'wl_learn')],
+  const stepsList: [string, string][] = [
+    [t(lang, 'wl_s1'), t(lang, 'wl_s1_d')],
+    [t(lang, 'wl_s2'), t(lang, 'wl_s2_d')],
+    [t(lang, 'wl_s3'), t(lang, 'wl_s3_d')],
   ];
-  const keyW = lang === 'zh' ? 6 : 8;
-  const opt = (k: string, text: string, color?: string) => (
-    <Box>
-      <Box width={8} flexShrink={0}>
+  const labW = lang === 'zh' ? 7 : 11;
+  const keyW = 7;
+  // Each choice is a whole clickable row; the key it stands for is shown on the left.
+  const opt = (k: string, press: string, text: string, color?: string, strong = false) => (
+    <Click onClick={() => pressKey(press)}>
+      <Box width={keyW} flexShrink={0}>
         <Text color="cyan" bold>
           {k}
         </Text>
       </Box>
-      <Para text={text} width={width - 8} color={color} />
-    </Box>
+      <Para text={text} width={width - keyW} color={color} bold={strong} />
+    </Click>
   );
   return (
     <Box flexDirection="column" width={width}>
       <Text bold color="cyan">
         {t(lang, 'wl_title')}
       </Text>
-      <Text> </Text>
-      <Para text={t(lang, 'wl_intro')} width={width} />
-      {rows.map(([k, d]) => (
+      <Para text={t(lang, 'wl_lead')} width={width} />
+      {stepsList.map(([k, d], i) => (
         <Box key={k} marginTop={1}>
-          <Box width={keyW} flexShrink={0}>
-            <Text bold>{k}</Text>
+          <Box width={labW} flexShrink={0}>
+            <Text bold color="cyan">
+              {`${i + 1} ${k}`}
+            </Text>
           </Box>
-          <Para text={d} width={width - keyW} color="gray" />
+          <Para text={d} width={width - labW} />
         </Box>
       ))}
       <Text> </Text>
+      {hooked ? <Para text={t(lang, 'wl_ready')} width={width} color="green" /> : <Text bold color="yellow">{t(lang, 'wl_connect')}</Text>}
+      <Text color="gray">{t(lang, 'wl_mouse')}</Text>
       {hooked ? (
-        <>
-          <Para text={t(lang, 'wl_ready')} width={width} color="green" />
-          <Text> </Text>
-          {opt('Enter', t(lang, 'wl_start'))}
-        </>
+        opt('Enter', KEY.enter, t(lang, 'wl_start'), undefined, true)
       ) : (
         <>
-          <Text bold color="yellow">
-            {t(lang, 'wl_connect')}
-          </Text>
-          {opt('Enter', `${t(lang, 'wl_here')}  ${cwd}`)}
-          {opt('g', t(lang, 'wl_global'), 'gray')}
-          {opt('Esc', t(lang, 'wl_later'), 'gray')}
+          {opt('Enter', KEY.enter, `${t(lang, 'wl_here')}  ${cwd}`, undefined, true)}
+          {opt('g', 'g', t(lang, 'wl_global'), 'gray')}
         </>
       )}
-      {opt('L', t(lang, 'wl_lang'), 'gray')}
+      {opt('d', 'd', t(lang, 'wl_demo'), 'gray')}
+      {hooked ? null : opt('Esc', KEY.esc, t(lang, 'wl_later'), 'gray')}
+      {opt('L', 'L', t(lang, 'wl_lang'), 'gray')}
     </Box>
   );
 }
@@ -171,7 +181,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   );
 }
 
-export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd = process.cwd(), checkUpdate }: AppProps) {
+export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd = process.cwd(), checkUpdate, demo, onDemo }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
   const [cfg, setCfgState] = useState(initialCfg);
@@ -290,6 +300,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const onSignals = (sigs: Signal[], s: State) => {
     let m = modeRef.current;
     const go = (next: Mode) => {
+      // The new tab publishes its own keys once it can take them (after an alert, say): not the old tab's.
+      if (next !== m) setHint('');
       m = next;
       modeRef.current = next;
       setMode(next);
@@ -300,11 +312,15 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       if (sig.type === 'turn_start') {
         // You answered in Claude Code, so the "finished" alert has done its job.
         setAlert(null);
-        if (autoRef.current && !typingRef.current && !inFight(m, s)) go(chooseMode(s, cfg, predictWait(s.history, sig.cwd)));
+        if (cfg.phoneFollow !== false) void phone.claudeStarted();
+        // The phone tab is yours, like Me: a new turn does not take you away from it.
+        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== 'phone') go(chooseMode(s, cfg, predictWait(s.history, sig.cwd)));
       } else if (sig.type === 'new_card') {
         // Review first: fresh changes pull you to the review tab, unless you are busy elsewhere.
-        if (autoRef.current && !typingRef.current && m !== 'review' && m !== 'me' && !inFight(m, s)) go('review');
+        if (autoRef.current && !typingRef.current && m !== 'review' && m !== 'me' && m !== 'phone' && !inFight(m, s)) go('review');
       } else if (sig.type === 'turn_done') {
+        // The phone steps aside so the alert below is what you see.
+        if (cfg.phoneFollow !== false) void phone.claudeDone();
         const dir = sig.cwd ? path.basename(sig.cwd) : '';
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
@@ -321,6 +337,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         });
         ring();
       } else if (sig.type === 'attention') {
+        if (cfg.phoneFollow !== false) void phone.claudeDone();
         setAlert({ kind: 'attention', text: t(lang, 'attention', { msg: sig.msg }) });
         ring();
       } else if (sig.type === 'delivered') {
@@ -458,6 +475,39 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     setOverlay(null);
   };
 
+  /** A tab clicked in the header: the same rules as Tab (text boxes and the welcome screen keep the keys). */
+  const goMode = (m: Mode) => {
+    if (note.isOpen() || typingRef.current || overlayRef.current === 'welcome') return;
+    if (overlayRef.current === 'recap') closeRecap();
+    else if (overlayRef.current === 'help') setOverlay(null);
+    if (alertRef.current) setAlert(null);
+    if (m !== modeRef.current) setHint('');
+    modeRef.current = m;
+    setMode(m);
+  };
+
+  const seeTip = (m: Mode) => {
+    if (!TIPS[m] || ref.current.tips.includes(m)) return;
+    update((s) => {
+      s.tips = [...s.tips, m];
+    });
+  };
+  // A tip is there until you do anything at all: the first key or click puts it away for good.
+  // The tab whose tip is on screen (a click may switch tabs before it is counted).
+  const tipShown = useRef<Mode | null>(null);
+  const dropTip = () => {
+    if (tipShown.current) seeTip(tipShown.current);
+  };
+  useEffect(() => {
+    watchMouse(dropTip);
+    return () => watchMouse(null);
+  }, []);
+
+  // Mouse reporting follows the setting (off lets the terminal select text without Shift).
+  useEffect(() => {
+    setMouseReporting(cfg.mouse !== false);
+  }, [cfg.mouse]);
+
   useInput((input, key) => {
     // The note box owns every key while it is open, even if an alert pops up mid-sentence.
     if (note.isOpen()) {
@@ -466,6 +516,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     }
     // A mode's own text box or game (review note, topic, a sprint) is taking keys.
     if (typingRef.current) return;
+    dropTip();
     const overlay = overlayRef.current;
     const alert = alertRef.current;
     if (overlay === 'welcome') {
@@ -476,6 +527,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       } else if (input === 'g' && !hooked) {
         hookUp('user');
         finishWelcome();
+      } else if (input === 'd' && onDemo) {
+        // Not onboarded yet: after the demo the welcome screen comes back, to hook up for real.
+        onDemo();
+        exit();
       } else if (key.escape) finishWelcome();
       return;
     }
@@ -495,6 +550,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     }
     if (key.tab) {
       const step = key.shift ? MODES.length - 1 : 1;
+      setHint('');
       setMode((m) => {
         const next = MODES[(MODES.indexOf(m) + step) % MODES.length];
         modeRef.current = next;
@@ -543,13 +599,15 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const sk = streak(st, now);
 
   const tabs = MODES.map((m) => {
-    const label = t(lang, m === 'review' ? 'mode_review' : m === 'game' ? 'mode_game' : m === 'learn' ? 'mode_learn' : 'mode_me');
+    const label = t(lang, m === 'review' ? 'mode_review' : m === 'game' ? 'mode_game' : m === 'learn' ? 'mode_learn' : m === 'phone' ? 'mode_phone' : 'mode_me');
     const badge = m === 'review' && pending ? ` ${pending}` : '';
     const on = m === mode && overlay !== 'help';
     return (
-      <Text key={m} inverse={on} bold={on} color={on ? 'cyan' : m === 'review' && pending ? 'yellow' : 'gray'}>
-        {` ${label}${badge} `}
-      </Text>
+      <Click key={m} flexShrink={0} onClick={() => goMode(m)}>
+        <Text inverse={on} bold={on} color={on ? 'cyan' : m === 'review' && pending ? 'yellow' : 'gray'}>
+          {` ${label}${badge} `}
+        </Text>
+      </Click>
     );
   });
 
@@ -559,6 +617,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const footerLines = noteOpen ? 2 : 1;
   // 3 header lines, the footer, and one spare row so the terminal never scrolls.
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
+  const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : undefined;
+  const tipText = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : '';
+  const closeW = lang === 'zh' ? 10 : 9;
+  const tipLines = tipText ? wrapText(tipText, width - 1 - closeW).length + 1 : 0;
+  tipShown.current = tipText ? mode : null;
   const showSetup = !hooked && st.offset === 0 && Object.keys(st.sessions).length === 0;
   const modeProps = {
     st,
@@ -568,7 +631,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     active: overlay === null && !noteOpen && (!alert || typing),
     blocked: note.isOpen,
     width,
-    height: bodyH,
+    height: bodyH - tipLines,
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
@@ -598,30 +661,53 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   return (
     <Box flexDirection="column" width={width}>
       <Box width={width - 1}>
+        {demo ? (
+          // Leaving the demo by mouse: the tag says how, and clicking it does it.
+          <Click flexShrink={0} marginRight={2} onClick={() => exit()}>
+            <Text>
+              <Text bold color="cyan">
+                {t(lang, 'brand')}
+              </Text>
+              <Text color="magenta"> {t(lang, demo === 'back' ? 'demo_tag_back' : 'demo_tag')}</Text>
+            </Text>
+          </Click>
+        ) : null}
         <Box flexGrow={1} flexShrink={1}>
           <Text wrap="truncate-end">
-            <Text bold color="cyan">
-              {t(lang, 'brand')}
-            </Text>
-            {'  '}
+            {demo ? null : (
+              <Text bold color="cyan">
+                {t(lang, 'brand')}
+                {'  '}
+              </Text>
+            )}
             {statusEl}
           </Text>
         </Box>
-        <Box flexShrink={0} marginLeft={1}>
+        {/* Clicking the counters explains them: what ⚡ and 💰 are for is the first question. */}
+        <Click flexShrink={0} marginLeft={1} onClick={() => showToast(t(lang, 'explain_wallet'), 'yellow')}>
           <Text>
             {notesWaiting ? <Text color="yellow">✎{notesWaiting} </Text> : null}
             {sk.days > 0 ? <Text color={sk.today ? 'yellow' : 'gray'}>🔥{sk.days} </Text> : null}
             <Text color="yellow">⚡{st.energy}</Text> <Text color="yellow">💰{st.coins}</Text>
           </Text>
-        </Box>
+        </Click>
       </Box>
       <Box justifyContent="space-between" width={width - 1}>
         <Box>{tabs}</Box>
-        <Text color="gray">{cfg.autoMode ? <Text color="green">{t(lang, 'auto')} </Text> : null}Tab ⇄</Text>
+        <Click flexShrink={0} onClick={() => pressKey(KEY.tab)}>
+          <Text color="gray">{cfg.autoMode ? <Text color="green">{t(lang, 'auto')} </Text> : null}Tab ⇄</Text>
+        </Click>
       </Box>
       <Text color="gray">{rule}</Text>
       {alert ? (
-        <Box borderStyle="round" borderColor={alert.kind === 'done' ? 'green' : 'yellow'} paddingX={1} width={Math.min(width - 1, 80)} flexDirection="column">
+        <Click
+          borderStyle="round"
+          borderColor={alert.kind === 'done' ? 'green' : 'yellow'}
+          paddingX={1}
+          width={Math.min(width - 1, 80)}
+          flexDirection="column"
+          onClick={() => pressKey(KEY.enter)}
+        >
           <Text bold color={alert.kind === 'done' ? 'green' : 'yellow'} wrap="truncate-end">
             {alert.text}
           </Text>
@@ -635,7 +721,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
               Math.min(width - 1, 80) - 4,
             )}
           </Text>
-        </Box>
+        </Click>
       ) : null}
       <Box flexDirection="column" height={bodyH} overflow="hidden">
         {/* flexShrink 0: content taller than the pane is clipped at the bottom, never squeezed line by line. */}
@@ -643,33 +729,51 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
           {overlay === 'welcome' ? (
             <Welcome lang={lang} width={width - 1} hooked={hooked} cwd={cwd} />
           ) : overlay === 'recap' && recap ? (
-            <RecapView r={recap} lang={lang} width={width - 1} />
+            <Click onClick={() => pressKey(KEY.esc)}>
+              <RecapView r={recap} lang={lang} width={width - 1} />
+            </Click>
           ) : overlay === 'help' ? (
-            <Help lang={lang} width={width - 1} />
-          ) : mode === 'review' ? (
-            <Review {...modeProps} />
-          ) : mode === 'game' ? (
-            <Game {...modeProps} />
-          ) : mode === 'learn' ? (
-            <Learn {...modeProps} />
+            <Click onClick={() => pressKey(KEY.esc)}>
+              <Help lang={lang} width={width - 1} />
+            </Click>
           ) : (
-            <Me {...modeProps} />
+            <>
+              {tipText ? (
+                <Click width={width - 1} marginBottom={1} onClick={() => seeTip(mode)}>
+                  <Box flexGrow={1} flexShrink={1}>
+                    <Para text={tipText} width={width - 1 - closeW} color="yellow" />
+                  </Box>
+                  <Box flexShrink={0} width={closeW} justifyContent="flex-end">
+                    <Text color="gray">{t(lang, 'tip_close')}</Text>
+                  </Box>
+                </Click>
+              ) : null}
+              {mode === 'review' ? (
+                <Review {...modeProps} />
+              ) : mode === 'game' ? (
+                <Game {...modeProps} />
+              ) : mode === 'learn' ? (
+                <Learn {...modeProps} />
+              ) : mode === 'phone' ? (
+                <Phone {...modeProps} />
+              ) : (
+                <Me {...modeProps} />
+              )}
+            </>
           )}
         </Box>
       </Box>
       {noteOpen ? (
         <>
           <InputLine prompt={target.dir ? t(lang, 'note_prompt_to', { dir: target.dir }) : t(lang, 'note_prompt')} value={note.value ?? ''} />
-          <Text color="gray">{t(lang, 'note_hint')}</Text>
+          <HintBar hint={t(lang, 'note_hint')} width={width - 1} />
         </>
       ) : toast ? (
         <Text color={toast.color} wrap="truncate-end">
           {toast.text}
         </Text>
       ) : (
-        <Text color="gray" wrap="truncate-end">
-          {footer || ' '}
-        </Text>
+        <HintBar hint={footer || ' '} width={width - 1} />
       )}
     </Box>
   );

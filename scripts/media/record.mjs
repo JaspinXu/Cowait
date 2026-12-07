@@ -2,7 +2,7 @@
 /**
  * Records the README pictures from the real panel, on a light background:
  *   docs/media/demo-{en,zh}.gif           the walkthrough at the top of the README
- *   docs/media/{review,friday,learn,me}-{en,zh}.png
+ *   docs/media/{review,friday,learn,phone,me}-{en,zh}.png
  *
  * Works on Windows, macOS and Linux. Needs Chrome, Chromium or Edge (to draw the terminal) and
  * ffmpeg (to make the GIF); set CHROME=… or FFMPEG=… if they are not found.
@@ -274,6 +274,7 @@ for (const lang of ['en', 'zh']) {
     ['review', scenes.reviewShot],
     ['friday', scenes.fridayShot],
     ['learn', scenes.learnShot],
+    ['phone', scenes.phoneShot],
     ['me', scenes.meShot],
   ]) {
     const ansi = await shot(path.join(tmp, `home-${name}-${lang}`), lang);

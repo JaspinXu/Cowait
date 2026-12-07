@@ -1,0 +1,416 @@
+/**
+ * The phone tab: put your phone's screen next to the panel while Claude works, and take it away
+ * when Claude finishes, so "Claude is done, come and look" still reaches you.
+ *
+ * Cowait does not mirror anything itself. It finds, opens and places another app's window:
+ *   iPhone + Windows  Pane (open source, GPL-3.0; you download Pane.exe yourself)
+ *   iPhone + macOS    iPhone Mirroring (built into macOS 15+)
+ *   Android + any     scrcpy (open source, Apache-2.0)
+ * Keeping them as separate programs keeps Cowait MIT-licensed and small, and each tool stays
+ * updatable on its own.
+ */
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile, spawn } from 'node:child_process';
+import { winCtl, type Rect, type Screen, type WinCtl, type WinTarget } from './winctl.js';
+
+export type PhoneKind = 'iphone' | 'android';
+export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
+
+export const PANE_URL = 'https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/latest';
+export const APPLE_DEVICES_URL = 'ms-windows-store://pdp/?productid=9NP83LWLPZ9K';
+export const SCRCPY_URL = 'https://github.com/Genymobile/scrcpy#get-the-app';
+const ACCESSIBILITY_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility';
+const MIRRORING_APP = '/System/Applications/iPhone Mirroring.app';
+
+/** How Cowait finds each tool's window. Pane's is a Chrome or Edge app window titled "Pane — …". */
+export const TARGETS: Record<PhoneTool, WinTarget> = {
+  pane: { title: 'Pane', cls: 'Chrome' },
+  mirroring: { app: 'iPhone Mirroring' },
+  scrcpy: { title: 'Cowait Phone', app: 'scrcpy' },
+};
+
+export function toolFor(kind: PhoneKind, platform: NodeJS.Platform = process.platform): PhoneTool | null {
+  if (kind === 'android') return 'scrcpy';
+  if (platform === 'win32') return 'pane';
+  if (platform === 'darwin') return 'mirroring';
+  return null;
+}
+
+/** Cowait's side (finding, placing, hiding the window) tried on a real machine; the others follow the tools' documentation. */
+export function tested(tool: PhoneTool, platform: NodeJS.Platform = process.platform): boolean {
+  return tool === 'pane' && platform === 'win32';
+}
+
+export function installCommand(platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? 'winget install Genymobile.scrcpy' : platform === 'darwin' ? 'brew install scrcpy' : 'sudo apt install scrcpy';
+}
+
+// ------------------------------------------------------------------ what is there
+
+export interface PhoneEnv {
+  platform: NodeJS.Platform;
+  /** Windows: Apple's phone service, from Apple Devices or iTunes (Pane needs it to reach the iPhone over USB). */
+  apple?: boolean;
+  /** Windows: where Pane.exe is. */
+  pane?: string;
+  /** macOS 15 or newer, which has iPhone Mirroring. */
+  mirroring?: boolean;
+  /** Where scrcpy is. */
+  scrcpy?: string;
+  /** States of the Android phones adb sees: "device" is ready, "unauthorized" waits for the prompt on the phone. */
+  devices?: string[];
+}
+
+const exists = (p: string) => {
+  try {
+    return fs.existsSync(p);
+  } catch {
+    return false;
+  }
+};
+
+/** Pane.exe: the path you gave, else the newest Pane*.exe in Downloads or on the Desktop. */
+export function findPane(given?: string, home = os.homedir()): string | undefined {
+  if (given && exists(given)) return given;
+  const dirs = [path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane')];
+  let best: { p: string; t: number } | undefined;
+  for (const dir of dirs) {
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const n of names) {
+      if (!/^pane\b.*\.exe$/i.test(n)) continue;
+      const p = path.join(dir, n);
+      try {
+        const t = fs.statSync(p).mtimeMs;
+        if (!best || t > best.t) best = { p, t };
+      } catch {
+        /* gone */
+      }
+    }
+  }
+  return best?.p;
+}
+
+/** A program on PATH (or where winget and Homebrew put programs, in case PATH has not caught up yet). */
+export function findBin(name: string): string | undefined {
+  const win = process.platform === 'win32';
+  const exe = win ? `${name}.exe` : name;
+  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  if (win) dirs.push(path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links'));
+  else dirs.push('/opt/homebrew/bin', '/usr/local/bin', '/snap/bin');
+  for (const d of dirs) {
+    const p = path.join(d, exe);
+    if (exists(p)) return p;
+  }
+  return undefined;
+}
+
+function appleService(): Promise<boolean> {
+  const local = process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local');
+  try {
+    if (fs.readdirSync(path.join(local, 'Packages')).some((n) => /^AppleInc\.(AppleDevices|iTunes)_/i.test(n))) return Promise.resolve(true);
+  } catch {
+    /* no Store apps folder */
+  }
+  const common = process.env.CommonProgramFiles ?? 'C:\\Program Files\\Common Files';
+  if (exists(path.join(common, 'Apple', 'Mobile Device Support')) || exists('C:\\Program Files\\iTunes\\iTunes.exe')) return Promise.resolve(true);
+  // usbmuxd, the service that talks to iPhones over USB, listens here while it runs.
+  return new Promise((resolve) => {
+    const s = net.connect({ host: '127.0.0.1', port: 27015 });
+    const end = (ok: boolean) => {
+      s.destroy();
+      resolve(ok);
+    };
+    s.setTimeout(400, () => end(false));
+    s.on('connect', () => end(true));
+    s.on('error', () => end(false));
+  });
+}
+
+/** `adb devices` output → each phone's state. The daemon may print "* daemon started" lines first. */
+export function parseAdb(out: string): string[] {
+  const lines = out.split(/\r?\n/);
+  const head = lines.findIndex((l) => l.startsWith('List of devices'));
+  return lines
+    .slice(head + 1)
+    .map((l) => l.trim().split(/\s+/))
+    .filter((p) => p.length >= 2 && p[0] && !p[0].startsWith('*'))
+    .map((p) => p[1]);
+}
+
+function adbDevices(scrcpy: string): Promise<string[]> {
+  // scrcpy's Windows download ships adb next to it; elsewhere adb is a separate install.
+  let adb = findBin('adb');
+  try {
+    const sibling = path.join(path.dirname(fs.realpathSync(scrcpy)), process.platform === 'win32' ? 'adb.exe' : 'adb');
+    if (exists(sibling)) adb = sibling;
+  } catch {
+    /* keep PATH's */
+  }
+  if (!adb) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    execFile(adb, ['devices'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? [] : parseAdb(String(stdout))));
+  });
+}
+
+export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneEnv> {
+  const platform = process.platform;
+  const env: PhoneEnv = { platform };
+  if (kind === 'iphone' && platform === 'win32') {
+    env.pane = findPane(panePath);
+    env.apple = await appleService();
+  } else if (kind === 'iphone' && platform === 'darwin') {
+    env.mirroring = exists(MIRRORING_APP);
+  } else if (kind === 'android') {
+    env.scrcpy = findBin('scrcpy');
+    env.devices = env.scrcpy ? await adbDevices(env.scrcpy) : [];
+  }
+  return env;
+}
+
+// ------------------------------------------------------------------ setup steps
+
+export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'usbdebug' | 'allow';
+export type StepAction = { kind: 'url'; url: string } | { kind: 'copy'; text: string };
+/** ok: checked and done · todo: checked and missing · manual: Cowait cannot check it, you do. */
+export interface Step {
+  id: StepId;
+  state: 'ok' | 'todo' | 'manual';
+  action?: StepAction;
+}
+
+export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
+  const tool = toolFor(kind, env.platform);
+  if (tool === 'pane')
+    return [
+      { id: 'apple', state: env.apple ? 'ok' : 'todo', action: { kind: 'url', url: APPLE_DEVICES_URL } },
+      { id: 'pane', state: env.pane ? 'ok' : 'todo', action: { kind: 'url', url: PANE_URL } },
+      { id: 'ios27', state: 'manual' },
+      { id: 'trust', state: 'manual' },
+    ];
+  if (tool === 'mirroring')
+    return [
+      { id: 'macos15', state: env.mirroring ? 'ok' : 'todo' },
+      { id: 'ios18', state: 'manual' },
+      { id: 'access', state: 'manual', action: { kind: 'url', url: ACCESSIBILITY_URL } },
+    ];
+  if (tool === 'scrcpy') {
+    const d = env.devices ?? [];
+    return [
+      { id: 'scrcpy', state: env.scrcpy ? 'ok' : 'todo', action: { kind: 'copy', text: installCommand(env.platform) } },
+      { id: 'usbdebug', state: d.length ? 'ok' : 'manual' },
+      { id: 'allow', state: d.includes('device') ? 'ok' : d.includes('unauthorized') ? 'todo' : 'manual' },
+    ];
+  }
+  return [];
+}
+
+/** Everything Cowait can check is in place (the rest you confirm by trying). */
+export function ready(kind: PhoneKind, env: PhoneEnv): boolean {
+  const tool = toolFor(kind, env.platform);
+  if (tool === 'pane') return !!env.pane;
+  if (tool === 'mirroring') return !!env.mirroring;
+  if (tool === 'scrcpy') return !!env.scrcpy;
+  return false;
+}
+
+// ------------------------------------------------------------------ where the window goes
+
+const ASPECT: Record<PhoneTool, number> = {
+  // Pane: the phone plus its button bar beside it. scrcpy: just the screen (about 9 : 19.5) and a title bar.
+  pane: 0.62,
+  scrcpy: 0.48,
+  mirroring: 0.46,
+};
+
+/**
+ * Next to the terminal if the screen has room on its right, else over the terminal's right edge,
+ * which is where `cowait split` puts the panel. Below the terminal's own title bar, so its
+ * minimize and close buttons stay reachable.
+ */
+export function dock(s: Screen, tool: PhoneTool): Rect {
+  const k = s.scale || 1;
+  const m = Math.round(8 * k);
+  const top = Math.round(44 * k);
+  const h = Math.max(Math.round(320 * k), Math.min(s.term.h - top - m, s.work.h - 2 * m));
+  const w = Math.round(h * ASPECT[tool]);
+  const termRight = s.term.x + s.term.w;
+  const y = Math.max(s.work.y, s.term.y + top);
+  if (termRight + m + w <= s.work.x + s.work.w) return { x: termRight + m, y, w, h };
+  return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
+}
+
+export function scrcpyArgs(r: Rect | null): string[] {
+  const args = ['--window-title=Cowait Phone', '--always-on-top', '--stay-awake'];
+  if (r) args.push(`--window-x=${r.x}`, `--window-y=${r.y}`, `--window-width=${r.w}`, `--window-height=${r.h}`);
+  return args;
+}
+
+/** Open a web page or a system settings page with the system's own handler. */
+export function openUrl(url: string): void {
+  const [bin, args] = process.platform === 'win32' ? ['explorer.exe', [url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try {
+    spawn(bin, args, { detached: true, stdio: 'ignore' }).unref();
+  } catch {
+    /* nothing to open it with */
+  }
+}
+
+/** Put text on the clipboard; false if there is no clipboard tool. */
+export function copyText(text: string): Promise<boolean> {
+  const [bin, args]: [string, string[]] =
+    process.platform === 'win32' ? ['clip.exe', []] : process.platform === 'darwin' ? ['pbcopy', []] : ['xclip', ['-selection', 'clipboard']];
+  return new Promise((resolve) => {
+    try {
+      const p = spawn(bin, args, { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+      p.on('error', () => resolve(false));
+      p.on('exit', (code) => resolve(code === 0));
+      p.stdin.end(text);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+// ------------------------------------------------------------------ the phone window, while the panel runs
+
+export type PhoneStatus = 'off' | 'starting' | 'on' | 'hidden';
+export type PhoneError = 'missing' | 'nowindow' | 'spawn';
+export interface PhoneView {
+  status: PhoneStatus;
+  tool?: PhoneTool;
+  error?: PhoneError;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class PhoneSession {
+  view: PhoneView = { status: 'off' };
+  /** Hidden by Cowait when Claude finished (so Cowait may bring it back), not by you. */
+  private byUs = false;
+  private subs = new Set<() => void>();
+  /** Tests make the wait for a new window short. */
+  waitMs = 25_000;
+  /** What is installed and plugged in; tests and the screenshots swap in a fixed answer. */
+  detect: (kind: PhoneKind, panePath?: string) => Promise<PhoneEnv> = detect;
+
+  constructor(private ctl: () => WinCtl = winCtl) {}
+
+  subscribe(fn: () => void): () => void {
+    this.subs.add(fn);
+    return () => this.subs.delete(fn);
+  }
+
+  private set(v: Partial<PhoneView>) {
+    this.view = { ...this.view, ...v };
+    for (const f of this.subs) f();
+  }
+
+  /** Open the phone (or take over its window if it is already open), place it and bring it to the front. */
+  async open(tool: PhoneTool, env: PhoneEnv): Promise<void> {
+    if (this.view.status === 'starting') return;
+    this.set({ status: 'starting', tool, error: undefined });
+    const ctl = this.ctl();
+    // Asked now, while the terminal is still the window in front.
+    const screen = await ctl.screen();
+    const rect = screen ? dock(screen, tool) : null;
+    const target = TARGETS[tool];
+    let st = await ctl.state(target);
+    if (st === 'none') {
+      const err = launch(tool, env, rect);
+      if (err) return this.set({ status: 'off', error: err });
+      const until = Date.now() + this.waitMs;
+      while ((st = await ctl.state(target)) === 'none' && Date.now() < until) await sleep(400);
+      if (st === 'none') return this.set({ status: 'off', error: 'nowindow' });
+    }
+    if (rect) await ctl.place(target, rect, true);
+    else await ctl.show(target, true);
+    this.byUs = false;
+    this.set({ status: 'on' });
+  }
+
+  async hide(byUs = false): Promise<void> {
+    const tool = this.view.tool;
+    if (!tool || this.view.status !== 'on') return;
+    // False: the window is gone (you closed the phone while on another tab).
+    if (!(await this.ctl().hide(TARGETS[tool]))) return this.set({ status: 'off' });
+    this.byUs = byUs;
+    this.set({ status: 'hidden' });
+  }
+
+  async show(activate = true): Promise<void> {
+    const tool = this.view.tool;
+    if (!tool || this.view.status !== 'hidden') return;
+    if (!(await this.ctl().show(TARGETS[tool], activate))) return this.set({ status: 'off' });
+    this.byUs = false;
+    this.set({ status: 'on' });
+  }
+
+  /** Put the window back beside the panel (after you moved it, or the terminal moved). */
+  async redock(): Promise<void> {
+    const tool = this.view.tool;
+    if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
+    const ctl = this.ctl();
+    const screen = await ctl.screen();
+    if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
+    else await ctl.show(TARGETS[tool], true);
+    this.byUs = false;
+    this.set({ status: 'on' });
+  }
+
+  /** Catch up with what you did to the window yourself: closed it, minimized it, brought it back. */
+  async sync(): Promise<void> {
+    const tool = this.view.tool;
+    if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
+    const st = await this.ctl().state(TARGETS[tool]);
+    if (st === 'none') this.set({ status: 'off' });
+    else if (st === 'min' && this.view.status === 'on') this.set({ status: 'hidden' });
+    else if (st === 'shown' && this.view.status === 'hidden') {
+      this.byUs = false;
+      this.set({ status: 'on' });
+    }
+  }
+
+  /** Claude finished or needs you: the phone steps aside so the panel can tell you. */
+  claudeDone(): Promise<void> {
+    return this.hide(true);
+  }
+
+  /** You gave Claude the next task: the phone you had open comes back, without taking the keyboard. */
+  claudeStarted(): Promise<void> {
+    if (this.view.status === 'hidden' && this.byUs) return this.show(false);
+    return Promise.resolve();
+  }
+
+  reset(): void {
+    this.view = { status: 'off' };
+    this.byUs = false;
+  }
+}
+
+/** Start the tool. Returns why it could not, or nothing. */
+function launch(tool: PhoneTool, env: PhoneEnv, rect: Rect | null): PhoneError | undefined {
+  // Detached: the phone app keeps running on its own, without a console window, if the panel quits.
+  const start = (bin: string, args: string[]) => {
+    try {
+      const p = spawn(bin, args, { detached: true, stdio: 'ignore' });
+      p.on('error', () => undefined);
+      p.unref();
+      return undefined;
+    } catch {
+      return 'spawn' as const;
+    }
+  };
+  if (tool === 'pane') return env.pane ? start(env.pane, []) : 'missing';
+  if (tool === 'mirroring') return env.mirroring ? start('open', ['-a', 'iPhone Mirroring']) : 'missing';
+  return env.scrcpy ? start(env.scrcpy, scrcpyArgs(rect)) : 'missing';
+}
+
+export const phone = new PhoneSession();

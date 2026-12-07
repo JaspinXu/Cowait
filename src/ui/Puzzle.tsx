@@ -19,6 +19,7 @@ import {
 } from '../game/stack.js';
 import { t } from '../i18n.js';
 import { Para, padTo, useHint, type ModeProps } from './common.js';
+import { Click, KEY, pressKey } from './mouse.js';
 
 const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const stackText = (xs: number[]) => (xs.length ? `[ ${xs.join('  ')} ]` : '[ ]');
@@ -154,11 +155,13 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
         </Text>
         <Text> </Text>
         {p.buttons.map((b, i) => (
-          <Text key={b.id} wrap="truncate-end">
-            <Text color="cyan">{` ${i + 1}  `}</Text>
-            <Text bold>{padTo(b.label, 8)}</Text>
-            <Text color="gray">{b.desc[lang]}</Text>
-          </Text>
+          <Click key={b.id} onClick={() => pressKey(String(i + 1))}>
+            <Text wrap="truncate-end">
+              <Text color="cyan">{` ${i + 1}  `}</Text>
+              <Text bold>{padTo(b.label, 8)}</Text>
+              <Text color="gray">{b.desc[lang]}</Text>
+            </Text>
+          </Click>
         ))}
         <Text> </Text>
         {live.error ? <Para text={live.error[lang]} width={w} color="red" /> : msgLine}
@@ -180,7 +183,9 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
         <Text> </Text>
         <Para text={t(lang, 'pz_share', { s: shareText(justSolved, lang) })} width={w} color="cyan" />
         <Text> </Text>
-        <Text color="gray">{t(lang, 'pz_menu_practice', { c: `${ECON.practiceCost}⚡` })}</Text>
+        <Click onClick={() => pressKey('p')}>
+          <Text color="gray">{t(lang, 'pz_menu_practice', { c: `${ECON.practiceCost}⚡` })}</Text>
+        </Click>
         {msgLine}
       </Box>
     );
@@ -196,11 +201,15 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
       {dailyStars ? (
         <Para text={t(lang, 'pz_daily_done', { stars: starText(dailyStars) })} width={w} color="green" />
       ) : (
-        <Text bold color="cyan">
-          {t(lang, 'pz_menu_daily')}
-        </Text>
+        <Click onClick={() => pressKey(KEY.enter)}>
+          <Text bold color="cyan">
+            {t(lang, 'pz_menu_daily')}
+          </Text>
+        </Click>
       )}
-      <Text color="cyan">{t(lang, 'pz_menu_practice', { c: `${ECON.practiceCost}⚡` })}</Text>
+      <Click onClick={() => pressKey('p')}>
+        <Text color="cyan">{t(lang, 'pz_menu_practice', { c: `${ECON.practiceCost}⚡` })}</Text>
+      </Click>
       <Text> </Text>
       {msgLine}
     </Box>

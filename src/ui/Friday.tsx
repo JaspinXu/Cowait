@@ -27,6 +27,7 @@ import { ECON } from '../engine/economy.js';
 import { localDay, type State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Para, fit, useHint, useRefState, type ModeProps } from './common.js';
+import { Click, KEY, pressKey } from './mouse.js';
 import { Portrait, SPRITE_H, SPRITE_W, canDrawPixels } from './Pixel.js';
 import { wrapText } from '../text.js';
 
@@ -349,14 +350,17 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
     );
     return (
       <Box flexDirection="column">
-        {pix ? (
-          <Box>
-            <Portrait who={line?.who ?? '-'} mood={line?.mood ?? 'neutral'} talking={flap} motion={motion} rows={pr} />
-            <Box marginLeft={2}>{words}</Box>
-          </Box>
-        ) : (
-          words
-        )}
+        {/* A click on the scene moves the conversation on, like Space. */}
+        <Click onClick={() => pressKey(KEY.space)}>
+          {pix ? (
+            <Box>
+              <Portrait who={line?.who ?? '-'} mood={line?.mood ?? 'neutral'} talking={flap} motion={motion} rows={pr} />
+              <Box marginLeft={2}>{words}</Box>
+            </Box>
+          ) : (
+            words
+          )}
+        </Click>
         {below}
       </Box>
     );
@@ -387,12 +391,14 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
         <Text> </Text>
         {stage([{ who: 'pip', mood: 'smile', text: { zh: t('zh', 'fr_pitch'), en: t('en', 'fr_pitch') }, if: [] }], 0, Infinity, null, 3)}
         <Text> </Text>
-        <Text>
-          <Text bold color="cyan">
-            {t(lang, 'fr_start')}
+        <Click onClick={() => pressKey(KEY.enter)}>
+          <Text>
+            <Text bold color="cyan">
+              {t(lang, 'fr_start')}
+            </Text>
+            <Text color={free ? 'green' : st.energy >= ECON.shiftCost ? 'gray' : 'red'}>{'  ' + costLine}</Text>
           </Text>
-          <Text color={free ? 'green' : st.energy >= ECON.shiftCost ? 'gray' : 'red'}>{'  ' + costLine}</Text>
-        </Text>
+        </Click>
         <Text color="gray" wrap="truncate-end">
           {records}
         </Text>
@@ -418,12 +424,14 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
         {real ? <Para text={real} width={w} color="gray" /> : null}
         <Para text={insight ? t(lang, 'fr_insight_on', { n: reads }) : t(lang, 'fr_insight_off', { n: INSIGHT_READS - reads })} width={w} color={insight ? 'green' : 'yellow'} />
         <Text> </Text>
-        <Text>
-          <Text bold color="cyan">
-            {t(lang, 'fr_work_key')}
+        <Click onClick={() => pressKey(KEY.enter)}>
+          <Text>
+            <Text bold color="cyan">
+              {t(lang, 'fr_work_key')}
+            </Text>
+            <Text color={free ? 'green' : st.energy >= ECON.shiftCost ? 'gray' : 'red'}>{'  ' + costLine}</Text>
           </Text>
-          <Text color={free ? 'green' : st.energy >= ECON.shiftCost ? 'gray' : 'red'}>{'  ' + costLine}</Text>
-        </Text>
+        </Click>
       </Box>
     );
   }
@@ -454,11 +462,11 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
         </Text>
         <Text color="gray">{t(lang, 'fr_tomorrow', { d: STORY.days[run.day + 1]?.[lang] ?? '' })}</Text>
         <Text> </Text>
-        <Text>
+        <Click onClick={() => pressKey(KEY.enter)}>
           <Text bold color="cyan">
             {t(lang, 'fr_tomorrow_key')}
           </Text>
-        </Text>
+        </Click>
       </Box>
     );
   }
@@ -489,9 +497,11 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
         <Text color="gray">{t(lang, 'fr_endings', { n: seen, m: ENDINGS.length })}</Text>
         <Gallery found={st.endings} current={e.id} lang={lang} width={w} />
         <Text> </Text>
-        <Text bold color="cyan">
-          {t(lang, 'fr_done_key')}
-        </Text>
+        <Click onClick={() => pressKey(KEY.enter)}>
+          <Text bold color="cyan">
+            {t(lang, 'fr_done_key')}
+          </Text>
+        </Click>
       </Box>
     );
   }
@@ -514,7 +524,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
             const tags = METERS.filter((m) => ms[m]).map((m) => ({ m, s: METER_NAME[m][lang] + (insight ? (ms[m]! > 0 ? '▲' : '▼') : '') }));
             const tagW = tags.reduce((a, x) => a + stringWidth(x.s) + 1, 0);
             return (
-              <Box key={i} width={w}>
+              <Click key={i} width={w} onClick={() => pressKey(String(i + 1))}>
                 <Box width={4} flexShrink={0}>
                   <Text color="cyan" bold>
                     {` ${i + 1}`}
@@ -535,7 +545,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
                     </Text>
                   </Box>
                 ) : null}
-              </Box>
+              </Click>
             );
           }).concat(
             hintInsight ? (

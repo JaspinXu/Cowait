@@ -181,6 +181,8 @@ export interface State {
   lastRecap: string;
   /** The welcome screen has been dismissed. */
   onboarded: boolean;
+  /** Tabs whose first-visit tip has been seen. */
+  tips: string[];
 }
 
 export function newState(): State {
@@ -235,6 +237,7 @@ export function newState(): State {
     achievements: {},
     lastRecap: '',
     onboarded: false,
+    tips: [],
   };
 }
 
@@ -293,6 +296,8 @@ export function normalizeState(raw: Partial<State> | null | undefined): State {
     achievements: raw.achievements ?? {},
     // Anyone upgrading already knows the panel: no welcome screen for them.
     onboarded: raw.onboarded ?? (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0,
+    // Same for the first-visit tips: whoever used an earlier version has seen these tabs.
+    tips: raw.tips ?? (raw.onboarded || (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0 ? ['review', 'game', 'learn', 'me'] : []),
   });
 }
 

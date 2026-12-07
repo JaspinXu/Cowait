@@ -9,6 +9,7 @@ import { addNote } from '../feedback.js';
 import { normPath } from '../paths.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
 import { InputLine, Para, fit, newNoteId, useHint, useLine, useRefState, type ModeProps } from './common.js';
+import { Click, KEY, pressKey } from './mouse.js';
 import { Today } from './Today.js';
 
 // ---------------------------------------------------------------- honest reading time
@@ -115,27 +116,33 @@ function layoutChips(cards: ReviewCard[], width: number, maxLines: number): { li
   return { lines, hidden };
 }
 
-/** A turn's files as chips; the current file is highlighted. */
-function Chips({ lines, hidden, current }: { lines: ChipRow[]; hidden: number; current?: string }) {
+/** A turn's files as chips; the current file is highlighted. A click opens that file. */
+function Chips({ lines, hidden, current, pick }: { lines: ChipRow[]; hidden: number; current?: string; pick: (id: string) => void }) {
   return (
     <Box flexDirection="column">
       {lines.map((row, i) => (
-        <Text key={i} wrap="truncate-end">
+        <Box key={i} height={1} overflow="hidden">
           {row.map(({ card, label }) => {
             const [mark, color] = MARK[card.quick ? 'quick' : card.status];
             const on = card.id === current;
             return (
-              <Text key={card.id}>
-                <Text color={color}>{mark} </Text>
-                <Text inverse={on} bold={on} color={on ? 'cyan' : card.status === 'new' ? undefined : 'gray'}>
-                  {label}
+              <Click key={card.id} flexShrink={0} onClick={() => pick(card.id)}>
+                <Text>
+                  <Text color={color}>{mark} </Text>
+                  <Text inverse={on} bold={on} color={on ? 'cyan' : card.status === 'new' ? undefined : 'gray'}>
+                    {label}
+                  </Text>
+                  {'  '}
                 </Text>
-                {'  '}
-              </Text>
+              </Click>
             );
           })}
-          {i === lines.length - 1 && hidden ? <Text color="gray">+{hidden}</Text> : null}
-        </Text>
+          {i === lines.length - 1 && hidden ? (
+            <Box flexShrink={0}>
+              <Text color="gray">+{hidden}</Text>
+            </Box>
+          ) : null}
+        </Box>
       ))}
     </Box>
   );
@@ -343,7 +350,9 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
             <Text bold color="yellow">
               {t(lang, 'rv_setup')}
             </Text>
-            <Para text={t(lang, 'rv_setup_cmd')} width={paraW} />
+            <Click onClick={() => pressKey('i')}>
+              <Para text={t(lang, 'rv_setup_cmd')} width={paraW} />
+            </Click>
             <Para text={t(lang, 'rv_setup_then')} width={paraW} color="gray" />
           </>
         ) : (
@@ -390,15 +399,25 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
           </Text>
         </Box>
         {pos ? (
-          <Box flexShrink={0} marginLeft={1}>
+          <Click flexShrink={0} marginLeft={1} onClick={() => goTurn(gi + 1 < groups.length ? 1 : -(groups.length - 1))}>
             <Text color="gray">{pos}</Text>
-          </Box>
+          </Click>
         ) : null}
       </Box>
       <Text color="gray" wrap="truncate-end">
         {turnLine(group, st, lang, now, manyProjects)}
       </Text>
-      {chips ? <Chips lines={chips.lines} hidden={chips.hidden} current={card.id} /> : null}
+      {chips ? (
+        <Chips
+          lines={chips.lines}
+          hidden={chips.hidden}
+          current={card.id}
+          pick={(id) => {
+            setSel(id);
+            setScroll(0);
+          }}
+        />
+      ) : null}
       <Text wrap="truncate-start">
         <Text color="cyan" bold>
           {file}
@@ -408,7 +427,8 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
           {kind} <Text color="green">+{stats.add}</Text> <Text color="red">-{stats.del}</Text>
         </Text>
       </Text>
-      <Box flexDirection="column" height={view}>
+      {/* The wheel scrolls the change three lines at a time. */}
+      <Click flexDirection="column" height={view} onScroll={(d) => setScroll(Math.max(0, Math.min(maxScroll, sc + d * 3)))}>
         {shownRows.map((r, k) => {
           if (r.type === 'hunk')
             return (
@@ -434,11 +454,15 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
             </Text>
           );
         })}
-      </Box>
+      </Click>
       {line.value !== null ? (
         <InputLine prompt={t(lang, 'rv_note')} value={line.value} />
+      ) : below > 0 ? (
+        <Click onClick={() => pressKey(KEY.space)}>
+          <Text color="gray">{t(lang, 'rv_more', { n: below })}</Text>
+        </Click>
       ) : (
-        <Text color="gray">{below > 0 ? t(lang, 'rv_more', { n: below }) : ' '}</Text>
+        <Text> </Text>
       )}
     </Box>
   );

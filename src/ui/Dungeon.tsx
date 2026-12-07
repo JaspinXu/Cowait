@@ -19,6 +19,7 @@ import { ECON } from '../engine/economy.js';
 import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Bar, Para, useHint, type ModeProps } from './common.js';
+import { Click, pressKey } from './mouse.js';
 
 function intentText(it: Intent, lang: Lang): string {
   switch (it.kind) {
@@ -147,7 +148,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
         {RELICS.map((r, i) => {
           const owned = st.relics.includes(r.id);
           return (
-            <Box key={r.id}>
+            <Click key={r.id} onClick={() => pressKey(String(i + 1))}>
               <Box width={4} flexShrink={0}>
                 <Text color="cyan">{i + 1}</Text>
               </Box>
@@ -163,7 +164,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
                 {r.desc[lang]}
                 {owned ? `  [${t(lang, 'gm_have')}]` : ''}
               </Text>
-            </Box>
+            </Click>
           );
         })}
         <Text> </Text>
@@ -221,7 +222,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
           const c = CARDS[id];
           const can = !c.unplayable && c.cost <= b.focus;
           return (
-            <Box key={i}>
+            <Click key={i} onClick={() => pressKey(String(i + 1))}>
               <Box width={4}>
                 <Text color={can ? 'cyan' : 'gray'}>{i + 1}</Text>
               </Box>
@@ -236,7 +237,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
               <Text dimColor={!can} wrap="truncate-end">
                 {c.desc[lang]}
               </Text>
-            </Box>
+            </Click>
           );
         })}
         <Box flexDirection="column" marginTop={1}>
@@ -262,7 +263,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
         {run.reward.map((id, i) => {
           const c = CARDS[id];
           return (
-            <Box key={id}>
+            <Click key={id} onClick={() => pressKey(String(i + 1))}>
               <Box width={4}>
                 <Text color="cyan">{i + 1}</Text>
               </Box>
@@ -275,15 +276,17 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
                 <Text color="cyan">{c.cost}◆</Text>
               </Box>
               <Text wrap="truncate-end">{c.desc[lang]}</Text>
-            </Box>
+            </Click>
           );
         })}
-        <Text>
-          <Text color="cyan">{t(lang, 'gm_rest', { k: String(run.reward.length + 1).padEnd(3), n: REST_HEAL })}</Text>
-          <Text color="gray">
-            {'   '}❤ {run.hp}/{run.maxHp}
+        <Click onClick={() => pressKey(String(run.reward!.length + 1))}>
+          <Text>
+            <Text color="cyan">{t(lang, 'gm_rest', { k: String(run.reward.length + 1).padEnd(3), n: REST_HEAL })}</Text>
+            <Text color="gray">
+              {'   '}❤ {run.hp}/{run.maxHp}
+            </Text>
           </Text>
-        </Text>
+        </Click>
         {msgLine}
       </Box>
     );
@@ -307,14 +310,20 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
       <Para text={owned.length ? t(lang, 'gm_owned', { list: owned.join(lang === 'zh' ? '、' : ', ') }) : t(lang, 'gm_owned_none')} width={width - 1} color="gray" />
       <Text color="gray">{t(lang, 'gm_record', { w: st.totals.wins, f: st.totals.bestFloor, r: st.totals.runs })}</Text>
       <Text> </Text>
-      <Text>
-        <Text color={st.energy >= cfg.runCost ? 'cyan' : 'gray'} bold>
-          {t(lang, 'gm_new', { c: cfg.runCost })}
-        </Text>
+      <Box>
+        <Click flexShrink={0} onClick={() => pressKey('n')}>
+          <Text color={st.energy >= cfg.runCost ? 'cyan' : 'gray'} bold>
+            {t(lang, 'gm_new', { c: cfg.runCost })}
+          </Text>
+        </Click>
         <Text color="gray">{'   '}</Text>
-        <Text color="cyan">{t(lang, 'gm_shop')}</Text>
-      </Text>
-      <Para text={t(lang, 'gm_overtime', { c: cfg.runCost })} width={width - 1} color="magenta" />
+        <Click flexShrink={0} onClick={() => pressKey('s')}>
+          <Text color="cyan">{t(lang, 'gm_shop')}</Text>
+        </Click>
+      </Box>
+      <Click onClick={() => pressKey('o')}>
+        <Para text={t(lang, 'gm_overtime', { c: cfg.runCost })} width={width - 1} color="magenta" />
+      </Click>
       {msgLine}
     </Box>
   );

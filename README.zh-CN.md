@@ -17,13 +17,13 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-220%20%E9%80%9A%E8%BF%87-2ea44f" alt="220 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-245%20%E9%80%9A%E8%BF%87-2ea44f" alt="245 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
 <h3>
 <a href="#安装">安装</a> ·
-<a href="#四个页面">四个页面</a> ·
+<a href="#五个页面">五个页面</a> ·
 <a href="#每天都有理由回来">每天都有理由回来</a> ·
 <a href="#开源">开源</a> ·
 <a href="#隐私">隐私</a>
@@ -48,7 +48,7 @@ Cowait 反过来想。等 Claude 干活时，最有价值的事是**看看它在
 和 Claude Code 自带的 `/diff`、claudemon、sidequest、会话监控工具等有什么不同：见 [docs/compare.zh-CN.md](docs/compare.zh-CN.md)。
 
 > [!TIP]
-> 没装 Claude Code 也能先试：`cowait demo` 会模拟一个正在干活的 Claude，四个页面都能点一遍。
+> 没装 Claude Code 也能先试：`cowait demo` 会模拟一个正在干活的 Claude，每个页面都能点一遍。
 > Cowait 在本地运行：hook 把事件写进你硬盘上的日志，面板去读它，代码和改动不会离开你的电脑。
 
 <details>
@@ -57,7 +57,7 @@ Cowait 反过来想。等 Claude 干活时，最有价值的事是**看看它在
 - [功能亮点](#功能亮点)
 - [安装](#安装)
 - [第一次打开](#第一次打开)
-- [四个页面](#四个页面)
+- [五个页面](#五个页面)
 - [每天都有理由回来](#每天都有理由回来)
 - [两种货币](#两种货币)
 - [开源](#开源)
@@ -90,6 +90,11 @@ Cowait 反过来想。等 Claude 干活时，最有价值的事是**看看它在
 <td width="33%" valign="top"><b>按成果给奖励，不按时长</b><br>💰 金币只看 Claude 的成果：真正干活的一轮 +3，测试通过再 +10。等再久也不会多给。</td>
 <td width="33%" valign="top"><b>按一个键接入，到处能跑</b><br>Windows、macOS、Linux 都能用。第一次打开按一下 Enter 就接入当前项目；<code>cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏。</td>
 <td width="33%" valign="top"><b>放心安装</b><br>改 <code>settings.json</code> 前先备份，不碰你自己的 hooks，卸载得干干净净。hook 永远以 0 退出、几十毫秒内结束，不可能卡住 Claude。</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><b>手机就在面板旁边</b><br>反正都要拿起手机？「手机」页把 iPhone 或安卓的画面放到面板旁边刷。Claude 一干完，手机自动收起，面板叫你回来看改动。</td>
+<td width="33%" valign="top"><b>鼠标键盘都行</b><br>每个页面、按钮、卡片和游戏都能用鼠标：点、滚轮翻、右键返回。原来的快捷键一个不少。</td>
+<td width="33%" valign="top"><b>上手不费劲</b><br>三步说清楚的欢迎页，能直接打开的演示（假数据），每个页面第一次打开时有一行提示。</td>
 </tr>
 </table>
 
@@ -135,13 +140,14 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 
 - **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`）
 - **g**：为所有项目接入（先备份 `~/.claude/settings.json` 再改）
+- **d**：先看演示（假数据，不改任何设置；按 `q` 回到这里）
 - **Esc**：以后再说；随时可以运行 `cowait install`
 
-接入后重启 Claude Code，给它派个活，面板就动起来了。`cowait doctor` 会自检一遍（真的跑一次 hook）。
+每一行也都能直接用鼠标点。接入后重启 Claude Code，给它派个活，面板就动起来了。`cowait doctor` 会自检一遍（真的跑一次 hook）。
 
-## 四个页面
+## 五个页面
 
-`Tab` 切换页面，`m` 给 Claude 留言，`a` 开关自动切换，`?` 帮助，`q` 退出。
+`Tab`（或直接点页签）切换页面，`m` 给 Claude 留言，`a` 开关自动切换，`?` 帮助，`q` 退出。鼠标到处都能用：点按钮、点卡片、点底栏的按键提示，滚轮翻页，右键返回。开着鼠标时想选中文字，按住 Shift 再拖（或者在设置里关掉鼠标）。
 
 ### 审阅
 
@@ -182,6 +188,18 @@ Claude 干完一轮时，面板响铃并弹出提醒（用时、改了几个文�
 - `g`：AI 根据 **Claude 刚刚的改动**出题：改了什么、为什么改、哪里值得再确认。
 
 AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API，没有就用你已经登录的 `claude` 命令。
+
+### 手机
+
+很多人等 Claude 时会拿起手机。「手机」页干脆把手机搬到屏幕上，这样“Claude 干完了，回来看看”这一刻还能叫到你。第一次选好手机型号，照着页面上的清单做（能自动检查的会自己打勾），然后按 **Enter** 或点 **▶ 打开手机**：Cowait 会启动投屏软件，把它的窗口摆到面板旁边；屏幕放不下时就盖在面板那一侧。打开 **跟着 Claude** 后，Claude 干完或需要你时手机自动收起，你给它派下一个活时再弹回来。
+
+| 手机 | 电脑 | 投屏工具 | 需要准备 |
+|---|---|---|---|
+| iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（开源，GPL-3.0；`Pane.exe` 自己下载） | iOS 27 或更高并打开开发者模式、Apple Devices 应用、第一次用数据线连 |
+| iPhone | macOS | iPhone 镜像（macOS 15+ 自带） | iOS 18+、同一个 Apple 账户；给终端开辅助功能权限，Cowait 才能摆放窗口 |
+| 安卓 | 都行 | [scrcpy](https://github.com/Genymobile/scrcpy)（开源） | 打开 USB 调试 |
+
+Cowait 自己不投屏，也碰不到画面：它只负责启动投屏软件、找到窗口、摆放、收起和弹出。摆放、收起、弹回在 Windows 上实测过；macOS 和安卓按工具文档实现，还没在真机上试过。
 
 ### 我
 
@@ -266,6 +284,10 @@ flowchart LR
 | `shortWaitSec` | `45` | 预计等待短于这个秒数时用刷卡代替游戏 |
 | `llm` | `auto` | AI 出题来源：`auto` / `anthropic` / `claude-cli` / `off` |
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | AI 出题用的模型 |
+| `mouse` | `true` | 鼠标点击和滚轮；关掉后拖动直接选中文字，不用按 Shift |
+| `phone` | （未设） | 「手机」页用哪种手机：`iphone` / `android` |
+| `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要） |
+| `phoneFollow` | `true` | Claude 干完时收起手机，派下一个活时弹回来 |
 
 ## 隐私
 
@@ -286,7 +308,7 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 220 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、60 列窄屏界面
+npm test          # 先打包，再跑 245 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）
@@ -317,6 +339,7 @@ scripts/                打包、编译、安装脚本、录制配图
 - **“看过”是启发式判断。** 只看改动在屏幕上停留了多久，不知道你的眼睛在看哪。
 - **测试识别是启发式的。** 不认识的测试工具会被当成普通命令（不加奖励，也不扣）。
 - **同一时间只能开一个面板。** 用锁文件防止第二个面板重复结算奖励。
+- **「手机」页要挪动别的程序的窗口。** macOS 上要给终端开辅助功能权限；Linux 上要 X11 和 `xdotool`。投屏本身由 Pane、iPhone 镜像或 scrcpy 负责。
 
 ## License
 

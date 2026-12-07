@@ -222,7 +222,11 @@ var init_config = __esm({
       shortWaitSec: 45,
       promptTitles: true,
       updateCheck: true,
-      motion: true
+      motion: true,
+      mouse: true,
+      phone: "",
+      panePath: "",
+      phoneFollow: true
     };
   }
 });
@@ -249,27 +253,27 @@ function helpContent(lang) {
       intro: "Claude \u5E72\u5B8C\u6D3B\u6216\u8981\u4F60\u786E\u8BA4\u65F6\uFF0C\u9762\u677F\u4F1A\u54CD\u94C3\u3002",
       sections: [
         {
-          title: "\u56DB\u4E2A\u9875\u9762\uFF08Tab \u5207\u6362\uFF09",
+          title: "\u4E94\u4E2A\u9875\u9762\uFF08Tab \u5207\u6362\uFF0C\u6216\u76F4\u63A5\u70B9\uFF09",
           rows: [
-            ["\u5BA1\u9605", "Claude \u6BCF\u4E00\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u8BDD\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\u3002\u770B\u8FC7\u7684\u624D\u7B97\u5BA1\u8FC7\u3002"],
-            ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\uFF08\u50CF\u7D20\u89C6\u89C9\u5C0F\u8BF4\uFF09\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\u3002\u4E00\u4E2A\u952E\u4E00\u6B65\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
-            ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003\u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
+            ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
+            ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
+            ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
+            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u65C1\u8FB9\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002"],
             ["\u6211", "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u3001\u6210\u5C31\u3001\u8BBE\u7F6E\u3002"]
           ]
         },
         {
           title: "\u968F\u65F6\u53EF\u7528",
           rows: [
-            ["m", "\u7ED9 Claude \u7559\u8A00"],
-            ["a", "\u81EA\u52A8\u5207\u6362\u9875\u9762"],
-            ["q", "\u9000\u51FA"]
+            ["\u9F20\u6807", "\u70B9\u6309\u94AE\u548C\u5361\u7247\uFF0C\u6EDA\u8F6E\u7FFB\uFF0C\u53F3\u952E\u8FD4\u56DE\uFF1B\u6309\u4F4F Shift \u62D6\u53EF\u4EE5\u9009\u4E2D\u6587\u5B57\u3002"],
+            ["m a q", "\u7ED9 Claude \u7559\u8A00 \xB7 \u81EA\u52A8\u5207\u6362\u9875\u9762 \xB7 \u9000\u51FA"]
           ]
         },
         {
           title: "\u4E24\u79CD\u8D27\u5E01",
           rows: [
             ["\u26A1", "\u5BA1\u9605\u3001\u5237\u5361\u3001\u6BCF\u65E5\u4EFB\u52A1\u8D5A\uFF0C\u7528\u6765\u73A9\u6E38\u620F\u3002\u5148\u5BA1\u540E\u73A9\u3002"],
-            ["\u{1F4B0}", "\u53EA\u770B Claude \u7684\u6210\u679C\uFF1A\u5E72\u6D3B +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7 +10\u3002\u4E70\u88C5\u5907\u3002"]
+            ["\u{1F4B0}", "\u53EA\u770B Claude \u7684\u6210\u679C\uFF1A\u5E72\u6D3B +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7 +10\u3002"]
           ]
         }
       ]
@@ -278,27 +282,27 @@ function helpContent(lang) {
     intro: "The panel rings when Claude finishes or needs you.",
     sections: [
       {
-        title: "Four tabs (Tab to switch)",
+        title: "Five tabs (Tab or click to switch)",
         rows: [
-          ["Review", "Each Claude turn's files. y fine, n write Claude a line (seen on its next step), Y whole turn. Only what you read counts."],
-          ["Play", "Friday Ship (a pixel visual novel), Debug Dungeon, Stack Puzzle, Code Sprint. One key per step, stop any time."],
-          ["Learn", "Flashcards. t: AI writes a deck, g: quiz on the code Claude just wrote."],
-          ["Me", "Level, streak, daily quests, achievements, settings."]
+          ["Review", "Each turn's files. y fine, n write Claude a line, Y whole turn. Only what you read counts."],
+          ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
+          ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
+          ["Phone", "Your phone next to the panel while Claude works."],
+          ["Me", "Level, streak, quests, achievements, settings."]
         ]
       },
       {
         title: "Any time",
         rows: [
-          ["m", "note to Claude"],
-          ["a", "auto-switch tabs"],
-          ["q", "quit"]
+          ["Mouse", "Click anything, wheel scrolls, right-click backs out. Shift+drag selects text."],
+          ["m a q", "note to Claude \xB7 auto-switch tabs \xB7 quit"]
         ]
       },
       {
         title: "Two currencies",
         rows: [
-          ["\u26A1", "From reviewing, studying, daily quests; spent on games. Review first, then play."],
-          ["\u{1F4B0}", "From Claude's results only: +3 a working turn, +10 when tests pass. Buys gear."]
+          ["\u26A1", "From reviews, cards and quests; pays for games."],
+          ["\u{1F4B0}", "Claude's results: +3 a turn, +10 if tests pass."]
         ]
       }
     ]
@@ -331,6 +335,7 @@ var init_i18n = __esm({
     S = {
       zh: {
         brand: "Cowait",
+        explain_wallet: "\u26A1 \u80FD\u91CF\uFF1A\u8BA4\u771F\u5BA1\u6539\u52A8\u3001\u5237\u5361\u3001\u505A\u4EFB\u52A1\u8D5A\uFF0C\u7528\u6765\u73A9\u6E38\u620F \xB7 \u{1F4B0} \u91D1\u5E01\uFF1AClaude \u5E72\u5B8C\u4E00\u8F6E +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7\u518D +10",
         st_busy: "Claude \u5DE5\u4F5C\u4E2D",
         st_idle: "Claude \u5728\u7B49\u4F60",
         st_attention: "Claude \u5728\u7B49\u4F60\u786E\u8BA4",
@@ -467,6 +472,7 @@ var init_i18n = __esm({
         set_titles: "\u8BB0\u5F55\u6BCF\u8F6E\u7684\u6807\u9898",
         set_update: "\u68C0\u67E5\u65B0\u7248\u672C",
         set_motion: "\u52A8\u753B\uFF08\u6253\u5B57\u3001\u7728\u773C\uFF09",
+        set_mouse: "\u9F20\u6807\u70B9\u51FB\uFF08\u5173\u6389\u540E\u62D6\u52A8\u53EF\u76F4\u63A5\u9009\u4E2D\u6587\u5B57\uFF09",
         set_keys: "\u2191\u2193 \u9009\u62E9 \xB7 Enter \u5207\u6362 \xB7 Esc \u8FD4\u56DE",
         ach_title: "\u6210\u5C31 {n}/{m}",
         ach_keys: "\u2191\u2193 \u6EDA\u52A8 \xB7 Esc \u8FD4\u56DE",
@@ -612,10 +618,82 @@ var init_i18n = __esm({
         sp_result: "{wpm} WPM \xB7 \u51C6\u786E\u7387 {acc}",
         sp_acc: "\u51C6\u786E\u7387 {acc}",
         sp_best: "\u{1F389} \u65B0\u7EAA\u5F55\uFF01",
-        sp_best_was: "\u6700\u5FEB {n} WPM"
+        sp_best_was: "\u6700\u5FEB {n} WPM",
+        mode_phone: "\u624B\u673A",
+        ph_title: "\u628A\u624B\u673A\u653E\u5230\u5C4F\u5E55\u4E0A\u5237",
+        ph_intro: "Claude \u5E72\u6D3B\u65F6\uFF0C\u624B\u673A\u753B\u9762\u5C31\u5728\u9762\u677F\u65C1\u8FB9\uFF0C\u7528\u9F20\u6807\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u5237\uFF1B\u5B83\u4E00\u5E72\u5B8C\uFF0C\u624B\u673A\u81EA\u52A8\u6536\u8D77\uFF0C\u8FD9\u91CC\u63D0\u9192\u4F60\u56DE\u6765\u770B\u6539\u52A8\u3002",
+        ph_pick: "\u4F60\u7684\u624B\u673A\u662F\uFF1F",
+        ph_iphone: "iPhone",
+        ph_android: "Android",
+        ph_via_pane: "iPhone \xB7 Windows \xB7 \u7528 Pane \u6295\u5C4F",
+        ph_via_mirroring: "iPhone \xB7 Mac \xB7 \u7528\u7CFB\u7EDF\u81EA\u5E26\u7684 iPhone \u955C\u50CF",
+        ph_via_scrcpy: "Android \xB7 \u7528 scrcpy \u6295\u5C4F",
+        ph_no_tool: "Linux \u4E0A\u8FD8\u6CA1\u6709\u80FD\u6295 iPhone \u5C4F\u5E55\u7684\u5DE5\u5177\u3002Android \u53EF\u4EE5\uFF08scrcpy\uFF09\u3002",
+        ph_change: "\u6362\u624B\u673A",
+        ph_checking: "\u68C0\u67E5\u4E2D\u2026\u2026",
+        ph_s_apple: "\u88C5 Apple Devices\uFF08\u82F9\u679C\u7684 USB \u9A71\u52A8\uFF0C\u5FAE\u8F6F\u5546\u5E97\u514D\u8D39\uFF09",
+        ph_s_pane: "\u4E0B\u8F7D Pane.exe\uFF08\u5F00\u6E90\u514D\u8D39\uFF0C\u4E00\u4E2A\u6587\u4EF6\uFF0C\u4E0D\u7528\u5B89\u88C5\uFF09",
+        ph_h_pane: "\u653E\u5728\u201C\u4E0B\u8F7D\u201D\u6216\u684C\u9762\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u627E\u5230\uFF1B\u653E\u5728\u522B\u5904\u5C31\u6309 p \u586B\u8DEF\u5F84\u3002",
+        ph_s_ios27: "iPhone \u5347\u5230 iOS 27 \u6216\u66F4\u9AD8\uFF0C\u6253\u5F00\u5F00\u53D1\u8005\u6A21\u5F0F",
+        ph_h_ios27: "\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u5F00\u53D1\u8005\u6A21\u5F0F\u3002iOS 26 \u53CA\u66F4\u65E9\u80FD\u8FDE\u4E0A\uFF0C\u4F46\u6CA1\u6709\u753B\u9762\u3002",
+        ph_s_trust: "\u6570\u636E\u7EBF\u8FDE\u4E0A\u7535\u8111\uFF0C\u89E3\u9501 iPhone\uFF0C\u70B9\u201C\u4FE1\u4EFB\u6B64\u7535\u8111\u201D",
+        ph_s_macos15: "macOS 15 \u6216\u66F4\u9AD8\uFF08\u81EA\u5E26 iPhone \u955C\u50CF\uFF09",
+        ph_s_ios18: "iPhone \u5347\u5230 iOS 18 \u6216\u66F4\u9AD8\uFF0C\u548C Mac \u767B\u5F55\u540C\u4E00\u4E2A Apple \u8D26\u6237\uFF0C\u9501\u5C4F\u653E\u5728\u65C1\u8FB9",
+        ph_s_access: "\u5141\u8BB8\u7EC8\u7AEF\u63A7\u5236\u7A97\u53E3\uFF1A\u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u8F85\u52A9\u529F\u80FD",
+        ph_h_access: "\u8FD9\u6837 Cowait \u624D\u80FD\u628A\u624B\u673A\u6446\u5230\u9762\u677F\u65C1\u8FB9\u3001Claude \u5E72\u5B8C\u65F6\u6536\u8D77\u5B83\u3002",
+        ph_s_scrcpy: "\u88C5 scrcpy\uFF08\u5F00\u6E90\u514D\u8D39\uFF09",
+        ph_h_scrcpy: "\u5728\u7EC8\u7AEF\u91CC\u8FD0\u884C\uFF1A{cmd}",
+        ph_s_usbdebug: "\u624B\u673A\u6253\u5F00 USB \u8C03\u8BD5",
+        ph_h_usbdebug: "\u8BBE\u7F6E \u2192 \u5173\u4E8E\u624B\u673A \u2192 \u8FDE\u70B9 7 \u6B21\u7248\u672C\u53F7 \u2192 \u5F00\u53D1\u8005\u9009\u9879 \u2192 USB \u8C03\u8BD5",
+        ph_s_allow: "\u6570\u636E\u7EBF\u8FDE\u4E0A\u7535\u8111\uFF0C\u624B\u673A\u4E0A\u70B9\u201C\u5141\u8BB8 USB \u8C03\u8BD5\u201D",
+        ph_act_url: "\u6253\u5F00",
+        ph_act_copy: "\u590D\u5236\u547D\u4EE4",
+        ph_open: " \u25B6 \u6253\u5F00\u624B\u673A ",
+        ph_opening: "\u6B63\u5728\u6253\u5F00\u624B\u673A\u2026\u2026\uFF08\u7B2C\u4E00\u6B21\u8981\u51E0\u79D2\uFF09",
+        ph_on: "\u25CF \u624B\u673A\u5DF2\u6253\u5F00\uFF08{tool}\uFF09",
+        ph_hidden: "\u25CB \u624B\u673A\u5DF2\u6536\u8D77\uFF08{tool}\uFF09",
+        ph_hide: " \u6536\u8D77 ",
+        ph_show: " \u663E\u793A ",
+        ph_redock: " \u6446\u56DE\u9762\u677F\u65C1 ",
+        ph_follow: "\u8DDF\u7740 Claude\uFF1A\u5F00\u5DE5\u65F6\u5F39\u51FA\uFF0C\u5E72\u5B8C\u81EA\u52A8\u6536\u8D77",
+        ph_tip_pane: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
+        ph_tip_scrcpy: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u662F\u8FD4\u56DE\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
+        ph_tip_mirroring: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u90FD\u80FD\u7528\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
+        ph_third: "{tool} \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF1BCowait \u53EA\u8D1F\u8D23\u6253\u5F00\u5B83\u3001\u628A\u7A97\u53E3\u6446\u5230\u9762\u677F\u65C1\u8FB9\uFF0C\u753B\u9762\u4E0D\u7ECF\u8FC7 Cowait\u3002",
+        ph_untested: "\u8FD9\u4E2A\u7EC4\u5408\u8FD8\u6CA1\u5728\u771F\u673A\u4E0A\u8BD5\u8FC7\uFF0C\u9047\u5230\u95EE\u9898\u8BF7\u5230 GitHub \u63D0 issue\u3002",
+        ph_err_missing: "\u8FD8\u6CA1\u627E\u5230 {tool}\uFF0C\u5148\u5B8C\u6210\u4E0A\u9762\u7684\u6B65\u9AA4\u3002",
+        ph_err_nowindow: "\u7B49\u4E86 25 \u79D2\u6CA1\u770B\u5230\u624B\u673A\u7A97\u53E3\u3002\u624B\u673A\u8FDE\u4E0A\u5E76\u89E3\u9501\u4E86\u5417\uFF1F",
+        ph_err_spawn: "{tool} \u542F\u52A8\u5931\u8D25\u3002",
+        ph_path_prompt: "Pane.exe \u7684\u8DEF\u5F84\uFF08\u53EF\u4EE5\u628A\u6587\u4EF6\u62D6\u8FDB\u6765\uFF09: ",
+        ph_path_bad: "\u8FD9\u4E2A\u8DEF\u5F84\u4E0B\u6CA1\u627E\u5230\u6587\u4EF6",
+        ph_path_ok: "\u2713 \u627E\u5230 Pane.exe",
+        ph_copied: "\u2713 \u5DF2\u590D\u5236\uFF0C\u5230\u7EC8\u7AEF\u91CC\u7C98\u8D34\u8FD0\u884C\uFF1A{cmd}",
+        ph_copy_failed: "\u590D\u5236\u5931\u8D25\uFF0C\u624B\u52A8\u8F93\u5165\uFF1A{cmd}",
+        ph_keys_pick: "\u2190\u2192 \u9009 \xB7 Enter \u786E\u5B9A",
+        ph_keys_off: "Enter \u6253\u5F00\u624B\u673A \xB7 f \u8DDF\u7740 Claude \xB7 c \u6362\u624B\u673A",
+        ph_keys_pane: "Enter \u6253\u5F00\u624B\u673A \xB7 p \u586B Pane \u8DEF\u5F84 \xB7 f \u8DDF\u7740 Claude \xB7 c \u6362\u624B\u673A",
+        ph_keys_on: "h \u6536\u8D77 \xB7 r \u6446\u56DE\u9762\u677F\u65C1 \xB7 f \u8DDF\u7740 Claude",
+        ph_keys_hidden: "Enter \u663E\u793A \xB7 r \u6446\u56DE\u9762\u677F\u65C1 \xB7 f \u8DDF\u7740 Claude",
+        wl_lead: "\u4F60\u7ED9 Claude \u6D3E\u6D3B\uFF0C\u5B83\u53BB\u5199\u4EE3\u7801\uFF1B\u8FD9\u51E0\u5206\u949F\uFF0CCowait \u8BA9\u4F60\u6709\u4E8B\u53EF\u505A\uFF1A",
+        wl_s1: "\u770B",
+        wl_s1_d: "Claude \u6BCF\u6539\u4E00\u4E2A\u6587\u4EF6\uFF0C\u8FD9\u91CC\u51FA\u4E00\u5F20\u5361\u3002\u770B\u4E00\u773C\u6309 y \u901A\u8FC7\uFF1B\u6709\u95EE\u9898\u6309 n \u5199\u4E00\u53E5\uFF0CClaude \u4E0B\u4E00\u6B65\u5C31\u770B\u5230\u3002",
+        wl_s2: "\u73A9",
+        wl_s2_d: "\u8BA4\u771F\u770B\u8FC7\u7684\u6539\u52A8\u7ED9\u4F60 \u26A1\uFF0C\u7528\u6765\u73A9\u6E38\u620F\uFF1B\u4E5F\u53EF\u4EE5\u5237\u62BD\u8BA4\u5361\uFF0C\u6216\u8005\u628A\u624B\u673A\u6295\u5230\u5C4F\u5E55\u4E0A\u5237\u3002",
+        wl_s3: "\u56DE",
+        wl_s3_d: "Claude \u4E00\u5E72\u5B8C\uFF0C\u8FD9\u91CC\u5C31\u54CD\u94C3\u63D0\u9192\u4F60\u56DE\u6765\u770B\u3002",
+        wl_mouse: "\u952E\u76D8\u3001\u9F20\u6807\u90FD\u80FD\u7528\uFF1A\u70B9\u4E0B\u9762\u4EFB\u610F\u4E00\u884C\u3002",
+        wl_demo: "\u5148\u770B\u6F14\u793A\uFF08\u5047\u6570\u636E\uFF0C\u4E0D\u6539\u4EFB\u4F55\u8BBE\u7F6E\uFF0C\u6309 q \u56DE\u6765\uFF09",
+        demo_tag: "\u6F14\u793A \xB7 q \u9000\u51FA",
+        demo_tag_back: "\u6F14\u793A \xB7 q \u56DE\u5230 Cowait",
+        tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1AClaude \u6539\u7684\u6BCF\u4E2A\u6587\u4EF6\u662F\u4E00\u5F20\u5361\u3002\u770B\u5B8C\u6309 y \u901A\u8FC7\uFF0C\u6709\u95EE\u9898\u6309 n \u5199\u4E00\u53E5\uFF1B\u5E95\u4E0B\u7684\u6309\u952E\u4E5F\u80FD\u7528\u9F20\u6807\u70B9\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
+        tip_game: "\u7528 \u26A1 \u73A9\u3002\u5468\u4E94\u4E0A\u7EBF\u6BCF\u5929\u7B2C\u4E00\u73ED\u514D\u8D39\uFF0C\u6BCF\u65E5\u8C1C\u9898\u4E5F\u514D\u8D39\u3002\u70B9\u6E38\u620F\u540D\u5C31\u80FD\u5F00\u59CB\u3002",
+        tip_learn: "\u62BD\u8BA4\u5361\uFF1A\u5148\u81EA\u5DF1\u60F3\u7B54\u6848\uFF0C\u518D\u6309\u7A7A\u683C\u7FFB\u9762\uFF0C\u6309\u8BB0\u4F4F\u4E86\u591A\u5C11\u6253\u5206\u3002",
+        tip_me: "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u90FD\u5728\u8FD9\uFF1B\u8BBE\u7F6E\u5728\u4E0B\u9762\uFF0C\u70B9\u4E00\u4E0B\u5C31\u80FD\u6539\u3002",
+        tip_close: "\u77E5\u9053\u4E86 \u2715"
       },
       en: {
         brand: "Cowait",
+        explain_wallet: "\u26A1 energy: earned by reading changes, cards and quests; spent on games \xB7 \u{1F4B0} coins: +3 per Claude turn, +10 when tests pass",
         st_busy: "Claude is working",
         st_idle: "Claude is waiting for you",
         st_attention: "Claude needs your approval",
@@ -748,6 +826,7 @@ var init_i18n = __esm({
         set_titles: "Keep turn titles",
         set_update: "Check for updates",
         set_motion: "Animation (typing, blinking)",
+        set_mouse: "Mouse clicks (off: drag selects text without Shift)",
         set_keys: "\u2191\u2193 select \xB7 Enter toggle \xB7 Esc back",
         ach_title: "Achievements {n}/{m}",
         ach_keys: "\u2191\u2193 scroll \xB7 Esc back",
@@ -887,7 +966,78 @@ var init_i18n = __esm({
         sp_result: "{wpm} WPM \xB7 {acc} accuracy",
         sp_acc: "{acc} accuracy",
         sp_best: "\u{1F389} New record!",
-        sp_best_was: "best {n} WPM"
+        sp_best_was: "best {n} WPM",
+        mode_phone: "Phone",
+        ph_title: "Your phone, on the screen",
+        ph_intro: "While Claude works, your phone sits next to the panel: click, drag and scroll it with the mouse. When Claude finishes, the phone steps aside and the panel calls you back to review.",
+        ph_pick: "Which phone do you have?",
+        ph_iphone: "iPhone",
+        ph_android: "Android",
+        ph_via_pane: "iPhone \xB7 Windows \xB7 mirrored with Pane",
+        ph_via_mirroring: "iPhone \xB7 Mac \xB7 with macOS's iPhone Mirroring",
+        ph_via_scrcpy: "Android \xB7 mirrored with scrcpy",
+        ph_no_tool: "There is no tool to mirror an iPhone on Linux yet. Android works (scrcpy).",
+        ph_change: "Other phone",
+        ph_checking: "Checking\u2026",
+        ph_s_apple: "Install Apple Devices (Apple's USB driver, free in the Microsoft Store)",
+        ph_s_pane: "Download Pane.exe (free and open source, one file, no installer)",
+        ph_h_pane: "Keep it in Downloads or on the Desktop and Cowait finds it; elsewhere, press p to give the path.",
+        ph_s_ios27: "Update the iPhone to iOS 27 or newer and turn on Developer Mode",
+        ph_h_ios27: "Settings \u2192 Privacy & Security \u2192 Developer Mode. iOS 26 and older connect but send no picture.",
+        ph_s_trust: "Plug it in with a cable, unlock it, tap Trust This Computer",
+        ph_s_macos15: "macOS 15 or newer (it has iPhone Mirroring)",
+        ph_s_ios18: "iPhone on iOS 18 or newer, same Apple Account as the Mac, locked and nearby",
+        ph_s_access: "Let the terminal control windows: System Settings \u2192 Privacy & Security \u2192 Accessibility",
+        ph_h_access: "So Cowait can place the phone next to the panel and hide it when Claude finishes.",
+        ph_s_scrcpy: "Install scrcpy (free and open source)",
+        ph_h_scrcpy: "In a terminal: {cmd}",
+        ph_s_usbdebug: "Turn on USB debugging on the phone",
+        ph_h_usbdebug: "Settings \u2192 About phone \u2192 tap Build number 7 times \u2192 Developer options \u2192 USB debugging",
+        ph_s_allow: "Plug it in with a cable and tap Allow USB debugging on the phone",
+        ph_act_url: "Open",
+        ph_act_copy: "Copy",
+        ph_open: " \u25B6 Open phone ",
+        ph_opening: "Opening the phone\u2026 (a few seconds the first time)",
+        ph_on: "\u25CF Phone is open ({tool})",
+        ph_hidden: "\u25CB Phone is tucked away ({tool})",
+        ph_hide: " Hide ",
+        ph_show: " Show ",
+        ph_redock: " Back beside the panel ",
+        ph_follow: "Follow Claude: show when it starts, hide when it is done",
+        ph_tip_pane: "In the phone window: click to tap, drag to swipe, right-click for Home. Close it to disconnect.",
+        ph_tip_scrcpy: "In the phone window: click to tap, drag to swipe, right-click for Back. Close it to disconnect.",
+        ph_tip_mirroring: "Click, drag and scroll in the phone window. Close it to disconnect.",
+        ph_third: "{tool} is separate open-source software; Cowait only opens it and places its window. The picture never passes through Cowait.",
+        ph_untested: "This combination has not been tried on a real device yet; please open a GitHub issue if it misbehaves.",
+        ph_err_missing: "Cannot find {tool} yet: finish the steps above first.",
+        ph_err_nowindow: "No phone window after 25 seconds. Is the phone plugged in and unlocked?",
+        ph_err_spawn: "{tool} would not start.",
+        ph_path_prompt: "Path to Pane.exe (you can drop the file here): ",
+        ph_path_bad: "No file at that path",
+        ph_path_ok: "\u2713 Found Pane.exe",
+        ph_copied: "\u2713 Copied; paste it into a terminal: {cmd}",
+        ph_copy_failed: "Could not copy; type it: {cmd}",
+        ph_keys_pick: "\u2190\u2192 choose \xB7 Enter pick",
+        ph_keys_off: "Enter open phone \xB7 f follow Claude \xB7 c other phone",
+        ph_keys_pane: "Enter open phone \xB7 p Pane path \xB7 f follow Claude \xB7 c other phone",
+        ph_keys_on: "h hide \xB7 r back beside the panel \xB7 f follow Claude",
+        ph_keys_hidden: "Enter show \xB7 r back beside the panel \xB7 f follow Claude",
+        wl_lead: "You give Claude a task and it goes off to write code. Cowait gives you something to do meanwhile:",
+        wl_s1: "Read",
+        wl_s1_d: "Each file Claude changes becomes a card. Glance at it, press y if it looks fine; n to write one line, and Claude sees it on its next step.",
+        wl_s2: "Play",
+        wl_s2_d: "What you really read earns \u26A1 to play games with. Or study flashcards, or put your phone on the screen.",
+        wl_s3: "Return",
+        wl_s3_d: "The moment Claude finishes, the panel rings you back to look.",
+        wl_mouse: "Keyboard or mouse: click any line below.",
+        wl_demo: "See a demo first (made-up data, changes nothing; q comes back)",
+        demo_tag: "demo \xB7 q quits",
+        demo_tag_back: "demo \xB7 q back to Cowait",
+        tip_review: "New here? Each file Claude changes is a card. Read it, then y if fine or n to write one line; the keys at the bottom are clickable too. Only what you really read earns \u26A1.",
+        tip_game: "Spend \u26A1 here. The first Friday Ship shift each day is free, and so is the daily puzzle. Click a game to start.",
+        tip_learn: "Flashcards: think of the answer, press Space to flip, then grade how well you knew it.",
+        tip_me: "Your level, streak and daily quests. Settings are below: click one to change it.",
+        tip_close: "Got it \u2715"
       }
     };
   }
@@ -945,7 +1095,8 @@ function newState() {
     quests: { day: "", done: [] },
     achievements: {},
     lastRecap: "",
-    onboarded: false
+    onboarded: false,
+    tips: []
   };
 }
 function groupLegacyCards(s) {
@@ -996,7 +1147,9 @@ function normalizeState(raw) {
     quests: raw.quests ?? base.quests,
     achievements: raw.achievements ?? {},
     // Anyone upgrading already knows the panel: no welcome screen for them.
-    onboarded: raw.onboarded ?? (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0
+    onboarded: raw.onboarded ?? (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0,
+    // Same for the first-visit tips: whoever used an earlier version has seen these tabs.
+    tips: raw.tips ?? (raw.onboarded || (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0 ? ["review", "game", "learn", "me"] : [])
   });
 }
 function backfillXp(t2) {
@@ -1303,13 +1456,13 @@ function settleProgress(s, now = Date.now()) {
   const d = s.days[today];
   if (d) {
     const before = s.quests.done.length;
-    for (const q of questsFor(today)) {
-      if (s.quests.done.includes(q.id) || q.metric(d) < q.goal) continue;
-      s.quests.done.push(q.id);
+    for (const q2 of questsFor(today)) {
+      if (s.quests.done.includes(q2.id) || q2.metric(d) < q2.goal) continue;
+      s.quests.done.push(q2.id);
       s.energy += QUEST_ENERGY;
       d.xp += XP.quest;
       s.xp += XP.quest;
-      out.push({ type: "quest", id: q.id, label: q.label });
+      out.push({ type: "quest", id: q2.id, label: q2.label });
     }
     if (before < 3 && s.quests.done.length === 3) out.push({ type: "quests_all" });
   }
@@ -1403,7 +1556,7 @@ var init_progress = __esm({
         { id: "sprint", goal: 1, metric: (d) => d.sprints, label: l("\u6253\u5B8C\u4E00\u8F6E\u4EE3\u7801\u901F\u6253", "Finish a Code Sprint round") },
         { id: "floors", goal: 2, metric: (d) => d.floors, label: l("\u6349\u866B\u5730\u7262\u6253\u8FC7 2 \u5C42", "Clear 2 Debug Dungeon floors") },
         { id: "shift", goal: 1, metric: (d) => d.shifts ?? 0, label: l("\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u4E0A\u5B8C\u4E00\u73ED", "Work one Friday Ship shift") }
-      ].map((q) => [q.id, q])
+      ].map((q2) => [q2.id, q2])
     );
     read = (s) => s.totals.reviewed + s.totals.flagged;
     ACHIEVEMENTS = [
@@ -2971,10 +3124,10 @@ var init_yoga_wasm_base64_esm = __esm({
           aa = a;
           ca = b;
         });
-        var da = Object.assign({}, h), q = "";
-        "undefined" != typeof document && document.currentScript && (q = document.currentScript.src);
-        _scriptDir && (q = _scriptDir);
-        0 !== q.indexOf("blob:") ? q = q.substr(0, q.replace(/[?#].*/, "").lastIndexOf("/") + 1) : q = "";
+        var da = Object.assign({}, h), q2 = "";
+        "undefined" != typeof document && document.currentScript && (q2 = document.currentScript.src);
+        _scriptDir && (q2 = _scriptDir);
+        0 !== q2.indexOf("blob:") ? q2 = q2.substr(0, q2.replace(/[?#].*/, "").lastIndexOf("/") + 1) : q2 = "";
         var ea = h.print || console.log.bind(console), v = h.printErr || console.warn.bind(console);
         Object.assign(h, da);
         da = null;
@@ -3035,7 +3188,7 @@ var init_yoga_wasm_base64_esm = __esm({
         H = "data:application/octet-stream;base64,AGFzbQEAAAABugM3YAF/AGACf38AYAF/AX9gA39/fwBgAn98AGACf38Bf2ADf39/AX9gBH9/f30BfWADf398AGAAAGAEf39/fwBgAX8BfGACf38BfGAFf39/f38Bf2AAAX9gA39/fwF9YAZ/f31/fX8AYAV/f39/fwBgAn9/AX1gBX9/f319AX1gAX8BfWADf35/AX5gB39/f39/f38AYAZ/f39/f38AYAR/f39/AX9gBn9/f319fQF9YAR/f31/AGADf399AX1gBn98f39/fwF/YAR/fHx/AGACf30AYAh/f39/f39/fwBgDX9/f39/f39/f39/f38AYAp/f39/f39/f39/AGAFf39/f38BfGAEfHx/fwF9YA1/fX1/f399fX9/f39/AX9gB39/f319f38AYAJ+fwF/YAN/fX0BfWABfAF8YAN/fHwAYAR/f319AGAHf39/fX19fQF9YA1/fX99f31/fX19fX1/AX9gC39/f39/f399fX19AX9gCH9/f39/f319AGAEf39+fgBgB39/f39/f38Bf2ACfH8BfGAFf398fH8AYAN/f38BfGAEf39/fABgA39/fQBgBn9/fX99fwF/ArUBHgFhAWEAHwFhAWIAAwFhAWMACQFhAWQAFgFhAWUAEQFhAWYAIAFhAWcAAAFhAWgAIQFhAWkAAwFhAWoAAAFhAWsAFwFhAWwACgFhAW0ABQFhAW4AAwFhAW8AAQFhAXAAFwFhAXEABgFhAXIAAAFhAXMAIgFhAXQACgFhAXUADQFhAXYAFgFhAXcAAgFhAXgAAwFhAXkAGAFhAXoAAgFhAUEAAQFhAUIAEQFhAUMAAQFhAUQAAAOiAqACAgMSBwcACRkDAAoRBgYKEwAPDxMBBiMTCgcHGgMUASQFJRQHAwMKCgMmAQYYDxobFAAKBw8KBwMDAgkCAAAFGwACBwIHBgIDAQMIDAABKAkHBQURACkZASoAAAIrLAIALQcHBy4HLwkFCgMCMA0xAgMJAgACAQYKAQIBBQEACQIFAQEABQAODQ0GFQIBHBUGAgkCEAAAAAUyDzMMBQYINAUCAwUODg41AgMCAgIDBgICNgIBDAwMAQsLCwsLCx0CAAIAAAABABABBQICAQMCEgMMCwEBAQEBAQsLAQICAwICAgICAgIDAgIICAEICAgEBAQEBAQEBAQABAQABAQEBAAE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GiABQQA2AvADIAFCADcC6AMgAigC7AMiAyACKALoAyIERwRAIAMgBGsiBEEASA0FIAEgBBAeIgM2AuwDIAEgAzYC6AMgASADIARqNgLwAyACKALoAyIEIAIoAuwDIghHBEADQCADIAQoAgA2AgAgA0EEaiEDIARBBGoiBCAIRw0ACwsgASADNgLsAwsgASACKQL0AzcC9AMgASACKAKEBDYChAQgASACKQL8AzcC/AMgAUEANgLkAwsgBSABNgIAIAEgADYC5AMLIAZBAWohBiAFQQRqIgUgB0cNAAsLDwsQAgALUAACQAJAAkACQAJAIAIOBAQAAQIDCyAAIAEgAUEwahBDDwsgACABIAFBMGogAxBEDwsgACABIAFBMGoQQg8LECQACyAAIAEgAUEwaiADEEULcAIBfwF9IwBBEGsiBCQAIARBCGogACABQQJ0QdwlaigCACACEDZDAADAfyEFAkACQAJAIAQtAAxBAWsOAgABAgsgBCoCCCEFDAELIAQqAgggA5RDCtcjPJQhBQsgBEEQaiQAIAVDAAAAACAFIAVbGwt5AgF/AX0jAEEQayIDJAAgA0EIaiAAIAFBAnRB7CVqKAIAIAIQU0MAAMB/IQQCQAJAAkAgAy0ADEEBaw4CAAECCyADKgIIIQQMAQsgAyoCCEMAAAAAlEMK1yM8lCEECyADQRBqJAAgBEMAAAAAl0MAAAAAIAQgBFsbC1QAAkACQAJAAkACQCACDgQEAAECAwsgACABIAFBwgBqEEMPCyAAIAEgAUHCAGogAxBEDwsgACABIAFBwgBqEEIPCxAkAAsgACABIAFBwgBqIAMQRQsvACAAIAJFQQF0IgIgASADEGAgACACIAEQS5IgACACIAEgAxB/IAAgAiABEFKSkgvOAQIDfwJ9IwBBEGsiAyQAQQEhBCADQQhqIABB/ABqIgUgACABQQF0akH2AGoiAS8BABAfAkACQCADKgIIIgcgAioCACIGXARAIAcgB1sEQCACLQAEIQIMAgsgBiAGXCEECyACLQAEIQIgBEUNACADLQAMIAJB/wFxRg0BCyAFIAEgBiACEDkDQCAALQAAIgFBBHENASAAIAFBBHI6AAAgACgCECIBBEAgACABEQAACyAAQYCAgP4HNgKcASAAKALkAyIADQALCyADQRBqJAALzgECA38CfSMAQRBrIgMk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AWsOAgABAgsgBCoCCCEFDAELIAQqAgggA5RDCtcjPJQhBQsgBEEQaiQAIAVDAAAAACAFIAVbGwscACAAIAFBCCACpyACQiCIpyADpyADQiCIpxAVCwUAEFgACzkAIABFBEBBAA8LAn8gAUGAf3FBgL8DRiABQf8ATXJFBEBB/DtBGTYCAEF/DAELIAAgAToAAEEBCwvEAgACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQCABQQlrDhIACgsMCgsCAwQFDAsMDAoLBwgJCyACIAIoAgAiAUEEajYCACAAIAEoAgA2AgAPCwALIAIgAigCACIBQQRqNgIAIAAgATIBADcDAA8LIAIgAigCACIBQQRqNgIAIAAgATMBADcDAA8LIAIgAigCACIBQQRqNgIAIAAgATAAADcDAA8LIAIgAigCACIBQQRqNgIAIAAgATEAADcDAA8LAAsgAiACKAIAQQdqQXhxIgFBCGo2AgAgACABKwMAOQMADwsgACACIAMRAQALDwsgAiACKAIAIgFBBGo2AgAgACABNAIANwMADwsgAiACKAIAIgFBBGo2AgAgACABNQIANwMADwsgAiACKAIAQQdqQXhxIgFBCGo2AgAgACABKQMANwMAC84BAgN/An0jAEEQayIDJABBASEEIANBCGogAEH8AGoiBSAAIAFBAXRqQegAaiIBLwEAEB8CQAJAIAMqAggiByACKgIAIgZcBEAgByAHWwRAIAItAAQhAgwCCyAGIAZcIQQLIAItAAQhAiAERQ0AIAMtAAwgAkH/AXFGDQELIAUgASAGIAIQOQNAIAAtAAAiAUEEcQ0BIAAgAUEEcjoAACAAKAIQIgEEQCAAIAERAAALIABBgICA/gc2ApwBIAAoAuQDIgANAAsLIANBEGokAAtdAQR/IAAoAgAhAgNAIAIsAAAiAxBXBEBBfyEEIAAgAkEBaiICNgIAIAFBzJmz5gBNBH9BfyADQTBrIgMgAUEKbCIEaiADIARB/////wdzShsFIAQLIQEMAQsLIAELrhQCEn8BfiMAQdAAayIIJAAgCCABNgJMIAhBN2ohFyAIQThqIRQCQAJAAkACQANAIAEhDSAHIA5B/////wdzSg0BIAcgDmohDgJAAkACQCANIgctAAAiCQRAA0ACQAJAIAlB/wFxIgFFBEAgByEBDAELIAFBJUcNASAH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IQEgAEIANwIEIAAgATYCACABIAA2AgQgAkEQaiQAIAALGwEBfyAABEAgACgCACIBBEAgARAjCyAAECMLC0kBAn9BBBAeIQFBIBAeIgBBADYCHCAAQoCAgICAgIDAPzcCFCAAQgA3AgwgAEEAOgAIIABBAzYCBCAAQQA2AgAgASAANgIAIAELIAAgAkEFR0EAIAIbRQRAQbgwIAMgBBBJDwsgAyAEEHALIgEBfiABIAKtIAOtQiCGhCAEIAARFQAiBUIgiKckASAFpwuoAQEFfyAAKAJUIgMoAgAhBSADKAIEIgQgACgCFCAAKAIcIgdrIgYgBCAGSRsiBgRAIAUgByAGECsaIAMgAygCACAGaiIFNgIAIAMgAygCBCAGayIENgIECyAEIAIgAiAESxsiBARAIAUgASAEECsaIAMgAygCACAEaiIFNgIAIAMgAygCBCAEazYCBAsgBUEAOgAAIAAgACgCLCIBNgIcIAAgATYCFCACCwQAQgALBABBAAuKBQIGfgJ/IAEgASgCAEEHakF4cSIBQRBqNgIAIAAhCSABKQMAIQMgASkDCCEGIwBBIGsiCCQAAkAgBkL///////////8AgyIEQoCAgICAgMCAPH0gBEKAgICAgIDA/8MAfVQEQCAGQgSGIANCPIiEIQQgA0L//////////w+DIgNCgYCAgICAgIAIWgRAIARCgYCAgICAgIDAAHwhAgwCCyAEQoCAgICAgICAQH0hAiADQoCAgICAgICACFINASACIARCAYN8IQIMAQsgA1AgBEKAgICAgIDA//8AVCAEQoCAgICAgMD//wBRG0UEQCAGQgSGIANCPIiEQv////////8Dg0KAgICAgICA/P8AhCECDAELQoCAgICAgID4/wAhAiAEQv///////7//wwBWDQBCACECIARCMIinIgBBkfcASQ0AIAMhAiAGQv///////z+DQoCAgICAgMAAhCIFIQcCQCAAQYH3AGsiAUHAAHEEQCACIAFBQGqthiEHQgAhAgwBCyABRQ0AIAcgAa0iBIYgAkHAACABa62IhCEHIAIgBIYhAgsgCCACNwMQIAggBzcDGAJAQYH4ACAAayIAQcAAcQRAIAUgAEFAaq2IIQNCACEFDAELIABFDQAgBUHAACAAa62GIAMgAK0iAoiEIQMgBSACiCEFCyAIIAM3AwAgCCAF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ASAAKAIAIQAgASACQQFxBH8gASgCACAAaigCAAUgAAsRCwALYQECfyMAQRBrIgIkACABIAAoAgQiA0EBdWohASAAKAIAIQAgAiABIANBAXEEfyABKAIAIABqKAIABSAACxEBAEEQEB4iACACKQMINwMIIAAgAikDADcDACACQRBqJAAgAAtjAQJ/IwBBEGsiAyQAIAEgACgCBCIEQQF1aiEBIAAoAgAhACADIAEgAiAEQQFxBH8gASgCACAAaigCAAUgAAsRAwBBEBAeIgAgAykDCDcDCCAAIAMpAwA3AwAgA0EQaiQAIAALNwEBfyABIAAoAgQiA0EBdWohASAAKAIAIQAgASACIANBAXEEfyABKAIAIABqKAIABSAACxEEAAs5AQF/IAEgACgCBCIEQQF1aiEBIAAoAgAhACABIAIgAyAEQQFxBH8gASgCACAAaigCAAUgAAsRCAALCQAgASAAEQIACwUAQcM7Cw8AIAEgACgCAGogAjYCAAsNACABIAAoAgBqKAIACxgBAX9BEBAeIgBCADcDCCAAQQA2AgAgAAsYAQF/QRAQHiIAQgA3AwAgAEIANwMIIAALDABBMBAeQQBBMBAqCzcBAX8gASAAKAIEIgNBAXVqIQEgACgCACEAIAEgAiADQQFxBH8gASgCACAAaigCAAUgAAsRHgALBQBBvjsLIQAgACABKAIAIAEgASwAC0EASBtBuzsgAigCABAQNgIACyoBAX9BDBAeIgFBADoABCABIAAoAgA2AgggAEEANgIAIAFB2Cc2AgAgAQsFAEG7OwsFAEG4OwshACAAIAEoAgAgASABLAALQQBIG0GkOyACKAIAEBA2AgAL2AEBBH8jAEEgayIDJAAgASgCACIEQfD///8HSQRAAkACQCAEQQtPBEAgBEEPckEBaiIFEB4hBiADIAVBgICAgHhyNgIQIAMgBjYCCCADIAQ2AgwgBCAGaiEFDAELIAMgBDoAEyADQQhqIgYgBGohBSAERQ0BCyAGIAFBBGogBBArGgsgBUEAOgAAIAMgAjYCACADQRhqIANBCGogAyAAEQMAIAMoAhgQHSADKAIYIgAQBiADKAIAEAYgAywAE0EASARAIAMoAggQIwsgA0EgaiQAIAAPCxACAAsqAQF/QQwQHiIBQQA6AAQgASAAKAIANgIIIABBADYCACABQeAmNgIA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AkEIaiAIIAYQHyACIAcgAC8AABAfQQEhAyACKgIIIgogAioCACILXAR/IAogClsNAyALIAtcBSADC0UNAiACLQAMIAItAARHDQILIABBAmohAEEBIQMgBCEGQQEhBCAGRQ0ACyABLwB6IgBBB3FFBEAgBS0AekEHcUUNAgsgCCAAECAiCiAHIAUvAHoQICILWw0BIAogClsNACALIAtcDQELIAFBFGogBUEUakHoABArGiABQfwAaiAFQfwAahCgAQNAIAEtAAAiAEEEcQ0BIAEgAEEEcjoAACABKAIQIgAEQCABIAARAAALIAFBgICA/gc2ApwBIAEoAuQDIgENAAsLIAJBEGokAAvGAwEEfyMAQaAEayICJAAgACgCBCEBIABBADYCBCABBEAgASABKAIAKAIEEQAACyAAKAIIIQEgAEEANgIIIAEEQCABIAEoAgAoAgQRAAALAkAgACgCACIAKALoAyAAKALsA0YEQCAAKALkAw0BIAAgAkEYaiAAKAL0AxBcIgEpAgA3AgAgACABKAIQNgIQIAAgASkCCDcCCCAAQRRqIAFBFGpB6AAQKxogACABKQKMATcCjAEgACABKQKEATcChAEgACABKQJ8NwJ8IAEoApQBIQQgAUEANgKUASAAKAKUASEDIAAgBDYClAEgAwRAIAMQWwsgAEGYAWogAUGYAWpB0AIQKxogACgC6AMiAwRAIAAgAzYC7AMgAxAjCyAAIAEoAugDNgLoAyAAIAEoAuwDNgLsAyAAIAEoAvADNgLwAyABQQA2AvADIAFCADcC6AMgACABKQL8AzcC/AMgACABKQL0AzcC9AMgACABKAKEBDYChAQgASgClAEhACABQQA2ApQBIAAEQCAAEFsLIAJBoARqJAAPCyACQfAcNgIQIABBBUHYJSACQRBqECwQJAALIAJB5hE2AgAgAEEFQdglIAIQLBAkAAsLAEEMEB4gABCiAQsLAEEMEB5BABCiAQsNACAAKAIALQAIQQFxCwoAIAAoAgAoAhQLGQAgAUH/AXEEQBACAAsgACgCACgCEEEBcQsYACAAKAIAIgAgAC0ACEH+AXEgAXI6AAgLJgAgASAAKAIAIgAoAhRHBEAgACABNgIUIAAgACgCDEEBajYCDAsLkgEBAn8jAEEQayICJAAgACgCACEAIAFDAAAAAGAEQCABIAAqAhhcBEAgACABOAIYIAAgACgCDEEBajYCDAsgAkEQaiQADwsgAkGIFDYCACMAQRBrIgMkACADIAI2AgwCQCAARQRAQbgwQdglIAIQSRoMAQsgAEEAQQVB2CUgAiAAKAIEEQ0AGgsgA0EQaiQAECQACz8AIAFB/wFxRQRAIAIgACgCACIAKAIQIgFBAXFHBEAgACABQX5xIAJyNgIQIAAgACgCDEEBajYCDAsPCxACAAsL4CYjAEGACAuBHk9ubHkgbGVhZiBub2RlcyB3aXRoIGN1c3RvbSBtZWFzdXJlIGZ1bmN0aW9ucyBzaG91bGQgbWFudWFsbHkgbWFyayB0aGVtc2VsdmVzIGFzIGRpcnR5AGlzRGlydHkAbWFya0RpcnR5AGRlc3Ryb3kAc2V0RGlzcGxheQBnZXREaXNwbGF5AHNldEZsZXgALSsgICAwWDB4AC0wWCswWCAwWC0weCsweCAweABzZXRGbGV4R3JvdwBnZXRGbGV4R3JvdwBzZXRPdmVyZmxvdwBnZXRPdmVyZmxvdwBoYXNOZXdMYXlvdXQAY2FsY3VsYXRlTGF5b3V0AGdldENvbXB1dGVkTGF5b3V0AHVuc2lnbmVkIHNob3J0AGdldENoaWxkQ291bnQAdW5zaWduZWQgaW50AHNldEp1c3RpZnlDb250ZW50AGdldEp1c3RpZnlDb250ZW50AGF2YWlsYWJsZUhlaWdodCBpcyBpbmRlZmluaXRlIHNvIGhlaWdodFNpemluZ01vZGUgbXVzdCBiZSBTaXppbmdNb2RlOjpNYXhDb250ZW50AGF2YWlsYWJsZVdpZHRoIGlzIGluZGVmaW5pdGUgc28gd2lkdGhTaXppbmdNb2RlIG11c3QgYmUgU2l6aW5nTW9kZTo6TWF4Q29udGVudABzZXRBbGlnbkNvbnRlbnQAZ2V0QWxpZ25Db250ZW50AGdldFBhcmVudABpbXBsZW1lbnQAc2V0TWF4SGVpZ2h0UGVyY2VudABzZXRIZWlnaHRQZXJjZW50AHNldE1pbkhlaWdodFBlcmNlbnQAc2V0RmxleEJhc2lzUGVyY2VudABzZXRHYXBQZXJjZW50AHNldFBvc2l0aW9uUGVyY2VudABzZXRNYXJnaW5QZXJjZW50AHNldE1heFdpZHRoUGVyY2VudABzZXRXaWR0aFBlcmNlbnQAc2V0TWluV2lkdGhQZXJjZW50AHNldFBhZGRpbmdQZXJjZW50AGhhbmRsZS50eXBlKCkgPT0gU3R5bGVWYWx1ZUhhbmRsZTo6VHlwZTo6UG9pbnQgfHwgaGFuZGxlLnR5cGUoKSA9PSBTdHlsZVZhbHVlSGFuZGxlOjpUeXBlOjpQZXJjZW50AGNyZWF0ZURlZmF1bHQAdW5pdAByaWdodABoZWlnaHQAc2V0TWF4SGVpZ2h0AGdldE1heEhlaWdodABzZXRIZWlnaHQAZ2V0SGVpZ2h0AHNldE1pbkhlaWdodABnZXRNaW5IZWlnaHQAZ2V0Q29tcHV0ZWRIZWlnaHQAZ2V0Q29tcHV0ZWRSaWdodABsZWZ0AGdldENvbXB1dGVkTGVmdAByZXNldABfX2Rlc3RydWN0AGZsb2F0AHVpbnQ2NF90AHVzZVdlYkRlZmF1bHRzAHNldFVzZVdlYkRlZmF1bHRzAHNldEFsaWduSXRlbXMAZ2V0QWxpZ25JdGVtcwBzZXRGbGV4QmFzaXMAZ2V0RmxleEJhc2lzAENhbm5vdCBnZXQgbGF5b3V0IHByb3BlcnRpZXMgb2YgbXVsdGktZWRnZSBzaG9ydGhhbmRzAHNldFBvaW50U2NhbGVGYWN0b3IATWVhc3VyZUNhbGxiYWNrV3JhcHBlcgBEaXJ0aWVkQ2FsbGJhY2tXcmFwcGVyAENhbm5vdCByZXNldCBhIG5vZGUgc3RpbGwgYXR0YWNoZWQgdG8gYSBvd25lcgBzZXRCb3JkZXIAZ2V0Qm9yZGVyAGdldENvbXB1dGVkQm9yZGVyAGdldE51bWJlcgBoYW5kbGUudHlwZSgpID09IFN0eWxlVmFsdWVIYW5kbGU6OlR5cGU6Ok51bWJlcgB1bnNpZ25lZCBjaGFyAHRvcABnZXRDb21wdXRlZFRvcABzZXRGbGV4V3JhcABnZXRGbGV4V3JhcABzZXRHYXAAZ2V0R2FwACVwAHNldEhlaWdodEF1dG8Ac2V0RmxleEJhc2lzQXV0bwBzZXRQb3NpdGlvbkF1dG8Ac2V0TWFyZ2luQXV0bwBzZXRXaWR0aEF1dG8AU2NhbGUgZmFjdG9yIHNob3VsZCBub3QgYmUgbGVzcyB0aGFuIHplcm8Ac2V0QXNwZWN0UmF0aW8AZ2V0QXNwZWN0UmF0aW8Ac2V0UG9zaXRpb24AZ2V0UG9zaXRpb24Abm90aWZ5T25EZXN0cnVjdGlvbgBzZXRGbGV4RGlyZWN0aW9uAGdldEZsZXhEaXJlY3Rpb24Ac2V0RGlyZWN0aW9uAGdldERpcmVjdGlvbgBzZXRNYXJnaW4AZ2V0TWFyZ2luAGdldENvbXB1dGVkTWFyZ2luAG1hcmtMYXlvdXRTZWVuAG5hbgBib3R0b20AZ2V0Q29tcHV0ZWRCb3R0b20AYm9vbABlbXNjcmlwdGVuOjp2YWwAc2V0RmxleFNocmluawBnZXRGbGV4U2hyaW5rAHNldEFsd2F5c0Zvcm1zQ29udGFpbmluZ0Jsb2NrAE1lYXN1cmVDYWxsYmFjawBEaXJ0aWVkQ2FsbGJhY2sAZ2V0TGVuZ3RoAHdpZHRoAHNldE1heFdpZHRoAGdldE1heFdpZHRoAHNldFdpZHRoAGdldFdpZHRoAHNldE1pbldpZHRoAGdldE1pbldpZHRoAGdldENvbXB1dGVkV2lkdGgAcHVzaAAvaG9tZS9ydW5uZXIvd29yay95b2dhL3lvZ2EvamF2YXNjcmlwdC8uLi95b2dhL3N0eWxlL1NtYWxsVmFsdWVCdWZmZXIuaAAvaG9tZS9ydW5uZXIvd29yay95b2dhL3lvZ2EvamF2YXNjcmlwdC8uLi95b2dhL3N0eWxlL1N0eWxlVmFsdWVQb29sLmgAdW5zaWduZWQgbG9uZwBzZXRCb3hTaXppbmcAZ2V0Qm94U2l6aW5nAHN0ZDo6d3N0cmluZwBzdGQ6OnN0cmluZwBzdGQ6OnUxNnN0cmluZwBzdGQ6OnUzMnN0cmluZwBzZXRQYWRkaW5nAGdldFBhZGRpbmcAZ2V0Q29tcHV0ZWRQYWRkaW5nAFRyaWVkIHRvIGNvbnN0cnVjdCBZR05vZGUgd2l0aCBudWxsIGNvbmZpZwBBdHRlbXB0aW5nIHRvIGNvbnN0cnVjdCBOb2RlIHdpdGggbnVsbCBjb25maWcAY3JlYXRlV2l0aENvbmZpZwBpbmYAc2V0QWxpZ25TZWxmAGdldEFsaWduU2VsZgBTaXplAHZhbHVlAFZhbHVlAGNyZWF0ZQBtZWFzdXJlAHNldFBvc2l0aW9uVHlwZQBnZXRQb3NpdGlvblR5cGUAaXNSZWZlcmVuY2VCYXNlbGluZQBzZXRJc1JlZmVyZW5jZUJhc2VsaW5lAGNvcHlTdHlsZQBkb3VibGUATm9kZQBleHRlbmQAaW5zZXJ0Q2hpbGQAZ2V0Q2hpbGQAcmVtb3ZlQ2hpbGQAdm9pZABzZXRFeHBlcmltZW50YWxGZWF0dXJlRW5hYmxlZABpc0V4cGVyaW1lbnRhbEZlYXR1cmVFbmFibGVkAGRpcnRpZWQAQ2Fubm90IHJlc2V0IGEgbm9kZSB3aGljaCBzdGlsbCBoYXMgY2hpbGRyZW4gYXR0YWNoZWQAdW5zZXRNZWFzdXJlRnVuYwB1bnNldERpcnRpZWRGdW5jAHNldEVycmF0YQBnZXRFcnJhdGEATWVhc3VyZSBmdW5jdGlvbiByZXR1cm5lZCBhbiBpbnZhbGlkIGRpbWVuc2lvbiB0byBZb2dhOiBbd2lkdGg9JWYsIGhlaWdodD0lZl0ARXhwZWN0IGN1c3RvbSBiYXNlbGluZSBmdW5jdGlvbiB0byBub3QgcmV0dXJuIE5hTgBOQU4ASU5GAGVtc2NyaXB0ZW46Om1lbW9yeV92aWV3PHNob3J0PgBlbXNjcmlwdGVuOjptZW1vcnlfdmlldzx1bnNpZ25lZCBzaG9ydD4AZW1zY3JpcHRlbjo6bWVtb3J5X3ZpZXc8aW50PgBlbXNjcmlwdGVuOjptZW1vcnlfdmlldzx1bnNpZ25lZCBpbnQ+AGVtc2NyaXB0ZW46Om1lbW9yeV92aWV3PGZsb2F0PgBlbXNjcmlwdGVuOjptZW1vcnlfdmlldzx1aW50OF90PgBlbXNjcmlwdGVuOjptZW1vcnlfdmlldzxpbnQ4X3Q+AGVtc2NyaXB0ZW46Om1lbW9yeV92aWV3PHVpbnQxNl90PgBlbXNjcmlwdGVuOjptZW1vcnlfdmlldzxpbnQxNl90PgBlbXNjcmlwdGVuOjptZW1vcnlfdmlldzx1aW50MzJfdD4AZW1zY3JpcHRlbjo6bWVtb3J5X3ZpZXc8aW50MzJfdD4AZW1zY3JpcHRlbjo6bWVtb3J5X3ZpZXc8Y2hhcj4AZW1zY3JpcHRlbjo6bWVtb3J5X3ZpZXc8dW5zaWduZWQgY2hhcj4Ac3RkOjpiYXNpY19zdHJpbmc8dW5zaWduZWQgY2hhcj4AZW1zY3JpcHRlbjo6bWVtb3J5X3ZpZXc8c2lnbmVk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";
         if (!ua(H)) {
           var va = H;
-          H = h.locateFile ? h.locateFile(va, q) : q + va;
+          H = h.locateFile ? h.locateFile(va, q2) : q2 + va;
         }
         function wa() {
           var a = H;
@@ -6256,8 +6409,8 @@ var require_react_reconciler_production = __commonJS({
           fiber = nextFiber;
         }
       }
-      function propagateParentContextChanges(current, workInProgress2, renderLanes2, forcePropagateEntireTree) {
-        current = null;
+      function propagateParentContextChanges(current2, workInProgress2, renderLanes2, forcePropagateEntireTree) {
+        current2 = null;
         for (var parent = workInProgress2, isInsidePropagationBailout = false; null !== parent; ) {
           if (!isInsidePropagationBailout) {
             if (0 !== (parent.flags & 524288)) isInsidePropagationBailout = true;
@@ -6269,18 +6422,18 @@ var require_react_reconciler_production = __commonJS({
             currentParent = currentParent.memoizedProps;
             if (null !== currentParent) {
               var context = parent.type;
-              objectIs(parent.pendingProps.value, currentParent.value) || (null !== current ? current.push(context) : current = [context]);
+              objectIs(parent.pendingProps.value, currentParent.value) || (null !== current2 ? current2.push(context) : current2 = [context]);
             }
           } else if (parent === hostTransitionProviderCursor.current) {
             currentParent = parent.alternate;
             if (null === currentParent) throw Error(formatProdErrorMessage(387));
-            currentParent.memoizedState.memoizedState !== parent.memoizedState.memoizedState && (null !== current ? current.push(HostTransitionContext) : current = [HostTransitionContext]);
+            currentParent.memoizedState.memoizedState !== parent.memoizedState.memoizedState && (null !== current2 ? current2.push(HostTransitionContext) : current2 = [HostTransitionContext]);
           }
           parent = parent.return;
         }
-        null !== current && propagateContextChanges(
+        null !== current2 && propagateContextChanges(
           workInProgress2,
-          current,
+          current2,
           renderLanes2,
           forcePropagateEntireTree
         );
@@ -6681,26 +6834,26 @@ var require_react_reconciler_production = __commonJS({
           shouldTrackSideEffects && null === newFiber.alternate && (newFiber.flags |= 67108866);
           return newFiber;
         }
-        function updateTextNode(returnFiber, current, textContent, lanes) {
-          if (null === current || 6 !== current.tag)
-            return current = createFiberFromText(textContent, returnFiber.mode, lanes), current.return = returnFiber, current;
-          current = useFiber(current, textContent);
-          current.return = returnFiber;
-          return current;
+        function updateTextNode(returnFiber, current2, textContent, lanes) {
+          if (null === current2 || 6 !== current2.tag)
+            return current2 = createFiberFromText(textContent, returnFiber.mode, lanes), current2.return = returnFiber, current2;
+          current2 = useFiber(current2, textContent);
+          current2.return = returnFiber;
+          return current2;
         }
-        function updateElement(returnFiber, current, element, lanes) {
+        function updateElement(returnFiber, current2, element, lanes) {
           var elementType = element.type;
           if (elementType === REACT_FRAGMENT_TYPE)
             return updateFragment(
               returnFiber,
-              current,
+              current2,
               element.props.children,
               lanes,
               element.key
             );
-          if (null !== current && (current.elementType === elementType || "object" === typeof elementType && null !== elementType && elementType.$$typeof === REACT_LAZY_TYPE && resolveLazy(elementType) === current.type))
-            return current = useFiber(current, element.props), coerceRef(current, element), current.return = returnFiber, current;
-          current = createFiberFromTypeAndProps(
+          if (null !== current2 && (current2.elementType === elementType || "object" === typeof elementType && null !== elementType && elementType.$$typeof === REACT_LAZY_TYPE && resolveLazy(elementType) === current2.type))
+            return current2 = useFiber(current2, element.props), coerceRef(current2, element), current2.return = returnFiber, current2;
+          current2 = createFiberFromTypeAndProps(
             element.type,
             element.key,
             element.props,
@@ -6708,28 +6861,28 @@ var require_react_reconciler_production = __commonJS({
             returnFiber.mode,
             lanes
           );
-          coerceRef(current, element);
-          current.return = returnFiber;
-          return current;
+          coerceRef(current2, element);
+          current2.return = returnFiber;
+          return current2;
         }
-        function updatePortal(returnFiber, current, portal, lanes) {
-          if (null === current || 4 !== current.tag || current.stateNode.containerInfo !== portal.containerInfo || current.stateNode.implementation !== portal.implementation)
-            return current = createFiberFromPortal(portal, returnFiber.mode, lanes), current.return = returnFiber, current;
-          current = useFiber(current, portal.children || []);
-          current.return = returnFiber;
-          return current;
+        function updatePortal(returnFiber, current2, portal, lanes) {
+          if (null === current2 || 4 !== current2.tag || current2.stateNode.containerInfo !== portal.containerInfo || current2.stateNode.implementation !== portal.implementation)
+            return current2 = createFiberFromPortal(portal, returnFiber.mode, lanes), current2.return = returnFiber, current2;
+          current2 = useFiber(current2, portal.children || []);
+          current2.return = returnFiber;
+          return current2;
         }
-        function updateFragment(returnFiber, current, fragment, lanes, key2) {
-          if (null === current || 7 !== current.tag)
-            return current = createFiberFromFragment(
+        function updateFragment(returnFiber, current2, fragment, lanes, key2) {
+          if (null === current2 || 7 !== current2.tag)
+            return current2 = createFiberFromFragment(
               fragment,
               returnFiber.mode,
               lanes,
               key2
-            ), current.return = returnFiber, current;
-          current = useFiber(current, fragment);
-          current.return = returnFiber;
-          return current;
+            ), current2.return = returnFiber, current2;
+          current2 = useFiber(current2, fragment);
+          current2.return = returnFiber;
+          return current2;
         }
         function createChild(returnFiber, newChild, lanes) {
           if ("string" === typeof newChild && "" !== newChild || "number" === typeof newChild || "bigint" === typeof newChild)
@@ -7154,13 +7307,13 @@ var require_react_reconciler_production = __commonJS({
           callbacks: null
         };
       }
-      function cloneUpdateQueue(current, workInProgress2) {
-        current = current.updateQueue;
-        workInProgress2.updateQueue === current && (workInProgress2.updateQueue = {
-          baseState: current.baseState,
-          firstBaseUpdate: current.firstBaseUpdate,
-          lastBaseUpdate: current.lastBaseUpdate,
-          shared: current.shared,
+      function cloneUpdateQueue(current2, workInProgress2) {
+        current2 = current2.updateQueue;
+        workInProgress2.updateQueue === current2 && (workInProgress2.updateQueue = {
+          baseState: current2.baseState,
+          firstBaseUpdate: current2.firstBaseUpdate,
+          lastBaseUpdate: current2.lastBaseUpdate,
+          shared: current2.shared,
           callbacks: null
         });
       }
@@ -7193,8 +7346,8 @@ var require_react_reconciler_production = __commonJS({
         }
       }
       function enqueueCapturedUpdate(workInProgress2, capturedUpdate) {
-        var queue = workInProgress2.updateQueue, current = workInProgress2.alternate;
-        if (null !== current && (current = current.updateQueue, queue === current)) {
+        var queue = workInProgress2.updateQueue, current2 = workInProgress2.alternate;
+        if (null !== current2 && (current2 = current2.updateQueue, queue === current2)) {
           var newFirst = null, newLast = null;
           queue = queue.firstBaseUpdate;
           if (null !== queue) {
@@ -7212,11 +7365,11 @@ var require_react_reconciler_production = __commonJS({
             null === newLast ? newFirst = newLast = capturedUpdate : newLast = newLast.next = capturedUpdate;
           } else newFirst = newLast = capturedUpdate;
           queue = {
-            baseState: current.baseState,
+            baseState: current2.baseState,
             firstBaseUpdate: newFirst,
             lastBaseUpdate: newLast,
-            shared: current.shared,
-            callbacks: current.callbacks
+            shared: current2.shared,
+            callbacks: current2.callbacks
           };
           workInProgress2.updateQueue = queue;
           return;
@@ -7242,19 +7395,19 @@ var require_react_reconciler_production = __commonJS({
           lastPendingUpdate.next = null;
           null === lastBaseUpdate ? firstBaseUpdate = firstPendingUpdate : lastBaseUpdate.next = firstPendingUpdate;
           lastBaseUpdate = lastPendingUpdate;
-          var current = workInProgress$jscomp$0.alternate;
-          null !== current && (current = current.updateQueue, pendingQueue = current.lastBaseUpdate, pendingQueue !== lastBaseUpdate && (null === pendingQueue ? current.firstBaseUpdate = firstPendingUpdate : pendingQueue.next = firstPendingUpdate, current.lastBaseUpdate = lastPendingUpdate));
+          var current2 = workInProgress$jscomp$0.alternate;
+          null !== current2 && (current2 = current2.updateQueue, pendingQueue = current2.lastBaseUpdate, pendingQueue !== lastBaseUpdate && (null === pendingQueue ? current2.firstBaseUpdate = firstPendingUpdate : pendingQueue.next = firstPendingUpdate, current2.lastBaseUpdate = lastPendingUpdate));
         }
         if (null !== firstBaseUpdate) {
           var newState2 = queue.baseState;
           lastBaseUpdate = 0;
-          current = firstPendingUpdate = lastPendingUpdate = null;
+          current2 = firstPendingUpdate = lastPendingUpdate = null;
           pendingQueue = firstBaseUpdate;
           do {
             var updateLane = pendingQueue.lane & -536870913, isHiddenUpdate = updateLane !== pendingQueue.lane;
             if (isHiddenUpdate ? (workInProgressRootRenderLanes & updateLane) === updateLane : (renderLanes2 & updateLane) === updateLane) {
               0 !== updateLane && updateLane === currentEntangledLane && (didReadFromEntangledAsyncAction = true);
-              null !== current && (current = current.next = {
+              null !== current2 && (current2 = current2.next = {
                 lane: 0,
                 tag: pendingQueue.tag,
                 payload: pendingQueue.payload,
@@ -7299,7 +7452,7 @@ var require_react_reconciler_production = __commonJS({
                 payload: pendingQueue.payload,
                 callback: pendingQueue.callback,
                 next: null
-              }, null === current ? (firstPendingUpdate = current = isHiddenUpdate, lastPendingUpdate = newState2) : current = current.next = isHiddenUpdate, lastBaseUpdate |= updateLane;
+              }, null === current2 ? (firstPendingUpdate = current2 = isHiddenUpdate, lastPendingUpdate = newState2) : current2 = current2.next = isHiddenUpdate, lastBaseUpdate |= updateLane;
             pendingQueue = pendingQueue.next;
             if (null === pendingQueue)
               if (pendingQueue = queue.shared.pending, null === pendingQueue)
@@ -7307,10 +7460,10 @@ var require_react_reconciler_production = __commonJS({
               else
                 isHiddenUpdate = pendingQueue, pendingQueue = isHiddenUpdate.next, isHiddenUpdate.next = null, queue.lastBaseUpdate = isHiddenUpdate, queue.shared.pending = null;
           } while (1);
-          null === current && (lastPendingUpdate = newState2);
+          null === current2 && (lastPendingUpdate = newState2);
           queue.baseState = lastPendingUpdate;
           queue.firstBaseUpdate = firstPendingUpdate;
-          queue.lastBaseUpdate = current;
+          queue.lastBaseUpdate = current2;
           null === firstBaseUpdate && (queue.shared.lanes = 0);
           workInProgressRootSkippedLanes |= lastBaseUpdate;
           workInProgress$jscomp$0.lanes = lastBaseUpdate;
@@ -7344,10 +7497,10 @@ var require_react_reconciler_production = __commonJS({
         pop(prevEntangledRenderLanesCursor);
       }
       function pushPrimaryTreeSuspenseHandler(handler) {
-        var current = handler.alternate;
+        var current2 = handler.alternate;
         push(suspenseStackCursor, suspenseStackCursor.current & 1);
         push(suspenseHandlerStackCursor, handler);
-        null === shellBoundary && (null === current || null !== currentTreeHiddenStackCursor.current ? shellBoundary = handler : null !== current.memoizedState && (shellBoundary = handler));
+        null === shellBoundary && (null === current2 || null !== currentTreeHiddenStackCursor.current ? shellBoundary = handler : null !== current2.memoizedState && (shellBoundary = handler));
       }
       function pushDehydratedActivitySuspenseHandler(fiber) {
         push(suspenseStackCursor, suspenseStackCursor.current);
@@ -7398,13 +7551,13 @@ var require_react_reconciler_production = __commonJS({
           if (!objectIs(nextDeps[i], prevDeps[i])) return false;
         return true;
       }
-      function renderWithHooks(current, workInProgress2, Component, props, secondArg, nextRenderLanes) {
+      function renderWithHooks(current2, workInProgress2, Component, props, secondArg, nextRenderLanes) {
         renderLanes = nextRenderLanes;
         currentlyRenderingFiber = workInProgress2;
         workInProgress2.memoizedState = null;
         workInProgress2.updateQueue = null;
         workInProgress2.lanes = 0;
-        ReactSharedInternals.H = null === current || null === current.memoizedState ? HooksDispatcherOnMount : HooksDispatcherOnUpdate;
+        ReactSharedInternals.H = null === current2 || null === current2.memoizedState ? HooksDispatcherOnMount : HooksDispatcherOnUpdate;
         shouldDoubleInvokeUserFnsInHooksDEV = false;
         nextRenderLanes = Component(props, secondArg);
         shouldDoubleInvokeUserFnsInHooksDEV = false;
@@ -7414,10 +7567,10 @@ var require_react_reconciler_production = __commonJS({
           props,
           secondArg
         ));
-        finishRenderingHooks(current);
+        finishRenderingHooks(current2);
         return nextRenderLanes;
       }
-      function finishRenderingHooks(current) {
+      function finishRenderingHooks(current2) {
         ReactSharedInternals.H = ContextOnlyDispatcher;
         var didRenderTooFewHooks = null !== currentHook && null !== currentHook.next;
         renderLanes = 0;
@@ -7426,7 +7579,7 @@ var require_react_reconciler_production = __commonJS({
         thenableIndexCounter = 0;
         thenableState = null;
         if (didRenderTooFewHooks) throw Error(formatProdErrorMessage(300));
-        null === current || didReceiveUpdate || (current = current.dependencies, null !== current && checkIfContextChanged(current) && (didReceiveUpdate = true));
+        null === current2 || didReceiveUpdate || (current2 = current2.dependencies, null !== current2 && checkIfContextChanged(current2) && (didReceiveUpdate = true));
       }
       function renderWithHooksAgain(workInProgress2, Component, props, secondArg) {
         currentlyRenderingFiber = workInProgress2;
@@ -7462,10 +7615,10 @@ var require_react_reconciler_production = __commonJS({
         localIdCounter = 0;
         return didRenderIdHook;
       }
-      function bailoutHooks(current, workInProgress2, lanes) {
-        workInProgress2.updateQueue = current.updateQueue;
+      function bailoutHooks(current2, workInProgress2, lanes) {
+        workInProgress2.updateQueue = current2.updateQueue;
         workInProgress2.flags &= -2053;
-        current.lanes &= ~lanes;
+        current2.lanes &= ~lanes;
       }
       function resetHooksOnUnwind(workInProgress2) {
         if (didScheduleRenderPhaseUpdate) {
@@ -7542,9 +7695,9 @@ var require_react_reconciler_production = __commonJS({
         var memoCache = null, updateQueue = currentlyRenderingFiber.updateQueue;
         null !== updateQueue && (memoCache = updateQueue.memoCache);
         if (null == memoCache) {
-          var current = currentlyRenderingFiber.alternate;
-          null !== current && (current = current.updateQueue, null !== current && (current = current.memoCache, null != current && (memoCache = {
-            data: current.data.map(function(array) {
+          var current2 = currentlyRenderingFiber.alternate;
+          null !== current2 && (current2 = current2.updateQueue, null !== current2 && (current2 = current2.memoCache, null != current2 && (memoCache = {
+            data: current2.data.map(function(array) {
               return array.slice();
             }),
             index: 0
@@ -7555,8 +7708,8 @@ var require_react_reconciler_production = __commonJS({
         updateQueue.memoCache = memoCache;
         updateQueue = memoCache.data[memoCache.index];
         if (void 0 === updateQueue)
-          for (updateQueue = memoCache.data[memoCache.index] = Array(size), current = 0; current < size; current++)
-            updateQueue[current] = REACT_MEMO_CACHE_SENTINEL;
+          for (updateQueue = memoCache.data[memoCache.index] = Array(size), current2 = 0; current2 < size; current2++)
+            updateQueue[current2] = REACT_MEMO_CACHE_SENTINEL;
         memoCache.index++;
         return updateQueue;
       }
@@ -7567,7 +7720,7 @@ var require_react_reconciler_production = __commonJS({
         var hook = updateWorkInProgressHook();
         return updateReducerImpl(hook, currentHook, reducer);
       }
-      function updateReducerImpl(hook, current, reducer) {
+      function updateReducerImpl(hook, current2, reducer) {
         var queue = hook.queue;
         if (null === queue) throw Error(formatProdErrorMessage(311));
         queue.lastRenderedReducer = reducer;
@@ -7578,14 +7731,14 @@ var require_react_reconciler_production = __commonJS({
             baseQueue.next = pendingQueue.next;
             pendingQueue.next = baseFirst;
           }
-          current.baseQueue = baseQueue = pendingQueue;
+          current2.baseQueue = baseQueue = pendingQueue;
           queue.pending = null;
         }
         pendingQueue = hook.baseState;
         if (null === baseQueue) hook.memoizedState = pendingQueue;
         else {
-          current = baseQueue.next;
-          var newBaseQueueFirst = baseFirst = null, newBaseQueueLast = null, update = current, didReadFromEntangledAsyncAction$51 = false;
+          current2 = baseQueue.next;
+          var newBaseQueueFirst = baseFirst = null, newBaseQueueLast = null, update = current2, didReadFromEntangledAsyncAction$51 = false;
           do {
             var updateLane = update.lane & -536870913;
             if (updateLane !== update.lane ? (workInProgressRootRenderLanes & updateLane) === updateLane : (renderLanes & updateLane) === updateLane) {
@@ -7628,7 +7781,7 @@ var require_react_reconciler_production = __commonJS({
                 next: null
               }, null === newBaseQueueLast ? (newBaseQueueFirst = newBaseQueueLast = revertLane, baseFirst = pendingQueue) : newBaseQueueLast = newBaseQueueLast.next = revertLane, currentlyRenderingFiber.lanes |= updateLane, workInProgressRootSkippedLanes |= updateLane;
             update = update.next;
-          } while (null !== update && update !== current);
+          } while (null !== update && update !== current2);
           null === newBaseQueueLast ? baseFirst = pendingQueue : newBaseQueueLast.next = newBaseQueueFirst;
           if (!objectIs(pendingQueue, hook.memoizedState) && (didReceiveUpdate = true, didReadFromEntangledAsyncAction$51 && (reducer = currentEntangledActionThenable, null !== reducer)))
             throw reducer;
@@ -7747,7 +7900,7 @@ var require_react_reconciler_production = __commonJS({
         };
         return hook;
       }
-      function updateOptimisticImpl(hook, current, passthrough, reducer) {
+      function updateOptimisticImpl(hook, current2, passthrough, reducer) {
         hook.baseState = passthrough;
         return updateReducerImpl(
           hook,
@@ -8421,15 +8574,15 @@ var require_react_reconciler_production = __commonJS({
         } while (null !== sourceFiber);
         return false;
       }
-      function reconcileChildren(current, workInProgress2, nextChildren, renderLanes2) {
-        workInProgress2.child = null === current ? mountChildFibers(workInProgress2, null, nextChildren, renderLanes2) : reconcileChildFibers(
+      function reconcileChildren(current2, workInProgress2, nextChildren, renderLanes2) {
+        workInProgress2.child = null === current2 ? mountChildFibers(workInProgress2, null, nextChildren, renderLanes2) : reconcileChildFibers(
           workInProgress2,
-          current.child,
+          current2.child,
           nextChildren,
           renderLanes2
         );
       }
-      function updateForwardRef(current, workInProgress2, Component, nextProps, renderLanes2) {
+      function updateForwardRef(current2, workInProgress2, Component, nextProps, renderLanes2) {
         Component = Component.render;
         var ref = workInProgress2.ref;
         if ("ref" in nextProps) {
@@ -8439,7 +8592,7 @@ var require_react_reconciler_production = __commonJS({
         } else propsWithoutRef = nextProps;
         prepareToReadContext(workInProgress2);
         nextProps = renderWithHooks(
-          current,
+          current2,
           workInProgress2,
           Component,
           propsWithoutRef,
@@ -8447,25 +8600,25 @@ var require_react_reconciler_production = __commonJS({
           renderLanes2
         );
         key2 = checkDidRenderIdHook();
-        if (null !== current && !didReceiveUpdate)
-          return bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2);
+        if (null !== current2 && !didReceiveUpdate)
+          return bailoutHooks(current2, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2);
         isHydrating && key2 && pushMaterializedTreeId(workInProgress2);
         workInProgress2.flags |= 1;
-        reconcileChildren(current, workInProgress2, nextProps, renderLanes2);
+        reconcileChildren(current2, workInProgress2, nextProps, renderLanes2);
         return workInProgress2.child;
       }
-      function updateMemoComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
-        if (null === current) {
+      function updateMemoComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
+        if (null === current2) {
           var type = Component.type;
           if ("function" === typeof type && !shouldConstruct(type) && void 0 === type.defaultProps && null === Component.compare)
             return workInProgress2.tag = 15, workInProgress2.type = type, updateSimpleMemoComponent(
-              current,
+              current2,
               workInProgress2,
               type,
               nextProps,
               renderLanes2
             );
-          current = createFiberFromTypeAndProps(
+          current2 = createFiberFromTypeAndProps(
             Component.type,
             null,
             nextProps,
@@ -8473,48 +8626,48 @@ var require_react_reconciler_production = __commonJS({
             workInProgress2.mode,
             renderLanes2
           );
-          current.ref = workInProgress2.ref;
-          current.return = workInProgress2;
-          return workInProgress2.child = current;
+          current2.ref = workInProgress2.ref;
+          current2.return = workInProgress2;
+          return workInProgress2.child = current2;
         }
-        type = current.child;
-        if (!checkScheduledUpdateOrContext(current, renderLanes2)) {
+        type = current2.child;
+        if (!checkScheduledUpdateOrContext(current2, renderLanes2)) {
           var prevProps = type.memoizedProps;
           Component = Component.compare;
           Component = null !== Component ? Component : shallowEqual;
-          if (Component(prevProps, nextProps) && current.ref === workInProgress2.ref)
+          if (Component(prevProps, nextProps) && current2.ref === workInProgress2.ref)
             return bailoutOnAlreadyFinishedWork(
-              current,
+              current2,
               workInProgress2,
               renderLanes2
             );
         }
         workInProgress2.flags |= 1;
-        current = createWorkInProgress(type, nextProps);
-        current.ref = workInProgress2.ref;
-        current.return = workInProgress2;
-        return workInProgress2.child = current;
+        current2 = createWorkInProgress(type, nextProps);
+        current2.ref = workInProgress2.ref;
+        current2.return = workInProgress2;
+        return workInProgress2.child = current2;
       }
-      function updateSimpleMemoComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
-        if (null !== current) {
-          var prevProps = current.memoizedProps;
-          if (shallowEqual(prevProps, nextProps) && current.ref === workInProgress2.ref)
-            if (didReceiveUpdate = false, workInProgress2.pendingProps = nextProps = prevProps, checkScheduledUpdateOrContext(current, renderLanes2))
-              0 !== (current.flags & 131072) && (didReceiveUpdate = true);
+      function updateSimpleMemoComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
+        if (null !== current2) {
+          var prevProps = current2.memoizedProps;
+          if (shallowEqual(prevProps, nextProps) && current2.ref === workInProgress2.ref)
+            if (didReceiveUpdate = false, workInProgress2.pendingProps = nextProps = prevProps, checkScheduledUpdateOrContext(current2, renderLanes2))
+              0 !== (current2.flags & 131072) && (didReceiveUpdate = true);
             else
-              return workInProgress2.lanes = current.lanes, bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2);
+              return workInProgress2.lanes = current2.lanes, bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2);
         }
         return updateFunctionComponent(
-          current,
+          current2,
           workInProgress2,
           Component,
           nextProps,
           renderLanes2
         );
       }
-      function updateOffscreenComponent(current, workInProgress2, renderLanes2, nextProps) {
-        var nextChildren = nextProps.children, prevState = null !== current ? current.memoizedState : null;
-        null === current && null === workInProgress2.stateNode && (workInProgress2.stateNode = {
+      function updateOffscreenComponent(current2, workInProgress2, renderLanes2, nextProps) {
+        var nextChildren = nextProps.children, prevState = null !== current2 ? current2.memoizedState : null;
+        null === current2 && null === workInProgress2.stateNode && (workInProgress2.stateNode = {
           _visibility: 1,
           _pendingMarkers: null,
           _retryCache: null,
@@ -8523,14 +8676,14 @@ var require_react_reconciler_production = __commonJS({
         if ("hidden" === nextProps.mode) {
           if (0 !== (workInProgress2.flags & 128)) {
             prevState = null !== prevState ? prevState.baseLanes | renderLanes2 : renderLanes2;
-            if (null !== current) {
-              nextProps = workInProgress2.child = current.child;
+            if (null !== current2) {
+              nextProps = workInProgress2.child = current2.child;
               for (nextChildren = 0; null !== nextProps; )
                 nextChildren = nextChildren | nextProps.lanes | nextProps.childLanes, nextProps = nextProps.sibling;
               nextProps = nextChildren & ~prevState;
             } else nextProps = 0, workInProgress2.child = null;
             return deferHiddenOffscreenComponent(
-              current,
+              current2,
               workInProgress2,
               prevState,
               renderLanes2,
@@ -8538,25 +8691,25 @@ var require_react_reconciler_production = __commonJS({
             );
           }
           if (0 !== (renderLanes2 & 536870912))
-            workInProgress2.memoizedState = { baseLanes: 0, cachePool: null }, null !== current && pushTransition(
+            workInProgress2.memoizedState = { baseLanes: 0, cachePool: null }, null !== current2 && pushTransition(
               workInProgress2,
               null !== prevState ? prevState.cachePool : null
             ), null !== prevState ? pushHiddenContext(workInProgress2, prevState) : reuseHiddenContextOnStack(), pushOffscreenSuspenseHandler(workInProgress2);
           else
             return nextProps = workInProgress2.lanes = 536870912, deferHiddenOffscreenComponent(
-              current,
+              current2,
               workInProgress2,
               null !== prevState ? prevState.baseLanes | renderLanes2 : renderLanes2,
               renderLanes2,
               nextProps
             );
         } else
-          null !== prevState ? (pushTransition(workInProgress2, prevState.cachePool), pushHiddenContext(workInProgress2, prevState), reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.memoizedState = null) : (null !== current && pushTransition(workInProgress2, null), reuseHiddenContextOnStack(), reuseSuspenseHandlerOnStack(workInProgress2));
-        reconcileChildren(current, workInProgress2, nextChildren, renderLanes2);
+          null !== prevState ? (pushTransition(workInProgress2, prevState.cachePool), pushHiddenContext(workInProgress2, prevState), reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.memoizedState = null) : (null !== current2 && pushTransition(workInProgress2, null), reuseHiddenContextOnStack(), reuseSuspenseHandlerOnStack(workInProgress2));
+        reconcileChildren(current2, workInProgress2, nextChildren, renderLanes2);
         return workInProgress2.child;
       }
-      function bailoutOffscreenComponent(current, workInProgress2) {
-        null !== current && 22 === current.tag || null !== workInProgress2.stateNode || (workInProgress2.stateNode = {
+      function bailoutOffscreenComponent(current2, workInProgress2) {
+        null !== current2 && 22 === current2.tag || null !== workInProgress2.stateNode || (workInProgress2.stateNode = {
           _visibility: 1,
           _pendingMarkers: null,
           _retryCache: null,
@@ -8564,7 +8717,7 @@ var require_react_reconciler_production = __commonJS({
         });
         return workInProgress2.sibling;
       }
-      function deferHiddenOffscreenComponent(current, workInProgress2, nextBaseLanes, renderLanes2, remainingChildLanes) {
+      function deferHiddenOffscreenComponent(current2, workInProgress2, nextBaseLanes, renderLanes2, remainingChildLanes) {
         var JSCompiler_inline_result = peekCacheFromPool();
         JSCompiler_inline_result = null === JSCompiler_inline_result ? null : {
           parent: isPrimaryRenderer ? CacheContext._currentValue : CacheContext._currentValue2,
@@ -8574,10 +8727,10 @@ var require_react_reconciler_production = __commonJS({
           baseLanes: nextBaseLanes,
           cachePool: JSCompiler_inline_result
         };
-        null !== current && pushTransition(workInProgress2, null);
+        null !== current2 && pushTransition(workInProgress2, null);
         reuseHiddenContextOnStack();
         pushOffscreenSuspenseHandler(workInProgress2);
-        null !== current && propagateParentContextChanges(current, workInProgress2, renderLanes2, true);
+        null !== current2 && propagateParentContextChanges(current2, workInProgress2, renderLanes2, true);
         workInProgress2.childLanes = remainingChildLanes;
         return null;
       }
@@ -8591,97 +8744,97 @@ var require_react_reconciler_production = __commonJS({
         nextProps.return = workInProgress2;
         return nextProps;
       }
-      function retryActivityComponentWithoutHydrating(current, workInProgress2, renderLanes2) {
-        reconcileChildFibers(workInProgress2, current.child, null, renderLanes2);
-        current = mountActivityChildren(
+      function retryActivityComponentWithoutHydrating(current2, workInProgress2, renderLanes2) {
+        reconcileChildFibers(workInProgress2, current2.child, null, renderLanes2);
+        current2 = mountActivityChildren(
           workInProgress2,
           workInProgress2.pendingProps
         );
-        current.flags |= 2;
+        current2.flags |= 2;
         popSuspenseHandler(workInProgress2);
         workInProgress2.memoizedState = null;
-        return current;
+        return current2;
       }
-      function updateActivityComponent(current, workInProgress2, renderLanes2) {
+      function updateActivityComponent(current2, workInProgress2, renderLanes2) {
         var nextProps = workInProgress2.pendingProps, didSuspend = 0 !== (workInProgress2.flags & 128);
         workInProgress2.flags &= -129;
-        if (null === current) {
+        if (null === current2) {
           if (isHydrating) {
             if ("hidden" === nextProps.mode)
-              return current = mountActivityChildren(workInProgress2, nextProps), workInProgress2.lanes = 536870912, bailoutOffscreenComponent(null, current);
+              return current2 = mountActivityChildren(workInProgress2, nextProps), workInProgress2.lanes = 536870912, bailoutOffscreenComponent(null, current2);
             pushDehydratedActivitySuspenseHandler(workInProgress2);
-            (current = nextHydratableInstance) ? (current = canHydrateActivityInstance(
-              current,
+            (current2 = nextHydratableInstance) ? (current2 = canHydrateActivityInstance(
+              current2,
               rootOrSingletonContext
-            ), null !== current && (workInProgress2.memoizedState = {
-              dehydrated: current,
+            ), null !== current2 && (workInProgress2.memoizedState = {
+              dehydrated: current2,
               treeContext: null !== treeContextProvider ? { id: treeContextId, overflow: treeContextOverflow } : null,
               retryLane: 536870912,
               hydrationErrors: null
-            }, renderLanes2 = createFiberFromDehydratedFragment(current), renderLanes2.return = workInProgress2, workInProgress2.child = renderLanes2, hydrationParentFiber = workInProgress2, nextHydratableInstance = null)) : current = null;
-            if (null === current) throw throwOnHydrationMismatch(workInProgress2);
+            }, renderLanes2 = createFiberFromDehydratedFragment(current2), renderLanes2.return = workInProgress2, workInProgress2.child = renderLanes2, hydrationParentFiber = workInProgress2, nextHydratableInstance = null)) : current2 = null;
+            if (null === current2) throw throwOnHydrationMismatch(workInProgress2);
             workInProgress2.lanes = 536870912;
             return null;
           }
           return mountActivityChildren(workInProgress2, nextProps);
         }
-        var prevState = current.memoizedState;
+        var prevState = current2.memoizedState;
         if (null !== prevState) {
           var dehydrated = prevState.dehydrated;
           pushDehydratedActivitySuspenseHandler(workInProgress2);
           if (didSuspend)
             if (workInProgress2.flags & 256)
               workInProgress2.flags &= -257, workInProgress2 = retryActivityComponentWithoutHydrating(
-                current,
+                current2,
                 workInProgress2,
                 renderLanes2
               );
             else if (null !== workInProgress2.memoizedState)
-              workInProgress2.child = current.child, workInProgress2.flags |= 128, workInProgress2 = null;
+              workInProgress2.child = current2.child, workInProgress2.flags |= 128, workInProgress2 = null;
             else throw Error(formatProdErrorMessage(558));
           else if (didReceiveUpdate || propagateParentContextChanges(
-            current,
+            current2,
             workInProgress2,
             renderLanes2,
             false
-          ), didSuspend = 0 !== (renderLanes2 & current.childLanes), didReceiveUpdate || didSuspend) {
+          ), didSuspend = 0 !== (renderLanes2 & current2.childLanes), didReceiveUpdate || didSuspend) {
             nextProps = workInProgressRoot;
             if (null !== nextProps && (dehydrated = getBumpedLaneForHydration(nextProps, renderLanes2), 0 !== dehydrated && dehydrated !== prevState.retryLane))
-              throw prevState.retryLane = dehydrated, enqueueConcurrentRenderForLane(current, dehydrated), scheduleUpdateOnFiber(nextProps, current, dehydrated), SelectiveHydrationException;
+              throw prevState.retryLane = dehydrated, enqueueConcurrentRenderForLane(current2, dehydrated), scheduleUpdateOnFiber(nextProps, current2, dehydrated), SelectiveHydrationException;
             renderDidSuspendDelayIfPossible();
             workInProgress2 = retryActivityComponentWithoutHydrating(
-              current,
+              current2,
               workInProgress2,
               renderLanes2
             );
           } else
-            current = prevState.treeContext, supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinActivityInstance(dehydrated), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, rootOrSingletonContext = false, null !== current && restoreSuspendedTreeContext(workInProgress2, current)), workInProgress2 = mountActivityChildren(workInProgress2, nextProps), workInProgress2.flags |= 4096;
+            current2 = prevState.treeContext, supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinActivityInstance(dehydrated), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, rootOrSingletonContext = false, null !== current2 && restoreSuspendedTreeContext(workInProgress2, current2)), workInProgress2 = mountActivityChildren(workInProgress2, nextProps), workInProgress2.flags |= 4096;
           return workInProgress2;
         }
-        current = createWorkInProgress(current.child, {
+        current2 = createWorkInProgress(current2.child, {
           mode: nextProps.mode,
           children: nextProps.children
         });
-        current.ref = workInProgress2.ref;
-        workInProgress2.child = current;
-        current.return = workInProgress2;
-        return current;
+        current2.ref = workInProgress2.ref;
+        workInProgress2.child = current2;
+        current2.return = workInProgress2;
+        return current2;
       }
-      function markRef(current, workInProgress2) {
+      function markRef(current2, workInProgress2) {
         var ref = workInProgress2.ref;
         if (null === ref)
-          null !== current && null !== current.ref && (workInProgress2.flags |= 4194816);
+          null !== current2 && null !== current2.ref && (workInProgress2.flags |= 4194816);
         else {
           if ("function" !== typeof ref && "object" !== typeof ref)
             throw Error(formatProdErrorMessage(284));
-          if (null === current || current.ref !== ref)
+          if (null === current2 || current2.ref !== ref)
             workInProgress2.flags |= 4194816;
         }
       }
-      function updateFunctionComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
+      function updateFunctionComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
         prepareToReadContext(workInProgress2);
         Component = renderWithHooks(
-          current,
+          current2,
           workInProgress2,
           Component,
           nextProps,
@@ -8689,14 +8842,14 @@ var require_react_reconciler_production = __commonJS({
           renderLanes2
         );
         nextProps = checkDidRenderIdHook();
-        if (null !== current && !didReceiveUpdate)
-          return bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2);
+        if (null !== current2 && !didReceiveUpdate)
+          return bailoutHooks(current2, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2);
         isHydrating && nextProps && pushMaterializedTreeId(workInProgress2);
         workInProgress2.flags |= 1;
-        reconcileChildren(current, workInProgress2, Component, renderLanes2);
+        reconcileChildren(current2, workInProgress2, Component, renderLanes2);
         return workInProgress2.child;
       }
-      function replayFunctionComponent(current, workInProgress2, nextProps, Component, secondArg, renderLanes2) {
+      function replayFunctionComponent(current2, workInProgress2, nextProps, Component, secondArg, renderLanes2) {
         prepareToReadContext(workInProgress2);
         workInProgress2.updateQueue = null;
         nextProps = renderWithHooksAgain(
@@ -8705,16 +8858,16 @@ var require_react_reconciler_production = __commonJS({
           nextProps,
           secondArg
         );
-        finishRenderingHooks(current);
+        finishRenderingHooks(current2);
         Component = checkDidRenderIdHook();
-        if (null !== current && !didReceiveUpdate)
-          return bailoutHooks(current, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2);
+        if (null !== current2 && !didReceiveUpdate)
+          return bailoutHooks(current2, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2);
         isHydrating && Component && pushMaterializedTreeId(workInProgress2);
         workInProgress2.flags |= 1;
-        reconcileChildren(current, workInProgress2, nextProps, renderLanes2);
+        reconcileChildren(current2, workInProgress2, nextProps, renderLanes2);
         return workInProgress2.child;
       }
-      function updateClassComponent(current, workInProgress2, Component, nextProps, renderLanes2) {
+      function updateClassComponent(current2, workInProgress2, Component, nextProps, renderLanes2) {
         prepareToReadContext(workInProgress2);
         if (null === workInProgress2.stateNode) {
           var context = emptyContextObject, contextType = Component.contextType;
@@ -8746,7 +8899,7 @@ var require_react_reconciler_production = __commonJS({
           ), processUpdateQueue(workInProgress2, nextProps, context, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction(), context.state = workInProgress2.memoizedState);
           "function" === typeof context.componentDidMount && (workInProgress2.flags |= 4194308);
           nextProps = true;
-        } else if (null === current) {
+        } else if (null === current2) {
           context = workInProgress2.stateNode;
           var unresolvedOldProps = workInProgress2.memoizedProps, oldProps = resolveClassComponentProps(Component, unresolvedOldProps);
           context.props = oldProps;
@@ -8784,7 +8937,7 @@ var require_react_reconciler_production = __commonJS({
           )) ? (contextType$jscomp$0 || "function" !== typeof context.UNSAFE_componentWillMount && "function" !== typeof context.componentWillMount || ("function" === typeof context.componentWillMount && context.componentWillMount(), "function" === typeof context.UNSAFE_componentWillMount && context.UNSAFE_componentWillMount()), "function" === typeof context.componentDidMount && (workInProgress2.flags |= 4194308)) : ("function" === typeof context.componentDidMount && (workInProgress2.flags |= 4194308), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = oldContext), context.props = nextProps, context.state = oldContext, context.context = contextType, nextProps = oldProps) : ("function" === typeof context.componentDidMount && (workInProgress2.flags |= 4194308), nextProps = false);
         } else {
           context = workInProgress2.stateNode;
-          cloneUpdateQueue(current, workInProgress2);
+          cloneUpdateQueue(current2, workInProgress2);
           contextType = workInProgress2.memoizedProps;
           contextType$jscomp$0 = resolveClassComponentProps(Component, contextType);
           context.props = contextType$jscomp$0;
@@ -8806,7 +8959,7 @@ var require_react_reconciler_production = __commonJS({
           processUpdateQueue(workInProgress2, nextProps, context, renderLanes2);
           suspendIfUpdateReadFromEntangledAsyncAction();
           var newState2 = workInProgress2.memoizedState;
-          contextType !== getDerivedStateFromProps || oldState !== newState2 || hasForceUpdate || null !== current && null !== current.dependencies && checkIfContextChanged(current.dependencies) ? ("function" === typeof unresolvedOldProps && (applyDerivedStateFromProps(
+          contextType !== getDerivedStateFromProps || oldState !== newState2 || hasForceUpdate || null !== current2 && null !== current2.dependencies && checkIfContextChanged(current2.dependencies) ? ("function" === typeof unresolvedOldProps && (applyDerivedStateFromProps(
             workInProgress2,
             Component,
             unresolvedOldProps,
@@ -8819,18 +8972,18 @@ var require_react_reconciler_production = __commonJS({
             oldState,
             newState2,
             oldProps
-          ) || null !== current && null !== current.dependencies && checkIfContextChanged(current.dependencies)) ? (oldContext || "function" !== typeof context.UNSAFE_componentWillUpdate && "function" !== typeof context.componentWillUpdate || ("function" === typeof context.componentWillUpdate && context.componentWillUpdate(nextProps, newState2, oldProps), "function" === typeof context.UNSAFE_componentWillUpdate && context.UNSAFE_componentWillUpdate(
+          ) || null !== current2 && null !== current2.dependencies && checkIfContextChanged(current2.dependencies)) ? (oldContext || "function" !== typeof context.UNSAFE_componentWillUpdate && "function" !== typeof context.componentWillUpdate || ("function" === typeof context.componentWillUpdate && context.componentWillUpdate(nextProps, newState2, oldProps), "function" === typeof context.UNSAFE_componentWillUpdate && context.UNSAFE_componentWillUpdate(
             nextProps,
             newState2,
             oldProps
-          )), "function" === typeof context.componentDidUpdate && (workInProgress2.flags |= 4), "function" === typeof context.getSnapshotBeforeUpdate && (workInProgress2.flags |= 1024)) : ("function" !== typeof context.componentDidUpdate || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof context.getSnapshotBeforeUpdate || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 1024), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = newState2), context.props = nextProps, context.state = newState2, context.context = oldProps, nextProps = contextType$jscomp$0) : ("function" !== typeof context.componentDidUpdate || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof context.getSnapshotBeforeUpdate || contextType === current.memoizedProps && oldState === current.memoizedState || (workInProgress2.flags |= 1024), nextProps = false);
+          )), "function" === typeof context.componentDidUpdate && (workInProgress2.flags |= 4), "function" === typeof context.getSnapshotBeforeUpdate && (workInProgress2.flags |= 1024)) : ("function" !== typeof context.componentDidUpdate || contextType === current2.memoizedProps && oldState === current2.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof context.getSnapshotBeforeUpdate || contextType === current2.memoizedProps && oldState === current2.memoizedState || (workInProgress2.flags |= 1024), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = newState2), context.props = nextProps, context.state = newState2, context.context = oldProps, nextProps = contextType$jscomp$0) : ("function" !== typeof context.componentDidUpdate || contextType === current2.memoizedProps && oldState === current2.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof context.getSnapshotBeforeUpdate || contextType === current2.memoizedProps && oldState === current2.memoizedState || (workInProgress2.flags |= 1024), nextProps = false);
         }
         context = nextProps;
-        markRef(current, workInProgress2);
+        markRef(current2, workInProgress2);
         nextProps = 0 !== (workInProgress2.flags & 128);
-        context || nextProps ? (context = workInProgress2.stateNode, Component = nextProps && "function" !== typeof Component.getDerivedStateFromError ? null : context.render(), workInProgress2.flags |= 1, null !== current && nextProps ? (workInProgress2.child = reconcileChildFibers(
+        context || nextProps ? (context = workInProgress2.stateNode, Component = nextProps && "function" !== typeof Component.getDerivedStateFromError ? null : context.render(), workInProgress2.flags |= 1, null !== current2 && nextProps ? (workInProgress2.child = reconcileChildFibers(
           workInProgress2,
-          current.child,
+          current2.child,
           null,
           renderLanes2
         ), workInProgress2.child = reconcileChildFibers(
@@ -8838,47 +8991,47 @@ var require_react_reconciler_production = __commonJS({
           null,
           Component,
           renderLanes2
-        )) : reconcileChildren(current, workInProgress2, Component, renderLanes2), workInProgress2.memoizedState = context.state, current = workInProgress2.child) : current = bailoutOnAlreadyFinishedWork(
-          current,
+        )) : reconcileChildren(current2, workInProgress2, Component, renderLanes2), workInProgress2.memoizedState = context.state, current2 = workInProgress2.child) : current2 = bailoutOnAlreadyFinishedWork(
+          current2,
           workInProgress2,
           renderLanes2
         );
-        return current;
+        return current2;
       }
-      function mountHostRootWithoutHydrating(current, workInProgress2, nextChildren, renderLanes2) {
+      function mountHostRootWithoutHydrating(current2, workInProgress2, nextChildren, renderLanes2) {
         resetHydrationState();
         workInProgress2.flags |= 256;
-        reconcileChildren(current, workInProgress2, nextChildren, renderLanes2);
+        reconcileChildren(current2, workInProgress2, nextChildren, renderLanes2);
         return workInProgress2.child;
       }
       function mountSuspenseOffscreenState(renderLanes2) {
         return { baseLanes: renderLanes2, cachePool: getSuspendedCache() };
       }
-      function getRemainingWorkInPrimaryTree(current, primaryTreeDidDefer, renderLanes2) {
-        current = null !== current ? current.childLanes & ~renderLanes2 : 0;
-        primaryTreeDidDefer && (current |= workInProgressDeferredLane);
-        return current;
+      function getRemainingWorkInPrimaryTree(current2, primaryTreeDidDefer, renderLanes2) {
+        current2 = null !== current2 ? current2.childLanes & ~renderLanes2 : 0;
+        primaryTreeDidDefer && (current2 |= workInProgressDeferredLane);
+        return current2;
       }
-      function updateSuspenseComponent(current, workInProgress2, renderLanes2) {
+      function updateSuspenseComponent(current2, workInProgress2, renderLanes2) {
         var nextProps = workInProgress2.pendingProps, showFallback = false, didSuspend = 0 !== (workInProgress2.flags & 128), JSCompiler_temp;
-        (JSCompiler_temp = didSuspend) || (JSCompiler_temp = null !== current && null === current.memoizedState ? false : 0 !== (suspenseStackCursor.current & 2));
+        (JSCompiler_temp = didSuspend) || (JSCompiler_temp = null !== current2 && null === current2.memoizedState ? false : 0 !== (suspenseStackCursor.current & 2));
         JSCompiler_temp && (showFallback = true, workInProgress2.flags &= -129);
         JSCompiler_temp = 0 !== (workInProgress2.flags & 32);
         workInProgress2.flags &= -33;
-        if (null === current) {
+        if (null === current2) {
           if (isHydrating) {
             showFallback ? pushPrimaryTreeSuspenseHandler(workInProgress2) : reuseSuspenseHandlerOnStack(workInProgress2);
-            (current = nextHydratableInstance) ? (current = canHydrateSuspenseInstance(
-              current,
+            (current2 = nextHydratableInstance) ? (current2 = canHydrateSuspenseInstance(
+              current2,
               rootOrSingletonContext
-            ), null !== current && (workInProgress2.memoizedState = {
-              dehydrated: current,
+            ), null !== current2 && (workInProgress2.memoizedState = {
+              dehydrated: current2,
               treeContext: null !== treeContextProvider ? { id: treeContextId, overflow: treeContextOverflow } : null,
               retryLane: 536870912,
               hydrationErrors: null
-            }, renderLanes2 = createFiberFromDehydratedFragment(current), renderLanes2.return = workInProgress2, workInProgress2.child = renderLanes2, hydrationParentFiber = workInProgress2, nextHydratableInstance = null)) : current = null;
-            if (null === current) throw throwOnHydrationMismatch(workInProgress2);
-            isSuspenseInstanceFallback(current) ? workInProgress2.lanes = 32 : workInProgress2.lanes = 536870912;
+            }, renderLanes2 = createFiberFromDehydratedFragment(current2), renderLanes2.return = workInProgress2, workInProgress2.child = renderLanes2, hydrationParentFiber = workInProgress2, nextHydratableInstance = null)) : current2 = null;
+            if (null === current2) throw throwOnHydrationMismatch(workInProgress2);
+            isSuspenseInstanceFallback(current2) ? workInProgress2.lanes = 32 : workInProgress2.lanes = 536870912;
             return null;
           }
           var nextPrimaryChildren = nextProps.children;
@@ -8893,21 +9046,21 @@ var require_react_reconciler_production = __commonJS({
               renderLanes2,
               null
             ), nextPrimaryChildren.return = workInProgress2, nextProps.return = workInProgress2, nextPrimaryChildren.sibling = nextProps, workInProgress2.child = nextPrimaryChildren, nextProps = workInProgress2.child, nextProps.memoizedState = mountSuspenseOffscreenState(renderLanes2), nextProps.childLanes = getRemainingWorkInPrimaryTree(
-              current,
+              current2,
               JSCompiler_temp,
               renderLanes2
             ), workInProgress2.memoizedState = SUSPENDED_MARKER, bailoutOffscreenComponent(null, nextProps);
           pushPrimaryTreeSuspenseHandler(workInProgress2);
           return mountSuspensePrimaryChildren(workInProgress2, nextPrimaryChildren);
         }
-        var prevState = current.memoizedState;
+        var prevState = current2.memoizedState;
         if (null !== prevState && (nextPrimaryChildren = prevState.dehydrated, null !== nextPrimaryChildren)) {
           if (didSuspend)
             workInProgress2.flags & 256 ? (pushPrimaryTreeSuspenseHandler(workInProgress2), workInProgress2.flags &= -257, workInProgress2 = retrySuspenseComponentWithoutHydrating(
-              current,
+              current2,
               workInProgress2,
               renderLanes2
-            )) : null !== workInProgress2.memoizedState ? (reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.child = current.child, workInProgress2.flags |= 128, workInProgress2 = null) : (reuseSuspenseHandlerOnStack(workInProgress2), nextPrimaryChildren = nextProps.fallback, showFallback = workInProgress2.mode, nextProps = mountWorkInProgressOffscreenFiber(
+            )) : null !== workInProgress2.memoizedState ? (reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.child = current2.child, workInProgress2.flags |= 128, workInProgress2 = null) : (reuseSuspenseHandlerOnStack(workInProgress2), nextPrimaryChildren = nextProps.fallback, showFallback = workInProgress2.mode, nextProps = mountWorkInProgressOffscreenFiber(
               { mode: "visible", children: nextProps.children },
               showFallback
             ), nextPrimaryChildren = createFiberFromFragment(
@@ -8917,49 +9070,49 @@ var require_react_reconciler_production = __commonJS({
               null
             ), nextPrimaryChildren.flags |= 2, nextProps.return = workInProgress2, nextPrimaryChildren.return = workInProgress2, nextProps.sibling = nextPrimaryChildren, workInProgress2.child = nextProps, reconcileChildFibers(
               workInProgress2,
-              current.child,
+              current2.child,
               null,
               renderLanes2
             ), nextProps = workInProgress2.child, nextProps.memoizedState = mountSuspenseOffscreenState(renderLanes2), nextProps.childLanes = getRemainingWorkInPrimaryTree(
-              current,
+              current2,
               JSCompiler_temp,
               renderLanes2
             ), workInProgress2.memoizedState = SUSPENDED_MARKER, workInProgress2 = bailoutOffscreenComponent(null, nextProps));
           else if (pushPrimaryTreeSuspenseHandler(workInProgress2), isSuspenseInstanceFallback(nextPrimaryChildren))
             JSCompiler_temp = getSuspenseInstanceFallbackErrorDetails(nextPrimaryChildren).digest, nextProps = Error(formatProdErrorMessage(419)), nextProps.stack = "", nextProps.digest = JSCompiler_temp, queueHydrationError({ value: nextProps, source: null, stack: null }), workInProgress2 = retrySuspenseComponentWithoutHydrating(
-              current,
+              current2,
               workInProgress2,
               renderLanes2
             );
           else if (didReceiveUpdate || propagateParentContextChanges(
-            current,
+            current2,
             workInProgress2,
             renderLanes2,
             false
-          ), JSCompiler_temp = 0 !== (renderLanes2 & current.childLanes), didReceiveUpdate || JSCompiler_temp) {
+          ), JSCompiler_temp = 0 !== (renderLanes2 & current2.childLanes), didReceiveUpdate || JSCompiler_temp) {
             JSCompiler_temp = workInProgressRoot;
             if (null !== JSCompiler_temp && (nextProps = getBumpedLaneForHydration(
               JSCompiler_temp,
               renderLanes2
             ), 0 !== nextProps && nextProps !== prevState.retryLane))
-              throw prevState.retryLane = nextProps, enqueueConcurrentRenderForLane(current, nextProps), scheduleUpdateOnFiber(JSCompiler_temp, current, nextProps), SelectiveHydrationException;
+              throw prevState.retryLane = nextProps, enqueueConcurrentRenderForLane(current2, nextProps), scheduleUpdateOnFiber(JSCompiler_temp, current2, nextProps), SelectiveHydrationException;
             isSuspenseInstancePending(nextPrimaryChildren) || renderDidSuspendDelayIfPossible();
             workInProgress2 = retrySuspenseComponentWithoutHydrating(
-              current,
+              current2,
               workInProgress2,
               renderLanes2
             );
           } else
-            isSuspenseInstancePending(nextPrimaryChildren) ? (workInProgress2.flags |= 192, workInProgress2.child = current.child, workInProgress2 = null) : (current = prevState.treeContext, supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinSuspenseInstance(
+            isSuspenseInstancePending(nextPrimaryChildren) ? (workInProgress2.flags |= 192, workInProgress2.child = current2.child, workInProgress2 = null) : (current2 = prevState.treeContext, supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinSuspenseInstance(
               nextPrimaryChildren
-            ), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, rootOrSingletonContext = false, null !== current && restoreSuspendedTreeContext(workInProgress2, current)), workInProgress2 = mountSuspensePrimaryChildren(
+            ), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, rootOrSingletonContext = false, null !== current2 && restoreSuspendedTreeContext(workInProgress2, current2)), workInProgress2 = mountSuspensePrimaryChildren(
               workInProgress2,
               nextProps.children
             ), workInProgress2.flags |= 4096);
           return workInProgress2;
         }
         if (showFallback)
-          return reuseSuspenseHandlerOnStack(workInProgress2), nextPrimaryChildren = nextProps.fallback, showFallback = workInProgress2.mode, prevState = current.child, didSuspend = prevState.sibling, nextProps = createWorkInProgress(prevState, {
+          return reuseSuspenseHandlerOnStack(workInProgress2), nextPrimaryChildren = nextProps.fallback, showFallback = workInProgress2.mode, prevState = current2.child, didSuspend = prevState.sibling, nextProps = createWorkInProgress(prevState, {
             mode: "hidden",
             children: nextProps.children
           }), nextProps.subtreeFlags = prevState.subtreeFlags & 65011712, null !== didSuspend ? nextPrimaryChildren = createWorkInProgress(
@@ -8970,24 +9123,24 @@ var require_react_reconciler_production = __commonJS({
             showFallback,
             renderLanes2,
             null
-          ), nextPrimaryChildren.flags |= 2), nextPrimaryChildren.return = workInProgress2, nextProps.return = workInProgress2, nextProps.sibling = nextPrimaryChildren, workInProgress2.child = nextProps, bailoutOffscreenComponent(null, nextProps), nextProps = workInProgress2.child, nextPrimaryChildren = current.child.memoizedState, null === nextPrimaryChildren ? nextPrimaryChildren = mountSuspenseOffscreenState(renderLanes2) : (showFallback = nextPrimaryChildren.cachePool, null !== showFallback ? (prevState = isPrimaryRenderer ? CacheContext._currentValue : CacheContext._currentValue2, showFallback = showFallback.parent !== prevState ? { parent: prevState, pool: prevState } : showFallback) : showFallback = getSuspendedCache(), nextPrimaryChildren = {
+          ), nextPrimaryChildren.flags |= 2), nextPrimaryChildren.return = workInProgress2, nextProps.return = workInProgress2, nextProps.sibling = nextPrimaryChildren, workInProgress2.child = nextProps, bailoutOffscreenComponent(null, nextProps), nextProps = workInProgress2.child, nextPrimaryChildren = current2.child.memoizedState, null === nextPrimaryChildren ? nextPrimaryChildren = mountSuspenseOffscreenState(renderLanes2) : (showFallback = nextPrimaryChildren.cachePool, null !== showFallback ? (prevState = isPrimaryRenderer ? CacheContext._currentValue : CacheContext._currentValue2, showFallback = showFallback.parent !== prevState ? { parent: prevState, pool: prevState } : showFallback) : showFallback = getSuspendedCache(), nextPrimaryChildren = {
             baseLanes: nextPrimaryChildren.baseLanes | renderLanes2,
             cachePool: showFallback
           }), nextProps.memoizedState = nextPrimaryChildren, nextProps.childLanes = getRemainingWorkInPrimaryTree(
-            current,
+            current2,
             JSCompiler_temp,
             renderLanes2
-          ), workInProgress2.memoizedState = SUSPENDED_MARKER, bailoutOffscreenComponent(current.child, nextProps);
+          ), workInProgress2.memoizedState = SUSPENDED_MARKER, bailoutOffscreenComponent(current2.child, nextProps);
         pushPrimaryTreeSuspenseHandler(workInProgress2);
-        renderLanes2 = current.child;
-        current = renderLanes2.sibling;
+        renderLanes2 = current2.child;
+        current2 = renderLanes2.sibling;
         renderLanes2 = createWorkInProgress(renderLanes2, {
           mode: "visible",
           children: nextProps.children
         });
         renderLanes2.return = workInProgress2;
         renderLanes2.sibling = null;
-        null !== current && (JSCompiler_temp = workInProgress2.deletions, null === JSCompiler_temp ? (workInProgress2.deletions = [current], workInProgress2.flags |= 16) : JSCompiler_temp.push(current));
+        null !== current2 && (JSCompiler_temp = workInProgress2.deletions, null === JSCompiler_temp ? (workInProgress2.deletions = [current2], workInProgress2.flags |= 16) : JSCompiler_temp.push(current2));
         workInProgress2.child = renderLanes2;
         workInProgress2.memoizedState = null;
         return renderLanes2;
@@ -9005,15 +9158,15 @@ var require_react_reconciler_production = __commonJS({
         offscreenProps.lanes = 0;
         return offscreenProps;
       }
-      function retrySuspenseComponentWithoutHydrating(current, workInProgress2, renderLanes2) {
-        reconcileChildFibers(workInProgress2, current.child, null, renderLanes2);
-        current = mountSuspensePrimaryChildren(
+      function retrySuspenseComponentWithoutHydrating(current2, workInProgress2, renderLanes2) {
+        reconcileChildFibers(workInProgress2, current2.child, null, renderLanes2);
+        current2 = mountSuspensePrimaryChildren(
           workInProgress2,
           workInProgress2.pendingProps.children
         );
-        current.flags |= 2;
+        current2.flags |= 2;
         workInProgress2.memoizedState = null;
-        return current;
+        return current2;
       }
       function scheduleSuspenseWorkOnFiber(fiber, renderLanes2, propagationRoot) {
         fiber.lanes |= renderLanes2;
@@ -9033,39 +9186,39 @@ var require_react_reconciler_production = __commonJS({
           treeForkCount: treeForkCount2
         } : (renderState.isBackwards = isBackwards, renderState.rendering = null, renderState.renderingStartTime = 0, renderState.last = lastContentRow, renderState.tail = tail, renderState.tailMode = tailMode, renderState.treeForkCount = treeForkCount2);
       }
-      function updateSuspenseListComponent(current, workInProgress2, renderLanes2) {
+      function updateSuspenseListComponent(current2, workInProgress2, renderLanes2) {
         var nextProps = workInProgress2.pendingProps, revealOrder = nextProps.revealOrder, tailMode = nextProps.tail;
         nextProps = nextProps.children;
         var suspenseContext = suspenseStackCursor.current, shouldForceFallback = 0 !== (suspenseContext & 2);
         shouldForceFallback ? (suspenseContext = suspenseContext & 1 | 2, workInProgress2.flags |= 128) : suspenseContext &= 1;
         push(suspenseStackCursor, suspenseContext);
-        reconcileChildren(current, workInProgress2, nextProps, renderLanes2);
+        reconcileChildren(current2, workInProgress2, nextProps, renderLanes2);
         nextProps = isHydrating ? treeForkCount : 0;
-        if (!shouldForceFallback && null !== current && 0 !== (current.flags & 128))
-          a: for (current = workInProgress2.child; null !== current; ) {
-            if (13 === current.tag)
-              null !== current.memoizedState && scheduleSuspenseWorkOnFiber(current, renderLanes2, workInProgress2);
-            else if (19 === current.tag)
-              scheduleSuspenseWorkOnFiber(current, renderLanes2, workInProgress2);
-            else if (null !== current.child) {
-              current.child.return = current;
-              current = current.child;
+        if (!shouldForceFallback && null !== current2 && 0 !== (current2.flags & 128))
+          a: for (current2 = workInProgress2.child; null !== current2; ) {
+            if (13 === current2.tag)
+              null !== current2.memoizedState && scheduleSuspenseWorkOnFiber(current2, renderLanes2, workInProgress2);
+            else if (19 === current2.tag)
+              scheduleSuspenseWorkOnFiber(current2, renderLanes2, workInProgress2);
+            else if (null !== current2.child) {
+              current2.child.return = current2;
+              current2 = current2.child;
               continue;
             }
-            if (current === workInProgress2) break a;
-            for (; null === current.sibling; ) {
-              if (null === current.return || current.return === workInProgress2)
+            if (current2 === workInProgress2) break a;
+            for (; null === current2.sibling; ) {
+              if (null === current2.return || current2.return === workInProgress2)
                 break a;
-              current = current.return;
+              current2 = current2.return;
             }
-            current.sibling.return = current.return;
-            current = current.sibling;
+            current2.sibling.return = current2.return;
+            current2 = current2.sibling;
           }
         switch (revealOrder) {
           case "forwards":
             renderLanes2 = workInProgress2.child;
             for (revealOrder = null; null !== renderLanes2; )
-              current = renderLanes2.alternate, null !== current && null === findFirstSuspended(current) && (revealOrder = renderLanes2), renderLanes2 = renderLanes2.sibling;
+              current2 = renderLanes2.alternate, null !== current2 && null === findFirstSuspended(current2) && (revealOrder = renderLanes2), renderLanes2 = renderLanes2.sibling;
             renderLanes2 = revealOrder;
             null === renderLanes2 ? (revealOrder = workInProgress2.child, workInProgress2.child = null) : (revealOrder = renderLanes2.sibling, renderLanes2.sibling = null);
             initSuspenseListRenderState(
@@ -9082,15 +9235,15 @@ var require_react_reconciler_production = __commonJS({
             renderLanes2 = null;
             revealOrder = workInProgress2.child;
             for (workInProgress2.child = null; null !== revealOrder; ) {
-              current = revealOrder.alternate;
-              if (null !== current && null === findFirstSuspended(current)) {
+              current2 = revealOrder.alternate;
+              if (null !== current2 && null === findFirstSuspended(current2)) {
                 workInProgress2.child = revealOrder;
                 break;
               }
-              current = revealOrder.sibling;
+              current2 = revealOrder.sibling;
               revealOrder.sibling = renderLanes2;
               renderLanes2 = revealOrder;
-              revealOrder = current;
+              revealOrder = current2;
             }
             initSuspenseListRenderState(
               workInProgress2,
@@ -9116,44 +9269,44 @@ var require_react_reconciler_production = __commonJS({
         }
         return workInProgress2.child;
       }
-      function bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2) {
-        null !== current && (workInProgress2.dependencies = current.dependencies);
+      function bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2) {
+        null !== current2 && (workInProgress2.dependencies = current2.dependencies);
         workInProgressRootSkippedLanes |= workInProgress2.lanes;
         if (0 === (renderLanes2 & workInProgress2.childLanes))
-          if (null !== current) {
+          if (null !== current2) {
             if (propagateParentContextChanges(
-              current,
+              current2,
               workInProgress2,
               renderLanes2,
               false
             ), 0 === (renderLanes2 & workInProgress2.childLanes))
               return null;
           } else return null;
-        if (null !== current && workInProgress2.child !== current.child)
+        if (null !== current2 && workInProgress2.child !== current2.child)
           throw Error(formatProdErrorMessage(153));
         if (null !== workInProgress2.child) {
-          current = workInProgress2.child;
-          renderLanes2 = createWorkInProgress(current, current.pendingProps);
+          current2 = workInProgress2.child;
+          renderLanes2 = createWorkInProgress(current2, current2.pendingProps);
           workInProgress2.child = renderLanes2;
-          for (renderLanes2.return = workInProgress2; null !== current.sibling; )
-            current = current.sibling, renderLanes2 = renderLanes2.sibling = createWorkInProgress(current, current.pendingProps), renderLanes2.return = workInProgress2;
+          for (renderLanes2.return = workInProgress2; null !== current2.sibling; )
+            current2 = current2.sibling, renderLanes2 = renderLanes2.sibling = createWorkInProgress(current2, current2.pendingProps), renderLanes2.return = workInProgress2;
           renderLanes2.sibling = null;
         }
         return workInProgress2.child;
       }
-      function checkScheduledUpdateOrContext(current, renderLanes2) {
-        if (0 !== (current.lanes & renderLanes2)) return true;
-        current = current.dependencies;
-        return null !== current && checkIfContextChanged(current) ? true : false;
+      function checkScheduledUpdateOrContext(current2, renderLanes2) {
+        if (0 !== (current2.lanes & renderLanes2)) return true;
+        current2 = current2.dependencies;
+        return null !== current2 && checkIfContextChanged(current2) ? true : false;
       }
-      function attemptEarlyBailoutIfNoScheduledUpdate(current, workInProgress2, renderLanes2) {
+      function attemptEarlyBailoutIfNoScheduledUpdate(current2, workInProgress2, renderLanes2) {
         switch (workInProgress2.tag) {
           case 3:
             pushHostContainer(
               workInProgress2,
               workInProgress2.stateNode.containerInfo
             );
-            pushProvider(workInProgress2, CacheContext, current.memoizedState.cache);
+            pushProvider(workInProgress2, CacheContext, current2.memoizedState.cache);
             resetHydrationState();
             break;
           case 27:
@@ -9184,25 +9337,25 @@ var require_react_reconciler_production = __commonJS({
                 return pushPrimaryTreeSuspenseHandler(workInProgress2), workInProgress2.flags |= 128, null;
               if (0 !== (renderLanes2 & workInProgress2.child.childLanes))
                 return updateSuspenseComponent(
-                  current,
+                  current2,
                   workInProgress2,
                   renderLanes2
                 );
               pushPrimaryTreeSuspenseHandler(workInProgress2);
-              current = bailoutOnAlreadyFinishedWork(
-                current,
+              current2 = bailoutOnAlreadyFinishedWork(
+                current2,
                 workInProgress2,
                 renderLanes2
               );
-              return null !== current ? current.sibling : null;
+              return null !== current2 ? current2.sibling : null;
             }
             pushPrimaryTreeSuspenseHandler(workInProgress2);
             break;
           case 19:
-            var didSuspendBefore = 0 !== (current.flags & 128);
+            var didSuspendBefore = 0 !== (current2.flags & 128);
             state$82 = 0 !== (renderLanes2 & workInProgress2.childLanes);
             state$82 || (propagateParentContextChanges(
-              current,
+              current2,
               workInProgress2,
               renderLanes2,
               false
@@ -9210,7 +9363,7 @@ var require_react_reconciler_production = __commonJS({
             if (didSuspendBefore) {
               if (state$82)
                 return updateSuspenseListComponent(
-                  current,
+                  current2,
                   workInProgress2,
                   renderLanes2
                 );
@@ -9223,28 +9376,28 @@ var require_react_reconciler_production = __commonJS({
             else return null;
           case 22:
             return workInProgress2.lanes = 0, updateOffscreenComponent(
-              current,
+              current2,
               workInProgress2,
               renderLanes2,
               workInProgress2.pendingProps
             );
           case 24:
-            pushProvider(workInProgress2, CacheContext, current.memoizedState.cache);
+            pushProvider(workInProgress2, CacheContext, current2.memoizedState.cache);
         }
-        return bailoutOnAlreadyFinishedWork(current, workInProgress2, renderLanes2);
+        return bailoutOnAlreadyFinishedWork(current2, workInProgress2, renderLanes2);
       }
-      function beginWork(current, workInProgress2, renderLanes2) {
-        if (null !== current)
-          if (current.memoizedProps !== workInProgress2.pendingProps)
+      function beginWork(current2, workInProgress2, renderLanes2) {
+        if (null !== current2)
+          if (current2.memoizedProps !== workInProgress2.pendingProps)
             didReceiveUpdate = true;
           else {
-            if (!checkScheduledUpdateOrContext(current, renderLanes2) && 0 === (workInProgress2.flags & 128))
+            if (!checkScheduledUpdateOrContext(current2, renderLanes2) && 0 === (workInProgress2.flags & 128))
               return didReceiveUpdate = false, attemptEarlyBailoutIfNoScheduledUpdate(
-                current,
+                current2,
                 workInProgress2,
                 renderLanes2
               );
-            didReceiveUpdate = 0 !== (current.flags & 131072) ? true : false;
+            didReceiveUpdate = 0 !== (current2.flags & 131072) ? true : false;
           }
         else
           didReceiveUpdate = false, isHydrating && 0 !== (workInProgress2.flags & 1048576) && pushTreeId(workInProgress2, treeForkCount, workInProgress2.index);
@@ -9253,31 +9406,31 @@ var require_react_reconciler_production = __commonJS({
           case 16:
             a: {
               var props = workInProgress2.pendingProps;
-              current = resolveLazy(workInProgress2.elementType);
-              workInProgress2.type = current;
-              if ("function" === typeof current)
-                shouldConstruct(current) ? (props = resolveClassComponentProps(current, props), workInProgress2.tag = 1, workInProgress2 = updateClassComponent(
+              current2 = resolveLazy(workInProgress2.elementType);
+              workInProgress2.type = current2;
+              if ("function" === typeof current2)
+                shouldConstruct(current2) ? (props = resolveClassComponentProps(current2, props), workInProgress2.tag = 1, workInProgress2 = updateClassComponent(
                   null,
                   workInProgress2,
-                  current,
+                  current2,
                   props,
                   renderLanes2
                 )) : (workInProgress2.tag = 0, workInProgress2 = updateFunctionComponent(
                   null,
                   workInProgress2,
-                  current,
+                  current2,
                   props,
                   renderLanes2
                 ));
               else {
-                if (void 0 !== current && null !== current) {
-                  var $$typeof = current.$$typeof;
+                if (void 0 !== current2 && null !== current2) {
+                  var $$typeof = current2.$$typeof;
                   if ($$typeof === REACT_FORWARD_REF_TYPE) {
                     workInProgress2.tag = 11;
                     workInProgress2 = updateForwardRef(
                       null,
                       workInProgress2,
-                      current,
+                      current2,
                       props,
                       renderLanes2
                     );
@@ -9287,21 +9440,21 @@ var require_react_reconciler_production = __commonJS({
                     workInProgress2 = updateMemoComponent(
                       null,
                       workInProgress2,
-                      current,
+                      current2,
                       props,
                       renderLanes2
                     );
                     break a;
                   }
                 }
-                workInProgress2 = getComponentNameFromType(current) || current;
+                workInProgress2 = getComponentNameFromType(current2) || current2;
                 throw Error(formatProdErrorMessage(306, workInProgress2, ""));
               }
             }
             return workInProgress2;
           case 0:
             return updateFunctionComponent(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.type,
               workInProgress2.pendingProps,
@@ -9312,7 +9465,7 @@ var require_react_reconciler_production = __commonJS({
               props,
               workInProgress2.pendingProps
             ), updateClassComponent(
-              current,
+              current2,
               workInProgress2,
               props,
               $$typeof,
@@ -9324,11 +9477,11 @@ var require_react_reconciler_production = __commonJS({
                 workInProgress2,
                 workInProgress2.stateNode.containerInfo
               );
-              if (null === current) throw Error(formatProdErrorMessage(387));
+              if (null === current2) throw Error(formatProdErrorMessage(387));
               var nextProps = workInProgress2.pendingProps;
               $$typeof = workInProgress2.memoizedState;
               props = $$typeof.element;
-              cloneUpdateQueue(current, workInProgress2);
+              cloneUpdateQueue(current2, workInProgress2);
               processUpdateQueue(workInProgress2, nextProps, null, renderLanes2);
               var nextState = workInProgress2.memoizedState;
               nextProps = nextState.cache;
@@ -9348,7 +9501,7 @@ var require_react_reconciler_production = __commonJS({
                   cache: nextState.cache
                 }, workInProgress2.updateQueue.baseState = $$typeof, workInProgress2.memoizedState = $$typeof, workInProgress2.flags & 256) {
                   workInProgress2 = mountHostRootWithoutHydrating(
-                    current,
+                    current2,
                     workInProgress2,
                     nextProps,
                     renderLanes2
@@ -9361,7 +9514,7 @@ var require_react_reconciler_production = __commonJS({
                   );
                   queueHydrationError(props);
                   workInProgress2 = mountHostRootWithoutHydrating(
-                    current,
+                    current2,
                     workInProgress2,
                     nextProps,
                     renderLanes2
@@ -9381,20 +9534,20 @@ var require_react_reconciler_production = __commonJS({
                 resetHydrationState();
                 if (nextProps === props) {
                   workInProgress2 = bailoutOnAlreadyFinishedWork(
-                    current,
+                    current2,
                     workInProgress2,
                     renderLanes2
                   );
                   break a;
                 }
-                reconcileChildren(current, workInProgress2, nextProps, renderLanes2);
+                reconcileChildren(current2, workInProgress2, nextProps, renderLanes2);
               }
               workInProgress2 = workInProgress2.child;
             }
             return workInProgress2;
           case 26:
             if (supportsResources)
-              return markRef(current, workInProgress2), null === current ? (renderLanes2 = getResource(
+              return markRef(current2, workInProgress2), null === current2 ? (renderLanes2 = getResource(
                 workInProgress2.type,
                 null,
                 workInProgress2.pendingProps,
@@ -9406,13 +9559,13 @@ var require_react_reconciler_production = __commonJS({
                 workInProgress2
               )) : workInProgress2.memoizedState = getResource(
                 workInProgress2.type,
-                current.memoizedProps,
+                current2.memoizedProps,
                 workInProgress2.pendingProps,
-                current.memoizedState
+                current2.memoizedState
               ), null;
           case 27:
             if (supportsSingletons)
-              return pushHostContext(workInProgress2), null === current && supportsSingletons && isHydrating && (props = workInProgress2.stateNode = resolveSingletonInstance(
+              return pushHostContext(workInProgress2), null === current2 && supportsSingletons && isHydrating && (props = workInProgress2.stateNode = resolveSingletonInstance(
                 workInProgress2.type,
                 workInProgress2.pendingProps,
                 rootInstanceStackCursor.current,
@@ -9423,13 +9576,13 @@ var require_react_reconciler_production = __commonJS({
                 props,
                 nextHydratableInstance
               )), reconcileChildren(
-                current,
+                current2,
                 workInProgress2,
                 workInProgress2.pendingProps.children,
                 renderLanes2
-              ), markRef(current, workInProgress2), null === current && (workInProgress2.flags |= 4194304), workInProgress2.child;
+              ), markRef(current2, workInProgress2), null === current2 && (workInProgress2.flags |= 4194304), workInProgress2.child;
           case 5:
-            if (null === current && isHydrating) {
+            if (null === current2 && isHydrating) {
               validateHydratableInstance(
                 workInProgress2.type,
                 workInProgress2.pendingProps,
@@ -9447,50 +9600,50 @@ var require_react_reconciler_production = __commonJS({
             pushHostContext(workInProgress2);
             $$typeof = workInProgress2.type;
             nextProps = workInProgress2.pendingProps;
-            nextState = null !== current ? current.memoizedProps : null;
+            nextState = null !== current2 ? current2.memoizedProps : null;
             props = nextProps.children;
             shouldSetTextContent($$typeof, nextProps) ? props = null : null !== nextState && shouldSetTextContent($$typeof, nextState) && (workInProgress2.flags |= 32);
             null !== workInProgress2.memoizedState && ($$typeof = renderWithHooks(
-              current,
+              current2,
               workInProgress2,
               TransitionAwareHostComponent,
               null,
               null,
               renderLanes2
             ), isPrimaryRenderer ? HostTransitionContext._currentValue = $$typeof : HostTransitionContext._currentValue2 = $$typeof);
-            markRef(current, workInProgress2);
-            reconcileChildren(current, workInProgress2, props, renderLanes2);
+            markRef(current2, workInProgress2);
+            reconcileChildren(current2, workInProgress2, props, renderLanes2);
             return workInProgress2.child;
           case 6:
-            if (null === current && isHydrating) {
+            if (null === current2 && isHydrating) {
               validateHydratableTextInstance(
                 workInProgress2.pendingProps,
                 contextStackCursor.current
               );
-              if (current = renderLanes2 = nextHydratableInstance)
+              if (current2 = renderLanes2 = nextHydratableInstance)
                 renderLanes2 = canHydrateTextInstance(
                   renderLanes2,
                   workInProgress2.pendingProps,
                   rootOrSingletonContext
-                ), null !== renderLanes2 ? (workInProgress2.stateNode = renderLanes2, hydrationParentFiber = workInProgress2, nextHydratableInstance = null, current = true) : current = false;
-              current || throwOnHydrationMismatch(workInProgress2);
+                ), null !== renderLanes2 ? (workInProgress2.stateNode = renderLanes2, hydrationParentFiber = workInProgress2, nextHydratableInstance = null, current2 = true) : current2 = false;
+              current2 || throwOnHydrationMismatch(workInProgress2);
             }
             return null;
           case 13:
-            return updateSuspenseComponent(current, workInProgress2, renderLanes2);
+            return updateSuspenseComponent(current2, workInProgress2, renderLanes2);
           case 4:
             return pushHostContainer(
               workInProgress2,
               workInProgress2.stateNode.containerInfo
-            ), props = workInProgress2.pendingProps, null === current ? workInProgress2.child = reconcileChildFibers(
+            ), props = workInProgress2.pendingProps, null === current2 ? workInProgress2.child = reconcileChildFibers(
               workInProgress2,
               null,
               props,
               renderLanes2
-            ) : reconcileChildren(current, workInProgress2, props, renderLanes2), workInProgress2.child;
+            ) : reconcileChildren(current2, workInProgress2, props, renderLanes2), workInProgress2.child;
           case 11:
             return updateForwardRef(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.type,
               workInProgress2.pendingProps,
@@ -9498,37 +9651,37 @@ var require_react_reconciler_production = __commonJS({
             );
           case 7:
             return reconcileChildren(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.pendingProps,
               renderLanes2
             ), workInProgress2.child;
           case 8:
             return reconcileChildren(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.pendingProps.children,
               renderLanes2
             ), workInProgress2.child;
           case 12:
             return reconcileChildren(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.pendingProps.children,
               renderLanes2
             ), workInProgress2.child;
           case 10:
             return props = workInProgress2.pendingProps, pushProvider(workInProgress2, workInProgress2.type, props.value), reconcileChildren(
-              current,
+              current2,
               workInProgress2,
               props.children,
               renderLanes2
             ), workInProgress2.child;
           case 9:
-            return $$typeof = workInProgress2.type._context, props = workInProgress2.pendingProps.children, prepareToReadContext(workInProgress2), $$typeof = readContext($$typeof), props = props($$typeof), workInProgress2.flags |= 1, reconcileChildren(current, workInProgress2, props, renderLanes2), workInProgress2.child;
+            return $$typeof = workInProgress2.type._context, props = workInProgress2.pendingProps.children, prepareToReadContext(workInProgress2), $$typeof = readContext($$typeof), props = props($$typeof), workInProgress2.flags |= 1, reconcileChildren(current2, workInProgress2, props, renderLanes2), workInProgress2.child;
           case 14:
             return updateMemoComponent(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.type,
               workInProgress2.pendingProps,
@@ -9536,7 +9689,7 @@ var require_react_reconciler_production = __commonJS({
             );
           case 15:
             return updateSimpleMemoComponent(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.type,
               workInProgress2.pendingProps,
@@ -9544,30 +9697,30 @@ var require_react_reconciler_production = __commonJS({
             );
           case 19:
             return updateSuspenseListComponent(
-              current,
+              current2,
               workInProgress2,
               renderLanes2
             );
           case 31:
-            return updateActivityComponent(current, workInProgress2, renderLanes2);
+            return updateActivityComponent(current2, workInProgress2, renderLanes2);
           case 22:
             return updateOffscreenComponent(
-              current,
+              current2,
               workInProgress2,
               renderLanes2,
               workInProgress2.pendingProps
             );
           case 24:
-            return prepareToReadContext(workInProgress2), props = readContext(CacheContext), null === current ? ($$typeof = peekCacheFromPool(), null === $$typeof && ($$typeof = workInProgressRoot, nextProps = createCache(), $$typeof.pooledCache = nextProps, nextProps.refCount++, null !== nextProps && ($$typeof.pooledCacheLanes |= renderLanes2), $$typeof = nextProps), workInProgress2.memoizedState = {
+            return prepareToReadContext(workInProgress2), props = readContext(CacheContext), null === current2 ? ($$typeof = peekCacheFromPool(), null === $$typeof && ($$typeof = workInProgressRoot, nextProps = createCache(), $$typeof.pooledCache = nextProps, nextProps.refCount++, null !== nextProps && ($$typeof.pooledCacheLanes |= renderLanes2), $$typeof = nextProps), workInProgress2.memoizedState = {
               parent: props,
               cache: $$typeof
-            }, initializeUpdateQueue(workInProgress2), pushProvider(workInProgress2, CacheContext, $$typeof)) : (0 !== (current.lanes & renderLanes2) && (cloneUpdateQueue(current, workInProgress2), processUpdateQueue(workInProgress2, null, null, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction()), $$typeof = current.memoizedState, nextProps = workInProgress2.memoizedState, $$typeof.parent !== props ? ($$typeof = { parent: props, cache: props }, workInProgress2.memoizedState = $$typeof, 0 === workInProgress2.lanes && (workInProgress2.memoizedState = workInProgress2.updateQueue.baseState = $$typeof), pushProvider(workInProgress2, CacheContext, props)) : (props = nextProps.cache, pushProvider(workInProgress2, CacheContext, props), props !== $$typeof.cache && propagateContextChanges(
+            }, initializeUpdateQueue(workInProgress2), pushProvider(workInProgress2, CacheContext, $$typeof)) : (0 !== (current2.lanes & renderLanes2) && (cloneUpdateQueue(current2, workInProgress2), processUpdateQueue(workInProgress2, null, null, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction()), $$typeof = current2.memoizedState, nextProps = workInProgress2.memoizedState, $$typeof.parent !== props ? ($$typeof = { parent: props, cache: props }, workInProgress2.memoizedState = $$typeof, 0 === workInProgress2.lanes && (workInProgress2.memoizedState = workInProgress2.updateQueue.baseState = $$typeof), pushProvider(workInProgress2, CacheContext, props)) : (props = nextProps.cache, pushProvider(workInProgress2, CacheContext, props), props !== $$typeof.cache && propagateContextChanges(
               workInProgress2,
               [CacheContext],
               renderLanes2,
               true
             ))), reconcileChildren(
-              current,
+              current2,
               workInProgress2,
               workInProgress2.pendingProps.children,
               renderLanes2
@@ -9583,13 +9736,13 @@ var require_react_reconciler_production = __commonJS({
       function markCloned(workInProgress2) {
         supportsPersistence && (workInProgress2.flags |= 8);
       }
-      function doesRequireClone(current, completedWork) {
-        if (null !== current && current.child === completedWork.child) return false;
+      function doesRequireClone(current2, completedWork) {
+        if (null !== current2 && current2.child === completedWork.child) return false;
         if (0 !== (completedWork.flags & 16)) return true;
-        for (current = completedWork.child; null !== current; ) {
-          if (0 !== (current.flags & 8218) || 0 !== (current.subtreeFlags & 8218))
+        for (current2 = completedWork.child; null !== current2; ) {
+          if (0 !== (current2.flags & 8218) || 0 !== (current2.subtreeFlags & 8218))
             return true;
-          current = current.sibling;
+          current2 = current2.sibling;
         }
         return false;
       }
@@ -9683,29 +9836,29 @@ var require_react_reconciler_production = __commonJS({
           }
         return hasOffscreenComponentChild;
       }
-      function updateHostContainer(current, workInProgress2) {
-        if (supportsPersistence && doesRequireClone(current, workInProgress2)) {
-          current = workInProgress2.stateNode;
-          var container = current.containerInfo, newChildSet = createContainerChildSet();
+      function updateHostContainer(current2, workInProgress2) {
+        if (supportsPersistence && doesRequireClone(current2, workInProgress2)) {
+          current2 = workInProgress2.stateNode;
+          var container = current2.containerInfo, newChildSet = createContainerChildSet();
           appendAllChildrenToContainer(newChildSet, workInProgress2, false, false);
-          current.pendingChildren = newChildSet;
+          current2.pendingChildren = newChildSet;
           markUpdate(workInProgress2);
           finalizeContainerChildren(container, newChildSet);
         }
       }
-      function updateHostComponent(current, workInProgress2, type, newProps) {
+      function updateHostComponent(current2, workInProgress2, type, newProps) {
         if (supportsMutation)
-          current.memoizedProps !== newProps && markUpdate(workInProgress2);
+          current2.memoizedProps !== newProps && markUpdate(workInProgress2);
         else if (supportsPersistence) {
-          var currentInstance = current.stateNode, oldProps$88 = current.memoizedProps;
-          if ((current = doesRequireClone(current, workInProgress2)) || oldProps$88 !== newProps) {
+          var currentInstance = current2.stateNode, oldProps$88 = current2.memoizedProps;
+          if ((current2 = doesRequireClone(current2, workInProgress2)) || oldProps$88 !== newProps) {
             var currentHostContext = contextStackCursor.current;
             oldProps$88 = cloneInstance(
               currentInstance,
               type,
               oldProps$88,
               newProps,
-              !current,
+              !current2,
               null
             );
             oldProps$88 === currentInstance ? workInProgress2.stateNode = currentInstance : (markCloned(workInProgress2), finalizeInitialChildren(
@@ -9713,7 +9866,7 @@ var require_react_reconciler_production = __commonJS({
               type,
               newProps,
               currentHostContext
-            ) && markUpdate(workInProgress2), workInProgress2.stateNode = oldProps$88, current && appendAllChildren(oldProps$88, workInProgress2, false, false));
+            ) && markUpdate(workInProgress2), workInProgress2.stateNode = oldProps$88, current2 && appendAllChildren(oldProps$88, workInProgress2, false, false));
           } else workInProgress2.stateNode = currentInstance;
         }
       }
@@ -9767,7 +9920,7 @@ var require_react_reconciler_production = __commonJS({
         completedWork.childLanes = newChildLanes;
         return didBailout;
       }
-      function completeWork(current, workInProgress2, renderLanes2) {
+      function completeWork(current2, workInProgress2, renderLanes2) {
         var newProps = workInProgress2.pendingProps;
         popTreeContext(workInProgress2);
         switch (workInProgress2.tag) {
@@ -9786,20 +9939,20 @@ var require_react_reconciler_production = __commonJS({
           case 3:
             renderLanes2 = workInProgress2.stateNode;
             newProps = null;
-            null !== current && (newProps = current.memoizedState.cache);
+            null !== current2 && (newProps = current2.memoizedState.cache);
             workInProgress2.memoizedState.cache !== newProps && (workInProgress2.flags |= 2048);
             popProvider(CacheContext);
             popHostContainer();
             renderLanes2.pendingContext && (renderLanes2.context = renderLanes2.pendingContext, renderLanes2.pendingContext = null);
-            if (null === current || null === current.child)
-              popHydrationState(workInProgress2) ? markUpdate(workInProgress2) : null === current || current.memoizedState.isDehydrated && 0 === (workInProgress2.flags & 256) || (workInProgress2.flags |= 1024, upgradeHydrationErrorsToRecoverable());
-            updateHostContainer(current, workInProgress2);
+            if (null === current2 || null === current2.child)
+              popHydrationState(workInProgress2) ? markUpdate(workInProgress2) : null === current2 || current2.memoizedState.isDehydrated && 0 === (workInProgress2.flags & 256) || (workInProgress2.flags |= 1024, upgradeHydrationErrorsToRecoverable());
+            updateHostContainer(current2, workInProgress2);
             bubbleProperties(workInProgress2);
             return null;
           case 26:
             if (supportsResources) {
               var type = workInProgress2.type, nextResource = workInProgress2.memoizedState;
-              null === current ? (markUpdate(workInProgress2), null !== nextResource ? (bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
+              null === current2 ? (markUpdate(workInProgress2), null !== nextResource ? (bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
                 workInProgress2,
                 nextResource
               )) : (bubbleProperties(workInProgress2), preloadInstanceAndSuspendIfNeeded(
@@ -9808,11 +9961,11 @@ var require_react_reconciler_production = __commonJS({
                 null,
                 newProps,
                 renderLanes2
-              ))) : nextResource ? nextResource !== current.memoizedState ? (markUpdate(workInProgress2), bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
+              ))) : nextResource ? nextResource !== current2.memoizedState ? (markUpdate(workInProgress2), bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
                 workInProgress2,
                 nextResource
-              )) : (bubbleProperties(workInProgress2), workInProgress2.flags &= -16777217) : (nextResource = current.memoizedProps, supportsMutation ? nextResource !== newProps && markUpdate(workInProgress2) : updateHostComponent(
-                current,
+              )) : (bubbleProperties(workInProgress2), workInProgress2.flags &= -16777217) : (nextResource = current2.memoizedProps, supportsMutation ? nextResource !== newProps && markUpdate(workInProgress2) : updateHostComponent(
+                current2,
                 workInProgress2,
                 type,
                 newProps
@@ -9830,8 +9983,8 @@ var require_react_reconciler_production = __commonJS({
               popHostContext(workInProgress2);
               renderLanes2 = rootInstanceStackCursor.current;
               type = workInProgress2.type;
-              if (null !== current && null != workInProgress2.stateNode)
-                supportsMutation ? current.memoizedProps !== newProps && markUpdate(workInProgress2) : updateHostComponent(current, workInProgress2, type, newProps);
+              if (null !== current2 && null != workInProgress2.stateNode)
+                supportsMutation ? current2.memoizedProps !== newProps && markUpdate(workInProgress2) : updateHostComponent(current2, workInProgress2, type, newProps);
               else {
                 if (!newProps) {
                   if (null === workInProgress2.stateNode)
@@ -9839,14 +9992,14 @@ var require_react_reconciler_production = __commonJS({
                   bubbleProperties(workInProgress2);
                   return null;
                 }
-                current = contextStackCursor.current;
-                popHydrationState(workInProgress2) ? prepareToHydrateHostInstance(workInProgress2, current) : (current = resolveSingletonInstance(
+                current2 = contextStackCursor.current;
+                popHydrationState(workInProgress2) ? prepareToHydrateHostInstance(workInProgress2, current2) : (current2 = resolveSingletonInstance(
                   type,
                   newProps,
                   renderLanes2,
-                  current,
+                  current2,
                   true
-                ), workInProgress2.stateNode = current, markUpdate(workInProgress2));
+                ), workInProgress2.stateNode = current2, markUpdate(workInProgress2));
               }
               bubbleProperties(workInProgress2);
               return null;
@@ -9854,8 +10007,8 @@ var require_react_reconciler_production = __commonJS({
           case 5:
             popHostContext(workInProgress2);
             type = workInProgress2.type;
-            if (null !== current && null != workInProgress2.stateNode)
-              updateHostComponent(current, workInProgress2, type, newProps);
+            if (null !== current2 && null != workInProgress2.stateNode)
+              updateHostComponent(current2, workInProgress2, type, newProps);
             else {
               if (!newProps) {
                 if (null === workInProgress2.stateNode)
@@ -9894,27 +10047,27 @@ var require_react_reconciler_production = __commonJS({
             preloadInstanceAndSuspendIfNeeded(
               workInProgress2,
               workInProgress2.type,
-              null === current ? null : current.memoizedProps,
+              null === current2 ? null : current2.memoizedProps,
               workInProgress2.pendingProps,
               renderLanes2
             );
             return null;
           case 6:
-            if (current && null != workInProgress2.stateNode)
-              renderLanes2 = current.memoizedProps, supportsMutation ? renderLanes2 !== newProps && markUpdate(workInProgress2) : supportsPersistence && (renderLanes2 !== newProps ? (current = rootInstanceStackCursor.current, renderLanes2 = contextStackCursor.current, markCloned(workInProgress2), workInProgress2.stateNode = createTextInstance(
+            if (current2 && null != workInProgress2.stateNode)
+              renderLanes2 = current2.memoizedProps, supportsMutation ? renderLanes2 !== newProps && markUpdate(workInProgress2) : supportsPersistence && (renderLanes2 !== newProps ? (current2 = rootInstanceStackCursor.current, renderLanes2 = contextStackCursor.current, markCloned(workInProgress2), workInProgress2.stateNode = createTextInstance(
                 newProps,
-                current,
+                current2,
                 renderLanes2,
                 workInProgress2
-              )) : workInProgress2.stateNode = current.stateNode);
+              )) : workInProgress2.stateNode = current2.stateNode);
             else {
               if ("string" !== typeof newProps && null === workInProgress2.stateNode)
                 throw Error(formatProdErrorMessage(166));
-              current = rootInstanceStackCursor.current;
+              current2 = rootInstanceStackCursor.current;
               renderLanes2 = contextStackCursor.current;
               if (popHydrationState(workInProgress2)) {
                 if (!supportsHydration) throw Error(formatProdErrorMessage(176));
-                current = workInProgress2.stateNode;
+                current2 = workInProgress2.stateNode;
                 renderLanes2 = workInProgress2.memoizedProps;
                 newProps = null;
                 type = hydrationParentFiber;
@@ -9925,7 +10078,7 @@ var require_react_reconciler_production = __commonJS({
                       newProps = type.memoizedProps;
                   }
                 hydrateTextInstance(
-                  current,
+                  current2,
                   renderLanes2,
                   workInProgress2,
                   newProps
@@ -9933,7 +10086,7 @@ var require_react_reconciler_production = __commonJS({
               } else
                 markCloned(workInProgress2), workInProgress2.stateNode = createTextInstance(
                   newProps,
-                  current,
+                  current2,
                   renderLanes2,
                   workInProgress2
                 );
@@ -9942,23 +10095,23 @@ var require_react_reconciler_production = __commonJS({
             return null;
           case 31:
             renderLanes2 = workInProgress2.memoizedState;
-            if (null === current || null !== current.memoizedState) {
+            if (null === current2 || null !== current2.memoizedState) {
               newProps = popHydrationState(workInProgress2);
               if (null !== renderLanes2) {
-                if (null === current) {
+                if (null === current2) {
                   if (!newProps) throw Error(formatProdErrorMessage(318));
                   if (!supportsHydration) throw Error(formatProdErrorMessage(556));
-                  current = workInProgress2.memoizedState;
-                  current = null !== current ? current.dehydrated : null;
-                  if (!current) throw Error(formatProdErrorMessage(557));
-                  hydrateActivityInstance(current, workInProgress2);
+                  current2 = workInProgress2.memoizedState;
+                  current2 = null !== current2 ? current2.dehydrated : null;
+                  if (!current2) throw Error(formatProdErrorMessage(557));
+                  hydrateActivityInstance(current2, workInProgress2);
                 } else
                   resetHydrationState(), 0 === (workInProgress2.flags & 128) && (workInProgress2.memoizedState = null), workInProgress2.flags |= 4;
                 bubbleProperties(workInProgress2);
-                current = false;
+                current2 = false;
               } else
-                renderLanes2 = upgradeHydrationErrorsToRecoverable(), null !== current && null !== current.memoizedState && (current.memoizedState.hydrationErrors = renderLanes2), current = true;
-              if (!current) {
+                renderLanes2 = upgradeHydrationErrorsToRecoverable(), null !== current2 && null !== current2.memoizedState && (current2.memoizedState.hydrationErrors = renderLanes2), current2 = true;
+              if (!current2) {
                 if (workInProgress2.flags & 256)
                   return popSuspenseHandler(workInProgress2), workInProgress2;
                 popSuspenseHandler(workInProgress2);
@@ -9971,10 +10124,10 @@ var require_react_reconciler_production = __commonJS({
             return null;
           case 13:
             newProps = workInProgress2.memoizedState;
-            if (null === current || null !== current.memoizedState && null !== current.memoizedState.dehydrated) {
+            if (null === current2 || null !== current2.memoizedState && null !== current2.memoizedState.dehydrated) {
               type = popHydrationState(workInProgress2);
               if (null !== newProps && null !== newProps.dehydrated) {
-                if (null === current) {
+                if (null === current2) {
                   if (!type) throw Error(formatProdErrorMessage(318));
                   if (!supportsHydration) throw Error(formatProdErrorMessage(344));
                   type = workInProgress2.memoizedState;
@@ -9986,7 +10139,7 @@ var require_react_reconciler_production = __commonJS({
                 bubbleProperties(workInProgress2);
                 type = false;
               } else
-                type = upgradeHydrationErrorsToRecoverable(), null !== current && null !== current.memoizedState && (current.memoizedState.hydrationErrors = type), type = true;
+                type = upgradeHydrationErrorsToRecoverable(), null !== current2 && null !== current2.memoizedState && (current2.memoizedState.hydrationErrors = type), type = true;
               if (!type) {
                 if (workInProgress2.flags & 256)
                   return popSuspenseHandler(workInProgress2), workInProgress2;
@@ -9998,14 +10151,14 @@ var require_react_reconciler_production = __commonJS({
             if (0 !== (workInProgress2.flags & 128))
               return workInProgress2.lanes = renderLanes2, workInProgress2;
             renderLanes2 = null !== newProps;
-            current = null !== current && null !== current.memoizedState;
+            current2 = null !== current2 && null !== current2.memoizedState;
             renderLanes2 && (newProps = workInProgress2.child, type = null, null !== newProps.alternate && null !== newProps.alternate.memoizedState && null !== newProps.alternate.memoizedState.cachePool && (type = newProps.alternate.memoizedState.cachePool.pool), nextResource = null, null !== newProps.memoizedState && null !== newProps.memoizedState.cachePool && (nextResource = newProps.memoizedState.cachePool.pool), nextResource !== type && (newProps.flags |= 2048));
-            renderLanes2 !== current && renderLanes2 && (workInProgress2.child.flags |= 8192);
+            renderLanes2 !== current2 && renderLanes2 && (workInProgress2.child.flags |= 8192);
             scheduleRetryEffect(workInProgress2, workInProgress2.updateQueue);
             bubbleProperties(workInProgress2);
             return null;
           case 4:
-            return popHostContainer(), updateHostContainer(current, workInProgress2), null === current && preparePortalMount(workInProgress2.stateNode.containerInfo), bubbleProperties(workInProgress2), null;
+            return popHostContainer(), updateHostContainer(current2, workInProgress2), null === current2 && preparePortalMount(workInProgress2.stateNode.containerInfo), bubbleProperties(workInProgress2), null;
           case 10:
             return popProvider(workInProgress2.type), bubbleProperties(workInProgress2), null;
           case 19:
@@ -10017,19 +10170,19 @@ var require_react_reconciler_production = __commonJS({
             if (null === nextResource)
               if (type) cutOffTailIfNeeded(newProps, false);
               else {
-                if (0 !== workInProgressRootExitStatus || null !== current && 0 !== (current.flags & 128))
-                  for (current = workInProgress2.child; null !== current; ) {
-                    nextResource = findFirstSuspended(current);
+                if (0 !== workInProgressRootExitStatus || null !== current2 && 0 !== (current2.flags & 128))
+                  for (current2 = workInProgress2.child; null !== current2; ) {
+                    nextResource = findFirstSuspended(current2);
                     if (null !== nextResource) {
                       workInProgress2.flags |= 128;
                       cutOffTailIfNeeded(newProps, false);
-                      current = nextResource.updateQueue;
-                      workInProgress2.updateQueue = current;
-                      scheduleRetryEffect(workInProgress2, current);
+                      current2 = nextResource.updateQueue;
+                      workInProgress2.updateQueue = current2;
+                      scheduleRetryEffect(workInProgress2, current2);
                       workInProgress2.subtreeFlags = 0;
-                      current = renderLanes2;
+                      current2 = renderLanes2;
                       for (renderLanes2 = workInProgress2.child; null !== renderLanes2; )
-                        resetWorkInProgress(renderLanes2, current), renderLanes2 = renderLanes2.sibling;
+                        resetWorkInProgress(renderLanes2, current2), renderLanes2 = renderLanes2.sibling;
                       push(
                         suspenseStackCursor,
                         suspenseStackCursor.current & 1 | 2
@@ -10037,31 +10190,31 @@ var require_react_reconciler_production = __commonJS({
                       isHydrating && pushTreeFork(workInProgress2, newProps.treeForkCount);
                       return workInProgress2.child;
                     }
-                    current = current.sibling;
+                    current2 = current2.sibling;
                   }
                 null !== newProps.tail && now() > workInProgressRootRenderTargetTime && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
               }
             else {
               if (!type)
-                if (current = findFirstSuspended(nextResource), null !== current) {
-                  if (workInProgress2.flags |= 128, type = true, current = current.updateQueue, workInProgress2.updateQueue = current, scheduleRetryEffect(workInProgress2, current), cutOffTailIfNeeded(newProps, true), null === newProps.tail && "hidden" === newProps.tailMode && !nextResource.alternate && !isHydrating)
+                if (current2 = findFirstSuspended(nextResource), null !== current2) {
+                  if (workInProgress2.flags |= 128, type = true, current2 = current2.updateQueue, workInProgress2.updateQueue = current2, scheduleRetryEffect(workInProgress2, current2), cutOffTailIfNeeded(newProps, true), null === newProps.tail && "hidden" === newProps.tailMode && !nextResource.alternate && !isHydrating)
                     return bubbleProperties(workInProgress2), null;
                 } else
                   2 * now() - newProps.renderingStartTime > workInProgressRootRenderTargetTime && 536870912 !== renderLanes2 && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
-              newProps.isBackwards ? (nextResource.sibling = workInProgress2.child, workInProgress2.child = nextResource) : (current = newProps.last, null !== current ? current.sibling = nextResource : workInProgress2.child = nextResource, newProps.last = nextResource);
+              newProps.isBackwards ? (nextResource.sibling = workInProgress2.child, workInProgress2.child = nextResource) : (current2 = newProps.last, null !== current2 ? current2.sibling = nextResource : workInProgress2.child = nextResource, newProps.last = nextResource);
             }
             if (null !== newProps.tail)
-              return current = newProps.tail, newProps.rendering = current, newProps.tail = current.sibling, newProps.renderingStartTime = now(), current.sibling = null, renderLanes2 = suspenseStackCursor.current, push(
+              return current2 = newProps.tail, newProps.rendering = current2, newProps.tail = current2.sibling, newProps.renderingStartTime = now(), current2.sibling = null, renderLanes2 = suspenseStackCursor.current, push(
                 suspenseStackCursor,
                 type ? renderLanes2 & 1 | 2 : renderLanes2 & 1
-              ), isHydrating && pushTreeFork(workInProgress2, newProps.treeForkCount), current;
+              ), isHydrating && pushTreeFork(workInProgress2, newProps.treeForkCount), current2;
             bubbleProperties(workInProgress2);
             return null;
           case 22:
           case 23:
-            return popSuspenseHandler(workInProgress2), popHiddenContext(), newProps = null !== workInProgress2.memoizedState, null !== current ? null !== current.memoizedState !== newProps && (workInProgress2.flags |= 8192) : newProps && (workInProgress2.flags |= 8192), newProps ? 0 !== (renderLanes2 & 536870912) && 0 === (workInProgress2.flags & 128) && (bubbleProperties(workInProgress2), workInProgress2.subtreeFlags & 6 && (workInProgress2.flags |= 8192)) : bubbleProperties(workInProgress2), renderLanes2 = workInProgress2.updateQueue, null !== renderLanes2 && scheduleRetryEffect(workInProgress2, renderLanes2.retryQueue), renderLanes2 = null, null !== current && null !== current.memoizedState && null !== current.memoizedState.cachePool && (renderLanes2 = current.memoizedState.cachePool.pool), newProps = null, null !== workInProgress2.memoizedState && null !== workInProgress2.memoizedState.cachePool && (newProps = workInProgress2.memoizedState.cachePool.pool), newProps !== renderLanes2 && (workInProgress2.flags |= 2048), null !== current && pop(resumedCache), null;
+            return popSuspenseHandler(workInProgress2), popHiddenContext(), newProps = null !== workInProgress2.memoizedState, null !== current2 ? null !== current2.memoizedState !== newProps && (workInProgress2.flags |= 8192) : newProps && (workInProgress2.flags |= 8192), newProps ? 0 !== (renderLanes2 & 536870912) && 0 === (workInProgress2.flags & 128) && (bubbleProperties(workInProgress2), workInProgress2.subtreeFlags & 6 && (workInProgress2.flags |= 8192)) : bubbleProperties(workInProgress2), renderLanes2 = workInProgress2.updateQueue, null !== renderLanes2 && scheduleRetryEffect(workInProgress2, renderLanes2.retryQueue), renderLanes2 = null, null !== current2 && null !== current2.memoizedState && null !== current2.memoizedState.cachePool && (renderLanes2 = current2.memoizedState.cachePool.pool), newProps = null, null !== workInProgress2.memoizedState && null !== workInProgress2.memoizedState.cachePool && (newProps = workInProgress2.memoizedState.cachePool.pool), newProps !== renderLanes2 && (workInProgress2.flags |= 2048), null !== current2 && pop(resumedCache), null;
           case 24:
-            return renderLanes2 = null, null !== current && (renderLanes2 = current.memoizedState.cache), workInProgress2.memoizedState.cache !== renderLanes2 && (workInProgress2.flags |= 2048), popProvider(CacheContext), bubbleProperties(workInProgress2), null;
+            return renderLanes2 = null, null !== current2 && (renderLanes2 = current2.memoizedState.cache), workInProgress2.memoizedState.cache !== renderLanes2 && (workInProgress2.flags |= 2048), popProvider(CacheContext), bubbleProperties(workInProgress2), null;
           case 25:
             return null;
           case 30:
@@ -10069,13 +10222,13 @@ var require_react_reconciler_production = __commonJS({
         }
         throw Error(formatProdErrorMessage(156, workInProgress2.tag));
       }
-      function unwindWork(current, workInProgress2) {
+      function unwindWork(current2, workInProgress2) {
         popTreeContext(workInProgress2);
         switch (workInProgress2.tag) {
           case 1:
-            return current = workInProgress2.flags, current & 65536 ? (workInProgress2.flags = current & -65537 | 128, workInProgress2) : null;
+            return current2 = workInProgress2.flags, current2 & 65536 ? (workInProgress2.flags = current2 & -65537 | 128, workInProgress2) : null;
           case 3:
-            return popProvider(CacheContext), popHostContainer(), current = workInProgress2.flags, 0 !== (current & 65536) && 0 === (current & 128) ? (workInProgress2.flags = current & -65537 | 128, workInProgress2) : null;
+            return popProvider(CacheContext), popHostContainer(), current2 = workInProgress2.flags, 0 !== (current2 & 65536) && 0 === (current2 & 128) ? (workInProgress2.flags = current2 & -65537 | 128, workInProgress2) : null;
           case 26:
           case 27:
           case 5:
@@ -10087,18 +10240,18 @@ var require_react_reconciler_production = __commonJS({
                 throw Error(formatProdErrorMessage(340));
               resetHydrationState();
             }
-            current = workInProgress2.flags;
-            return current & 65536 ? (workInProgress2.flags = current & -65537 | 128, workInProgress2) : null;
+            current2 = workInProgress2.flags;
+            return current2 & 65536 ? (workInProgress2.flags = current2 & -65537 | 128, workInProgress2) : null;
           case 13:
             popSuspenseHandler(workInProgress2);
-            current = workInProgress2.memoizedState;
-            if (null !== current && null !== current.dehydrated) {
+            current2 = workInProgress2.memoizedState;
+            if (null !== current2 && null !== current2.dehydrated) {
               if (null === workInProgress2.alternate)
                 throw Error(formatProdErrorMessage(340));
               resetHydrationState();
             }
-            current = workInProgress2.flags;
-            return current & 65536 ? (workInProgress2.flags = current & -65537 | 128, workInProgress2) : null;
+            current2 = workInProgress2.flags;
+            return current2 & 65536 ? (workInProgress2.flags = current2 & -65537 | 128, workInProgress2) : null;
           case 19:
             return pop(suspenseStackCursor), null;
           case 4:
@@ -10107,7 +10260,7 @@ var require_react_reconciler_production = __commonJS({
             return popProvider(workInProgress2.type), null;
           case 22:
           case 23:
-            return popSuspenseHandler(workInProgress2), popHiddenContext(), null !== current && pop(resumedCache), current = workInProgress2.flags, current & 65536 ? (workInProgress2.flags = current & -65537 | 128, workInProgress2) : null;
+            return popSuspenseHandler(workInProgress2), popHiddenContext(), null !== current2 && pop(resumedCache), current2 = workInProgress2.flags, current2 & 65536 ? (workInProgress2.flags = current2 & -65537 | 128, workInProgress2) : null;
           case 24:
             return popProvider(CacheContext), null;
           case 25:
@@ -10116,7 +10269,7 @@ var require_react_reconciler_production = __commonJS({
             return null;
         }
       }
-      function unwindInterruptedWork(current, interruptedWork) {
+      function unwindInterruptedWork(current2, interruptedWork) {
         popTreeContext(interruptedWork);
         switch (interruptedWork.tag) {
           case 3:
@@ -10147,7 +10300,7 @@ var require_react_reconciler_production = __commonJS({
           case 23:
             popSuspenseHandler(interruptedWork);
             popHiddenContext();
-            null !== current && pop(resumedCache);
+            null !== current2 && pop(resumedCache);
             break;
           case 24:
             popProvider(CacheContext);
@@ -10215,56 +10368,56 @@ var require_react_reconciler_production = __commonJS({
           }
         }
       }
-      function safelyCallComponentWillUnmount(current, nearestMountedAncestor, instance) {
+      function safelyCallComponentWillUnmount(current2, nearestMountedAncestor, instance) {
         instance.props = resolveClassComponentProps(
-          current.type,
-          current.memoizedProps
+          current2.type,
+          current2.memoizedProps
         );
-        instance.state = current.memoizedState;
+        instance.state = current2.memoizedState;
         try {
           instance.componentWillUnmount();
         } catch (error) {
-          captureCommitPhaseError(current, nearestMountedAncestor, error);
+          captureCommitPhaseError(current2, nearestMountedAncestor, error);
         }
       }
-      function safelyAttachRef(current, nearestMountedAncestor) {
+      function safelyAttachRef(current2, nearestMountedAncestor) {
         try {
-          var ref = current.ref;
+          var ref = current2.ref;
           if (null !== ref) {
-            switch (current.tag) {
+            switch (current2.tag) {
               case 26:
               case 27:
               case 5:
-                var instanceToUse = getPublicInstance(current.stateNode);
+                var instanceToUse = getPublicInstance(current2.stateNode);
                 break;
               case 30:
-                instanceToUse = current.stateNode;
+                instanceToUse = current2.stateNode;
                 break;
               default:
-                instanceToUse = current.stateNode;
+                instanceToUse = current2.stateNode;
             }
-            "function" === typeof ref ? current.refCleanup = ref(instanceToUse) : ref.current = instanceToUse;
+            "function" === typeof ref ? current2.refCleanup = ref(instanceToUse) : ref.current = instanceToUse;
           }
         } catch (error) {
-          captureCommitPhaseError(current, nearestMountedAncestor, error);
+          captureCommitPhaseError(current2, nearestMountedAncestor, error);
         }
       }
-      function safelyDetachRef(current, nearestMountedAncestor) {
-        var ref = current.ref, refCleanup = current.refCleanup;
+      function safelyDetachRef(current2, nearestMountedAncestor) {
+        var ref = current2.ref, refCleanup = current2.refCleanup;
         if (null !== ref)
           if ("function" === typeof refCleanup)
             try {
               refCleanup();
             } catch (error) {
-              captureCommitPhaseError(current, nearestMountedAncestor, error);
+              captureCommitPhaseError(current2, nearestMountedAncestor, error);
             } finally {
-              current.refCleanup = null, current = current.alternate, null != current && (current.refCleanup = null);
+              current2.refCleanup = null, current2 = current2.alternate, null != current2 && (current2.refCleanup = null);
             }
           else if ("function" === typeof ref)
             try {
               ref(null);
             } catch (error$124) {
-              captureCommitPhaseError(current, nearestMountedAncestor, error$124);
+              captureCommitPhaseError(current2, nearestMountedAncestor, error$124);
             }
           else ref.current = null;
       }
@@ -10354,7 +10507,7 @@ var require_react_reconciler_production = __commonJS({
           else
             for (; null !== nextEffect; ) {
               root = nextEffect;
-              var current = root.alternate;
+              var current2 = root.alternate;
               firstChild = root.flags;
               switch (root.tag) {
                 case 0:
@@ -10368,11 +10521,11 @@ var require_react_reconciler_production = __commonJS({
                 case 15:
                   break;
                 case 1:
-                  if (0 !== (firstChild & 1024) && null !== current) {
+                  if (0 !== (firstChild & 1024) && null !== current2) {
                     firstChild = void 0;
                     ii = root;
-                    _eventPayloads$ii = current.memoizedProps;
-                    current = current.memoizedState;
+                    _eventPayloads$ii = current2.memoizedProps;
+                    current2 = current2.memoizedState;
                     var instance = ii.stateNode;
                     try {
                       var resolvedPrevProps = resolveClassComponentProps(
@@ -10381,7 +10534,7 @@ var require_react_reconciler_production = __commonJS({
                       );
                       firstChild = instance.getSnapshotBeforeUpdate(
                         resolvedPrevProps,
-                        current
+                        current2
                       );
                       instance.__reactInternalSnapshotBeforeUpdate = firstChild;
                     } catch (error) {
@@ -10412,7 +10565,7 @@ var require_react_reconciler_production = __commonJS({
               nextEffect = root.return;
             }
       }
-      function commitLayoutEffectOnFiber(finishedRoot, current, finishedWork) {
+      function commitLayoutEffectOnFiber(finishedRoot, current2, finishedWork) {
         var flags = finishedWork.flags;
         switch (finishedWork.tag) {
           case 0:
@@ -10424,7 +10577,7 @@ var require_react_reconciler_production = __commonJS({
           case 1:
             recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
             if (flags & 4)
-              if (finishedRoot = finishedWork.stateNode, null === current)
+              if (finishedRoot = finishedWork.stateNode, null === current2)
                 try {
                   finishedRoot.componentDidMount();
                 } catch (error) {
@@ -10433,13 +10586,13 @@ var require_react_reconciler_production = __commonJS({
               else {
                 var prevProps = resolveClassComponentProps(
                   finishedWork.type,
-                  current.memoizedProps
+                  current2.memoizedProps
                 );
-                current = current.memoizedState;
+                current2 = current2.memoizedState;
                 try {
                   finishedRoot.componentDidUpdate(
                     prevProps,
-                    current,
+                    current2,
                     finishedRoot.__reactInternalSnapshotBeforeUpdate
                   );
                 } catch (error$123) {
@@ -10474,21 +10627,21 @@ var require_react_reconciler_production = __commonJS({
             }
             break;
           case 27:
-            supportsSingletons && null === current && flags & 4 && commitHostSingletonAcquisition(finishedWork);
+            supportsSingletons && null === current2 && flags & 4 && commitHostSingletonAcquisition(finishedWork);
           case 26:
           case 5:
             recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
-            if (null === current) {
+            if (null === current2) {
               if (flags & 4) commitHostMount(finishedWork);
               else if (flags & 64) {
                 finishedRoot = finishedWork.type;
-                current = finishedWork.memoizedProps;
+                current2 = finishedWork.memoizedProps;
                 prevProps = finishedWork.stateNode;
                 try {
                   commitHydratedInstance(
                     prevProps,
                     finishedRoot,
-                    current,
+                    current2,
                     finishedWork
                   );
                 } catch (error) {
@@ -10516,11 +10669,11 @@ var require_react_reconciler_production = __commonJS({
           case 22:
             flags = null !== finishedWork.memoizedState || offscreenSubtreeIsHidden;
             if (!flags) {
-              current = null !== current && null !== current.memoizedState || offscreenSubtreeWasHidden;
+              current2 = null !== current2 && null !== current2.memoizedState || offscreenSubtreeWasHidden;
               prevProps = offscreenSubtreeIsHidden;
               var prevOffscreenSubtreeWasHidden = offscreenSubtreeWasHidden;
               offscreenSubtreeIsHidden = flags;
-              (offscreenSubtreeWasHidden = current) && !prevOffscreenSubtreeWasHidden ? recursivelyTraverseReappearLayoutEffects(
+              (offscreenSubtreeWasHidden = current2) && !prevOffscreenSubtreeWasHidden ? recursivelyTraverseReappearLayoutEffects(
                 finishedRoot,
                 finishedWork,
                 0 !== (finishedWork.subtreeFlags & 8772)
@@ -10783,7 +10936,7 @@ var require_react_reconciler_production = __commonJS({
             commitMutationEffectsOnFiber(parentFiber, root$jscomp$0), parentFiber = parentFiber.sibling;
       }
       function commitMutationEffectsOnFiber(finishedWork, root) {
-        var current = finishedWork.alternate, flags = finishedWork.flags;
+        var current2 = finishedWork.alternate, flags = finishedWork.flags;
         switch (finishedWork.tag) {
           case 0:
           case 11:
@@ -10796,19 +10949,19 @@ var require_react_reconciler_production = __commonJS({
           case 1:
             recursivelyTraverseMutationEffects(root, finishedWork);
             commitReconciliationEffects(finishedWork);
-            flags & 512 && (offscreenSubtreeWasHidden || null === current || safelyDetachRef(current, current.return));
-            flags & 64 && offscreenSubtreeIsHidden && (finishedWork = finishedWork.updateQueue, null !== finishedWork && (flags = finishedWork.callbacks, null !== flags && (current = finishedWork.shared.hiddenCallbacks, finishedWork.shared.hiddenCallbacks = null === current ? flags : current.concat(flags))));
+            flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
+            flags & 64 && offscreenSubtreeIsHidden && (finishedWork = finishedWork.updateQueue, null !== finishedWork && (flags = finishedWork.callbacks, null !== flags && (current2 = finishedWork.shared.hiddenCallbacks, finishedWork.shared.hiddenCallbacks = null === current2 ? flags : current2.concat(flags))));
             break;
           case 26:
             if (supportsResources) {
               var hoistableRoot = currentHoistableRoot;
               recursivelyTraverseMutationEffects(root, finishedWork);
               commitReconciliationEffects(finishedWork);
-              flags & 512 && (offscreenSubtreeWasHidden || null === current || safelyDetachRef(current, current.return));
+              flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
               if (flags & 4) {
-                flags = null !== current ? current.memoizedState : null;
+                flags = null !== current2 ? current2.memoizedState : null;
                 var newResource = finishedWork.memoizedState;
-                null === current ? null === newResource ? null === finishedWork.stateNode ? finishedWork.stateNode = hydrateHoistable(
+                null === current2 ? null === newResource ? null === finishedWork.stateNode ? finishedWork.stateNode = hydrateHoistable(
                   hoistableRoot,
                   finishedWork.type,
                   finishedWork.memoizedProps,
@@ -10821,7 +10974,7 @@ var require_react_reconciler_production = __commonJS({
                   hoistableRoot,
                   newResource,
                   finishedWork.memoizedProps
-                ) : flags !== newResource ? (null === flags ? null !== current.stateNode && unmountHoistable(current.stateNode) : releaseResource(flags), null === newResource ? mountHoistable(
+                ) : flags !== newResource ? (null === flags ? null !== current2.stateNode && unmountHoistable(current2.stateNode) : releaseResource(flags), null === newResource ? mountHoistable(
                   hoistableRoot,
                   finishedWork.type,
                   finishedWork.stateNode
@@ -10832,7 +10985,7 @@ var require_react_reconciler_production = __commonJS({
                 )) : null === newResource && null !== finishedWork.stateNode && commitHostUpdate(
                   finishedWork,
                   finishedWork.memoizedProps,
-                  current.memoizedProps
+                  current2.memoizedProps
                 );
               }
               break;
@@ -10841,18 +10994,18 @@ var require_react_reconciler_production = __commonJS({
             if (supportsSingletons) {
               recursivelyTraverseMutationEffects(root, finishedWork);
               commitReconciliationEffects(finishedWork);
-              flags & 512 && (offscreenSubtreeWasHidden || null === current || safelyDetachRef(current, current.return));
-              null !== current && flags & 4 && commitHostUpdate(
+              flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
+              null !== current2 && flags & 4 && commitHostUpdate(
                 finishedWork,
                 finishedWork.memoizedProps,
-                current.memoizedProps
+                current2.memoizedProps
               );
               break;
             }
           case 5:
             recursivelyTraverseMutationEffects(root, finishedWork);
             commitReconciliationEffects(finishedWork);
-            flags & 512 && (offscreenSubtreeWasHidden || null === current || safelyDetachRef(current, current.return));
+            flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
             if (supportsMutation) {
               if (finishedWork.flags & 32) {
                 hoistableRoot = finishedWork.stateNode;
@@ -10865,7 +11018,7 @@ var require_react_reconciler_production = __commonJS({
               flags & 4 && null != finishedWork.stateNode && (hoistableRoot = finishedWork.memoizedProps, commitHostUpdate(
                 finishedWork,
                 hoistableRoot,
-                null !== current ? current.memoizedProps : hoistableRoot
+                null !== current2 ? current2.memoizedProps : hoistableRoot
               ));
               flags & 1024 && (needsFormReset = true);
             } else
@@ -10878,10 +11031,10 @@ var require_react_reconciler_production = __commonJS({
               if (null === finishedWork.stateNode)
                 throw Error(formatProdErrorMessage(162));
               flags = finishedWork.memoizedProps;
-              current = null !== current ? current.memoizedProps : flags;
+              current2 = null !== current2 ? current2.memoizedProps : flags;
               hoistableRoot = finishedWork.stateNode;
               try {
-                commitTextUpdate(hoistableRoot, current, flags);
+                commitTextUpdate(hoistableRoot, current2, flags);
               } catch (error) {
                 captureCommitPhaseError(finishedWork, finishedWork.return, error);
               }
@@ -10891,7 +11044,7 @@ var require_react_reconciler_production = __commonJS({
             supportsResources ? (prepareToCommitHoistables(), hoistableRoot = currentHoistableRoot, currentHoistableRoot = getHoistableRoot(root.containerInfo), recursivelyTraverseMutationEffects(root, finishedWork), currentHoistableRoot = hoistableRoot) : recursivelyTraverseMutationEffects(root, finishedWork);
             commitReconciliationEffects(finishedWork);
             if (flags & 4) {
-              if (supportsMutation && supportsHydration && null !== current && current.memoizedState.isDehydrated)
+              if (supportsMutation && supportsHydration && null !== current2 && current2.memoizedState.isDehydrated)
                 try {
                   commitHydratedContainer(root.containerInfo);
                 } catch (error) {
@@ -10899,9 +11052,9 @@ var require_react_reconciler_production = __commonJS({
                 }
               if (supportsPersistence) {
                 flags = root.containerInfo;
-                current = root.pendingChildren;
+                current2 = root.pendingChildren;
                 try {
-                  replaceContainerChildren(flags, current);
+                  replaceContainerChildren(flags, current2);
                 } catch (error) {
                   captureCommitPhaseError(finishedWork, finishedWork.return, error);
                 }
@@ -10910,9 +11063,9 @@ var require_react_reconciler_production = __commonJS({
             needsFormReset && (needsFormReset = false, recursivelyResetForms(finishedWork));
             break;
           case 4:
-            supportsResources ? (current = currentHoistableRoot, currentHoistableRoot = getHoistableRoot(
+            supportsResources ? (current2 = currentHoistableRoot, currentHoistableRoot = getHoistableRoot(
               finishedWork.stateNode.containerInfo
-            ), recursivelyTraverseMutationEffects(root, finishedWork), commitReconciliationEffects(finishedWork), currentHoistableRoot = current) : (recursivelyTraverseMutationEffects(root, finishedWork), commitReconciliationEffects(finishedWork));
+            ), recursivelyTraverseMutationEffects(root, finishedWork), commitReconciliationEffects(finishedWork), currentHoistableRoot = current2) : (recursivelyTraverseMutationEffects(root, finishedWork), commitReconciliationEffects(finishedWork));
             flags & 4 && supportsPersistence && commitHostPortalContainerChildren(
               finishedWork.stateNode,
               finishedWork,
@@ -10931,24 +11084,24 @@ var require_react_reconciler_production = __commonJS({
           case 13:
             recursivelyTraverseMutationEffects(root, finishedWork);
             commitReconciliationEffects(finishedWork);
-            finishedWork.child.flags & 8192 && null !== finishedWork.memoizedState !== (null !== current && null !== current.memoizedState) && (globalMostRecentFallbackTime = now());
+            finishedWork.child.flags & 8192 && null !== finishedWork.memoizedState !== (null !== current2 && null !== current2.memoizedState) && (globalMostRecentFallbackTime = now());
             flags & 4 && (flags = finishedWork.updateQueue, null !== flags && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, flags)));
             break;
           case 22:
             hoistableRoot = null !== finishedWork.memoizedState;
-            var wasHidden = null !== current && null !== current.memoizedState, prevOffscreenSubtreeIsHidden = offscreenSubtreeIsHidden, prevOffscreenSubtreeWasHidden = offscreenSubtreeWasHidden;
+            var wasHidden = null !== current2 && null !== current2.memoizedState, prevOffscreenSubtreeIsHidden = offscreenSubtreeIsHidden, prevOffscreenSubtreeWasHidden = offscreenSubtreeWasHidden;
             offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden || hoistableRoot;
             offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden || wasHidden;
             recursivelyTraverseMutationEffects(root, finishedWork);
             offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden;
             offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden;
             commitReconciliationEffects(finishedWork);
-            if (flags & 8192 && (root = finishedWork.stateNode, root._visibility = hoistableRoot ? root._visibility & -2 : root._visibility | 1, hoistableRoot && (null === current || wasHidden || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || recursivelyTraverseDisappearLayoutEffects(finishedWork)), supportsMutation)) {
-              a: if (current = null, supportsMutation)
+            if (flags & 8192 && (root = finishedWork.stateNode, root._visibility = hoistableRoot ? root._visibility & -2 : root._visibility | 1, hoistableRoot && (null === current2 || wasHidden || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || recursivelyTraverseDisappearLayoutEffects(finishedWork)), supportsMutation)) {
+              a: if (current2 = null, supportsMutation)
                 for (root = finishedWork; ; ) {
                   if (5 === root.tag || supportsResources && 26 === root.tag) {
-                    if (null === current) {
-                      wasHidden = current = root;
+                    if (null === current2) {
+                      wasHidden = current2 = root;
                       try {
                         newResource = wasHidden.stateNode, hoistableRoot ? hideInstance(newResource) : unhideInstance(
                           wasHidden.stateNode,
@@ -10959,7 +11112,7 @@ var require_react_reconciler_production = __commonJS({
                       }
                     }
                   } else if (6 === root.tag) {
-                    if (null === current) {
+                    if (null === current2) {
                       wasHidden = root;
                       try {
                         var instance = wasHidden.stateNode;
@@ -10969,7 +11122,7 @@ var require_react_reconciler_production = __commonJS({
                       }
                     }
                   } else if (18 === root.tag) {
-                    if (null === current) {
+                    if (null === current2) {
                       wasHidden = root;
                       try {
                         var instance$jscomp$0 = wasHidden.stateNode;
@@ -10987,15 +11140,15 @@ var require_react_reconciler_production = __commonJS({
                   for (; null === root.sibling; ) {
                     if (null === root.return || root.return === finishedWork)
                       break a;
-                    current === root && (current = null);
+                    current2 === root && (current2 = null);
                     root = root.return;
                   }
-                  current === root && (current = null);
+                  current2 === root && (current2 = null);
                   root.sibling.return = root.return;
                   root = root.sibling;
                 }
             }
-            flags & 4 && (flags = finishedWork.updateQueue, null !== flags && (current = flags.retryQueue, null !== current && (flags.retryQueue = null, attachSuspenseRetryListeners(finishedWork, current))));
+            flags & 4 && (flags = finishedWork.updateQueue, null !== flags && (current2 = flags.retryQueue, null !== current2 && (flags.retryQueue = null, attachSuspenseRetryListeners(finishedWork, current2))));
             break;
           case 19:
             recursivelyTraverseMutationEffects(root, finishedWork);
@@ -11113,7 +11266,7 @@ var require_react_reconciler_production = __commonJS({
       function recursivelyTraverseReappearLayoutEffects(finishedRoot$jscomp$0, parentFiber, includeWorkInProgressEffects) {
         includeWorkInProgressEffects = includeWorkInProgressEffects && 0 !== (parentFiber.subtreeFlags & 8772);
         for (parentFiber = parentFiber.child; null !== parentFiber; ) {
-          var current = parentFiber.alternate, finishedRoot = finishedRoot$jscomp$0, finishedWork = parentFiber, flags = finishedWork.flags;
+          var current2 = parentFiber.alternate, finishedRoot = finishedRoot$jscomp$0, finishedWork = parentFiber, flags = finishedWork.flags;
           switch (finishedWork.tag) {
             case 0:
             case 11:
@@ -11131,25 +11284,25 @@ var require_react_reconciler_production = __commonJS({
                 finishedWork,
                 includeWorkInProgressEffects
               );
-              current = finishedWork;
-              finishedRoot = current.stateNode;
+              current2 = finishedWork;
+              finishedRoot = current2.stateNode;
               if ("function" === typeof finishedRoot.componentDidMount)
                 try {
                   finishedRoot.componentDidMount();
                 } catch (error) {
-                  captureCommitPhaseError(current, current.return, error);
+                  captureCommitPhaseError(current2, current2.return, error);
                 }
-              current = finishedWork;
-              finishedRoot = current.updateQueue;
+              current2 = finishedWork;
+              finishedRoot = current2.updateQueue;
               if (null !== finishedRoot) {
-                var instance = current.stateNode;
+                var instance = current2.stateNode;
                 try {
                   var hiddenCallbacks = finishedRoot.shared.hiddenCallbacks;
                   if (null !== hiddenCallbacks)
                     for (finishedRoot.shared.hiddenCallbacks = null, finishedRoot = 0; finishedRoot < hiddenCallbacks.length; finishedRoot++)
                       callCallback(hiddenCallbacks[finishedRoot], instance);
                 } catch (error) {
-                  captureCommitPhaseError(current, current.return, error);
+                  captureCommitPhaseError(current2, current2.return, error);
                 }
               }
               includeWorkInProgressEffects && flags & 64 && commitClassCallbacks(finishedWork);
@@ -11164,7 +11317,7 @@ var require_react_reconciler_production = __commonJS({
                 finishedWork,
                 includeWorkInProgressEffects
               );
-              includeWorkInProgressEffects && null === current && flags & 4 && commitHostMount(finishedWork);
+              includeWorkInProgressEffects && null === current2 && flags & 4 && commitHostMount(finishedWork);
               safelyAttachRef(finishedWork, finishedWork.return);
               break;
             case 12:
@@ -11210,18 +11363,18 @@ var require_react_reconciler_production = __commonJS({
           parentFiber = parentFiber.sibling;
         }
       }
-      function commitOffscreenPassiveMountEffects(current, finishedWork) {
+      function commitOffscreenPassiveMountEffects(current2, finishedWork) {
         var previousCache = null;
-        null !== current && null !== current.memoizedState && null !== current.memoizedState.cachePool && (previousCache = current.memoizedState.cachePool.pool);
-        current = null;
-        null !== finishedWork.memoizedState && null !== finishedWork.memoizedState.cachePool && (current = finishedWork.memoizedState.cachePool.pool);
-        current !== previousCache && (null != current && current.refCount++, null != previousCache && releaseCache(previousCache));
+        null !== current2 && null !== current2.memoizedState && null !== current2.memoizedState.cachePool && (previousCache = current2.memoizedState.cachePool.pool);
+        current2 = null;
+        null !== finishedWork.memoizedState && null !== finishedWork.memoizedState.cachePool && (current2 = finishedWork.memoizedState.cachePool.pool);
+        current2 !== previousCache && (null != current2 && current2.refCount++, null != previousCache && releaseCache(previousCache));
       }
-      function commitCachePassiveMountEffect(current, finishedWork) {
-        current = null;
-        null !== finishedWork.alternate && (current = finishedWork.alternate.memoizedState.cache);
+      function commitCachePassiveMountEffect(current2, finishedWork) {
+        current2 = null;
+        null !== finishedWork.alternate && (current2 = finishedWork.alternate.memoizedState.cache);
         finishedWork = finishedWork.memoizedState.cache;
-        finishedWork !== current && (finishedWork.refCount++, null != current && releaseCache(current));
+        finishedWork !== current2 && (finishedWork.refCount++, null != current2 && releaseCache(current2));
       }
       function recursivelyTraversePassiveMountEffects(root, parentFiber, committedLanes, committedTransitions) {
         if (parentFiber.subtreeFlags & 10256)
@@ -12244,12 +12397,12 @@ var require_react_reconciler_production = __commonJS({
       }
       function replaySuspendedUnitOfWork(unitOfWork) {
         var next = unitOfWork;
-        var current = next.alternate;
+        var current2 = next.alternate;
         switch (next.tag) {
           case 15:
           case 0:
             next = replayFunctionComponent(
-              current,
+              current2,
               next,
               next.pendingProps,
               next.type,
@@ -12259,7 +12412,7 @@ var require_react_reconciler_production = __commonJS({
             break;
           case 11:
             next = replayFunctionComponent(
-              current,
+              current2,
               next,
               next.pendingProps,
               next.type.render,
@@ -12270,7 +12423,7 @@ var require_react_reconciler_production = __commonJS({
           case 5:
             resetHooksOnUnwind(next);
           default:
-            unwindInterruptedWork(current, next), next = workInProgress = resetWorkInProgress(next, entangledRenderLanes), next = beginWork(current, next, entangledRenderLanes);
+            unwindInterruptedWork(current2, next), next = workInProgress = resetWorkInProgress(next, entangledRenderLanes), next = beginWork(current2, next, entangledRenderLanes);
         }
         unitOfWork.memoizedProps = unitOfWork.pendingProps;
         null === next ? completeUnitOfWork(unitOfWork) : workInProgress = next;
@@ -12653,36 +12806,36 @@ var require_react_reconciler_production = __commonJS({
         Component = Component.prototype;
         return !(!Component || !Component.isReactComponent);
       }
-      function createWorkInProgress(current, pendingProps) {
-        var workInProgress2 = current.alternate;
+      function createWorkInProgress(current2, pendingProps) {
+        var workInProgress2 = current2.alternate;
         null === workInProgress2 ? (workInProgress2 = createFiber(
-          current.tag,
+          current2.tag,
           pendingProps,
-          current.key,
-          current.mode
-        ), workInProgress2.elementType = current.elementType, workInProgress2.type = current.type, workInProgress2.stateNode = current.stateNode, workInProgress2.alternate = current, current.alternate = workInProgress2) : (workInProgress2.pendingProps = pendingProps, workInProgress2.type = current.type, workInProgress2.flags = 0, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null);
-        workInProgress2.flags = current.flags & 65011712;
-        workInProgress2.childLanes = current.childLanes;
-        workInProgress2.lanes = current.lanes;
-        workInProgress2.child = current.child;
-        workInProgress2.memoizedProps = current.memoizedProps;
-        workInProgress2.memoizedState = current.memoizedState;
-        workInProgress2.updateQueue = current.updateQueue;
-        pendingProps = current.dependencies;
+          current2.key,
+          current2.mode
+        ), workInProgress2.elementType = current2.elementType, workInProgress2.type = current2.type, workInProgress2.stateNode = current2.stateNode, workInProgress2.alternate = current2, current2.alternate = workInProgress2) : (workInProgress2.pendingProps = pendingProps, workInProgress2.type = current2.type, workInProgress2.flags = 0, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null);
+        workInProgress2.flags = current2.flags & 65011712;
+        workInProgress2.childLanes = current2.childLanes;
+        workInProgress2.lanes = current2.lanes;
+        workInProgress2.child = current2.child;
+        workInProgress2.memoizedProps = current2.memoizedProps;
+        workInProgress2.memoizedState = current2.memoizedState;
+        workInProgress2.updateQueue = current2.updateQueue;
+        pendingProps = current2.dependencies;
         workInProgress2.dependencies = null === pendingProps ? null : {
           lanes: pendingProps.lanes,
           firstContext: pendingProps.firstContext
         };
-        workInProgress2.sibling = current.sibling;
-        workInProgress2.index = current.index;
-        workInProgress2.ref = current.ref;
-        workInProgress2.refCleanup = current.refCleanup;
+        workInProgress2.sibling = current2.sibling;
+        workInProgress2.index = current2.index;
+        workInProgress2.ref = current2.ref;
+        workInProgress2.refCleanup = current2.refCleanup;
         return workInProgress2;
       }
       function resetWorkInProgress(workInProgress2, renderLanes2) {
         workInProgress2.flags &= 65011714;
-        var current = workInProgress2.alternate;
-        null === current ? (workInProgress2.childLanes = 0, workInProgress2.lanes = renderLanes2, workInProgress2.child = null, workInProgress2.subtreeFlags = 0, workInProgress2.memoizedProps = null, workInProgress2.memoizedState = null, workInProgress2.updateQueue = null, workInProgress2.dependencies = null, workInProgress2.stateNode = null) : (workInProgress2.childLanes = current.childLanes, workInProgress2.lanes = current.lanes, workInProgress2.child = current.child, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null, workInProgress2.memoizedProps = current.memoizedProps, workInProgress2.memoizedState = current.memoizedState, workInProgress2.updateQueue = current.updateQueue, workInProgress2.type = current.type, renderLanes2 = current.dependencies, workInProgress2.dependencies = null === renderLanes2 ? null : {
+        var current2 = workInProgress2.alternate;
+        null === current2 ? (workInProgress2.childLanes = 0, workInProgress2.lanes = renderLanes2, workInProgress2.child = null, workInProgress2.subtreeFlags = 0, workInProgress2.memoizedProps = null, workInProgress2.memoizedState = null, workInProgress2.updateQueue = null, workInProgress2.dependencies = null, workInProgress2.stateNode = null) : (workInProgress2.childLanes = current2.childLanes, workInProgress2.lanes = current2.lanes, workInProgress2.child = current2.child, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null, workInProgress2.memoizedProps = current2.memoizedProps, workInProgress2.memoizedState = current2.memoizedState, workInProgress2.updateQueue = current2.updateQueue, workInProgress2.type = current2.type, renderLanes2 = current2.dependencies, workInProgress2.dependencies = null === renderLanes2 ? null : {
           lanes: renderLanes2.lanes,
           firstContext: renderLanes2.firstContext
         });
@@ -12874,14 +13027,14 @@ var require_react_reconciler_production = __commonJS({
       }
       var exports2 = {};
       "use strict";
-      var React22 = require_react(), Scheduler2 = require_scheduler(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.element"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy");
+      var React24 = require_react(), Scheduler2 = require_scheduler(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.element"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy");
       /* @__PURE__ */ Symbol.for("react.scope");
       var REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity");
       /* @__PURE__ */ Symbol.for("react.legacy_hidden");
       /* @__PURE__ */ Symbol.for("react.tracing_marker");
       var REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       /* @__PURE__ */ Symbol.for("react.view_transition");
-      var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React22.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, rendererVersion = $$$config.rendererVersion, rendererPackageName = $$$config.rendererPackageName, extraDevToolsConfig = $$$config.extraDevToolsConfig, getPublicInstance = $$$config.getPublicInstance, getRootHostContext = $$$config.getRootHostContext, getChildHostContext = $$$config.getChildHostContext, prepareForCommit = $$$config.prepareForCommit, resetAfterCommit = $$$config.resetAfterCommit, createInstance = $$$config.createInstance;
+      var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React24.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, rendererVersion = $$$config.rendererVersion, rendererPackageName = $$$config.rendererPackageName, extraDevToolsConfig = $$$config.extraDevToolsConfig, getPublicInstance = $$$config.getPublicInstance, getRootHostContext = $$$config.getRootHostContext, getChildHostContext = $$$config.getChildHostContext, prepareForCommit = $$$config.prepareForCommit, resetAfterCommit = $$$config.resetAfterCommit, createInstance = $$$config.createInstance;
       $$$config.cloneMutableInstance;
       var appendInitialChild = $$$config.appendInitialChild, finalizeInitialChildren = $$$config.finalizeInitialChildren, shouldSetTextContent = $$$config.shouldSetTextContent, createTextInstance = $$$config.createTextInstance;
       $$$config.cloneMutableTextInstance;
@@ -13632,9 +13785,9 @@ var require_react_reconciler_production = __commonJS({
         );
       };
       exports2.updateContainer = function(element, container, parentComponent, callback) {
-        var current = container.current, lane = requestUpdateLane();
+        var current2 = container.current, lane = requestUpdateLane();
         updateContainerImpl(
-          current,
+          current2,
           lane,
           element,
           container,
@@ -17819,7 +17972,7 @@ var require_websocket = __commonJS({
     var EventEmitter3 = __require("events");
     var https = __require("https");
     var http = __require("http");
-    var net = __require("net");
+    var net2 = __require("net");
     var tls = __require("tls");
     var { randomBytes, createHash } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
@@ -18581,12 +18734,12 @@ var require_websocket = __commonJS({
     }
     function netConnect(options) {
       options.path = options.socketPath;
-      return net.connect(options);
+      return net2.connect(options);
     }
     function tlsConnect(options) {
       options.path = void 0;
       if (!options.servername && options.servername !== "") {
-        options.servername = net.isIP(options.host) ? "" : options.host;
+        options.servername = net2.isIP(options.host) ? "" : options.host;
       }
       return tls.connect(options);
     }
@@ -19372,8 +19525,8 @@ var init_devtools = __esm({
 
 // node_modules/ink/build/reconciler.js
 async function loadPackageJson() {
-  const fs10 = await import("node:fs");
-  const content = fs10.readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const fs12 = await import("node:fs");
+  const content = fs12.readFileSync(new URL("../package.json", import.meta.url), "utf8");
   return JSON.parse(content);
 }
 var import_react_reconciler, import_constants, Scheduler, import_react, diff, cleanupYogaNode, currentUpdatePriority, currentRootNode, packageJson, reconciler_default;
@@ -22310,8 +22463,8 @@ var init_ErrorOverview = __esm({
     init_dist3();
     init_Box();
     init_Text();
-    cleanupPath = (path12) => {
-      return path12?.replace(`file://${cwd()}/`, "");
+    cleanupPath = (path13) => {
+      return path13?.replace(`file://${cwd()}/`, "");
     };
     stackUtils = new import_stack_utils.default({
       cwd: cwd(),
@@ -24403,7 +24556,7 @@ var init_predict = __esm({
   "src/engine/predict.ts"() {
     "use strict";
     init_state();
-    MODES = ["review", "game", "learn", "me"];
+    MODES = ["review", "game", "learn", "phone", "me"];
   }
 });
 
@@ -24510,16 +24663,16 @@ var init_base2 = __esm({
           }
         }
       }
-      addToPath(path12, added, removed, oldPosInc, options) {
-        const last2 = path12.lastComponent;
+      addToPath(path13, added, removed, oldPosInc, options) {
+        const last2 = path13.lastComponent;
         if (last2 && !options.oneChangePerToken && last2.added === added && last2.removed === removed) {
           return {
-            oldPos: path12.oldPos + oldPosInc,
+            oldPos: path13.oldPos + oldPosInc,
             lastComponent: { count: last2.count + 1, added, removed, previousComponent: last2.previousComponent }
           };
         } else {
           return {
-            oldPos: path12.oldPos + oldPosInc,
+            oldPos: path13.oldPos + oldPosInc,
             lastComponent: { count: 1, added, removed, previousComponent: last2 }
           };
         }
@@ -24707,9 +24860,9 @@ function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, ne
     const hunks = [];
     let oldRangeStart = 0, newRangeStart = 0, curRange = [], oldLine = 1, newLine = 1;
     for (let i = 0; i < diff2.length; i++) {
-      const current = diff2[i], lines = current.lines || splitLines(current.value);
-      current.lines = lines;
-      if (current.added || current.removed) {
+      const current2 = diff2[i], lines = current2.lines || splitLines(current2.value);
+      current2.lines = lines;
+      if (current2.added || current2.removed) {
         if (!oldRangeStart) {
           const prev = diff2[i - 1];
           oldRangeStart = oldLine;
@@ -24721,9 +24874,9 @@ function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, ne
           }
         }
         for (const line of lines) {
-          curRange.push((current.added ? "+" : "-") + line);
+          curRange.push((current2.added ? "+" : "-") + line);
         }
-        if (current.added) {
+        if (current2.added) {
           newLine += lines.length;
         } else {
           oldLine += lines.length;
@@ -25122,6 +25275,230 @@ var init_common = __esm({
   }
 });
 
+// src/ui/mouse.tsx
+var mouse_exports = {};
+__export(mouse_exports, {
+  Click: () => Click,
+  HintBar: () => HintBar,
+  KEY: () => KEY,
+  dispatchMouse: () => dispatchMouse,
+  hintParts: () => hintParts,
+  installMouse: () => installMouse,
+  pressKey: () => pressKey,
+  rectOf: () => rectOf,
+  setInjector: () => setInjector,
+  setMouseReporting: () => setMouseReporting,
+  splitMouse: () => splitMouse,
+  watchMouse: () => watchMouse
+});
+function setInjector(fn) {
+  injector = fn;
+}
+function pressKey(keys) {
+  injector?.(keys);
+}
+function rectOf(node) {
+  const chain = [];
+  for (let n = node; n; n = n.parentNode) chain.unshift(n);
+  let x = 0;
+  let y = 0;
+  let clip2 = null;
+  let rect = null;
+  for (const n of chain) {
+    const yg = n.yogaNode;
+    if (!yg) continue;
+    x += yg.getComputedLeft();
+    y += yg.getComputedTop();
+    const r = { x, y, w: yg.getComputedWidth(), h: yg.getComputedHeight() };
+    if (n === node) rect = r;
+    else if (n.style?.overflow === "hidden" || n.style?.overflowY === "hidden" || n.style?.overflowX === "hidden") clip2 = clip2 ? intersect(clip2, r) : r;
+  }
+  if (!rect) return null;
+  return clip2 ? intersect(clip2, rect) : rect;
+}
+function intersect(a, b) {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  return { x, y, w: Math.max(0, Math.min(a.x + a.w, b.x + b.w) - x), h: Math.max(0, Math.min(a.y + a.h, b.y + b.h) - y) };
+}
+function watchMouse(fn) {
+  watcher = fn;
+}
+function dispatchMouse(ev) {
+  try {
+    return hit(ev);
+  } finally {
+    watcher?.(ev);
+  }
+}
+function hit(ev) {
+  let best = null;
+  for (const r of regions) {
+    const node = r.ref.current;
+    if (!node) continue;
+    const rect = rectOf(node);
+    if (!rect || rect.w <= 0 || rect.h <= 0) continue;
+    if (ev.x < rect.x || ev.x >= rect.x + rect.w || ev.y < rect.y || ev.y >= rect.y + rect.h) continue;
+    const on = r.on.current;
+    const wants = ev.kind === "click" ? on.onClick : ev.kind === "right" ? on.onRight : on.onScroll;
+    if (!wants) continue;
+    const area = rect.w * rect.h;
+    if (!best || area <= best.area) best = { r, area };
+  }
+  if (best) {
+    const on = best.r.on.current;
+    if (ev.kind === "click") on.onClick?.();
+    else if (ev.kind === "right") on.onRight?.();
+    else on.onScroll?.(ev.dir ?? 1);
+    return true;
+  }
+  if (ev.kind === "wheel") pressKey(ev.dir === -1 ? KEY.up : KEY.down);
+  else if (ev.kind === "right") pressKey(KEY.esc);
+  return false;
+}
+function Click({
+  onClick,
+  onRight,
+  onScroll,
+  children,
+  ...box
+}) {
+  const ref = (0, import_react30.useRef)(null);
+  const on = (0, import_react30.useRef)({ onClick, onRight, onScroll });
+  on.current = { onClick, onRight, onScroll };
+  (0, import_react30.useEffect)(() => {
+    const region = { ref, on };
+    regions.add(region);
+    return () => {
+      regions.delete(region);
+    };
+  }, []);
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { ref, ...box, children });
+}
+function hintParts(hint2) {
+  const parts2 = [];
+  hint2.split(" \xB7 ").forEach((seg, i) => {
+    if (i > 0) parts2.push({ key: "", label: " \xB7 " });
+    const m = seg.match(/^(\S+)(.*)$/);
+    const word = m?.[1] ?? seg;
+    const rest = m?.[2] ?? "";
+    if (word === "\u2190\u2192" || word === "\u2191\u2193") {
+      const [a, b] = Array.from(word);
+      parts2.push({ key: a, label: "", keys: NAMED[a] }, { key: b, label: rest, keys: NAMED[b] });
+    } else if (NAMED[word] !== void 0 || word.length === 1 && /[!-~]/.test(word)) {
+      parts2.push({ key: word, label: rest, keys: NAMED[word] ?? word });
+    } else {
+      parts2.push({ key: "", label: seg });
+    }
+  });
+  return parts2;
+}
+function HintBar({ hint: hint2, width }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { width, height: 1, overflow: "hidden", children: hintParts(hint2).map(
+    (p, i) => p.keys ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(p.keys), children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: "cyan", children: p.key }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: "gray", children: p.label })
+    ] }) }, i) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: "gray", children: p.label }) }, i)
+  ) });
+}
+function splitMouse(chunk) {
+  const events = [];
+  const keys = chunk.replace(SGR, (_all, b, cx, cy, end) => {
+    const code = Number(b);
+    const x = Number(cx) - 1;
+    const y = Number(cy) - 1;
+    if (code & 64) {
+      if (end === "M") events.push({ kind: "wheel", x, y, dir: (code & 1) === 1 ? 1 : -1 });
+    } else if (end === "M" && !(code & 32)) {
+      const button = code & 3;
+      if (button === 0) events.push({ kind: "click", x, y });
+      else if (button === 2) events.push({ kind: "right", x, y });
+    }
+    return "";
+  });
+  return { keys, events };
+}
+function installMouse(stdin, stdout) {
+  const read2 = stdin.read.bind(stdin);
+  const queue = [];
+  let carry = "";
+  stdin.read = ((size) => {
+    if (queue.length) return queue.shift();
+    for (; ; ) {
+      const chunk = read2(size);
+      if (chunk === null) return null;
+      let text = carry + chunk.toString();
+      carry = "";
+      const partial = text.match(PARTIAL);
+      if (partial) {
+        carry = partial[0];
+        text = text.slice(0, -carry.length);
+      }
+      const { keys, events } = splitMouse(text);
+      if (events.length) setImmediate(() => events.forEach((e) => dispatchMouse(e)));
+      if (keys) return keys;
+    }
+  });
+  setInjector((keys) => {
+    queue.push(keys);
+    stdin.emit("readable");
+  });
+  terminal = stdout;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    setMouseReporting(false);
+    terminal = null;
+    stdin.read = read2;
+    setInjector(null);
+  };
+}
+function setMouseReporting(on) {
+  if (!terminal || on === reporting) return;
+  reporting = on;
+  terminal.write(on ? "\x1B[?1000h\x1B[?1006h" : "\x1B[?1000l\x1B[?1006l");
+}
+var import_react30, import_jsx_runtime2, regions, injector, KEY, watcher, NAMED, SGR, PARTIAL, terminal, reporting;
+var init_mouse = __esm({
+  async "src/ui/mouse.tsx"() {
+    "use strict";
+    import_react30 = __toESM(require_react(), 1);
+    await init_build2();
+    import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+    regions = /* @__PURE__ */ new Set();
+    injector = null;
+    KEY = {
+      enter: "\r",
+      esc: "\x1B",
+      tab: "	",
+      space: " ",
+      backspace: "\x7F",
+      up: "\x1B[A",
+      down: "\x1B[B",
+      right: "\x1B[C",
+      left: "\x1B[D"
+    };
+    watcher = null;
+    NAMED = {
+      Enter: KEY.enter,
+      Esc: KEY.esc,
+      Tab: KEY.tab,
+      "\u232B": KEY.backspace,
+      "\u7A7A\u683C": KEY.space,
+      Space: KEY.space,
+      "\u2190": KEY.left,
+      "\u2192": KEY.right,
+      "\u2191": KEY.up,
+      "\u2193": KEY.down
+    };
+    SGR = /\x1b\[<(\d+);(\d+);(\d+)([Mm])/g;
+    PARTIAL = /\x1b\[<[\d;]*$/;
+    terminal = null;
+    reporting = false;
+  }
+});
+
 // src/ui/Today.tsx
 function Today({ st, lang, width, now }) {
   const lv = levelInfo(st.xp);
@@ -25130,33 +25507,33 @@ function Today({ st, lang, width, now }) {
   const head = t(lang, "me_level", { l: lv.level, title: levelTitle(lv.level)[lang] });
   const nums = `${lv.into}/${lv.need}`;
   const barW = Math.max(6, Math.min(24, width - head.length * 2 - nums.length - 6));
-  const doneN = quests.filter((q) => q.done).length;
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { bold: true, children: head }),
+  const doneN = quests.filter((q2) => q2.done).length;
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { bold: true, children: head }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Meter, { value: lv.into, max: lv.need, width: barW, color: "magenta" }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Meter, { value: lv.into, max: lv.need, width: barW, color: "magenta" }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
         nums,
         " XP"
       ] })
     ] }),
-    sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: sk.today ? "yellow" : "gray", bold: sk.today, children: t(lang, "me_streak", { n: sk.days }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { color: sk.today ? "green" : "yellow", children: [
+    sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: sk.today ? "yellow" : "gray", bold: sk.today, children: t(lang, "me_streak", { n: sk.days }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: sk.today ? "green" : "yellow", children: [
         " \xB7 ",
         t(lang, sk.today ? "me_streak_kept" : "me_streak_todo")
       ] }),
-      st.bestStreak > sk.days ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { color: "gray", children: [
+      st.bestStreak > sk.days ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
         t(lang, "me_streak_best", { n: st.bestStreak })
       ] }) : null
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Para, { text: t(lang, "me_streak_zero"), width, color: "gray" }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { bold: true, children: t(lang, "me_quests") }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { color: "gray", children: [
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Para, { text: t(lang, "me_streak_zero"), width, color: "gray" }),
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { bold: true, children: t(lang, "me_quests") }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
         " ",
         doneN,
         "/3"
@@ -25165,15 +25542,15 @@ function Today({ st, lang, width, now }) {
     quests.map(({ def, value, done }) => {
       const right = done ? `+${QUEST_ENERGY}\u26A1` : def.goal > 1 ? `${value}/${def.goal}` : "";
       const labelW = Math.max(10, width - 4 - 7);
-      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: done ? "green" : "gray", children: done ? " \u2713 " : " \u25CB " }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: done ? "gray" : void 0, strikethrough: false, children: padTo(def.label[lang], labelW) }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: done ? "green" : "cyan", children: right.padStart(6) })
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: done ? "green" : "gray", children: done ? " \u2713 " : " \u25CB " }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: done ? "gray" : void 0, strikethrough: false, children: padTo(def.label[lang], labelW) }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: done ? "green" : "cyan", children: right.padStart(6) })
       ] }, def.id);
     })
   ] });
 }
-var import_jsx_runtime2;
+var import_jsx_runtime3;
 var init_Today = __esm({
   async "src/ui/Today.tsx"() {
     "use strict";
@@ -25181,7 +25558,7 @@ var init_Today = __esm({
     init_progress();
     init_i18n();
     await init_common();
-    import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -25238,24 +25615,24 @@ function layoutChips(cards, width, maxLines) {
   }
   return { lines, hidden };
 }
-function Chips({ lines, hidden, current }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Box_default, { flexDirection: "column", children: lines.map((row, i) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
+function Chips({ lines, hidden, current: current2, pick: pick3 }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexDirection: "column", children: lines.map((row, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { height: 1, overflow: "hidden", children: [
     row.map(({ card: card2, label }) => {
       const [mark, color] = MARK[card2.quick ? "quick" : card2.status];
-      const on = card2.id === current;
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color, children: [
+      const on = card2.id === current2;
+      return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexShrink: 0, onClick: () => pick3(card2.id), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color, children: [
           mark,
           " "
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : card2.status === "new" ? void 0 : "gray", children: label }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : card2.status === "new" ? void 0 : "gray", children: label }),
         "  "
-      ] }, card2.id);
+      ] }) }, card2.id);
     }),
-    i === lines.length - 1 && hidden ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
+    i === lines.length - 1 && hidden ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
       "+",
       hidden
-    ] }) : null
+    ] }) }) : null
   ] }, i)) });
 }
 function turnLine(g, st, lang, now, manyProjects) {
@@ -25273,13 +25650,13 @@ function turnLine(g, st, lang, now, manyProjects) {
   return bits.join(" \xB7 ");
 }
 function Review({ st, update, lang, active, blocked, width, height, now, busy, setTyping, setupHint, toast, setHint, focusTurn, clearFocus }) {
-  const groups = (0, import_react30.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
-  const flat = (0, import_react30.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
+  const groups = (0, import_react31.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
+  const flat = (0, import_react31.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState(null);
-  const [scroll, setScroll] = (0, import_react30.useState)(0);
+  const [scroll, setScroll] = (0, import_react31.useState)(0);
   const line = useLine();
-  const noteCard = (0, import_react30.useRef)(null);
-  (0, import_react30.useEffect)(() => {
+  const noteCard = (0, import_react31.useRef)(null);
+  (0, import_react31.useEffect)(() => {
     if (!focusTurn) return;
     const g = groups.find((x) => x.key === focusTurn);
     if (g?.pending[0]) {
@@ -25291,15 +25668,15 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
   const card2 = flat.find((c) => c.id === sel) ?? flat[0];
   const group = card2 ? groups.find((g) => g.key === turnKeyOf(card2)) : void 0;
   const ck = card2 ? contentKey(card2) : "";
-  (0, import_react30.useEffect)(() => {
+  (0, import_react31.useEffect)(() => {
     if (!ck) return;
     startDwell(ck);
     return () => stopDwell();
   }, [ck]);
-  const lines = (0, import_react30.useMemo)(() => card2 ? cardDiff(card2) : [], [ck]);
+  const lines = (0, import_react31.useMemo)(() => card2 ? cardDiff(card2) : [], [ck]);
   const stats = diffStats(lines);
   const textW = Math.max(10, width - 8);
-  const rows = (0, import_react30.useMemo)(() => diffRows(lines, textW), [lines, textW]);
+  const rows = (0, import_react31.useMemo)(() => diffRows(lines, textW), [lines, textW]);
   const manyProjects = new Set(flat.map((c) => normPath(c.cwd))).size > 1;
   const chips = group && group.cards.length > 1 ? layoutChips(group.cards, width - 1, height >= 18 ? 2 : 1) : null;
   const view = Math.max(3, height - (3 + (chips?.lines.length ?? 0) + 1));
@@ -25324,7 +25701,7 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
     if (g?.pending[0]) setSel(g.pending[0].id);
     setScroll(0);
   };
-  const skipAllAsked = (0, import_react30.useRef)(0);
+  const skipAllAsked = (0, import_react31.useRef)(0);
   const skipAll = () => {
     if (Date.now() - skipAllAsked.current > 4e3) {
       skipAllAsked.current = Date.now();
@@ -25422,24 +25799,24 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
   const paraW = width - 1;
   if (!card2 || !group) {
     const last2 = [...st.turns].reverse().find((m) => m.files > 0);
-    return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { flexDirection: "column", children: [
-      setupHint ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "rv_setup") }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: paraW }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Para, { text: t(lang, "rv_setup_then"), width: paraW, color: "gray" })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { bold: true, color: last2 ? "green" : void 0, children: t(lang, last2 ? "rv_empty" : "rv_empty_first") }),
-        last2 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
+      setupHint ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "rv_setup") }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: paraW }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_then"), width: paraW, color: "gray" })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: last2 ? "green" : void 0, children: t(lang, last2 ? "rv_empty" : "rv_empty_first") }),
+        last2 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
           Para,
           {
             text: last2.end ? t(lang, "rv_last", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files, ago: fmtAgo(now - last2.end, lang) }) : t(lang, "rv_last_running", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files }),
             width: paraW,
             color: "gray"
           }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Para, { text: t(lang, "rv_empty_wait"), width: paraW, color: "gray" })
+        ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_empty_wait"), width: paraW, color: "gray" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Today, { st, lang, width: paraW, now })
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Today, { st, lang, width: paraW, now })
     ] });
   }
   const gi = groups.findIndex((g) => g.key === group.key);
@@ -25450,58 +25827,69 @@ function Review({ st, update, lang, active, blocked, width, height, now, busy, s
   const kind = n > 1 ? t(lang, "rv_parts", { n }) : card2.created ? t(lang, "rv_new_file") : t(lang, `kind_${card2.kind}`);
   const shownRows = rows.slice(sc, sc + view);
   const below = rows.length - sc - view;
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { width: paraW, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { bold: true, wrap: "truncate-end", children: title }) }),
-      pos ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "gray", children: pos }) }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { width: paraW, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, wrap: "truncate-end", children: title }) }),
+      pos ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => goTurn(gi + 1 < groups.length ? 1 : -(groups.length - 1)), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: pos }) }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "gray", wrap: "truncate-end", children: turnLine(group, st, lang, now, manyProjects) }),
-    chips ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Chips, { lines: chips.lines, hidden: chips.hidden, current: card2.id }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-start", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "cyan", bold: true, children: file }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", wrap: "truncate-end", children: turnLine(group, st, lang, now, manyProjects) }),
+    chips ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      Chips,
+      {
+        lines: chips.lines,
+        hidden: chips.hidden,
+        current: card2.id,
+        pick: (id) => {
+          setSel(id);
+          setScroll(0);
+        }
+      }
+    ) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { wrap: "truncate-start", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", bold: true, children: file }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
         "  ",
         kind,
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "green", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "green", children: [
           "+",
           stats.add
         ] }),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "red", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "red", children: [
           "-",
           stats.del
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Box_default, { flexDirection: "column", height: view, children: shownRows.map((r, k) => {
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexDirection: "column", height: view, onScroll: (d) => setScroll(Math.max(0, Math.min(maxScroll, sc + d * 3))), children: shownRows.map((r, k) => {
       if (r.type === "hunk")
-        return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
       if (r.type === "sep")
-        return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_part", { n: r.no ?? 0 }) }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_part", { n: r.no ?? 0 }) }, k);
       const color = r.type === "add" ? "green" : r.type === "del" ? "red" : void 0;
       const sign = r.cont ? " " : r.type === "add" ? "+" : r.type === "del" ? "-" : " ";
       const no = r.no !== void 0 ? String(r.no).padStart(4) : "    ";
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
           no,
           " "
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color, dimColor: r.type === "ctx", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color, dimColor: r.type === "ctx", children: [
           sign,
           " ",
           r.text
         ] })
       ] }, k);
     }) }),
-    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(InputLine, { prompt: t(lang, "rv_note"), value: line.value }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "gray", children: below > 0 ? t(lang, "rv_more", { n: below }) : " " })
+    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(InputLine, { prompt: t(lang, "rv_note"), value: line.value }) : below > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey(KEY.space), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: t(lang, "rv_more", { n: below }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " })
   ] });
 }
-var import_react30, import_jsx_runtime3, dwell, showing, parts, contentKey, changedLines, turnKeyOf, short, baseName, MARK;
+var import_react31, import_jsx_runtime4, dwell, showing, parts, contentKey, changedLines, turnKeyOf, short, baseName, MARK;
 var init_Review = __esm({
   async "src/ui/Review.tsx"() {
     "use strict";
-    import_react30 = __toESM(require_react(), 1);
+    import_react31 = __toESM(require_react(), 1);
     await init_build2();
     init_string_width2();
     init_state();
@@ -25511,8 +25899,9 @@ var init_Review = __esm({
     init_paths();
     init_i18n();
     await init_common();
+    await init_mouse();
     await init_Today();
-    import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
     dwell = /* @__PURE__ */ new Map();
     showing = null;
     parts = (c) => 1 + (c.more?.length ?? 0);
@@ -26012,11 +26401,11 @@ var init_generate = __esm({
 
 // src/ui/Learn.tsx
 function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }) {
-  const [reload, setReload] = (0, import_react31.useState)(0);
-  const decks = (0, import_react31.useMemo)(() => allDecks(), [reload]);
+  const [reload, setReload] = (0, import_react32.useState)(0);
+  const decks = (0, import_react32.useMemo)(() => allDecks(), [reload]);
   const deckId = st.learnDeck === "all" || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : "all";
   const pool = deckId === "all" ? decks : decks.filter((d) => d.id === deckId);
-  const cards = (0, import_react31.useMemo)(() => {
+  const cards = (0, import_react32.useMemo)(() => {
     const m = /* @__PURE__ */ new Map();
     for (const d of pool) for (const c of d.cards) m.set(c.id, { card: c, deck: d });
     return m;
@@ -26024,20 +26413,20 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   const ids = [...cards.keys()];
   const [cur, setCur, curRef] = useRefState(null);
   const [flipped, setFlipped, flippedRef] = useRefState(false);
-  const [msg, setMsg] = (0, import_react31.useState)("");
-  const [busyGen, setBusyGen] = (0, import_react31.useState)(false);
+  const [msg, setMsg] = (0, import_react32.useState)("");
+  const [busyGen, setBusyGen] = (0, import_react32.useState)(false);
   const topic = useLine();
-  const shownAt = (0, import_react31.useRef)(Date.now());
-  (0, import_react31.useEffect)(() => {
+  const shownAt = (0, import_react32.useRef)(Date.now());
+  (0, import_react32.useEffect)(() => {
     if (!cur || !cards.has(cur.id)) {
       setCur(nextCard(ids, st.srs, Date.now()));
       setFlipped(false);
     }
   }, [cur, deckId, cards]);
-  (0, import_react31.useEffect)(() => {
+  (0, import_react32.useEffect)(() => {
     shownAt.current = Date.now();
   }, [cur?.id]);
-  (0, import_react31.useEffect)(() => {
+  (0, import_react32.useEffect)(() => {
     if (cur) return;
     const n = nextCard(ids, st.srs, now);
     if (n) setCur(n);
@@ -26067,7 +26456,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
     setFlipped(false);
     setCur(null);
   };
-  const run = async (make) => {
+  const run2 = async (make) => {
     if (busyGen) return;
     if (!detectProvider(cfg)) {
       setMsg(t(lang, "ln_no_provider"));
@@ -26098,9 +26487,9 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
           input,
           key2,
           (text) => {
-            const q = text.trim();
+            const q2 = text.trim();
             setTyping(false);
-            if (q) void run(() => generateTopicDeck(q, 12, lang, cfg));
+            if (q2) void run2(() => generateTopicDeck(q2, 12, lang, cfg));
           },
           () => setTyping(false)
         );
@@ -26114,7 +26503,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
       }
       if (input === "g") {
         if (!st.review.length) return setMsg(t(lang, "ln_no_changes"));
-        return void run(() => generateCodebaseDeck(st.review.slice(-8), 8, lang, cfg));
+        return void run2(() => generateCodebaseDeck(st.review.slice(-8), 8, lang, cfg));
       }
       if (!curRef.current) return;
       if (!flippedRef.current && (input === " " || key2.return)) return setFlipped(true);
@@ -26134,10 +26523,10 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   useHint(setHint, hint2, active);
   const boxW = Math.min(width - 2, 90);
   const inner = boxW - 4;
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, children: t(lang, "ln_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: t(lang, "ln_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
         "  ",
         deckTitle,
         " \xB7 ",
@@ -26148,30 +26537,33 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
         unseen
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
-    item ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: flipped ? "green" : "cyan", paddingX: 1, width: boxW, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
-        tx(item.deck.title, lang),
-        " \xB7 ",
-        cur.isNew ? t(lang, "ln_new") : t(lang, "ln_review")
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: tx(item.card.q, lang), width: inner, labelColor: "cyan" }),
-      flipped ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: tx(item.card.a, lang), width: inner, labelColor: "green" })
-      ] }) : null
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "green", children: t(lang, "ln_done") }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "ln_done_hint"), width: width - 1, color: "gray" })
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
+    item ? (
+      // A click on the card flips it, and once flipped rates it "good" (the same as Space).
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Click, { flexDirection: "column", borderStyle: "round", borderColor: flipped ? "green" : "cyan", paddingX: 1, width: boxW, onClick: () => pressKey(KEY.space), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+          tx(item.deck.title, lang),
+          " \xB7 ",
+          cur.isNew ? t(lang, "ln_new") : t(lang, "ln_review")
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: tx(item.card.q, lang), width: inner, labelColor: "cyan" }),
+        flipped ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: tx(item.card.a, lang), width: inner, labelColor: "green" })
+        ] }) : null
+      ] })
+    ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "green", children: t(lang, "ln_done") }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: t(lang, "ln_done_hint"), width: width - 1, color: "gray" })
     ] }),
-    topic.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(InputLine, { prompt: t(lang, "ln_topic"), value: topic.value }) : msg ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " })
+    topic.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(InputLine, { prompt: t(lang, "ln_topic"), value: topic.value }) : msg ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " })
   ] });
 }
-var import_react31, import_jsx_runtime4;
+var import_react32, import_jsx_runtime5;
 var init_Learn = __esm({
   async "src/ui/Learn.tsx"() {
     "use strict";
-    import_react31 = __toESM(require_react(), 1);
+    import_react32 = __toESM(require_react(), 1);
     await init_build2();
     init_decks();
     init_srs();
@@ -26181,36 +26573,37 @@ var init_Learn = __esm({
     init_generate();
     init_i18n();
     await init_common();
-    import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
+    await init_mouse();
+    import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // src/game/engine.ts
-function rand(run) {
-  run.rng = run.rng + 1831565813 >>> 0;
-  let t2 = run.rng;
+function rand(run2) {
+  run2.rng = run2.rng + 1831565813 >>> 0;
+  let t2 = run2.rng;
   t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
   t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
   return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
 }
-function pick(run, xs) {
-  return xs[Math.floor(rand(run) * xs.length)];
+function pick(run2, xs) {
+  return xs[Math.floor(rand(run2) * xs.length)];
 }
-function shuffle(run, xs) {
+function shuffle(run2, xs) {
   const a = [...xs];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand(run) * (i + 1));
+    const j = Math.floor(rand(run2) * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
 }
-function say(run, msg) {
-  run.log.push(msg);
-  if (run.log.length > 5) run.log = run.log.slice(-5);
+function say(run2, msg) {
+  run2.log.push(msg);
+  if (run2.log.length > 5) run2.log = run2.log.slice(-5);
 }
 function newRun(seed, relics, overtime = false) {
   const maxHp = BASE_HP + (has(relics, "headphones") ? 8 : 0);
-  const run = {
+  const run2 = {
     overtime: overtime || void 0,
     seed,
     rng: seed >>> 0,
@@ -26224,15 +26617,15 @@ function newRun(seed, relics, overtime = false) {
     log: [],
     kills: 0
   };
-  startBattle(run, relics);
-  return run;
+  startBattle(run2, relics);
+  return run2;
 }
-function attackBonus(run, def) {
-  return (def.boss ? 0 : run.floor - 1) + (run.overtime ? 2 : 0);
+function attackBonus(run2, def) {
+  return (def.boss ? 0 : run2.floor - 1) + (run2.overtime ? 2 : 0);
 }
-function computeIntent(run, e) {
+function computeIntent(run2, e) {
   const def = ENEMIES[e.id];
-  const bonus = attackBonus(run, def);
+  const bonus = attackBonus(run2, def);
   const t2 = e.turn;
   switch (e.id) {
     case "nullptr":
@@ -26253,15 +26646,15 @@ function computeIntent(run, e) {
       return { kind: "attack", dmg: 5, times: 1 };
   }
 }
-function startBattle(run, relics) {
-  const id = pick(run, FLOOR_POOLS[Math.min(run.floor, FLOORS) - 1]);
+function startBattle(run2, relics) {
+  const id = pick(run2, FLOOR_POOLS[Math.min(run2.floor, FLOORS) - 1]);
   const def = ENEMIES[id];
-  const hp = Math.round((def.boss ? def.hp : def.hp * (1 + 0.15 * (run.floor - 1))) * (run.overtime ? 1.3 : 1));
+  const hp = Math.round((def.boss ? def.hp : def.hp * (1 + 0.15 * (run2.floor - 1))) * (run2.overtime ? 1.3 : 1));
   const enemy = { id, hp, maxHp: hp, block: 0, vuln: 0, weak: 0, depth: 0, turn: 1, intent: { kind: "mystery" } };
-  enemy.intent = computeIntent(run, enemy);
-  run.battle = {
+  enemy.intent = computeIntent(run2, enemy);
+  run2.battle = {
     enemy,
-    draw: shuffle(run, run.deck),
+    draw: shuffle(run2, run2.deck),
     hand: [],
     discard: [],
     exhausted: [],
@@ -26273,24 +26666,24 @@ function startBattle(run, relics) {
     missed: false,
     turn: 0
   };
-  run.phase = "battle";
-  run.reward = null;
-  say(run, l2(`\u7B2C ${run.floor} \u5C42\uFF1A${def.name.zh} \u51FA\u73B0\u4E86\uFF01`, `Floor ${run.floor}: a wild ${def.name.en} appears!`));
-  startPlayerTurn(run, relics);
+  run2.phase = "battle";
+  run2.reward = null;
+  say(run2, l2(`\u7B2C ${run2.floor} \u5C42\uFF1A${def.name.zh} \u51FA\u73B0\u4E86\uFF01`, `Floor ${run2.floor}: a wild ${def.name.en} appears!`));
+  startPlayerTurn(run2, relics);
 }
-function drawCards(run, n) {
-  const b = run.battle;
+function drawCards(run2, n) {
+  const b = run2.battle;
   for (let i = 0; i < n && b.hand.length < 8; i++) {
     if (b.draw.length === 0) {
       if (b.discard.length === 0) break;
-      b.draw = shuffle(run, b.discard);
+      b.draw = shuffle(run2, b.discard);
       b.discard = [];
     }
     b.hand.push(b.draw.pop());
   }
 }
-function startPlayerTurn(run, relics) {
-  const b = run.battle;
+function startPlayerTurn(run2, relics) {
+  const b = run2.battle;
   b.turn++;
   b.block = b.blockNext + (b.turn === 1 && has(relics, "chair") ? 6 : 0);
   b.blockNext = 0;
@@ -26298,10 +26691,10 @@ function startPlayerTurn(run, relics) {
   b.observed = false;
   b.missed = false;
   b.double = false;
-  drawCards(run, HAND + (has(relics, "keyboard") ? 1 : 0));
+  drawCards(run2, HAND + (has(relics, "keyboard") ? 1 : 0));
 }
-function hitEnemy(run, base, times) {
-  const b = run.battle;
+function hitEnemy(run2, base, times) {
+  const b = run2.battle;
   const e = b.enemy;
   const mult = b.double ? 2 : 1;
   b.double = false;
@@ -26309,7 +26702,7 @@ function hitEnemy(run, base, times) {
   for (let i = 0; i < times && e.hp > 0; i++) {
     if (e.id === "heisen" && !b.observed && !b.missed) {
       b.missed = true;
-      say(run, l2("\u6D77\u68EE\u5821\u866B\u5728\u4F60\u6CA1\u76EF\u7740\u5B83\u65F6\u8EB2\u5F00\u4E86\uFF01", "The Heisenbug dodged \u2014 you were not observing it!"));
+      say(run2, l2("\u6D77\u68EE\u5821\u866B\u5728\u4F60\u6CA1\u76EF\u7740\u5B83\u65F6\u8EB2\u5F00\u4E86\uFF01", "The Heisenbug dodged \u2014 you were not observing it!"));
       continue;
     }
     let dmg = base * mult;
@@ -26319,14 +26712,14 @@ function hitEnemy(run, base, times) {
     e.hp = Math.max(0, e.hp - (dmg - absorbed));
     dealt += dmg - absorbed;
   }
-  if (dealt > 0) say(run, l2(`\u9020\u6210 ${dealt} \u4F24\u5BB3`, `Dealt ${dealt} damage`));
+  if (dealt > 0) say(run2, l2(`\u9020\u6210 ${dealt} \u4F24\u5BB3`, `Dealt ${dealt} damage`));
 }
-function heal(run, n) {
-  run.hp = Math.min(run.maxHp, run.hp + n);
+function heal(run2, n) {
+  run2.hp = Math.min(run2.maxHp, run2.hp + n);
 }
-function playCard(run, handIndex, relics) {
-  if (run.phase !== "battle" || !run.battle) return { ok: false, reason: l2("\u73B0\u5728\u4E0D\u5728\u6218\u6597\u4E2D", "Not in a fight") };
-  const b = run.battle;
+function playCard(run2, handIndex, relics) {
+  if (run2.phase !== "battle" || !run2.battle) return { ok: false, reason: l2("\u73B0\u5728\u4E0D\u5728\u6218\u6597\u4E2D", "Not in a fight") };
+  const b = run2.battle;
   const id = b.hand[handIndex];
   if (!id) return { ok: false, reason: l2("\u6CA1\u6709\u8FD9\u5F20\u724C", "No such card") };
   const c = CARDS[id];
@@ -26338,39 +26731,39 @@ function playCard(run, handIndex, relics) {
   switch (id) {
     case "log":
       b.observed = true;
-      hitEnemy(run, 5, 1);
+      hitEnemy(run2, 5, 1);
       break;
     case "bp":
       b.block += 5;
       break;
     case "duck":
-      heal(run, 3);
-      drawCards(run, 1);
-      say(run, l2("\u4F60\u5BF9\u7740\u5C0F\u9EC4\u9E2D\u8BB2\u4E86\u4E00\u904D\uFF0C\u601D\u8DEF\u6E05\u6670\u4E86", "You explained it to the duck. Clarity!"));
+      heal(run2, 3);
+      drawCards(run2, 1);
+      say(run2, l2("\u4F60\u5BF9\u7740\u5C0F\u9EC4\u9E2D\u8BB2\u4E86\u4E00\u904D\uFF0C\u601D\u8DEF\u6E05\u6670\u4E86", "You explained it to the duck. Clarity!"));
       break;
     case "unittest":
-      hitEnemy(run, 3, 2);
+      hitEnemy(run2, 3, 2);
       break;
     case "refactor":
-      hitEnemy(run, 8, 1);
+      hitEnemy(run2, 8, 1);
       b.block += 5;
       break;
     case "hotfix":
-      hitEnemy(run, 6, 1);
+      hitEnemy(run2, 6, 1);
       break;
     case "review":
       e.vuln += 2;
       b.observed = true;
-      say(run, l2("\u4EE3\u7801\u5BA1\u67E5\u53D1\u73B0\u4E86\u5F31\u70B9\uFF1A\u654C\u4EBA\u6613\u4F24", "Review found a weakness: enemy is Vulnerable"));
+      say(run2, l2("\u4EE3\u7801\u5BA1\u67E5\u53D1\u73B0\u4E86\u5F31\u70B9\uFF1A\u654C\u4EBA\u6613\u4F24", "Review found a weakness: enemy is Vulnerable"));
       break;
     case "typecheck":
       b.block += 9;
       break;
     case "docs":
-      drawCards(run, 3);
+      drawCards(run2, 3);
       break;
     case "lint":
-      hitEnemy(run, 3, 1);
+      hitEnemy(run2, 3, 1);
       e.weak += 2;
       break;
     case "defensive":
@@ -26381,93 +26774,93 @@ function playCard(run, handIndex, relics) {
       b.focus += 2;
       break;
     case "rmrf":
-      hitEnemy(run, 20, 1);
-      run.hp = Math.max(1, run.hp - 4);
+      hitEnemy(run2, 20, 1);
+      run2.hp = Math.max(1, run2.hp - 4);
       break;
     case "parallel":
-      hitEnemy(run, 4, 3);
+      hitEnemy(run2, 4, 3);
       break;
     case "pair":
       b.double = true;
-      say(run, l2("\u7ED3\u5BF9\u4E2D\uFF1A\u4E0B\u4E00\u5F20\u653B\u51FB\u724C\u4F24\u5BB3\u7FFB\u500D", "Pairing: next attack deals double"));
+      say(run2, l2("\u7ED3\u5BF9\u4E2D\uFF1A\u4E0B\u4E00\u5F20\u653B\u51FB\u724C\u4F24\u5BB3\u7FFB\u500D", "Pairing: next attack deals double"));
       break;
     case "bisect":
-      hitEnemy(run, e.vuln > 0 ? 12 : 4, 1);
+      hitEnemy(run2, e.vuln > 0 ? 12 : 4, 1);
       break;
     case "ship":
-      hitEnemy(run, 14, 1);
+      hitEnemy(run2, 14, 1);
       b.discard.push("incident");
-      say(run, l2("\u4E0A\u7EBF\u6210\u529F\u2026\u2026\u987A\u4FBF\u5E26\u6765\u4E86\u4E00\u8D77\u7EBF\u4E0A\u4E8B\u6545", "Shipped! \u2026and caused an incident"));
+      say(run2, l2("\u4E0A\u7EBF\u6210\u529F\u2026\u2026\u987A\u4FBF\u5E26\u6765\u4E86\u4E00\u8D77\u7EBF\u4E0A\u4E8B\u6545", "Shipped! \u2026and caused an incident"));
       break;
     case "revert":
-      heal(run, 7);
+      heal(run2, 7);
       break;
   }
   if (c.attack && id !== "pair") b.double = false;
   (c.exhaust ? b.exhausted : b.discard).push(id);
-  if (e.hp <= 0) winBattle(run, relics);
+  if (e.hp <= 0) winBattle(run2, relics);
   return { ok: true };
 }
-function winBattle(run, relics) {
-  const def = ENEMIES[run.battle.enemy.id];
-  run.kills++;
-  if (has(relics, "espresso")) heal(run, 4);
-  run.battle = null;
-  say(run, l2(`\u51FB\u8D25\u4E86${def.name.zh}\uFF01`, `Squashed the ${def.name.en}!`));
-  if (run.floor >= FLOORS) {
-    run.phase = "victory";
+function winBattle(run2, relics) {
+  const def = ENEMIES[run2.battle.enemy.id];
+  run2.kills++;
+  if (has(relics, "espresso")) heal(run2, 4);
+  run2.battle = null;
+  say(run2, l2(`\u51FB\u8D25\u4E86${def.name.zh}\uFF01`, `Squashed the ${def.name.en}!`));
+  if (run2.floor >= FLOORS) {
+    run2.phase = "victory";
     return;
   }
-  run.phase = "reward";
+  run2.phase = "reward";
   const options = /* @__PURE__ */ new Set();
   while (options.size < 3) {
-    options.add(rand(run) < 0.3 ? pick(run, RARE) : pick(run, COMMON));
+    options.add(rand(run2) < 0.3 ? pick(run2, RARE) : pick(run2, COMMON));
   }
-  run.reward = [...options];
+  run2.reward = [...options];
 }
-function chooseReward(run, choice, relics) {
-  if (run.phase !== "reward" || !run.reward) return false;
-  if (choice >= 0 && choice < run.reward.length) run.deck.push(run.reward[choice]);
-  else if (choice === run.reward.length) heal(run, REST_HEAL);
+function chooseReward(run2, choice, relics) {
+  if (run2.phase !== "reward" || !run2.reward) return false;
+  if (choice >= 0 && choice < run2.reward.length) run2.deck.push(run2.reward[choice]);
+  else if (choice === run2.reward.length) heal(run2, REST_HEAL);
   else return false;
-  run.floor++;
-  startBattle(run, relics);
+  run2.floor++;
+  startBattle(run2, relics);
   return true;
 }
-function hitPlayer(run, dmg) {
-  const b = run.battle;
+function hitPlayer(run2, dmg) {
+  const b = run2.battle;
   if (b.enemy.weak > 0) dmg = Math.floor(dmg * 0.75);
   const absorbed = Math.min(b.block, dmg);
   b.block -= absorbed;
   const lost = dmg - absorbed;
-  run.hp = Math.max(0, run.hp - lost);
+  run2.hp = Math.max(0, run2.hp - lost);
   return lost;
 }
-function endTurn(run, relics) {
-  if (run.phase !== "battle" || !run.battle) return;
-  const b = run.battle;
+function endTurn(run2, relics) {
+  if (run2.phase !== "battle" || !run2.battle) return;
+  const b = run2.battle;
   const e = b.enemy;
   b.discard.push(...b.hand);
   b.hand = [];
   e.block = 0;
   let intent = e.intent;
   if (intent.kind === "mystery") {
-    const bonus = attackBonus(run, ENEMIES[e.id]);
-    intent = rand(run) < 0.5 ? { kind: "attack", dmg: 10 + bonus, times: 1 } : { kind: "attack", dmg: 3 + bonus, times: 3 };
+    const bonus = attackBonus(run2, ENEMIES[e.id]);
+    intent = rand(run2) < 0.5 ? { kind: "attack", dmg: 10 + bonus, times: 1 } : { kind: "attack", dmg: 3 + bonus, times: 3 };
   }
   const name = ENEMIES[e.id].name;
   if (intent.kind === "attack") {
     let lost = 0;
-    for (let i = 0; i < intent.times && run.hp > 0; i++) lost += hitPlayer(run, intent.dmg);
-    say(run, l2(`${name.zh} \u653B\u51FB\uFF0C\u4F60\u5931\u53BB ${lost} \u751F\u547D`, `${name.en} attacks: you lose ${lost} HP`));
+    for (let i = 0; i < intent.times && run2.hp > 0; i++) lost += hitPlayer(run2, intent.dmg);
+    say(run2, l2(`${name.zh} \u653B\u51FB\uFF0C\u4F60\u5931\u53BB ${lost} \u751F\u547D`, `${name.en} attacks: you lose ${lost} HP`));
     if (e.id === "stackoverflow") e.depth += 1;
   } else if (intent.kind === "block") {
     e.block += intent.amt;
-    say(run, l2(`${name.zh} \u83B7\u5F97 ${intent.amt} \u683C\u6321`, `${name.en} gains ${intent.amt} block`));
+    say(run2, l2(`${name.zh} \u83B7\u5F97 ${intent.amt} \u683C\u6321`, `${name.en} gains ${intent.amt} block`));
   } else if (intent.kind === "recurse") {
     e.block += intent.block;
     e.depth += 2;
-    say(run, l2("\u6808\u6EA2\u51FA\u53C8\u9012\u5F52\u4E86\u4E00\u5C42\uFF01", "Stack Overflow recurses deeper!"));
+    say(run2, l2("\u6808\u6EA2\u51FA\u53C8\u9012\u5F52\u4E86\u4E00\u5C42\uFF01", "Stack Overflow recurses deeper!"));
   }
   if (e.id === "leak") {
     e.maxHp += 2;
@@ -26475,18 +26868,18 @@ function endTurn(run, relics) {
   }
   if (e.vuln > 0) e.vuln--;
   if (e.weak > 0) e.weak--;
-  if (run.hp <= 0) {
-    run.phase = "dead";
-    run.battle = null;
-    say(run, l2("\u4F60\u88AB Bug \u51FB\u5012\u4E86\u2026\u2026", "The bugs got you\u2026"));
+  if (run2.hp <= 0) {
+    run2.phase = "dead";
+    run2.battle = null;
+    say(run2, l2("\u4F60\u88AB Bug \u51FB\u5012\u4E86\u2026\u2026", "The bugs got you\u2026"));
     return;
   }
   e.turn++;
-  e.intent = computeIntent(run, e);
-  startPlayerTurn(run, relics);
+  e.intent = computeIntent(run2, e);
+  startPlayerTurn(run2, relics);
 }
-function incoming(run) {
-  const b = run.battle;
+function incoming(run2) {
+  const b = run2.battle;
   if (!b) return null;
   const it = b.enemy.intent;
   if (it.kind !== "attack") return it.kind === "mystery" ? null : 0;
@@ -26656,9 +27049,9 @@ function solve(start, target, buttons, maxDepth = HINT_DEPTH, budget = HINT_BUDG
         if (parent.has(k)) continue;
         parent.set(k, [sk, i]);
         if (k === goal) {
-          const path12 = [];
-          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path12.push(at[1]);
-          return path12.reverse();
+          const path13 = [];
+          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path13.push(at[1]);
+          return path13.reverse();
         }
         if (left > 0 && Math.abs(r.length - target.length) <= left) next.push([r, k]);
       }
@@ -26763,62 +27156,62 @@ function generatePuzzle(seed, difficulty) {
   return { id: `p${difficulty}-${seed}`, seed, difficulty, start: [...b.start], target: [...b.target], buttons: [...b.buttons], par: b.par };
 }
 function newPuzzleRun(puzzle, mode, now, day) {
-  const run = { puzzle, prog: [], stack: [...puzzle.start], mode, solved: false, startedAt: now, presses: 0, hints: 0 };
-  if (day !== void 0) run.day = day;
-  return run;
+  const run2 = { puzzle, prog: [], stack: [...puzzle.start], mode, solved: false, startedAt: now, presses: 0, hints: 0 };
+  if (day !== void 0) run2.day = day;
+  return run2;
 }
-function press(run, i) {
-  if (run.solved) return false;
-  const o = run.puzzle.buttons[i];
+function press(run2, i) {
+  if (run2.solved) return false;
+  const o = run2.puzzle.buttons[i];
   if (!o) {
-    run.error = l3("\u6CA1\u6709\u8FD9\u4E2A\u6309\u94AE", "No such button");
+    run2.error = l3("\u6CA1\u6709\u8FD9\u4E2A\u6309\u94AE", "No such button");
     return false;
   }
-  const r = step(run.stack, o);
+  const r = step(run2.stack, o);
   if (!r.ok) {
-    run.error = r.reason;
+    run2.error = r.reason;
     return false;
   }
-  run.stack = r.stack;
-  run.prog.push(i);
-  run.presses++;
-  delete run.error;
-  if (sameStack(run.stack, run.puzzle.target)) run.solved = true;
+  run2.stack = r.stack;
+  run2.prog.push(i);
+  run2.presses++;
+  delete run2.error;
+  if (sameStack(run2.stack, run2.puzzle.target)) run2.solved = true;
   return true;
 }
-function replay(run) {
-  let s = [...run.puzzle.start];
-  for (let k = 0; k < run.prog.length; k++) {
-    const o = run.puzzle.buttons[run.prog[k]];
+function replay(run2) {
+  let s = [...run2.puzzle.start];
+  for (let k = 0; k < run2.prog.length; k++) {
+    const o = run2.puzzle.buttons[run2.prog[k]];
     const r = o ? apply(s, o) : UNDERFLOW;
     if (typeof r === "number") {
-      run.prog.length = k;
+      run2.prog.length = k;
       break;
     }
     s = r;
   }
-  run.stack = s;
+  run2.stack = s;
 }
-function undo(run) {
-  if (run.solved || !run.prog.length) return false;
-  run.prog.pop();
-  replay(run);
-  delete run.error;
+function undo(run2) {
+  if (run2.solved || !run2.prog.length) return false;
+  run2.prog.pop();
+  replay(run2);
+  delete run2.error;
   return true;
 }
-function reset(run) {
-  if (run.solved) return false;
-  run.prog = [];
-  run.stack = [...run.puzzle.start];
-  delete run.error;
+function reset(run2) {
+  if (run2.solved) return false;
+  run2.prog = [];
+  run2.stack = [...run2.puzzle.start];
+  delete run2.error;
   return true;
 }
-function hint(run) {
-  if (run.solved) return null;
-  const path12 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
-  if (!path12 || !path12.length) return null;
-  run.hints++;
-  return path12[0];
+function hint(run2) {
+  if (run2.solved) return null;
+  const path13 = solve(run2.stack, run2.puzzle.target, run2.puzzle.buttons, HINT_DEPTH);
+  if (!path13 || !path13.length) return null;
+  run2.hints++;
+  return path13[0];
 }
 function stars(puzzle, len, hints) {
   if (len <= puzzle.par && hints === 0) return 3;
@@ -26850,21 +27243,21 @@ function puzzleNumber(day) {
 function dailyPuzzle(day) {
   return { ...generatePuzzle(dailySeed(day), dailyDifficulty(day)), id: `daily-${day}` };
 }
-function shareText(run, lang) {
-  const par = run.puzzle.par;
-  const daily = run.mode === "daily" && run.day !== void 0;
-  const num = daily ? ` #${puzzleNumber(run.day)}` : "";
-  const len = run.prog.length;
-  const n = run.solved ? stars(run.puzzle, len, run.hints) : 0;
+function shareText(run2, lang) {
+  const par = run2.puzzle.par;
+  const daily = run2.mode === "daily" && run2.day !== void 0;
+  const num = daily ? ` #${puzzleNumber(run2.day)}` : "";
+  const len = run2.prog.length;
+  const n = run2.solved ? stars(run2.puzzle, len, run2.hints) : 0;
   const starText2 = "\u2605".repeat(n) + "\u2606".repeat(3 - n);
   if (lang === "zh") {
     const head2 = `Cowait \u6808\u673A\u8C1C\u9898${num}${daily ? " " : "\uFF08\u7EC3\u4E60\uFF09"}`;
-    if (!run.solved) return `${head2}\u8FD8\u6CA1\u89E3\u51FA\uFF08\u6807\u51C6 ${par}\uFF09`;
-    return `${head2}${starText2} ${len} \u6B65\uFF08\u6807\u51C6 ${par}${run.hints ? `\uFF0C\u63D0\u793A ${run.hints} \u6B21` : ""}\uFF09`;
+    if (!run2.solved) return `${head2}\u8FD8\u6CA1\u89E3\u51FA\uFF08\u6807\u51C6 ${par}\uFF09`;
+    return `${head2}${starText2} ${len} \u6B65\uFF08\u6807\u51C6 ${par}${run2.hints ? `\uFF0C\u63D0\u793A ${run2.hints} \u6B21` : ""}\uFF09`;
   }
   const head = `Cowait Stack Puzzle${num}${daily ? "" : " (practice)"}`;
-  if (!run.solved) return `${head} not solved yet (par ${par})`;
-  const hints = run.hints ? `, ${run.hints} hint${run.hints > 1 ? "s" : ""}` : "";
+  if (!run2.solved) return `${head} not solved yet (par ${par})`;
+  const hints = run2.hints ? `, ${run2.hints} hint${run2.hints > 1 ? "s" : ""}` : "";
   return `${head} ${starText2} in ${len} (par ${par}${hints})`;
 }
 var l3, MAX_DEPTH, MAX_VALUE, HINT_DEPTH, HINT_BUDGET, TARGET_MAX, op, OPS, KIND_ORDER, BINARY, SHUFFLE, NEED, UNDERFLOW, TOO_DEEP, OVERFLOW, norm, key, DIFFICULTY, pick2, MAX_ATTEMPTS, fixed, FALLBACK, EPOCH, DAY_MS;
@@ -27492,17 +27885,17 @@ function parseStory(src) {
   });
   return story;
 }
-function rand2(run) {
-  run.rng = run.rng + 1831565813 >>> 0;
-  let t2 = run.rng;
+function rand2(run2) {
+  run2.rng = run2.rng + 1831565813 >>> 0;
+  let t2 = run2.rng;
   t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
   t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
   return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
 }
-function holds(run, conds) {
+function holds(run2, conds) {
   return conds.every((c) => {
-    if (c.kind === "flag") return run.flags.includes(c.flag) !== c.not;
-    const v = c.key === "day" ? run.day : run.meters[c.key];
+    if (c.kind === "flag") return run2.flags.includes(c.flag) !== c.not;
+    const v = c.key === "day" ? run2.day : run2.meters[c.key];
     switch (c.op) {
       case "<":
         return v < c.n;
@@ -27517,22 +27910,22 @@ function holds(run, conds) {
     }
   });
 }
-function apply2(run, fxs) {
+function apply2(run2, fxs) {
   const moved = {};
-  const live = fxs.filter((fx) => holds(run, fx.if));
+  const live = fxs.filter((fx) => holds(run2, fx.if));
   for (const fx of live) {
     for (const m of METERS) {
       const d = fx.delta[m];
       if (!d) continue;
-      const before = run.meters[m];
-      run.meters[m] = clamp(before + d);
-      moved[m] = (moved[m] ?? 0) + run.meters[m] - before;
+      const before = run2.meters[m];
+      run2.meters[m] = clamp(before + d);
+      moved[m] = (moved[m] ?? 0) + run2.meters[m] - before;
     }
-    for (const f2 of fx.set) if (!run.flags.includes(f2)) run.flags.push(f2);
-    run.flags = run.flags.filter((f2) => !fx.clear.includes(f2));
+    for (const f2 of fx.set) if (!run2.flags.includes(f2)) run2.flags.push(f2);
+    run2.flags = run2.flags.filter((f2) => !fx.clear.includes(f2));
     for (const l5 of fx.later) {
-      if (l5.days === 0) run.deck.unshift(l5.card);
-      else run.queue.push({ card: l5.card, day: run.day + l5.days });
+      if (l5.days === 0) run2.deck.unshift(l5.card);
+      else run2.queue.push({ card: l5.card, day: run2.day + l5.days });
     }
   }
   for (const m of METERS) if (moved[m] === 0) delete moved[m];
@@ -27560,21 +27953,21 @@ function newWeek(seed) {
     ending: null
   };
 }
-function buildDeck(run) {
+function buildDeck(run2) {
   const cards = STORY.order.map((id) => STORY.cards[id]);
-  const onDay = (c) => !c.days || run.day >= c.days[0] && run.day <= c.days[1];
-  const ok2 = (c) => onDay(c) && holds(run, c.if) && !run.used.includes(c.id);
+  const onDay = (c) => !c.days || run2.day >= c.days[0] && run2.day <= c.days[1];
+  const ok2 = (c) => onDay(c) && holds(run2, c.if) && !run2.used.includes(c.id);
   const am = cards.filter((c) => c.fixed && !c.pm && ok2(c)).map((c) => c.id);
   const pm = cards.filter((c) => c.fixed && c.pm && ok2(c)).map((c) => c.id);
-  const due = run.queue.filter((q) => q.day <= run.day).map((q) => q.card);
-  run.queue = run.queue.filter((q) => q.day > run.day);
-  const later = [...new Set(due)].filter((id) => STORY.cards[id] && holds(run, STORY.cards[id].if));
+  const due = run2.queue.filter((q2) => q2.day <= run2.day).map((q2) => q2.card);
+  run2.queue = run2.queue.filter((q2) => q2.day > run2.day);
+  const later = [...new Set(due)].filter((id) => STORY.cards[id] && holds(run2, STORY.cards[id].if));
   const pool = cards.filter((c) => !c.fixed && !c.later && ok2(c));
   const picked = [];
   let room = SHIFT_CARDS - am.length - pm.length - later.length;
   while (room-- > 0 && pool.length) {
     const sum = pool.reduce((a, c) => a + c.weight, 0);
-    let r = rand2(run) * sum;
+    let r = rand2(run2) * sum;
     const i = Math.max(
       0,
       pool.findIndex((c) => (r -= c.weight) < 0)
@@ -27583,90 +27976,90 @@ function buildDeck(run) {
   }
   return [...am, ...later, ...picked, ...pm];
 }
-function beginShift(run) {
-  if (run.phase !== "intro") return;
-  run.deck = buildDeck(run);
-  run.total = run.deck.length;
-  run.pos = 0;
-  run.today = [];
-  run.start = { ...run.meters };
-  nextCard2(run);
+function beginShift(run2) {
+  if (run2.phase !== "intro") return;
+  run2.deck = buildDeck(run2);
+  run2.total = run2.deck.length;
+  run2.pos = 0;
+  run2.today = [];
+  run2.start = { ...run2.meters };
+  nextCard2(run2);
 }
-function nextCard2(run) {
-  run.choice = null;
-  run.shown = {};
-  while (run.deck.length) {
-    const id = run.deck.shift();
+function nextCard2(run2) {
+  run2.choice = null;
+  run2.shown = {};
+  while (run2.deck.length) {
+    const id = run2.deck.shift();
     const c = STORY.cards[id];
-    if (!c || run.used.includes(id) || !holds(run, c.if)) {
-      run.total = Math.max(run.pos, run.total - 1);
+    if (!c || run2.used.includes(id) || !holds(run2, c.if)) {
+      run2.total = Math.max(run2.pos, run2.total - 1);
       continue;
     }
-    run.used.push(id);
-    run.card = id;
-    run.pos++;
-    run.total = Math.max(run.total, run.pos + run.deck.length);
-    run.phase = "card";
-    run.shown = apply2(run, c.fx);
-    if (zeroed(run)) finish(run);
+    run2.used.push(id);
+    run2.card = id;
+    run2.pos++;
+    run2.total = Math.max(run2.total, run2.pos + run2.deck.length);
+    run2.phase = "card";
+    run2.shown = apply2(run2, c.fx);
+    if (zeroed(run2)) finish(run2);
     return;
   }
-  run.card = null;
-  if (run.day >= DAYS) return finish(run);
-  run.worked = apply2(run, [{ delta: DAILY_WORK, set: [], clear: [], later: [], if: [] }]);
-  run.phase = "report";
+  run2.card = null;
+  if (run2.day >= DAYS) return finish(run2);
+  run2.worked = apply2(run2, [{ delta: DAILY_WORK, set: [], clear: [], later: [], if: [] }]);
+  run2.phase = "report";
 }
-function zeroed(run) {
-  return METERS.find((m) => run.meters[m] <= 0) ?? null;
+function zeroed(run2) {
+  return METERS.find((m) => run2.meters[m] <= 0) ?? null;
 }
-function finish(run) {
-  run.ending = endingFor(run).id;
-  run.phase = "ending";
+function finish(run2) {
+  run2.ending = endingFor(run2).id;
+  run2.phase = "ending";
 }
-function endingFor(run) {
-  const z = zeroed(run);
+function endingFor(run2) {
+  const z = zeroed(run2);
   if (z) return STORY.endings.find((e) => e.over === z);
-  return STORY.endings.find((e) => !e.over && holds(run, e.if));
+  return STORY.endings.find((e) => !e.over && holds(run2, e.if));
 }
-function choose(run, i) {
-  if (run.phase !== "card" || !run.card) return false;
-  const c = STORY.cards[run.card];
+function choose(run2, i) {
+  if (run2.phase !== "card" || !run2.card) return false;
+  const c = STORY.cards[run2.card];
   const o = c.options[i];
   if (!o) return false;
-  const delta = apply2(run, o.fx);
-  run.choice = i;
-  run.today.push({ card: c.id, choice: i, delta });
-  run.phase = "react";
+  const delta = apply2(run2, o.fx);
+  run2.choice = i;
+  run2.today.push({ card: c.id, choice: i, delta });
+  run2.phase = "react";
   return true;
 }
-function advance(run) {
-  if (run.phase === "card" && run.card && !STORY.cards[run.card].options.length) {
-    run.phase = "react";
+function advance(run2) {
+  if (run2.phase === "card" && run2.card && !STORY.cards[run2.card].options.length) {
+    run2.phase = "react";
   }
-  if (run.phase !== "react") return;
-  if (zeroed(run)) return finish(run);
-  nextCard2(run);
+  if (run2.phase !== "react") return;
+  if (zeroed(run2)) return finish(run2);
+  nextCard2(run2);
 }
-function nextDay(run) {
-  if (run.phase !== "report") return;
-  run.day++;
-  run.phase = "intro";
-  run.card = null;
-  run.choice = null;
+function nextDay(run2) {
+  if (run2.phase !== "report") return;
+  run2.day++;
+  run2.phase = "intro";
+  run2.card = null;
+  run2.choice = null;
 }
-function linesNow(run) {
-  if (run.phase === "ending" && run.ending) return STORY.endings.find((e) => e.id === run.ending).lines.filter((l5) => holds(run, l5.if));
-  if (!run.card) return [];
-  const c = STORY.cards[run.card];
-  const lines = run.phase === "react" && run.choice !== null ? c.options[run.choice].lines : c.lines;
-  return lines.filter((l5) => holds(run, l5.if));
+function linesNow(run2) {
+  if (run2.phase === "ending" && run2.ending) return STORY.endings.find((e) => e.id === run2.ending).lines.filter((l5) => holds(run2, l5.if));
+  if (!run2.card) return [];
+  const c = STORY.cards[run2.card];
+  const lines = run2.phase === "react" && run2.choice !== null ? c.options[run2.choice].lines : c.lines;
+  return lines.filter((l5) => holds(run2, l5.if));
 }
-function optionMeters(run, card2, i) {
+function optionMeters(run2, card2, i) {
   const o = STORY.cards[card2]?.options[i];
   const out = {};
   if (!o) return out;
   for (const fx of o.fx) {
-    if (!holds(run, fx.if)) continue;
+    if (!holds(run2, fx.if)) continue;
     for (const m of METERS) if (fx.delta[m]) out[m] = (out[m] ?? 0) + fx.delta[m];
   }
   return out;
@@ -27787,9 +28180,9 @@ function intentText(it, lang) {
   }
 }
 function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHint, onExit }) {
-  const [screen, setScreen] = (0, import_react32.useState)("main");
-  const [msg, setMsg] = (0, import_react32.useState)("");
-  const run = st.game;
+  const [screen, setScreen] = (0, import_react33.useState)("main");
+  const [msg, setMsg] = (0, import_react33.useState)("");
+  const run2 = st.game;
   const act = (fn) => update((s) => {
     const before = snapshot(s);
     fn(s);
@@ -27829,7 +28222,7 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
         } else if (/^[1-9]$/.test(input)) buy(Number(input) - 1);
         return;
       }
-      if (run?.phase === "battle") {
+      if (run2?.phase === "battle") {
         if (input === "e") {
           act((s) => endTurn(s.game, s.relics));
           setMsg("");
@@ -27842,9 +28235,9 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
         }
         return;
       }
-      if (run?.phase === "reward") {
+      if (run2?.phase === "reward") {
         const n = Number(input);
-        if (n >= 1 && n <= (run.reward?.length ?? 0) + 1) act((s) => void chooseReward(s.game, n - 1, s.relics));
+        if (n >= 1 && n <= (run2.reward?.length ?? 0) + 1) act((s) => void chooseReward(s.game, n - 1, s.relics));
         return;
       }
       if (input === "n") startRun();
@@ -27856,221 +28249,222 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     },
     { isActive: active }
   );
-  const hint2 = screen === "shop" ? t(lang, "gm_back") : run?.phase === "battle" ? t(lang, "gm_keys") : run?.phase === "reward" ? t(lang, "gm_back_hub") : t(lang, "gm_menu_keys");
+  const hint2 = screen === "shop" ? t(lang, "gm_back") : run2?.phase === "battle" ? t(lang, "gm_keys") : run2?.phase === "reward" ? t(lang, "gm_back_hub") : t(lang, "gm_menu_keys");
   useHint(setHint, hint2, active);
-  const title = /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "gm_title") }),
-    run && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
+  const title = /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "gm_title") }),
+    run2 && (run2.phase === "battle" || run2.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
       " \xB7 ",
-      t(lang, "gm_floor", { f: run.floor, n: FLOORS })
+      t(lang, "gm_floor", { f: run2.floor, n: FLOORS })
     ] }) : null,
-    run?.overtime && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "magenta", children: [
+    run2?.overtime && (run2.phase === "battle" || run2.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "magenta", children: [
       " \xB7 ",
       t(lang, "gm_overtime_tag")
     ] }) : null
   ] });
-  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " });
+  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " });
   if (screen === "shop") {
     const nameW = lang === "zh" ? 14 : width >= 90 ? 30 : 22;
-    return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: t(lang, "gm_shop_title") }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_shop_title") }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
           " \u{1F4B0}",
           st.coins
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
       RELICS.map((r, i) => {
         const owned2 = st.relics.includes(r.id);
-        return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "cyan", children: i + 1 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: !owned2, dimColor: owned2, wrap: "truncate-end", children: r.name[lang] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: 8, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: st.coins >= r.price ? "yellow" : "gray", children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: i + 1 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: !owned2, dimColor: owned2, wrap: "truncate-end", children: r.name[lang] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 8, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: st.coins >= r.price ? "yellow" : "gray", children: [
             r.price,
             "\u{1F4B0}"
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { dimColor: owned2, wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { dimColor: owned2, wrap: "truncate-end", children: [
             r.desc[lang],
             owned2 ? `  [${t(lang, "gm_have")}]` : ""
           ] })
         ] }, r.id);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: t(lang, "gm_shop_hint"), width: width - 1, color: "gray" }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_shop_hint"), width: width - 1, color: "gray" }),
       msgLine
     ] });
   }
-  if (run?.phase === "battle" && run.battle) {
-    const b = run.battle;
+  if (run2?.phase === "battle" && run2.battle) {
+    const b = run2.battle;
     const e = b.enemy;
     const def = ENEMIES[e.id];
-    const inc = incoming(run);
+    const inc = incoming(run2);
     const logRoom = Math.max(1, height - 13 - b.hand.length);
     const boxW = Math.min(width - 2, 72);
-    return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: def.boss ? "magenta" : "red", paddingX: 1, width: boxW, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, color: def.boss ? "magenta" : "red", children: def.name[lang] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: def.boss ? "magenta" : "red", paddingX: 1, width: boxW, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: def.boss ? "magenta" : "red", children: def.name[lang] }),
           "  ",
           "HP ",
           e.hp,
           "/",
           e.maxHp,
           " ",
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Bar, { value: e.hp, max: e.maxHp, width: 12, color: "red" }),
-          e.block ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "blue", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Bar, { value: e.hp, max: e.maxHp, width: 12, color: "red" }),
+          e.block ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "blue", children: [
             " ",
             t(lang, "gm_block"),
             " ",
             e.block
           ] }) : null,
-          e.vuln ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "yellow", children: [
+          e.vuln ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "yellow", children: [
             " ",
             t(lang, "gm_vuln", { n: e.vuln })
           ] }) : null,
-          e.weak ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "yellow", children: [
+          e.weak ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "yellow", children: [
             " ",
             t(lang, "gm_weak", { n: e.weak })
           ] }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
             t(lang, "gm_intent"),
             ": "
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: intentText(e.intent, lang) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: intentText(e.intent, lang) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
             "   ",
             def.trait[lang]
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: t(lang, "gm_you") }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_you") }),
         " HP ",
-        run.hp,
+        run2.hp,
         "/",
-        run.maxHp,
+        run2.maxHp,
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Bar, { value: run.hp, max: run.maxHp, width: 12, color: "green" }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "blue", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Bar, { value: run2.hp, max: run2.maxHp, width: 12, color: "green" }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "blue", children: [
           " ",
           t(lang, "gm_block"),
           " ",
           b.block
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "cyan", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "cyan", children: [
           " ",
           "\u25C6".repeat(b.focus)
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "gray", children: "\u25C7".repeat(Math.max(0, 3 - b.focus)) }),
-        b.double ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "yellow", children: " \xD72" }) : null,
-        b.observed ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: "\u25C7".repeat(Math.max(0, 3 - b.focus)) }),
+        b.double ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "yellow", children: " \xD72" }) : null,
+        b.observed ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
           " [",
           t(lang, "gm_observed"),
           "]"
         ] }) : null,
         "  ",
-        inc === null ? null : inc > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "red", children: t(lang, "gm_incoming", { n: inc }) }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "green", children: t(lang, "gm_safe") })
+        inc === null ? null : inc > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_incoming", { n: inc }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_safe") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "gray", children: t(lang, "gm_hand") }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "gm_hand") }),
       b.hand.map((id, i) => {
         const c = CARDS[id];
         const can = !c.unplayable && c.cost <= b.focus;
-        return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: can ? "cyan" : "gray", children: i + 1 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: can, dimColor: !can, children: c.name[lang] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: can ? "cyan" : "gray", children: c.unplayable ? "-" : `${c.cost}\u25C6` }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { dimColor: !can, wrap: "truncate-end", children: c.desc[lang] })
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: can ? "cyan" : "gray", children: i + 1 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: can, dimColor: !can, children: c.name[lang] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: can ? "cyan" : "gray", children: c.unplayable ? "-" : `${c.cost}\u25C6` }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { dimColor: !can, wrap: "truncate-end", children: c.desc[lang] })
         ] }, i);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: run.log.slice(-logRoom).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: run2.log.slice(-logRoom).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
         "\xB7 ",
         m[lang]
       ] }, i)) }),
       msgLine
     ] });
   }
-  if (run?.phase === "reward" && run.reward) {
-    return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
+  if (run2?.phase === "reward" && run2.reward) {
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "green", children: run.log[run.log.length - 1]?.[lang] }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: t(lang, "gm_reward") }),
-      run.reward.map((id, i) => {
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: run2.log[run2.log.length - 1]?.[lang] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_reward") }),
+      run2.reward.map((id, i) => {
         const c = CARDS[id];
-        return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "cyan", children: i + 1 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, color: c.rarity === "rare" ? "yellow" : void 0, children: c.name[lang] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "cyan", children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: i + 1 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: c.rarity === "rare" ? "yellow" : void 0, children: c.name[lang] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "cyan", children: [
             c.cost,
             "\u25C6"
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { wrap: "truncate-end", children: c.desc[lang] })
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { wrap: "truncate-end", children: c.desc[lang] })
         ] }, id);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "cyan", children: t(lang, "gm_rest", { k: String(run.reward.length + 1).padEnd(3), n: REST_HEAL }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey(String(run2.reward.length + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: t(lang, "gm_rest", { k: String(run2.reward.length + 1).padEnd(3), n: REST_HEAL }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
           "   ",
           "\u2764 ",
-          run.hp,
+          run2.hp,
           "/",
-          run.maxHp
+          run2.maxHp
         ] })
-      ] }),
+      ] }) }),
       msgLine
     ] });
   }
   const owned = st.relics.map((id) => RELICS.find((r) => r.id === id)?.name[lang]).filter(Boolean);
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
     title,
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-    run?.phase === "dead" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "red", children: t(lang, "gm_dead", { f: run.floor }) }) : null,
-    run?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy }) }) : null,
-    !run ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: t(lang, "gm_intro"), width: width - 1 }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: t(lang, "gm_intro2"), width: width - 1, color: "gray" })
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+    run2?.phase === "dead" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_dead", { f: run2.floor }) }) : null,
+    run2?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy }) }) : null,
+    !run2 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_intro"), width: width - 1 }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_intro2"), width: width - 1, color: "gray" })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: owned.length ? t(lang, "gm_owned", { list: owned.join(lang === "zh" ? "\u3001" : ", ") }) : t(lang, "gm_owned_none"), width: width - 1, color: "gray" }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "gray", children: t(lang, "gm_record", { w: st.totals.wins, f: st.totals.bestFloor, r: st.totals.runs }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: st.energy >= cfg.runCost ? "cyan" : "gray", bold: true, children: t(lang, "gm_new", { c: cfg.runCost }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "gray", children: "   " }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "cyan", children: t(lang, "gm_shop") })
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: owned.length ? t(lang, "gm_owned", { list: owned.join(lang === "zh" ? "\u3001" : ", ") }) : t(lang, "gm_owned_none"), width: width - 1, color: "gray" }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "gm_record", { w: st.totals.wins, f: st.totals.bestFloor, r: st.totals.runs }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, onClick: () => pressKey("n"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: st.energy >= cfg.runCost ? "cyan" : "gray", bold: true, children: t(lang, "gm_new", { c: cfg.runCost }) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: "   " }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, onClick: () => pressKey("s"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: t(lang, "gm_shop") }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: t(lang, "gm_overtime", { c: cfg.runCost }), width: width - 1, color: "magenta" }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey("o"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_overtime", { c: cfg.runCost }), width: width - 1, color: "magenta" }) }),
     msgLine
   ] });
 }
-var import_react32, import_jsx_runtime5;
+var import_react33, import_jsx_runtime6;
 var init_Dungeon = __esm({
   async "src/ui/Dungeon.tsx"() {
     "use strict";
-    import_react32 = __toESM(require_react(), 1);
+    import_react33 = __toESM(require_react(), 1);
     await init_build2();
     init_engine();
     init_meta();
     init_economy();
     init_i18n();
     await init_common();
-    import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+    await init_mouse();
+    import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // src/ui/Puzzle.tsx
 function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit }) {
-  const [msg, setMsg] = (0, import_react33.useState)(null);
+  const [msg, setMsg] = (0, import_react34.useState)(null);
   const today = localDay(now);
-  const run = st.puzzle;
+  const run2 = st.puzzle;
   const day = st.days[today];
   const dailyStars = day?.puzzle ?? 0;
-  const live = run && !run.solved && (run.mode === "practice" || run.day === today) ? run : null;
-  const justSolved = run?.solved && (run.mode === "practice" || run.day === today) ? run : null;
+  const live = run2 && !run2.solved && (run2.mode === "practice" || run2.day === today) ? run2 : null;
+  const justSolved = run2?.solved && (run2.mode === "practice" || run2.day === today) ? run2 : null;
   const act = (fn) => update((s) => {
     const r = s.puzzle;
     if (!r) return;
@@ -28136,83 +28530,83 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
   const hintText = live ? t(lang, "pz_keys") : justSolved ? t(lang, "pz_done_keys") : `${t(lang, "pz_menu_daily")} \xB7 ${t(lang, "gm_back_hub")}`;
   useHint(setHint, hintText, active);
   const w = width - 1;
-  const title = (r) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { width: w, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "pz_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+  const title = (r) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { width: w, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "pz_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
         r?.mode === "practice" ? t(lang, "pz_practice") : t(lang, "pz_daily", { n: puzzleNumber(today) })
       ] })
     ] }) }),
-    r ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "pz_level", { n: r.puzzle.difficulty }) }) : null
+    r ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, "pz_level", { n: r.puzzle.difficulty }) }) : null
   ] });
-  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: msg.text, width: w, color: msg.color }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " });
+  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: msg.text, width: w, color: msg.color }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " });
   if (live) {
     const p = live.puzzle;
     const labelW = lang === "zh" ? 6 : 8;
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
       title(live),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_goal"), labelW) }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "green", children: stackText(p.target) })
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_goal"), labelW) }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "green", children: stackText(p.target) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_stack"), labelW) }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "cyan", children: stackText(live.stack) }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_stack"), labelW) }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "cyan", children: stackText(live.stack) }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
           " ",
           t(lang, "pz_top")
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
         padTo("", labelW),
         live.prog.map((i) => p.buttons[i]?.label).join("  ") || " "
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
         padTo("", labelW),
         t(lang, "pz_steps", { n: live.prog.length, p: p.par })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      p.buttons.map((b, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: ` ${i + 1}  ` }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: padTo(b.label, 8) }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: b.desc[lang] })
-      ] }, b.id)),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      live.error ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: live.error[lang], width: w, color: "red" }) : msgLine
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+      p.buttons.map((b, i) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey(String(i + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: ` ${i + 1}  ` }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, children: padTo(b.label, 8) }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: b.desc[lang] })
+      ] }) }, b.id)),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+      live.error ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: live.error[lang], width: w, color: "red" }) : msgLine
     ] });
   }
   if (justSolved) {
     const n = stars(justSolved.puzzle, justSolved.prog.length, justSolved.hints);
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
       title(justSolved),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "green", children: t(lang, "pz_solved", { stars: starText(n), n: justSolved.prog.length }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: stackText(justSolved.puzzle.start) + "  \u2192  " + stackText(justSolved.puzzle.target) }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "pz_share", { s: shareText(justSolved, lang) }), width: w, color: "cyan" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "green", children: t(lang, "pz_solved", { stars: starText(n), n: justSolved.prog.length }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: stackText(justSolved.puzzle.start) + "  \u2192  " + stackText(justSolved.puzzle.target) }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_share", { s: shareText(justSolved, lang) }), width: w, color: "cyan" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey("p"), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }) }),
       msgLine
     ] });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
     title(null),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "pz_intro"), width: w }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-    dailyStars ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "pz_daily_done", { stars: starText(dailyStars) }), width: w, color: "green" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "pz_menu_daily") }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_intro"), width: w }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+    dailyStars ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_daily_done", { stars: starText(dailyStars) }), width: w, color: "green" }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "pz_menu_daily") }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey("p"), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
     msgLine
   ] });
 }
-var import_react33, import_jsx_runtime6, starText, stackText;
+var import_react34, import_jsx_runtime7, starText, stackText;
 var init_Puzzle = __esm({
   async "src/ui/Puzzle.tsx"() {
     "use strict";
-    import_react33 = __toESM(require_react(), 1);
+    import_react34 = __toESM(require_react(), 1);
     await init_build2();
     init_economy();
     init_progress();
@@ -28220,7 +28614,8 @@ var init_Puzzle = __esm({
     init_stack();
     init_i18n();
     await init_common();
-    import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
+    await init_mouse();
+    import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
     starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
     stackText = (xs) => xs.length ? `[ ${xs.join("  ")} ]` : "[ ]";
   }
@@ -28483,12 +28878,12 @@ var init_sprint = __esm({
 // src/ui/Sprint.tsx
 function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, onExit }) {
   const resume = st.sprint && !st.sprint.done ? st.sprint : null;
-  const ref = (0, import_react34.useRef)(resume);
-  const [, render2] = (0, import_react34.useState)(0);
-  const [done, setDone] = (0, import_react34.useState)(null);
-  const [msg, setMsg] = (0, import_react34.useState)("");
+  const ref = (0, import_react35.useRef)(resume);
+  const [, render2] = (0, import_react35.useState)(0);
+  const [done, setDone] = (0, import_react35.useState)(null);
+  const [msg, setMsg] = (0, import_react35.useState)("");
   const sp = ref.current;
-  (0, import_react34.useEffect)(() => {
+  (0, import_react35.useEffect)(() => {
     setTyping(!!sp && !sp.done);
   }, [!!sp && !sp.done]);
   const save = () => {
@@ -28497,7 +28892,7 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
       s.sprint = cur && !cur.done ? cur : null;
     });
   };
-  (0, import_react34.useEffect)(
+  (0, import_react35.useEffect)(
     () => () => {
       setTyping(false);
     },
@@ -28518,10 +28913,10 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
     setMsg("");
     render2((x) => x + 1);
   };
-  const finish2 = (run) => {
-    const r = result(run);
+  const finish2 = (run2) => {
+    const r = result(run2);
     const prev = st.best.wpm;
-    const best = isPersonalBest(prev, run);
+    const best = isPersonalBest(prev, run2);
     update((s) => {
       s.sprint = null;
       s.totals.sprints++;
@@ -28529,23 +28924,23 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
       if (best) s.best.wpm = r.wpm;
     });
     ref.current = null;
-    setDone({ wpm: r.wpm, acc: r.accuracy, best, prevBest: prev, source: run.source });
+    setDone({ wpm: r.wpm, acc: r.accuracy, best, prevBest: prev, source: run2.source });
     setTyping(false);
   };
   use_input_default(
     (input, key2) => {
       if (blocked()) return;
-      const run = ref.current;
-      if (run && !run.done) {
+      const run2 = ref.current;
+      if (run2 && !run2.done) {
         if (key2.escape) {
           save();
           setTyping(false);
           return onExit();
         }
         const now = Date.now();
-        if (key2.backspace || key2.delete) backspace(run, now);
-        else if (input && !key2.ctrl && !key2.meta) typeChar(run, input, now);
-        if (run.done) finish2(run);
+        if (key2.backspace || key2.delete) backspace(run2, now);
+        else if (input && !key2.ctrl && !key2.meta) typeChar(run2, input, now);
+        if (run2.done) finish2(run2);
         render2((x) => x + 1);
         return;
       }
@@ -28557,9 +28952,9 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
   const hint2 = sp && !sp.done ? t(lang, "sp_keys") : t(lang, "gm_back_hub");
   useHint(setHint, hint2, active);
   const w = width - 1;
-  const title = /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { wrap: "truncate-end", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "sp_title") }),
-    sp && !sp.done ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
+  const title = /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "sp_title") }),
+    sp && !sp.done ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
       " \xB7 ",
       t(lang, "sp_line", { i: progress(sp).line, n: progress(sp).of })
     ] }) : null
@@ -28580,13 +28975,13 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
       (typedRows[Math.floor(i / rowW)] ??= []).push({ ch, ok: states[i] === "ok" });
     });
     const live = wpm(sp);
-    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, sp.source === "changes" ? "sp_from_changes" : "sp_from_builtin") }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      rows.map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, sp.source === "changes" ? "sp_from_changes" : "sp_from_builtin") }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+      rows.map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { children: [
         "  ",
-        row.map(({ ch, s, i }) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+        row.map(({ ch, s, i }) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
           Text,
           {
             color: s === "ok" ? "green" : s === "bad" ? "white" : void 0,
@@ -28598,49 +28993,50 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
           i
         ))
       ] }, r)),
-      (typedRows.length ? typedRows : [[]]).map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { children: [
+      (typedRows.length ? typedRows : [[]]).map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { children: [
         "  ",
-        row.map(({ ch, ok: ok2 }, i) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: ok2 ? "gray" : "red", children: ch }, i)),
-        r === typedRows.length - 1 || !typedRows.length ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: "\u258F" }) : null
+        row.map(({ ch, ok: ok2 }, i) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: ok2 ? "gray" : "red", children: ch }, i)),
+        r === typedRows.length - 1 || !typedRows.length ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: "\u258F" }) : null
       ] }, `t${r}`)),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      next ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", dimColor: true, wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+      next ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", dimColor: true, wrap: "truncate-end", children: [
         "  ",
         next
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: live ? t(lang, "sp_result", { wpm: live, acc: `${Math.round(accuracy(sp) * 100)}%` }) : t(lang, "sp_acc", { acc: `${Math.round(accuracy(sp) * 100)}%` }) })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: live ? t(lang, "sp_result", { wpm: live, acc: `${Math.round(accuracy(sp) * 100)}%` }) : t(lang, "sp_acc", { acc: `${Math.round(accuracy(sp) * 100)}%` }) })
     ] });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
     title,
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-    done ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "green", children: t(lang, "sp_result", { wpm: done.wpm, acc: `${Math.round(done.acc * 100)}%` }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: done.best ? "yellow" : "gray", children: done.best ? t(lang, "sp_best") : t(lang, "sp_best_was", { n: done.prevBest }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, done.source === "changes" ? "sp_from_changes" : "sp_from_builtin") })
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "sp_intro"), width: w }),
-      st.best.wpm ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, "sp_best_was", { n: st.best.wpm }) }) : null
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+    done ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: "green", children: t(lang, "sp_result", { wpm: done.wpm, acc: `${Math.round(done.acc * 100)}%` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: done.best ? "yellow" : "gray", children: done.best ? t(lang, "sp_best") : t(lang, "sp_best_was", { n: done.prevBest }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, done.source === "changes" ? "sp_from_changes" : "sp_from_builtin") })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "sp_intro"), width: w }),
+      st.best.wpm ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, "sp_best_was", { n: st.best.wpm }) }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: st.energy >= ECON.sprintCost ? "cyan" : "gray", children: t(lang, done ? "sp_start_again" : "sp_start", { c: ECON.sprintCost }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-    msg ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: msg, width: w, color: "yellow" }) : null
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: st.energy >= ECON.sprintCost ? "cyan" : "gray", children: t(lang, done ? "sp_start_again" : "sp_start", { c: ECON.sprintCost }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+    msg ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: msg, width: w, color: "yellow" }) : null
   ] });
 }
-var import_react34, import_jsx_runtime7;
+var import_react35, import_jsx_runtime8;
 var init_Sprint = __esm({
   async "src/ui/Sprint.tsx"() {
     "use strict";
-    import_react34 = __toESM(require_react(), 1);
+    import_react35 = __toESM(require_react(), 1);
     await init_build2();
     init_economy();
     init_progress();
     init_sprint();
     init_i18n();
     await init_common();
-    import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
+    await init_mouse();
+    import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -28916,11 +29312,11 @@ function frameOf(s, mood, talk, blink) {
   return patched(s.base, [mood === "neutral" ? void 0 : s[mood], talk ? s.talk : void 0, blink ? s.blink : void 0]);
 }
 function PixelArt({ rows, palette }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: pixelRows(rows, palette).map((spans, i) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: spans.map((s, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: s.fg, backgroundColor: s.bg, children: s.text }, j)) }, i)) });
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: pixelRows(rows, palette).map((spans, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: spans.map((s, j) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: s.fg, backgroundColor: s.bg, children: s.text }, j)) }, i)) });
 }
 function useBlink(on) {
-  const [shut, setShut] = (0, import_react35.useState)(false);
-  (0, import_react35.useEffect)(() => {
+  const [shut, setShut] = (0, import_react36.useState)(false);
+  (0, import_react36.useEffect)(() => {
     if (!on) return;
     let timer;
     const loop = () => {
@@ -28943,17 +29339,17 @@ function useBlink(on) {
 function Portrait({ who, mood, talking, motion, rows = SPRITE_H / 2 }) {
   const s = who === "-" ? void 0 : SPRITES[who];
   const blink = useBlink(motion && !!s);
-  if (!s) return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: SPRITE_W, height: rows, flexShrink: 0 });
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(PixelArt, { rows: frameOf(s, mood, talking, blink).slice(0, rows * 2), palette: s.palette });
+  if (!s) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: SPRITE_W, height: rows, flexShrink: 0 });
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(PixelArt, { rows: frameOf(s, mood, talking, blink).slice(0, rows * 2), palette: s.palette });
 }
-var import_react35, import_jsx_runtime8, SPRITE_W, SPRITE_H;
+var import_react36, import_jsx_runtime9, SPRITE_W, SPRITE_H;
 var init_Pixel = __esm({
   async "src/ui/Pixel.tsx"() {
     "use strict";
-    import_react35 = __toESM(require_react(), 1);
+    import_react36 = __toESM(require_react(), 1);
     await init_build2();
     init_fridayArt();
-    import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
     SPRITE_W = 28;
     SPRITE_H = 28;
   }
@@ -28965,22 +29361,22 @@ function cells(v) {
   return "\u2588".repeat(full) + (v % 2 ? "\u258C" : "") + "\u2591".repeat(5 - full - v % 2);
 }
 function MeterRow({ meters, lang, moved }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: METERS.map((m, i) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: METERS.map((m, i) => {
     const v = meters[m];
     const low = v <= 2;
     const d = moved?.[m];
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
       i ? " " : "",
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: low ? "red" : "gray", bold: low, children: METER_NAME[m][lang] + " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: low ? "red" : METER_COLOR[m], children: cells(v) }),
-      d ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: d > 0 ? "green" : "red", children: d > 0 ? "\u25B2" : "\u25BC" }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: low ? "red" : "gray", bold: low, children: METER_NAME[m][lang] + " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: low ? "red" : METER_COLOR[m], children: cells(v) }),
+      d ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: d > 0 ? "green" : "red", children: d > 0 ? "\u25B2" : "\u25BC" }) : null
     ] }, m);
   }) });
 }
 function Deltas({ delta, lang }) {
   const ms = METERS.filter((m) => delta[m]);
   if (!ms.length) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: ms.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: delta[m] > 0 ? "green" : "red", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: ms.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: delta[m] > 0 ? "green" : "red", children: [
     i ? "  " : "",
     METER_NAME[m][lang],
     " ",
@@ -28989,24 +29385,24 @@ function Deltas({ delta, lang }) {
   ] }, m)) });
 }
 function WeekStrip({ day, lang }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: WEEKDAY.map((d, i) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: WEEKDAY.map((d, i) => {
     const n = i + 1;
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
-      i ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: " \u2500 " }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: n < day ? "green" : n === day ? "magenta" : "gray", bold: n === day, children: (n < day ? "\u2713 " : n === day ? "\u25CF " : "\u25CB ") + d[lang] })
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
+      i ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: " \u2500 " }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: n < day ? "green" : n === day ? "magenta" : "gray", bold: n === day, children: (n < day ? "\u2713 " : n === day ? "\u25CF " : "\u25CB ") + d[lang] })
     ] }, i);
   }) });
 }
-function Gallery({ found, current, lang, width }) {
+function Gallery({ found, current: current2, lang, width }) {
   const cols = width >= 48 ? 2 : 1;
   const colW = Math.floor(width / cols);
   const rows = [];
   ENDINGS.forEach((id, i) => i % cols ? rows[rows.length - 1].push(id) : rows.push([id]));
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexDirection: "column", children: rows.map((ids, r) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { children: ids.map((id) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", children: rows.map((ids, r) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { children: ids.map((id) => {
     const e = endingById(id);
     const got = id in found;
-    const now = id === current;
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: colW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", color: now ? e.over ? "red" : "magenta" : got ? void 0 : "gray", bold: now, dimColor: !got, children: (got ? e.over ? " \u2717 " : " \u2713 " : "   ") + (got ? e.title[lang] : lang === "zh" ? "\uFF1F\uFF1F\uFF1F" : "???") }) }, id);
+    const now = id === current2;
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: colW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", color: now ? e.over ? "red" : "magenta" : got ? void 0 : "gray", bold: now, dimColor: !got, children: (got ? e.over ? " \u2717 " : " \u2713 " : "   ") + (got ? e.title[lang] : lang === "zh" ? "\uFF1F\uFF1F\uFF1F" : "???") }) }, id);
   }) }, r)) });
 }
 function speakerOf(line, lang) {
@@ -29015,7 +29411,7 @@ function speakerOf(line, lang) {
   return { name: c.name[lang], role: c.role[lang], color: c.color };
 }
 function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, onExit }) {
-  const run = st.friday;
+  const run2 = st.friday;
   const today = localDay(now);
   const dayStat = st.days[today];
   const reads = (dayStat?.reviewed ?? 0) + (dayStat?.flagged ?? 0);
@@ -29028,8 +29424,8 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     const n = Math.min(PORTRAIT_ROWS, height - 2 - belowRows2);
     return wide && n >= MIN_PORTRAIT_ROWS ? n : 0;
   };
-  const beat = run ? `${run.day}|${run.pos}|${run.card}|${run.phase}|${run.choice}|${run.ending}` : "menu";
-  const lines = run ? linesNow(run) : [];
+  const beat = run2 ? `${run2.day}|${run2.pos}|${run2.card}|${run2.phase}|${run2.choice}|${run2.ending}` : "menu";
+  const lines = run2 ? linesNow(run2) : [];
   const [posState, setPos, posRef] = useRefState({ beat, line: 0, chars: motion ? 0 : Infinity });
   const fresh = (b) => ({ beat: b, line: 0, chars: motion ? 0 : Infinity });
   const pos = posState.beat === beat ? posState : fresh(beat);
@@ -29039,11 +29435,11 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const typing = pos.chars < curLen;
   const allShown = !cur || pos.line >= lines.length - 1 && !typing;
   const [titled, setTitled, titledRef] = useRefState(false);
-  (0, import_react36.useEffect)(() => {
+  (0, import_react37.useEffect)(() => {
     if (posRef.current.beat !== beat) setPos(fresh(beat));
-    if (run?.phase !== "ending") setTitled(false);
+    if (run2?.phase !== "ending") setTitled(false);
   }, [beat]);
-  (0, import_react36.useEffect)(() => {
+  (0, import_react37.useEffect)(() => {
     if (!motion || !typing || !active) return;
     const step2 = lang === "zh" ? 1 : 2;
     const id = setInterval(() => {
@@ -29088,11 +29484,11 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       if (blocked()) return;
       if (key2.escape) return onExit();
       const go = key2.return || input === " ";
-      if (!run) {
+      if (!run2) {
         if (key2.return) startShift();
         return;
       }
-      switch (run.phase) {
+      switch (run2.phase) {
         case "intro":
           if (key2.return) startShift();
           return;
@@ -29102,10 +29498,10 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
             const done = p.line >= lines.length - 1 && p.chars >= Array.from(lines[p.line]?.text[lang] ?? "").length;
             if (!done && lines.length) return;
             const i = Number(input) - 1;
-            if (i < STORY.cards[run.card].options.length) act((r) => void choose(r, i));
+            if (i < STORY.cards[run2.card].options.length) act((r) => void choose(r, i));
             return;
           }
-          if (go && nextBeat() === "end" && !STORY.cards[run.card].options.length) act((r) => advance(r));
+          if (go && nextBeat() === "end" && !STORY.cards[run2.card].options.length) act((r) => advance(r));
           return;
         }
         case "react":
@@ -29130,9 +29526,9 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     },
     { isActive: active }
   );
-  const card2 = run?.card ? STORY.cards[run.card] : null;
+  const card2 = run2?.card ? STORY.cards[run2.card] : null;
   const nOpts = card2?.options.length ?? 0;
-  const hint2 = !run ? `${t(lang, "fr_start_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "intro" ? `${t(lang, "fr_work_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "card" && allShown && nOpts ? `${t(lang, "fr_choose_keys", { k: nOpts > 1 ? `1-${nOpts}` : "1" })} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "report" ? `${t(lang, "fr_tomorrow_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "ending" && titled ? t(lang, "fr_done_key") : `${t(lang, "fr_next_key")} \xB7 ${t(lang, "gm_back_hub")}`;
+  const hint2 = !run2 ? `${t(lang, "fr_start_key")} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "intro" ? `${t(lang, "fr_work_key")} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "card" && allShown && nOpts ? `${t(lang, "fr_choose_keys", { k: nOpts > 1 ? `1-${nOpts}` : "1" })} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "report" ? `${t(lang, "fr_tomorrow_key")} \xB7 ${t(lang, "gm_back_hub")}` : run2.phase === "ending" && titled ? t(lang, "fr_done_key") : `${t(lang, "fr_next_key")} \xB7 ${t(lang, "gm_back_hub")}`;
   useHint(setHint, hint2, active);
   const records = t(lang, "fr_rec", { n: Object.keys(st.endings).length, m: ENDINGS.length, w: st.totals.survived });
   const costLine = free ? t(lang, "fr_free") : t(lang, "fr_cost", { n: ECON.shiftCost });
@@ -29159,156 +29555,156 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       used += rows.length;
       past.unshift({ name, color: sp?.color ?? "gray", rows });
     }
-    const words = /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", width: textW, children: [
-      past.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: p.color, dimColor: true, children: p.rows[0].slice(0, p.name.length) }),
+    const words = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width: textW, children: [
+      past.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: p.color, dimColor: true, children: p.rows[0].slice(0, p.name.length) }),
         p.rows[0].slice(p.name.length),
         p.rows.length > 1 ? "\n" + p.rows.slice(1).join("\n") : ""
       ] }, i)),
-      past.length ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }) : null,
-      who ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: who.color, children: who.name }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
+      past.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }) : null,
+      who ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: who.color, children: who.name }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
           " \xB7 ",
           who.role
         ] })
       ] }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: who ? void 0 : "gray", italic: !who, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: who ? void 0 : "gray", italic: !who, children: [
         wrapText2(text || " ", textW).join("\n"),
-        !talking && line ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: " \u25BE" }) : null
+        !talking && line ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: " \u25BE" }) : null
       ] })
     ] });
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-      pix ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, rows: pr }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { marginLeft: 2, children: words })
-      ] }) : words,
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.space), children: pix ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, rows: pr }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { marginLeft: 2, children: words })
+      ] }) : words }),
       below2
     ] });
   };
-  const header = (r, label2, moved2) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { width: w, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "magenta", children: label2 }) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2 }) })
+  const header = (r, label2, moved2) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: label2 }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2 }) })
   ] });
-  if (!run) {
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "fr_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+  if (!run2) {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "fr_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
       stage([{ who: "pip", mood: "smile", text: { zh: t("zh", "fr_pitch"), en: t("en", "fr_pitch") }, if: [] }], 0, Infinity, null, 3),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_start") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records })
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_start") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
+      ] }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records })
     ] });
   }
-  const dayName = WEEKDAY[run.day - 1][lang];
-  if (run.phase === "intro") {
-    const dayTitle = STORY.days[run.day][lang];
+  const dayName = WEEKDAY[run2.day - 1][lang];
+  if (run2.phase === "intro") {
+    const dayTitle = STORY.days[run2.day][lang];
     const real = dayStat?.files ? t(lang, "fr_real", { f: dayStat.files, r: reads }) : "";
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-      header(run, t(lang, "fr_title")),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, children: dayTitle }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_day_of", { d: run.day, n: DAYS }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(WeekStrip, { day: run.day, lang }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      real ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: real, width: w, color: "gray" }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: insight ? t(lang, "fr_insight_on", { n: reads }) : t(lang, "fr_insight_off", { n: INSIGHT_READS - reads }), width: w, color: insight ? "green" : "yellow" }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_work_key") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
-      ] })
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+      header(run2, t(lang, "fr_title")),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: dayTitle }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_day_of", { d: run2.day, n: DAYS }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(WeekStrip, { day: run2.day, lang }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      real ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: real, width: w, color: "gray" }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: insight ? t(lang, "fr_insight_on", { n: reads }) : t(lang, "fr_insight_off", { n: INSIGHT_READS - reads }), width: w, color: insight ? "green" : "yellow" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_work_key") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
+      ] }) })
     ] });
   }
-  if (run.phase === "report") {
+  if (run2.phase === "report") {
     const nameW = Math.max(10, w - 22);
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-      header(run, t(lang, "fr_report", { d: dayName })),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, children: t(lang, "fr_report_picks") }),
-      run.today.map((p, i) => {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+      header(run2, t(lang, "fr_report", { d: dayName })),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: t(lang, "fr_report_picks") }),
+      run2.today.map((p, i) => {
         const label2 = STORY.cards[p.card].options[p.choice].label[lang];
-        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { width: w, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
             "\xB7 ",
             label2
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: p.delta, lang })
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: p.delta, lang })
         ] }, i);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_today") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: Object.fromEntries(METERS.map((m) => [m, run.meters[m] - run.start[m]])), lang })
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_today") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: Object.fromEntries(METERS.map((m) => [m, run2.meters[m] - run2.start[m]])), lang })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_tomorrow", { d: STORY.days[run.day + 1]?.[lang] ?? "" }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_tomorrow_key") }) })
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_tomorrow", { d: STORY.days[run2.day + 1]?.[lang] ?? "" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_tomorrow_key") }) })
     ] });
   }
-  if (run.phase === "ending") {
-    const e = endingById(run.ending);
+  if (run2.phase === "ending") {
+    const e = endingById(run2.ending);
     if (!titled)
-      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-        header(run, t(lang, "fr_ending_label")),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+        header(run2, t(lang, "fr_ending_label")),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
         stage(lines, pos.line, pos.chars, null, 0)
       ] });
     const seen = Object.keys(st.endings).length;
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-      header(run, t(lang, "fr_title")),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { borderStyle: "round", borderColor: e.over ? "red" : "magenta", paddingX: 1, width: Math.min(w, 56), flexDirection: "column", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, e.over ? "fr_week_over" : "fr_week_done", { d: dayName }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: e.over ? "red" : "magenta", children: t(lang, "fr_ending", { t: e.title[lang] }) })
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+      header(run2, t(lang, "fr_title")),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { borderStyle: "round", borderColor: e.over ? "red" : "magenta", paddingX: 1, width: Math.min(w, 56), flexDirection: "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, e.over ? "fr_week_over" : "fr_week_done", { d: dayName }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: e.over ? "red" : "magenta", children: t(lang, "fr_ending", { t: e.title[lang] }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_endings", { n: seen, m: ENDINGS.length }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Gallery, { found: st.endings, current: e.id, lang, width: w }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_done_key") })
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_endings", { n: seen, m: ENDINGS.length }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Gallery, { found: st.endings, current: e.id, lang, width: w }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_done_key") }) })
     ] });
   }
-  const label = `${dayName} ${clockAt(run.pos, run.total)}`;
+  const label = `${dayName} ${clockAt(run2.pos, run2.total)}`;
   const optW = w - 4;
-  const lastPick = run.today[run.today.length - 1];
-  const moved = run.phase === "react" ? lastPick?.delta : run.shown;
-  const baseRows = run.phase === "card" ? 1 + Math.max(nOpts, 1) : 3;
-  const hintInsight = run.phase === "card" && !insight && nOpts > 0 && (!wide || portraitRows(baseRows + 1) === portraitRows(baseRows));
+  const lastPick = run2.today[run2.today.length - 1];
+  const moved = run2.phase === "react" ? lastPick?.delta : run2.shown;
+  const baseRows = run2.phase === "card" ? 1 + Math.max(nOpts, 1) : 3;
+  const hintInsight = run2.phase === "card" && !insight && nOpts > 0 && (!wide || portraitRows(baseRows + 1) === portraitRows(baseRows));
   const belowRows = baseRows + (hintInsight ? 1 : 0);
-  const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
-    const ms = optionMeters(run, card2.id, i);
+  const below = run2.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
+    const ms = optionMeters(run2, card2.id, i);
     const tags = METERS.filter((m) => ms[m]).map((m) => ({ m, s: METER_NAME[m][lang] + (insight ? ms[m] > 0 ? "\u25B2" : "\u25BC" : "") }));
     const tagW = tags.reduce((a, x) => a + stringWidth2(x.s) + 1, 0);
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { width: w, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "cyan", bold: true, children: ` ${i + 1}` }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: o.label[lang] }) }),
-      tagW < optW - 8 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: tags.map((x, j) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: insight ? ms[x.m] > 0 ? "green" : "red" : METER_COLOR[x.m], dimColor: !insight, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Click, { width: w, onClick: () => pressKey(String(i + 1)), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", bold: true, children: ` ${i + 1}` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: o.label[lang] }) }),
+      tagW < optW - 8 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: tags.map((x, j) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: insight ? ms[x.m] > 0 ? "green" : "red" : METER_COLOR[x.m], dimColor: !insight, children: [
         j ? " " : "",
         x.s
       ] }, x.m)) }) }) : null
     ] }, i);
   }).concat(
-    hintInsight ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: "    " + t(lang, "fr_insight_hint", { n: INSIGHT_READS - reads }) }, "hint") : []
-  ) : Object.keys(run.shown).length ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: run.shown, lang }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }) }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit([t(lang, "fr_you_chose", { o: card2.options[run.choice].label[lang] }), card2.options[run.choice].label[lang]], w) }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: lastPick?.delta ?? {}, lang })
+    hintInsight ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: "    " + t(lang, "fr_insight_hint", { n: INSIGHT_READS - reads }) }, "hint") : []
+  ) : Object.keys(run2.shown).length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: run2.shown, lang }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit([t(lang, "fr_you_chose", { o: card2.options[run2.choice].label[lang] }), card2.options[run2.choice].label[lang]], w) }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: lastPick?.delta ?? {}, lang })
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-    header(run, label, moved),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+    header(run2, label, moved),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
     stage(lines, pos.line, pos.chars, below, belowRows)
   ] });
 }
-var import_react36, import_jsx_runtime9, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS;
+var import_react37, import_jsx_runtime10, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS;
 var init_Friday = __esm({
   async "src/ui/Friday.tsx"() {
     "use strict";
-    import_react36 = __toESM(require_react(), 1);
+    import_react37 = __toESM(require_react(), 1);
     await init_build2();
     init_string_width2();
     init_friday();
@@ -29317,9 +29713,10 @@ var init_Friday = __esm({
     init_state();
     init_i18n();
     await init_common();
+    await init_mouse();
     await init_Pixel();
     init_text();
-    import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
     METER_COLOR = { q: "green", p: "cyan", m: "yellow", t: "magenta" };
     INSIGHT_READS = 3;
     PORTRAIT_ROWS = SPRITE_H / 2;
@@ -29330,7 +29727,7 @@ var init_Friday = __esm({
 // src/ui/Game.tsx
 function Game(props) {
   const { st, update, cfg, lang, active, blocked, width, now, setHint } = props;
-  const [cursor, setCursor] = (0, import_react37.useState)(() => Math.max(0, GAMES.findIndex((g) => g.id === st.arcade)));
+  const [cursor, setCursor] = (0, import_react38.useState)(() => Math.max(0, GAMES.findIndex((g) => g.id === st.arcade)));
   const arcade = st.arcade;
   const openGame = (id) => update((s) => {
     s.arcade = id;
@@ -29347,10 +29744,10 @@ function Game(props) {
   );
   useHint(setHint, t(lang, "gm_hub_keys"), active && !arcade);
   const exit = () => openGame(null);
-  if (arcade === "friday") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Friday, { ...props, onExit: exit });
-  if (arcade === "dungeon") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Dungeon, { ...props, onExit: exit });
-  if (arcade === "puzzle") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Puzzle, { ...props, onExit: exit });
-  if (arcade === "sprint") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Sprint, { ...props, onExit: exit });
+  if (arcade === "friday") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Friday, { ...props, onExit: exit });
+  if (arcade === "dungeon") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Dungeon, { ...props, onExit: exit });
+  if (arcade === "puzzle") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Puzzle, { ...props, onExit: exit });
+  if (arcade === "sprint") return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Sprint, { ...props, onExit: exit });
   const today = localDay(now);
   const status = (id) => {
     if (id === "friday") {
@@ -29380,38 +29777,38 @@ function Game(props) {
     puzzleDays ? t(lang, "gm_rec_puzzle", { n: puzzleDays }) : "",
     st.best.wpm ? t(lang, "gm_rec_wpm", { n: st.best.wpm }) : ""
   ].filter(Boolean);
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: t(lang, "gm_hub") }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: t(lang, "gm_hub") }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
     GAMES.map((g, i) => {
       const on = i === cursor;
       const [right, color] = status(g.id);
-      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", marginBottom: 1, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "cyan", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Click, { flexDirection: "column", marginBottom: 1, onClick: () => pressKey(String(i + 1)), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "cyan", children: [
               i + 1,
               " "
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: on, children: t(lang, g.name) })
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: on, children: t(lang, g.name) })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color, children: right })
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color, children: right })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
           "    ",
           t(lang, g.desc)
         ] })
       ] }, g.id);
     }),
-    records.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
+    records.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
   ] });
 }
-var import_react37, import_jsx_runtime10, GAMES;
+var import_react38, import_jsx_runtime11, GAMES;
 var init_Game = __esm({
   async "src/ui/Game.tsx"() {
     "use strict";
-    import_react37 = __toESM(require_react(), 1);
+    import_react38 = __toESM(require_react(), 1);
     await init_build2();
     init_state();
     init_economy();
@@ -29419,12 +29816,13 @@ var init_Game = __esm({
     init_stack();
     init_i18n();
     await init_common();
+    await init_mouse();
     await init_Dungeon();
     await init_Puzzle();
     await init_Sprint();
     await init_Friday();
     init_friday();
-    import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
     GAMES = [
       { id: "friday", name: "fr_name", desc: "fr_desc" },
       { id: "dungeon", name: "gd_name", desc: "gd_desc" },
@@ -29438,8 +29836,8 @@ var init_Game = __esm({
 function Me(props) {
   const { st, cfg, lang, active, blocked, width, height, now, setHint, setCfg } = props;
   const [screen, setScreen, screenRef] = useRefState("main");
-  const [cursor, setCursor] = (0, import_react38.useState)(0);
-  const [scroll, setScroll] = (0, import_react38.useState)(0);
+  const [cursor, setCursor] = (0, import_react39.useState)(0);
+  const [scroll, setScroll] = (0, import_react39.useState)(0);
   const onOff = (v) => t(lang, v ? "on" : "off");
   const toggles = [
     { key: "lang", label: "set_lang", value: () => t(lang, "set_lang_v"), next: (c) => ({ ...c, lang: lang === "zh" ? "en" : "zh" }) },
@@ -29448,6 +29846,7 @@ function Me(props) {
     { key: "feedback", label: "set_feedback", value: (c) => onOff(c.feedback), next: (c) => ({ ...c, feedback: !c.feedback }) },
     { key: "promptTitles", label: "set_titles", value: (c) => onOff(c.promptTitles), next: (c) => ({ ...c, promptTitles: !c.promptTitles }) },
     { key: "motion", label: "set_motion", value: (c) => onOff(c.motion !== false), next: (c) => ({ ...c, motion: c.motion === false }) },
+    { key: "mouse", label: "set_mouse", value: (c) => onOff(c.mouse !== false), next: (c) => ({ ...c, mouse: c.mouse === false }) },
     { key: "updateCheck", label: "set_update", value: (c) => onOff(c.updateCheck), next: (c) => ({ ...c, updateCheck: !c.updateCheck }) }
   ];
   const open = (s) => {
@@ -29482,31 +29881,41 @@ function Me(props) {
   const w = width - 1;
   if (screen === "settings") {
     const labelW = Math.min(30, Math.max(16, w - 14));
-    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
       toggles.map((x, i) => {
         const on = i === cursor;
-        return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: on, children: padTo(t(lang, x.label), labelW) }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: on ? "cyan" : "gray", children: x.value(cfg) })
-        ] }, x.key);
+        return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          Click,
+          {
+            onClick: () => {
+              setCursor(i);
+              setCfg(x.next(cfg));
+            },
+            children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: on, children: padTo(t(lang, x.label), labelW) }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: on ? "cyan" : "gray", children: x.value(cfg) })
+            ] })
+          },
+          x.key
+        );
       })
     ] });
   }
   if (screen === "achievements") {
     const shown = ACHIEVEMENTS.slice(scroll, scroll + Math.floor(achRows / 2));
-    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: t(lang, "ach_title", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "ach_title", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
       shown.map((a) => {
         const got = !!st.achievements[a.id];
-        return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: got ? "yellow" : "gray", children: got ? "\u{1F3C6} " : "\xB7  " }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: got, color: got ? void 0 : "gray", children: a.name[lang] })
+        return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: got ? "yellow" : "gray", children: got ? "\u{1F3C6} " : "\xB7  " }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: got, color: got ? void 0 : "gray", children: a.name[lang] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
             "   ",
             a.desc[lang],
             got ? `  ${localDay(st.achievements[a.id])}` : ""
@@ -29517,34 +29926,878 @@ function Me(props) {
   }
   const r = weekStats(st, weekKey(now));
   const latest = [...unlocked].sort((a, b) => st.achievements[b.id] - st.achievements[a.id])[0];
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Today, { st, lang, width: w, now }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files > 0 ? t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) : t(lang, "me_week_none") }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: t(lang, "me_ach", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
-      latest ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Today, { st, lang, width: w, now }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files > 0 ? t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) : t(lang, "me_week_none") }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Click, { onClick: () => pressKey("c"), children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: t(lang, "me_ach", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
+      latest ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
         t(lang, "me_ach_recent", { name: latest.name[lang] })
       ] }) : null
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, "me_about", { v: appVersion(), repo: REPO }) })
+    ] }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, "me_about", { v: appVersion(), repo: REPO }) })
   ] });
 }
-var import_react38, import_jsx_runtime11, REPO;
+var import_react39, import_jsx_runtime12, REPO;
 var init_Me = __esm({
   async "src/ui/Me.tsx"() {
     "use strict";
-    import_react38 = __toESM(require_react(), 1);
+    import_react39 = __toESM(require_react(), 1);
     await init_build2();
     init_progress();
     init_state();
     init_runtime();
     init_i18n();
     await init_common();
+    await init_mouse();
     await init_Today();
-    import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
     REPO = "github.com/JaspinXu/Cowait";
+  }
+});
+
+// src/winctl.ts
+import { execFile, spawn as spawn2 } from "node:child_process";
+import { appendFileSync } from "node:fs";
+function parseScreen(line) {
+  const n = line.trim().split(/\s+/).map(Number);
+  if (n.length < 9 || n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0) return null;
+  return { term: { x: n[0], y: n[1], w: n[2], h: n[3] }, work: { x: n[4], y: n[5], w: n[6], h: n[7] }, scale: n[8] > 0 ? n[8] / 96 : 1 };
+}
+function run(bin, args, timeoutMs = 8e3) {
+  return new Promise((resolve) => {
+    execFile(bin, args, { timeout: timeoutMs, windowsHide: true }, (err, stdout) => resolve({ ok: !err, out: String(stdout ?? "").trim() }));
+  });
+}
+function winCtl() {
+  current ??= process.platform === "win32" ? new WindowsCtl() : process.platform === "darwin" ? new MacCtl() : new XdoCtl();
+  return current;
+}
+var PS_SCRIPT, WindowsCtl, q, MacCtl, XdoCtl, current;
+var init_winctl = __esm({
+  "src/winctl.ts"() {
+    "use strict";
+    PS_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class CowaitWin {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
+  [DllImport("kernel32.dll")] static extern bool AttachConsole(uint pid);
+  [DllImport("kernel32.dll")] static extern bool FreeConsole();
+  [DllImport("user32.dll")] static extern IntPtr SetProcessDpiAwarenessContext(IntPtr v);
+  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
+
+  static readonly IntPtr TOPMOST = new IntPtr(-1);
+  const uint NOSIZE = 0x1, NOMOVE = 0x2, NOACTIVATE = 0x10, SHOWWINDOW = 0x40;
+
+  public static void Init() {
+    // Physical pixels everywhere, so the terminal's frame and the phone's position agree on any scale.
+    try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (Exception) { }
+  }
+
+  public static IntPtr Find(string prefix, string cls) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows(delegate (IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h)) return true;
+      StringBuilder t = new StringBuilder(512);
+      GetWindowText(h, t, 512);
+      if (!t.ToString().StartsWith(prefix, StringComparison.Ordinal)) return true;
+      if (cls.Length > 0) {
+        StringBuilder c = new StringBuilder(256);
+        GetClassName(h, c, 256);
+        if (c.ToString().IndexOf(cls, StringComparison.Ordinal) < 0) return true;
+      }
+      found = h;
+      return false;
+    }, IntPtr.Zero);
+    return found;
+  }
+
+  static RECT Frame(IntPtr h) {
+    RECT r;
+    // The visible frame, without the invisible resize borders Windows 10 and 11 add around windows.
+    if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r);
+    return r;
+  }
+
+  static IntPtr Terminal(uint pid) {
+    // This helper's own console is a hidden one (it was started without a window): leave it and
+    // borrow the panel's for a moment, to find the window the panel is in.
+    IntPtr found = IntPtr.Zero;
+    FreeConsole();
+    if (pid != 0 && AttachConsole(pid)) {
+      IntPtr c = GetConsoleWindow();
+      if (c != IntPtr.Zero) {
+        // Windows Terminal: the console window is a stand-in owned by the real terminal window.
+        IntPtr o = GetAncestor(c, 3);
+        found = o != IntPtr.Zero && IsWindowVisible(o) ? o : IsWindowVisible(c) ? c : IntPtr.Zero;
+      }
+      FreeConsole();
+    }
+    // Otherwise the window you are using: you just clicked or pressed a key in the panel.
+    return found != IntPtr.Zero ? found : GetForegroundWindow();
+  }
+
+  public static string Screen(uint pid) {
+    IntPtr t = Terminal(pid);
+    if (t == IntPtr.Zero) return "none";
+    RECT r = Frame(t);
+    MONITORINFO mi = new MONITORINFO();
+    mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+    GetMonitorInfo(MonitorFromWindow(t, 2), ref mi);
+    uint dpi = 96;
+    try { dpi = GetDpiForWindow(t); } catch (Exception) { }
+    return string.Format("{0} {1} {2} {3} {4} {5} {6} {7} {8}", r.L, r.T, r.R - r.L, r.B - r.T,
+      mi.rcWork.L, mi.rcWork.T, mi.rcWork.R - mi.rcWork.L, mi.rcWork.B - mi.rcWork.T, dpi);
+  }
+
+  public static string State(IntPtr h) {
+    if (h == IntPtr.Zero) return "none";
+    return IsIconic(h) ? "min" : "shown";
+  }
+
+  public static bool Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
+    if (IsIconic(h)) ShowWindow(h, activate ? 9 : 4);
+    bool ok = SetWindowPos(h, TOPMOST, x, y, w, hh, SHOWWINDOW | (activate ? 0 : NOACTIVATE));
+    if (activate) SetForegroundWindow(h);
+    return ok;
+  }
+
+  public static bool Show(IntPtr h, bool activate) {
+    ShowWindow(h, activate ? 9 : 4);
+    bool ok = SetWindowPos(h, TOPMOST, 0, 0, 0, 0, NOSIZE | NOMOVE | SHOWWINDOW | (activate ? 0 : NOACTIVATE));
+    if (activate) SetForegroundWindow(h);
+    return ok;
+  }
+
+  public static bool Hide(IntPtr h) {
+    // Minimized without taking the focus: it stays on the taskbar, where you can always get it back.
+    ShowWindow(h, 7);
+    return true;
+  }
+}
+'@
+[CowaitWin]::Init()
+$tab = [string][char]9
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($null -eq $line) { break }
+  $a = $line.Split([char]9)
+  $out = 'err'
+  try {
+    $h = [IntPtr]::Zero
+    if ($a.Length -gt 3) { $h = [CowaitWin]::Find($a[2], $a[3]) }
+    switch ($a[1]) {
+      'screen' { $out = [CowaitWin]::Screen([uint32]$a[4]) }
+      'state' { $out = [CowaitWin]::State($h) }
+      'place' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Place($h, [int]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], $a[8] -eq '1') } }
+      'show' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Show($h, $a[4] -eq '1') } }
+      'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
+    }
+  } catch { $out = 'err ' + $_.Exception.Message }
+  [Console]::Out.WriteLine($a[0] + $tab + $out)
+  [Console]::Out.Flush()
+}
+`;
+    WindowsCtl = class {
+      ps;
+      pending = /* @__PURE__ */ new Map();
+      seq = 0;
+      buf = "";
+      start() {
+        if (this.ps) return this.ps;
+        const encoded = Buffer.from(PS_SCRIPT, "utf16le").toString("base64");
+        const ps = spawn2("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], { windowsHide: true });
+        ps.stdout.setEncoding("utf8");
+        ps.stdout.on("data", (chunk) => {
+          this.buf += chunk;
+          let i;
+          while ((i = this.buf.indexOf("\n")) >= 0) {
+            const line = this.buf.slice(0, i).replace(/\r$/, "");
+            this.buf = this.buf.slice(i + 1);
+            const tab2 = line.indexOf("	");
+            const id = Number(line.slice(0, tab2));
+            const done = this.pending.get(id);
+            if (done) {
+              this.pending.delete(id);
+              done(line.slice(tab2 + 1));
+            }
+          }
+        });
+        ps.stderr.resume();
+        const fail = () => {
+          if (this.ps !== ps) return;
+          this.ps = void 0;
+          for (const done of this.pending.values()) done("err exit");
+          this.pending.clear();
+        };
+        ps.on("exit", fail);
+        ps.on("error", fail);
+        ps.unref();
+        ps.stdout.unref?.();
+        ps.stderr.unref?.();
+        ps.stdin.unref?.();
+        this.ps = ps;
+        return ps;
+      }
+      call(args, timeoutMs = 15e3) {
+        const ps = this.start();
+        const id = ++this.seq;
+        return new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            this.pending.delete(id);
+            resolve("err timeout");
+          }, timeoutMs);
+          timer.unref?.();
+          this.pending.set(id, (line) => {
+            clearTimeout(timer);
+            if (process.env.COWAIT_WINLOG) appendFileSync(process.env.COWAIT_WINLOG, `${args.join(" ")} => ${line}
+`);
+            resolve(line);
+          });
+          ps.stdin.write([id, ...args.map((a) => String(a).replace(/[\t\r\n]/g, " "))].join("	") + "\n");
+        });
+      }
+      who(t2) {
+        return [t2.title ?? "", t2.cls ?? ""];
+      }
+      async screen() {
+        return parseScreen(await this.call(["screen", "", "", process.pid]));
+      }
+      async state(t2) {
+        const r = await this.call(["state", ...this.who(t2)]);
+        return r === "min" || r === "shown" ? r : "none";
+      }
+      async place(t2, r, activate) {
+        return await this.call(["place", ...this.who(t2), r.x, r.y, r.w, r.h, activate ? 1 : 0]) === "True";
+      }
+      async show(t2, activate) {
+        return await this.call(["show", ...this.who(t2), activate ? 1 : 0]) === "True";
+      }
+      async hide(t2) {
+        return await this.call(["hide", ...this.who(t2)]) === "True";
+      }
+      dispose() {
+        try {
+          this.ps?.stdin.end();
+          this.ps?.kill();
+        } catch {
+        }
+        this.ps = void 0;
+      }
+    };
+    q = (s) => `"${s.replace(/["\\]/g, "")}"`;
+    MacCtl = class {
+      osa(script) {
+        return run("osascript", ["-e", script]);
+      }
+      async screen() {
+        const r = await this.osa(
+          [
+            'tell application "System Events"',
+            "  set p to first application process whose frontmost is true",
+            "  set {px, py} to position of window 1 of p",
+            "  set {pw, ph} to size of window 1 of p",
+            "end tell",
+            'tell application "Finder" to set b to bounds of window of desktop',
+            'return (px as text) & " " & py & " " & pw & " " & ph & " 0 25 " & (item 3 of b) & " " & ((item 4 of b) - 25) & " 96"'
+          ].join("\n")
+        );
+        return r.ok ? parseScreen(r.out) : null;
+      }
+      async state(t2) {
+        if (!t2.app) return "none";
+        const r = await this.osa(`tell application "System Events"
+if not (exists process ${q(t2.app)}) then return "none"
+if visible of process ${q(t2.app)} then return "shown"
+return "min"
+end tell`);
+        return r.out === "shown" || r.out === "min" ? r.out : "none";
+      }
+      async place(t2, r, activate) {
+        if (!t2.app) return false;
+        const res = await this.osa(
+          [
+            'tell application "System Events"',
+            `  set visible of process ${q(t2.app)} to true`,
+            `  tell process ${q(t2.app)}`,
+            `    set position of window 1 to {${r.x}, ${r.y}}`,
+            `    try
+      set size of window 1 to {${r.w}, ${r.h}}
+    end try`,
+            activate ? "    set frontmost to true" : "",
+            "  end tell",
+            "end tell"
+          ].join("\n")
+        );
+        return res.ok;
+      }
+      async show(t2, activate) {
+        if (!t2.app) return false;
+        const res = await this.osa(`tell application "System Events"
+set visible of process ${q(t2.app)} to true
+${activate ? `set frontmost of process ${q(t2.app)} to true` : ""}
+end tell`);
+        return res.ok;
+      }
+      async hide(t2) {
+        if (!t2.app) return false;
+        return (await this.osa(`tell application "System Events" to set visible of process ${q(t2.app)} to false`)).ok;
+      }
+      dispose() {
+      }
+    };
+    XdoCtl = class {
+      async id(t2) {
+        if (!t2.title) return null;
+        const r = await run("xdotool", ["search", "--name", `^${t2.title.replace(/[^\w ]/g, ".")}`]);
+        return r.ok && r.out ? r.out.split("\n")[0] : null;
+      }
+      async screen() {
+        const a = await run("xdotool", ["getactivewindow", "getwindowgeometry", "--shell"]);
+        const d = await run("xdotool", ["getdisplaygeometry"]);
+        if (!a.ok || !d.ok) return null;
+        const v = (k) => Number(new RegExp(`^${k}=(-?\\d+)`, "m").exec(a.out)?.[1] ?? NaN);
+        const [dw, dh] = d.out.split(/\s+/).map(Number);
+        return parseScreen(`${v("X")} ${v("Y")} ${v("WIDTH")} ${v("HEIGHT")} 0 0 ${dw} ${dh} 96`);
+      }
+      async state(t2) {
+        return await this.id(t2) ? "shown" : "none";
+      }
+      async place(t2, r, activate) {
+        const id = await this.id(t2);
+        if (!id) return false;
+        await run("xdotool", ["windowmap", id, "windowmove", id, String(r.x), String(r.y), "windowsize", id, String(r.w), String(r.h)]);
+        if (activate) await run("xdotool", ["windowactivate", id]);
+        return true;
+      }
+      async show(t2, activate) {
+        const id = await this.id(t2);
+        if (!id) return false;
+        await run("xdotool", activate ? ["windowactivate", id] : ["windowmap", id]);
+        return true;
+      }
+      async hide(t2) {
+        const id = await this.id(t2);
+        if (!id) return false;
+        return (await run("xdotool", ["windowminimize", id])).ok;
+      }
+      dispose() {
+      }
+    };
+  }
+});
+
+// src/phone.ts
+import fs9 from "node:fs";
+import net from "node:net";
+import os6 from "node:os";
+import path9 from "node:path";
+import { execFile as execFile2, spawn as spawn3 } from "node:child_process";
+function toolFor(kind, platform2 = process.platform) {
+  if (kind === "android") return "scrcpy";
+  if (platform2 === "win32") return "pane";
+  if (platform2 === "darwin") return "mirroring";
+  return null;
+}
+function tested(tool, platform2 = process.platform) {
+  return tool === "pane" && platform2 === "win32";
+}
+function installCommand(platform2 = process.platform) {
+  return platform2 === "win32" ? "winget install Genymobile.scrcpy" : platform2 === "darwin" ? "brew install scrcpy" : "sudo apt install scrcpy";
+}
+function findPane(given, home = os6.homedir()) {
+  if (given && exists(given)) return given;
+  const dirs = [path9.join(home, "Downloads"), path9.join(home, "Desktop"), path9.join(process.env.LOCALAPPDATA ?? path9.join(home, "AppData", "Local"), "Programs", "Pane")];
+  let best;
+  for (const dir of dirs) {
+    let names = [];
+    try {
+      names = fs9.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const n of names) {
+      if (!/^pane\b.*\.exe$/i.test(n)) continue;
+      const p = path9.join(dir, n);
+      try {
+        const t2 = fs9.statSync(p).mtimeMs;
+        if (!best || t2 > best.t) best = { p, t: t2 };
+      } catch {
+      }
+    }
+  }
+  return best?.p;
+}
+function findBin(name) {
+  const win = process.platform === "win32";
+  const exe = win ? `${name}.exe` : name;
+  const dirs = (process.env.PATH ?? "").split(path9.delimiter).filter(Boolean);
+  if (win) dirs.push(path9.join(process.env.LOCALAPPDATA ?? path9.join(os6.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
+  else dirs.push("/opt/homebrew/bin", "/usr/local/bin", "/snap/bin");
+  for (const d of dirs) {
+    const p = path9.join(d, exe);
+    if (exists(p)) return p;
+  }
+  return void 0;
+}
+function appleService() {
+  const local = process.env.LOCALAPPDATA ?? path9.join(os6.homedir(), "AppData", "Local");
+  try {
+    if (fs9.readdirSync(path9.join(local, "Packages")).some((n) => /^AppleInc\.(AppleDevices|iTunes)_/i.test(n))) return Promise.resolve(true);
+  } catch {
+  }
+  const common = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
+  if (exists(path9.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const s = net.connect({ host: "127.0.0.1", port: 27015 });
+    const end = (ok2) => {
+      s.destroy();
+      resolve(ok2);
+    };
+    s.setTimeout(400, () => end(false));
+    s.on("connect", () => end(true));
+    s.on("error", () => end(false));
+  });
+}
+function parseAdb(out) {
+  const lines = out.split(/\r?\n/);
+  const head = lines.findIndex((l5) => l5.startsWith("List of devices"));
+  return lines.slice(head + 1).map((l5) => l5.trim().split(/\s+/)).filter((p) => p.length >= 2 && p[0] && !p[0].startsWith("*")).map((p) => p[1]);
+}
+function adbDevices(scrcpy) {
+  let adb = findBin("adb");
+  try {
+    const sibling = path9.join(path9.dirname(fs9.realpathSync(scrcpy)), process.platform === "win32" ? "adb.exe" : "adb");
+    if (exists(sibling)) adb = sibling;
+  } catch {
+  }
+  if (!adb) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    execFile2(adb, ["devices"], { timeout: 5e3, windowsHide: true }, (err, stdout) => resolve(err ? [] : parseAdb(String(stdout))));
+  });
+}
+async function detect(kind, panePath) {
+  const platform2 = process.platform;
+  const env3 = { platform: platform2 };
+  if (kind === "iphone" && platform2 === "win32") {
+    env3.pane = findPane(panePath);
+    env3.apple = await appleService();
+  } else if (kind === "iphone" && platform2 === "darwin") {
+    env3.mirroring = exists(MIRRORING_APP);
+  } else if (kind === "android") {
+    env3.scrcpy = findBin("scrcpy");
+    env3.devices = env3.scrcpy ? await adbDevices(env3.scrcpy) : [];
+  }
+  return env3;
+}
+function steps(kind, env3) {
+  const tool = toolFor(kind, env3.platform);
+  if (tool === "pane")
+    return [
+      { id: "apple", state: env3.apple ? "ok" : "todo", action: { kind: "url", url: APPLE_DEVICES_URL } },
+      { id: "pane", state: env3.pane ? "ok" : "todo", action: { kind: "url", url: PANE_URL } },
+      { id: "ios27", state: "manual" },
+      { id: "trust", state: "manual" }
+    ];
+  if (tool === "mirroring")
+    return [
+      { id: "macos15", state: env3.mirroring ? "ok" : "todo" },
+      { id: "ios18", state: "manual" },
+      { id: "access", state: "manual", action: { kind: "url", url: ACCESSIBILITY_URL } }
+    ];
+  if (tool === "scrcpy") {
+    const d = env3.devices ?? [];
+    return [
+      { id: "scrcpy", state: env3.scrcpy ? "ok" : "todo", action: { kind: "copy", text: installCommand(env3.platform) } },
+      { id: "usbdebug", state: d.length ? "ok" : "manual" },
+      { id: "allow", state: d.includes("device") ? "ok" : d.includes("unauthorized") ? "todo" : "manual" }
+    ];
+  }
+  return [];
+}
+function ready(kind, env3) {
+  const tool = toolFor(kind, env3.platform);
+  if (tool === "pane") return !!env3.pane;
+  if (tool === "mirroring") return !!env3.mirroring;
+  if (tool === "scrcpy") return !!env3.scrcpy;
+  return false;
+}
+function dock(s, tool) {
+  const k = s.scale || 1;
+  const m = Math.round(8 * k);
+  const top = Math.round(44 * k);
+  const h = Math.max(Math.round(320 * k), Math.min(s.term.h - top - m, s.work.h - 2 * m));
+  const w = Math.round(h * ASPECT[tool]);
+  const termRight = s.term.x + s.term.w;
+  const y = Math.max(s.work.y, s.term.y + top);
+  if (termRight + m + w <= s.work.x + s.work.w) return { x: termRight + m, y, w, h };
+  return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
+}
+function scrcpyArgs(r) {
+  const args = ["--window-title=Cowait Phone", "--always-on-top", "--stay-awake"];
+  if (r) args.push(`--window-x=${r.x}`, `--window-y=${r.y}`, `--window-width=${r.w}`, `--window-height=${r.h}`);
+  return args;
+}
+function openUrl(url) {
+  const [bin, args] = process.platform === "win32" ? ["explorer.exe", [url]] : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  try {
+    spawn3(bin, args, { detached: true, stdio: "ignore" }).unref();
+  } catch {
+  }
+}
+function copyText(text) {
+  const [bin, args] = process.platform === "win32" ? ["clip.exe", []] : process.platform === "darwin" ? ["pbcopy", []] : ["xclip", ["-selection", "clipboard"]];
+  return new Promise((resolve) => {
+    try {
+      const p = spawn3(bin, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+      p.on("error", () => resolve(false));
+      p.on("exit", (code) => resolve(code === 0));
+      p.stdin.end(text);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+function launch(tool, env3, rect) {
+  const start = (bin, args) => {
+    try {
+      const p = spawn3(bin, args, { detached: true, stdio: "ignore" });
+      p.on("error", () => void 0);
+      p.unref();
+      return void 0;
+    } catch {
+      return "spawn";
+    }
+  };
+  if (tool === "pane") return env3.pane ? start(env3.pane, []) : "missing";
+  if (tool === "mirroring") return env3.mirroring ? start("open", ["-a", "iPhone Mirroring"]) : "missing";
+  return env3.scrcpy ? start(env3.scrcpy, scrcpyArgs(rect)) : "missing";
+}
+var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, exists, ASPECT, sleep, PhoneSession, phone;
+var init_phone = __esm({
+  "src/phone.ts"() {
+    "use strict";
+    init_winctl();
+    PANE_URL = "https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/latest";
+    APPLE_DEVICES_URL = "ms-windows-store://pdp/?productid=9NP83LWLPZ9K";
+    ACCESSIBILITY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+    MIRRORING_APP = "/System/Applications/iPhone Mirroring.app";
+    TARGETS = {
+      pane: { title: "Pane", cls: "Chrome" },
+      mirroring: { app: "iPhone Mirroring" },
+      scrcpy: { title: "Cowait Phone", app: "scrcpy" }
+    };
+    exists = (p) => {
+      try {
+        return fs9.existsSync(p);
+      } catch {
+        return false;
+      }
+    };
+    ASPECT = {
+      // Pane: the phone plus its button bar beside it. scrcpy: just the screen (about 9 : 19.5) and a title bar.
+      pane: 0.62,
+      scrcpy: 0.48,
+      mirroring: 0.46
+    };
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    PhoneSession = class {
+      constructor(ctl = winCtl) {
+        this.ctl = ctl;
+      }
+      ctl;
+      view = { status: "off" };
+      /** Hidden by Cowait when Claude finished (so Cowait may bring it back), not by you. */
+      byUs = false;
+      subs = /* @__PURE__ */ new Set();
+      /** Tests make the wait for a new window short. */
+      waitMs = 25e3;
+      /** What is installed and plugged in; tests and the screenshots swap in a fixed answer. */
+      detect = detect;
+      subscribe(fn) {
+        this.subs.add(fn);
+        return () => this.subs.delete(fn);
+      }
+      set(v) {
+        this.view = { ...this.view, ...v };
+        for (const f2 of this.subs) f2();
+      }
+      /** Open the phone (or take over its window if it is already open), place it and bring it to the front. */
+      async open(tool, env3) {
+        if (this.view.status === "starting") return;
+        this.set({ status: "starting", tool, error: void 0 });
+        const ctl = this.ctl();
+        const screen = await ctl.screen();
+        const rect = screen ? dock(screen, tool) : null;
+        const target = TARGETS[tool];
+        let st = await ctl.state(target);
+        if (st === "none") {
+          const err = launch(tool, env3, rect);
+          if (err) return this.set({ status: "off", error: err });
+          const until = Date.now() + this.waitMs;
+          while ((st = await ctl.state(target)) === "none" && Date.now() < until) await sleep(400);
+          if (st === "none") return this.set({ status: "off", error: "nowindow" });
+        }
+        if (rect) await ctl.place(target, rect, true);
+        else await ctl.show(target, true);
+        this.byUs = false;
+        this.set({ status: "on" });
+      }
+      async hide(byUs = false) {
+        const tool = this.view.tool;
+        if (!tool || this.view.status !== "on") return;
+        if (!await this.ctl().hide(TARGETS[tool])) return this.set({ status: "off" });
+        this.byUs = byUs;
+        this.set({ status: "hidden" });
+      }
+      async show(activate = true) {
+        const tool = this.view.tool;
+        if (!tool || this.view.status !== "hidden") return;
+        if (!await this.ctl().show(TARGETS[tool], activate)) return this.set({ status: "off" });
+        this.byUs = false;
+        this.set({ status: "on" });
+      }
+      /** Put the window back beside the panel (after you moved it, or the terminal moved). */
+      async redock() {
+        const tool = this.view.tool;
+        if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
+        const ctl = this.ctl();
+        const screen = await ctl.screen();
+        if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
+        else await ctl.show(TARGETS[tool], true);
+        this.byUs = false;
+        this.set({ status: "on" });
+      }
+      /** Catch up with what you did to the window yourself: closed it, minimized it, brought it back. */
+      async sync() {
+        const tool = this.view.tool;
+        if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
+        const st = await this.ctl().state(TARGETS[tool]);
+        if (st === "none") this.set({ status: "off" });
+        else if (st === "min" && this.view.status === "on") this.set({ status: "hidden" });
+        else if (st === "shown" && this.view.status === "hidden") {
+          this.byUs = false;
+          this.set({ status: "on" });
+        }
+      }
+      /** Claude finished or needs you: the phone steps aside so the panel can tell you. */
+      claudeDone() {
+        return this.hide(true);
+      }
+      /** You gave Claude the next task: the phone you had open comes back, without taking the keyboard. */
+      claudeStarted() {
+        if (this.view.status === "hidden" && this.byUs) return this.show(false);
+        return Promise.resolve();
+      }
+      reset() {
+        this.view = { status: "off" };
+        this.byUs = false;
+      }
+    };
+    phone = new PhoneSession();
+  }
+});
+
+// src/ui/Phone.tsx
+import fs10 from "node:fs";
+function usePhone() {
+  const [v, setV] = (0, import_react40.useState)(phone.view);
+  (0, import_react40.useEffect)(() => phone.subscribe(() => setV(phone.view)), []);
+  return v;
+}
+function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, toast }) {
+  const view = usePhone();
+  const kind = cfg.phone || null;
+  const [pick3, setPick] = (0, import_react40.useState)("iphone");
+  const [env3, setEnv] = (0, import_react40.useState)(null);
+  const line = useLine();
+  const tool = kind ? toolFor(kind) : null;
+  const w = width - 1;
+  (0, import_react40.useEffect)(() => {
+    if (!kind || !active) return;
+    let alive = true;
+    const look = () => {
+      phone.detect(kind, cfg.panePath || void 0).then((e) => {
+        if (alive) setEnv(e);
+      }).catch(() => void 0);
+    };
+    look();
+    const id = setInterval(() => {
+      if (phone.view.status === "off") look();
+      else void phone.sync();
+    }, 3e3);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [kind, active, cfg.panePath]);
+  const list = kind && env3 ? steps(kind, env3) : [];
+  const canOpen = !!(kind && env3 && ready(kind, env3));
+  const choose2 = (k) => {
+    setEnv(null);
+    setCfg({ ...cfg, phone: k });
+  };
+  const runStep = (s) => {
+    if (!s?.action) return;
+    if (s.action.kind === "url") openUrl(s.action.url);
+    else {
+      const cmd = s.action.text;
+      void copyText(cmd).then((ok2) => toast(t(lang, ok2 ? "ph_copied" : "ph_copy_failed", { cmd }), ok2 ? "green" : "yellow"));
+    }
+  };
+  const openPhone = () => {
+    if (!tool || !env3) return;
+    void phone.open(tool, env3);
+  };
+  const submitPath = (raw) => {
+    setTyping(false);
+    const p = raw.trim().replace(/^["']|["']$/g, "");
+    if (!p) return;
+    if (!fs10.existsSync(p)) return toast(t(lang, "ph_path_bad"), "yellow");
+    setCfg({ ...cfg, panePath: p });
+    toast(t(lang, "ph_path_ok"), "green");
+  };
+  use_input_default(
+    (input, key2) => {
+      if (blocked()) return;
+      if (line.isOpen()) return line.handle(input, key2, submitPath, () => setTyping(false));
+      if (!kind) {
+        if (key2.leftArrow || key2.rightArrow) setPick((p) => p === "iphone" ? "android" : "iphone");
+        else if (key2.return) choose2(pick3);
+        return;
+      }
+      if (input === "c") return choose2(kind === "iphone" ? "android" : "iphone");
+      if (input === "f") return setCfg({ ...cfg, phoneFollow: !cfg.phoneFollow });
+      const st = phone.view.status;
+      if (st === "off") {
+        if (key2.return) openPhone();
+        else if (input === "p" && tool === "pane") {
+          line.open();
+          setTyping(true);
+        } else if (/^[1-4]$/.test(input)) runStep(list[Number(input) - 1]);
+      } else if (st === "on") {
+        if (input === "h") void phone.hide();
+        else if (input === "r") void phone.redock();
+      } else if (st === "hidden") {
+        if (key2.return || input === "h") void phone.show();
+        else if (input === "r") void phone.redock();
+      }
+    },
+    { isActive: active }
+  );
+  const status = view.tool === tool ? view.status : "off";
+  const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? "" : status === "on" ? t(lang, "ph_keys_on") : status === "hidden" ? t(lang, "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
+  useHint(setHint, hint2, active);
+  const follow = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("f"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: cfg.phoneFollow ? "green" : "gray", children: cfg.phoneFollow ? "[\u2713] " : "[ ] " }),
+    t(lang, "ph_follow")
+  ] }) });
+  if (!kind) {
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "ph_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_intro"), width: w, color: "gray" }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, children: t(lang, "ph_pick") }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginTop: 1, children: ["iphone", "android"].map((k) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { marginRight: 2, onClick: () => choose2(k), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: pick3 === k, bold: pick3 === k, color: pick3 === k ? "cyan" : void 0, children: `  ${t(lang, k === "iphone" ? "ph_iphone" : "ph_android")}  ` }) }, k)) })
+    ] });
+  }
+  const header = /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, wrap: "truncate-end", children: tool ? t(lang, `ph_via_${tool}`) : t(lang, "ph_iphone") }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("c"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_change") }) })
+  ] });
+  if (!tool) {
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+      header,
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_no_tool"), width: w, color: "yellow" })
+    ] });
+  }
+  const name = toolName(tool, lang);
+  if (status === "on" || status === "hidden") {
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+      header,
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_on" : "ph_hidden", { tool: name }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { marginTop: 1, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { marginRight: 2, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_redock") }) })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+      follow,
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_tip_${tool}`), width: w, color: "gray" })
+    ] });
+  }
+  const actW = (s) => s.action && s.state !== "ok" ? stringWidth2(t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url")) + 3 : 0;
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+    header,
+    !env3 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_checking") }) : list.map((s, i) => {
+      const how = HOW[s.id];
+      const label = s.action ? t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url") : "";
+      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", marginTop: i === 0 ? 1 : 0, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { width: 3, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: s.state === "ok" ? "green" : s.state === "todo" ? "yellow" : "gray", children: s.state === "ok" ? "\u2713" : s.state === "todo" ? "\u2717" : "\xB7" }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: `${i + 1}. ${t(lang, `ph_s_${s.id}`)}`, width: w - 3 - actW(s), color: s.state === "ok" ? "gray" : void 0 }) }),
+          actW(s) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => runStep(s), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { color: "cyan", children: [
+            "[",
+            label,
+            "]"
+          ] }) }) : null
+        ] }),
+        how && s.state !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, how, { cmd: s.action?.kind === "copy" ? s.action.text : "" }), width: w - 5, color: "gray" }) }) : null
+      ] }, s.id);
+    }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginTop: 1, children: status === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "yellow", children: t(lang, "ph_opening") }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, bold: true, color: canOpen ? "green" : "gray", children: t(lang, "ph_open") }) }) }),
+    view.error && view.tool === tool && status === "off" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_err_${view.error}`, { tool: name }), width: w, color: "yellow" }) : null,
+    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InputLine, { prompt: t(lang, "ph_path_prompt"), value: line.value }) : follow,
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_third", { tool: name }), width: w, color: "gray" }),
+    !tested(tool) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_untested"), width: w, color: "gray" }) : null
+  ] });
+}
+var import_react40, import_jsx_runtime13, toolName, HOW;
+var init_Phone = __esm({
+  async "src/ui/Phone.tsx"() {
+    "use strict";
+    import_react40 = __toESM(require_react(), 1);
+    init_string_width2();
+    await init_build2();
+    init_i18n();
+    init_phone();
+    await init_common();
+    await init_mouse();
+    import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+    toolName = (tool, lang) => tool === "pane" ? "Pane" : tool === "scrcpy" ? "scrcpy" : lang === "zh" ? "iPhone \u955C\u50CF" : "iPhone Mirroring";
+    HOW = {
+      pane: "ph_h_pane",
+      ios27: "ph_h_ios27",
+      access: "ph_h_access",
+      scrcpy: "ph_h_scrcpy",
+      usbdebug: "ph_h_usbdebug"
+    };
   }
 });
 
@@ -29553,11 +30806,11 @@ var App_exports = {};
 __export(App_exports, {
   App: () => App2
 });
-import path9 from "node:path";
+import path10 from "node:path";
 function useSize() {
   const { stdout } = use_stdout_default();
-  const [size, setSize] = (0, import_react39.useState)({ cols: stdout.columns || 100, rows: stdout.rows || 30 });
-  (0, import_react39.useEffect)(() => {
+  const [size, setSize] = (0, import_react41.useState)({ cols: stdout.columns || 100, rows: stdout.rows || 30 });
+  (0, import_react41.useEffect)(() => {
     const on = () => setSize({ cols: stdout.columns || 100, rows: stdout.rows || 30 });
     stdout.on("resize", on);
     return () => {
@@ -29571,53 +30824,51 @@ function noteTarget(s) {
   if (!all.length) return {};
   const [sid, pick3] = [...all].sort(([, a], [, b]) => Number(b.status !== "idle") - Number(a.status !== "idle") || b.lastAt - a.lastAt)[0];
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
-  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path9.basename(pick3.cwd) : void 0 };
+  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path10.basename(pick3.cwd) : void 0 };
 }
 function Help({ lang, width }) {
   const h = helpContent(lang);
   const keyW = lang === "zh" ? 9 : 11;
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: h.intro, width }),
-    h.sections.map((sec) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: sec.title }),
-      sec.rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: k }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: d, width: width - keyW })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: h.intro, width }),
+    h.sections.map((sec) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, children: sec.title }),
+      sec.rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "cyan", children: k }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: d, width: width - keyW })
       ] }, k))
     ] }, sec.title))
   ] });
 }
 function Welcome({ lang, width, hooked, cwd: cwd2 }) {
-  const rows = [
-    [t(lang, "mode_review"), t(lang, "wl_review")],
-    [t(lang, "mode_game"), t(lang, "wl_game")],
-    [t(lang, "mode_learn"), t(lang, "wl_learn")]
+  const stepsList = [
+    [t(lang, "wl_s1"), t(lang, "wl_s1_d")],
+    [t(lang, "wl_s2"), t(lang, "wl_s2_d")],
+    [t(lang, "wl_s3"), t(lang, "wl_s3_d")]
   ];
-  const keyW = lang === "zh" ? 6 : 8;
-  const opt2 = (k, text, color) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: 8, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", bold: true, children: k }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text, width: width - 8, color })
+  const labW = lang === "zh" ? 7 : 11;
+  const keyW = 7;
+  const opt2 = (k, press2, text, color, strong = false) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Click, { onClick: () => pressKey(press2), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "cyan", bold: true, children: k }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text, width: width - keyW, color, bold: strong })
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "wl_title") }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "wl_intro"), width }),
-    rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { marginTop: 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: k }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: d, width: width - keyW, color: "gray" })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "wl_title") }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_lead"), width }),
+    stepsList.map(([k, d], i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { marginTop: 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: labW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: `${i + 1} ${k}` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: d, width: width - labW })
     ] }, k)),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
-    hooked ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "wl_ready"), width, color: "green" }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
-      opt2("Enter", t(lang, "wl_start"))
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "wl_connect") }),
-      opt2("Enter", `${t(lang, "wl_here")}  ${cwd2}`),
-      opt2("g", t(lang, "wl_global"), "gray"),
-      opt2("Esc", t(lang, "wl_later"), "gray")
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+    hooked ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_ready"), width, color: "green" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "wl_connect") }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "wl_mouse") }),
+    hooked ? opt2("Enter", KEY.enter, t(lang, "wl_start"), void 0, true) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      opt2("Enter", KEY.enter, `${t(lang, "wl_here")}  ${cwd2}`, void 0, true),
+      opt2("g", "g", t(lang, "wl_global"), "gray")
     ] }),
-    opt2("L", t(lang, "wl_lang"), "gray")
+    opt2("d", "d", t(lang, "wl_demo"), "gray"),
+    hooked ? null : opt2("Esc", KEY.esc, t(lang, "wl_later"), "gray"),
+    opt2("L", "L", t(lang, "wl_lang"), "gray")
   ] });
 }
 function RecapView({ r, lang, width }) {
@@ -29625,52 +30876,52 @@ function RecapView({ r, lang, width }) {
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, "0")}/${String(end.getDate()).padStart(2, "0")}`;
   const verdict = r.files === 0 ? "rc_none" : (r.coverage ?? 0) >= 0.8 ? "rc_hi" : (r.coverage ?? 0) >= 0.5 ? "rc_mid" : "rc_lo";
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_turns", { n: r.turns, f: r.files }), width }),
-    r.files > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_days", { n: r.activeDays, xp: r.xp }), width }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_turns", { n: r.turns, f: r.files }), width }),
+    r.files > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_days", { n: r.activeDays, xp: r.xp }), width }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
   ] });
 }
-function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd: cwd2 = process.cwd(), checkUpdate }) {
+function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
-  const [cfg, setCfgState] = (0, import_react39.useState)(initialCfg);
+  const [cfg, setCfgState] = (0, import_react41.useState)(initialCfg);
   const lang = cfg.lang === "zh" || cfg.lang === "en" ? cfg.lang : autoLang;
-  const [st, setSt] = (0, import_react39.useState)(initial);
-  const ref = (0, import_react39.useRef)(initial);
-  const [now, setNow] = (0, import_react39.useState)(Date.now());
-  const [mode, setMode] = (0, import_react39.useState)(() => chooseMode(initial, initialCfg, predictWait(initial.history)));
-  const autoRef = (0, import_react39.useRef)(initialCfg.autoMode);
+  const [st, setSt] = (0, import_react41.useState)(initial);
+  const ref = (0, import_react41.useRef)(initial);
+  const [now, setNow] = (0, import_react41.useState)(Date.now());
+  const [mode, setMode] = (0, import_react41.useState)(() => chooseMode(initial, initialCfg, predictWait(initial.history)));
+  const autoRef = (0, import_react41.useRef)(initialCfg.autoMode);
   autoRef.current = cfg.autoMode;
   const [alert, setAlert, alertRef] = useRefState(null);
-  const [toast, setToastState] = (0, import_react39.useState)(null);
-  const toastRef = (0, import_react39.useRef)(null);
+  const [toast, setToastState] = (0, import_react41.useState)(null);
+  const toastRef = (0, import_react41.useRef)(null);
   const setToast = (x) => {
     toastRef.current = x;
     setToastState(x);
   };
-  const toastQueue = (0, import_react39.useRef)([]);
-  const toastTimer = (0, import_react39.useRef)(void 0);
-  const [recap] = (0, import_react39.useState)(() => initial.onboarded ? recapDue(initial) : null);
+  const toastQueue = (0, import_react41.useRef)([]);
+  const toastTimer = (0, import_react41.useRef)(void 0);
+  const [recap] = (0, import_react41.useState)(() => initial.onboarded ? recapDue(initial) : null);
   const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : recap ? "recap" : null);
-  const [hooked, setHooked] = (0, import_react39.useState)(!setupHint);
-  const [typing, setTyping] = (0, import_react39.useState)(false);
-  const typingRef = (0, import_react39.useRef)(false);
+  const [hooked, setHooked] = (0, import_react41.useState)(!setupHint);
+  const [typing, setTyping] = (0, import_react41.useState)(false);
+  const typingRef = (0, import_react41.useRef)(false);
   typingRef.current = typing;
   const setTypingNow = (v) => {
     typingRef.current = v;
     setTyping(v);
   };
-  const [hint2, setHint] = (0, import_react39.useState)("");
-  const [focusTurn, setFocusTurn] = (0, import_react39.useState)(null);
+  const [hint2, setHint] = (0, import_react41.useState)("");
+  const [focusTurn, setFocusTurn] = (0, import_react41.useState)(null);
   const note = useLine();
-  const lastSweep = (0, import_react39.useRef)(0);
-  const modeRef = (0, import_react39.useRef)(mode);
+  const lastSweep = (0, import_react41.useRef)(0);
+  const modeRef = (0, import_react41.useRef)(mode);
   modeRef.current = mode;
   const pump = () => {
     if (toastTimer.current) return;
@@ -29687,7 +30938,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   };
   const pushToast = (x) => {
     if (x.kind === "feedback") {
-      toastQueue.current = [x, ...toastQueue.current.filter((q) => q.kind !== "feedback")];
+      toastQueue.current = [x, ...toastQueue.current.filter((q2) => q2.kind !== "feedback")];
       if (toastTimer.current && toastRef.current?.kind !== "reward") {
         clearTimeout(toastTimer.current);
         toastTimer.current = void 0;
@@ -29702,8 +30953,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       pushToast({ text, color: e.type === "level" ? "magenta" : "yellow", kind: "reward" });
     }
   };
-  const dirty = (0, import_react39.useRef)(false);
-  const lastSave = (0, import_react39.useRef)(0);
+  const dirty = (0, import_react41.useRef)(false);
+  const lastSave = (0, import_react41.useRef)(0);
   const persist = (s) => {
     saveState(s);
     dirty.current = false;
@@ -29733,6 +30984,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const onSignals = (sigs, s) => {
     let m = modeRef.current;
     const go = (next) => {
+      if (next !== m) setHint("");
       m = next;
       modeRef.current = next;
       setMode(next);
@@ -29741,11 +30993,13 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       if (Date.now() - sig.t > STALE_MS) continue;
       if (sig.type === "turn_start") {
         setAlert(null);
-        if (autoRef.current && !typingRef.current && !inFight(m, s)) go(chooseMode(s, cfg, predictWait(s.history, sig.cwd)));
+        if (cfg.phoneFollow !== false) void phone.claudeStarted();
+        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== "phone") go(chooseMode(s, cfg, predictWait(s.history, sig.cwd)));
       } else if (sig.type === "new_card") {
-        if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && !inFight(m, s)) go("review");
+        if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
-        const dir = sig.cwd ? path9.basename(sig.cwd) : "";
+        if (cfg.phoneFollow !== false) void phone.claudeDone();
+        const dir = sig.cwd ? path10.basename(sig.cwd) : "";
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
         const waiting = pendingCards(s).filter((c) => c.turn === sig.turn).length;
@@ -29761,6 +31015,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         });
         ring();
       } else if (sig.type === "attention") {
+        if (cfg.phoneFollow !== false) void phone.claudeDone();
         setAlert({ kind: "attention", text: t(lang, "attention", { msg: sig.msg }) });
         ring();
       } else if (sig.type === "delivered") {
@@ -29768,7 +31023,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       }
     }
   };
-  (0, import_react39.useEffect)(() => {
+  (0, import_react41.useEffect)(() => {
     if (daily > 0) {
       const sk2 = streak(ref.current).days;
       showToast(sk2 > 0 ? t(lang, "daily_streak", { n: daily, d: sk2 }) : t(lang, "daily", { n: daily }), "cyan");
@@ -29783,7 +31038,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     }
     return () => clearTimeout(toastTimer.current);
   }, []);
-  (0, import_react39.useEffect)(() => {
+  (0, import_react41.useEffect)(() => {
     const tick2 = () => {
       const t0 = Date.now();
       const cur = ref.current;
@@ -29831,8 +31086,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     };
   }, []);
   const pending = pendingCards(st).length;
-  const prevPending = (0, import_react39.useRef)(pending);
-  (0, import_react39.useEffect)(() => {
+  const prevPending = (0, import_react41.useRef)(pending);
+  (0, import_react41.useEffect)(() => {
     const was = prevPending.current;
     prevPending.current = pending;
     if (cfg.autoMode && mode === "review" && was > 0 && pending === 0 && !typing) {
@@ -29881,12 +31136,39 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     });
     setOverlay(null);
   };
+  const goMode = (m) => {
+    if (note.isOpen() || typingRef.current || overlayRef.current === "welcome") return;
+    if (overlayRef.current === "recap") closeRecap();
+    else if (overlayRef.current === "help") setOverlay(null);
+    if (alertRef.current) setAlert(null);
+    if (m !== modeRef.current) setHint("");
+    modeRef.current = m;
+    setMode(m);
+  };
+  const seeTip = (m) => {
+    if (!TIPS[m] || ref.current.tips.includes(m)) return;
+    update((s) => {
+      s.tips = [...s.tips, m];
+    });
+  };
+  const tipShown = (0, import_react41.useRef)(null);
+  const dropTip = () => {
+    if (tipShown.current) seeTip(tipShown.current);
+  };
+  (0, import_react41.useEffect)(() => {
+    watchMouse(dropTip);
+    return () => watchMouse(null);
+  }, []);
+  (0, import_react41.useEffect)(() => {
+    setMouseReporting(cfg.mouse !== false);
+  }, [cfg.mouse]);
   use_input_default((input, key2) => {
     if (note.isOpen()) {
       note.handle(input, key2, sendNote, () => setTypingNow(false));
       return;
     }
     if (typingRef.current) return;
+    dropTip();
     const overlay2 = overlayRef.current;
     const alert2 = alertRef.current;
     if (overlay2 === "welcome") {
@@ -29897,6 +31179,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       } else if (input === "g" && !hooked) {
         hookUp("user");
         finishWelcome();
+      } else if (input === "d" && onDemo) {
+        onDemo();
+        exit();
       } else if (key2.escape) finishWelcome();
       return;
     }
@@ -29916,6 +31201,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     }
     if (key2.tab) {
       const step2 = key2.shift ? MODES.length - 1 : 1;
+      setHint("");
       setMode((m) => {
         const next = MODES[(MODES.indexOf(m) + step2) % MODES.length];
         modeRef.current = next;
@@ -29939,7 +31225,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const working = busy.filter(([, x]) => x.status === "busy").sort((a, b) => (b[1].turnStart ?? 0) - (a[1].turnStart ?? 0));
   let statusEl;
   if (attention) {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
       "\u26A0 ",
       t(lang, "st_attention")
     ] });
@@ -29948,29 +31234,29 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const elapsed = now - (w.turnStart ?? now);
     const eta = predictWait(st.history, w.cwd, elapsed);
     const usual = eta ?? predictWait(st.history, w.cwd);
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "green", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "green", children: [
         "\u25CF ",
         t(lang, "st_busy")
       ] }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: fmtDur(elapsed) }),
-      eta ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, children: fmtDur(elapsed) }),
+      eta ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
         " / ",
         t(lang, "eta", { t: fmtDur(eta) })
-      ] }) : usual ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
+      ] }) : usual ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
         " / ",
         t(lang, "st_longer")
       ] }) : null,
-      working.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", children: t(lang, "st_more", { n: working.length }) }) : null
+      working.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "st_more", { n: working.length }) }) : null
     ] });
   } else if (Object.keys(st.sessions).length) {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
       "\u25CB ",
       t(lang, "st_idle")
     ] });
   } else {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
       "\u25CB ",
       t(lang, "st_none")
     ] });
@@ -29978,16 +31264,21 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const notesWaiting = waitingNotes(st).length;
   const sk = streak(st, now);
   const tabs = MODES.map((m) => {
-    const label = t(lang, m === "review" ? "mode_review" : m === "game" ? "mode_game" : m === "learn" ? "mode_learn" : "mode_me");
+    const label = t(lang, m === "review" ? "mode_review" : m === "game" ? "mode_game" : m === "learn" ? "mode_learn" : m === "phone" ? "mode_phone" : "mode_me");
     const badge = m === "review" && pending ? ` ${pending}` : "";
     const on = m === mode && overlay !== "help";
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: ` ${label}${badge} ` }, m);
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => goMode(m), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: ` ${label}${badge} ` }) }, m);
   });
   const width = Math.max(40, cols);
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
   const footerLines = noteOpen ? 2 : 1;
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
+  const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : void 0;
+  const tipText = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : "";
+  const closeW = lang === "zh" ? 10 : 9;
+  const tipLines = tipText ? wrapText2(tipText, width - 1 - closeW).length + 1 : 0;
+  tipShown.current = tipText ? mode : null;
   const showSetup = !hooked && st.offset === 0 && Object.keys(st.sessions).length === 0;
   const modeProps = {
     st,
@@ -29997,7 +31288,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     active: overlay === null && !noteOpen && (!alert || typing),
     blocked: note.isOpen,
     width,
-    height: bodyH,
+    height: bodyH - tipLines,
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
@@ -30012,69 +31303,98 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const rule = "\u2500".repeat(Math.max(10, width - 1));
   const helpKey = t(lang, "help_key");
   const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? "" : typing ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { width: width - 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "brand") }),
-        "  ",
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { width: width - 1, children: [
+      demo ? (
+        // Leaving the demo by mouse: the tag says how, and clicking it does it.
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginRight: 2, onClick: () => exit(), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "brand") }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "magenta", children: [
+            " ",
+            t(lang, demo === "back" ? "demo_tag_back" : "demo_tag")
+          ] })
+        ] }) })
+      ) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { wrap: "truncate-end", children: [
+        demo ? null : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { bold: true, color: "cyan", children: [
+          t(lang, "brand"),
+          "  "
+        ] }),
         statusEl
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { children: [
-        notesWaiting ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => showToast(t(lang, "explain_wallet"), "yellow"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { children: [
+        notesWaiting ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
           "\u270E",
           notesWaiting,
           " "
         ] }) : null,
-        sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: sk.today ? "yellow" : "gray", children: [
+        sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: sk.today ? "yellow" : "gray", children: [
           "\u{1F525}",
           sk.days,
           " "
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
           "\u26A1",
           st.energy
         ] }),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
           "\u{1F4B0}",
           st.coins
         ] })
       ] }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { children: tabs }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
-        cfg.autoMode ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "green", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { children: tabs }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(KEY.tab), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
+        cfg.autoMode ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "green", children: [
           t(lang, "auto"),
           " "
         ] }) : null,
         "Tab \u21C4"
-      ] })
+      ] }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", children: rule }),
-    alert ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { borderStyle: "round", borderColor: alert.kind === "done" ? "green" : "yellow", paddingX: 1, width: Math.min(width - 1, 80), flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(
-        [
-          [alert.sub, t(lang, alert.turn ? "alert_review" : "anykey")],
-          [alert.sub, alert.turn ? t(lang, "alert_review_short") : ""],
-          [alert.sub]
-        ].map((xs) => xs.filter(Boolean).join(" \xB7 ")),
-        Math.min(width - 1, 80) - 4
-      ) })
-    ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Welcome, { lang, width: width - 1, hooked, cwd: cwd2 }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(RecapView, { r: recap, lang, width: width - 1 }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Help, { lang, width: width - 1 }) : mode === "review" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Review, { ...modeProps }) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Game, { ...modeProps }) : mode === "learn" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Learn, { ...modeProps }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Me, { ...modeProps }) }) }),
-    noteOpen ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(InputLine, { prompt: target.dir ? t(lang, "note_prompt_to", { dir: target.dir }) : t(lang, "note_prompt"), value: note.value ?? "" }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", children: t(lang, "note_hint") })
-    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: toast.color, wrap: "truncate-end", children: toast.text }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: footer || " " })
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: rule }),
+    alert ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+      Click,
+      {
+        borderStyle: "round",
+        borderColor: alert.kind === "done" ? "green" : "yellow",
+        paddingX: 1,
+        width: Math.min(width - 1, 80),
+        flexDirection: "column",
+        onClick: () => pressKey(KEY.enter),
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(
+            [
+              [alert.sub, t(lang, alert.turn ? "alert_review" : "anykey")],
+              [alert.sub, alert.turn ? t(lang, "alert_review_short") : ""],
+              [alert.sub]
+            ].map((xs) => xs.filter(Boolean).join(" \xB7 ")),
+            Math.min(width - 1, 80) - 4
+          ) })
+        ]
+      }
+    ) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Welcome, { lang, width: width - 1, hooked, cwd: cwd2 }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      tipText ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Click, { width: width - 1, marginBottom: 1, onClick: () => seeTip(mode), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: tipText, width: width - 1 - closeW, color: "yellow" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexShrink: 0, width: closeW, justifyContent: "flex-end", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "tip_close") }) })
+      ] }) : null,
+      mode === "review" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Review, { ...modeProps }) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Game, { ...modeProps }) : mode === "learn" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Learn, { ...modeProps }) : mode === "phone" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Phone, { ...modeProps }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Me, { ...modeProps })
+    ] }) }) }),
+    noteOpen ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(InputLine, { prompt: target.dir ? t(lang, "note_prompt_to", { dir: target.dir }) : t(lang, "note_prompt"), value: note.value ?? "" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HintBar, { hint: t(lang, "note_hint"), width: width - 1 })
+    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: toast.color, wrap: "truncate-end", children: toast.text }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HintBar, { hint: footer || " ", width: width - 1 })
   ] });
 }
-var import_react39, import_jsx_runtime12, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, inFight;
+var import_react41, import_jsx_runtime14, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, TIPS, inFight;
 var init_App2 = __esm({
   async "src/ui/App.tsx"() {
     "use strict";
-    import_react39 = __toESM(require_react(), 1);
+    import_react41 = __toESM(require_react(), 1);
     await init_build2();
     init_config();
     init_reducer();
@@ -30090,12 +31410,17 @@ var init_App2 = __esm({
     await init_Learn();
     await init_Game();
     await init_Me();
+    await init_Phone();
+    init_phone();
     await init_common();
-    import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
+    init_text();
+    await init_mouse();
+    import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
     SAVE_EVERY_MS = 3e3;
     FEEDBACK_MS = 2500;
     REWARD_MS = 3500;
     STALE_MS = 15e3;
+    TIPS = { review: "tip_review", game: "tip_game", learn: "tip_learn", me: "tip_me" };
     inFight = (m, s) => m === "game" && (s.arcade === "dungeon" && (s.game?.phase === "battle" || s.game?.phase === "reward") || s.arcade === "friday" && (s.friday?.phase === "card" || s.friday?.phase === "react" || s.friday?.phase === "ending"));
   }
 });
@@ -30131,16 +31456,16 @@ function startDemo(speed = 1, lang = resolveLang(loadConfig())) {
       [9e3, () => null]
     ];
   };
-  let steps = turnSteps(0);
+  let steps2 = turnSteps(0);
   let i = 0;
   const next = () => {
     if (stopped) return;
-    if (i >= steps.length) {
+    if (i >= steps2.length) {
       turn++;
-      steps = turnSteps(turn);
+      steps2 = turnSteps(turn);
       i = 0;
     }
-    const [delay, make] = steps[i++];
+    const [delay, make] = steps2[i++];
     timer = setTimeout(() => {
       const t2 = Date.now();
       const ev = make(t2);
@@ -30259,7 +31584,7 @@ __export(report_exports, {
   reportHtml: () => reportHtml,
   reportMarkdown: () => reportMarkdown
 });
-import path10 from "node:path";
+import path11 from "node:path";
 function buildReport(s, days, now = Date.now()) {
   const list = [];
   const end = new Date(now);
@@ -30274,7 +31599,7 @@ function buildReport(s, days, now = Date.now()) {
   const row = (dir) => {
     let r = byDir.get(dir);
     if (!r) {
-      r = { name: path10.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
+      r = { name: path11.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
       byDir.set(dir, r);
     }
     return r;
@@ -30447,10 +31772,10 @@ init_store();
 init_state();
 init_economy();
 init_install();
-import fs9 from "node:fs";
-import os6 from "node:os";
-import path11 from "node:path";
-import { spawn as spawn2, spawnSync as spawnSync2 } from "node:child_process";
+import fs11 from "node:fs";
+import os7 from "node:os";
+import path12 from "node:path";
+import { spawn as spawn4, spawnSync as spawnSync2 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 // src/statusline.ts
@@ -30800,9 +32125,18 @@ var ok = (s) => console.log(`  \x1B[32m\u2713\x1B[0m ${s}`);
 var bad = (s) => console.log(`  \x1B[31m\u2717\x1B[0m ${s}`);
 var info = (s) => console.log(`  \x1B[90m\u2022\x1B[0m ${s}`);
 async function runPanel(opts = {}) {
+  let next = await panelOnce(opts);
+  while (next === "demo") {
+    await panelOnce({ demo: true, fast: opts.fast, back: true });
+    next = await panelOnce({});
+  }
+  process.exit(0);
+}
+async function panelOnce(opts) {
+  const home = process.env.COWAIT_HOME;
   if (opts.demo) {
-    const demoHome = path11.join(dataDir(), "demo");
-    fs9.rmSync(demoHome, { recursive: true, force: true });
+    const demoHome = path12.join(dataDir(), "demo");
+    fs11.rmSync(demoHome, { recursive: true, force: true });
     ensureDir(demoHome);
     process.env.COWAIT_HOME = demoHome;
   }
@@ -30818,26 +32152,32 @@ async function runPanel(opts = {}) {
   const daily = grantDaily(state, Date.now());
   saveState(state);
   const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
-  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs9.existsSync(paths.events());
+  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs11.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
-  const [{ render: render2 }, React22, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
+  const [{ render: render2 }, React24, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
   let stopDemo;
   if (opts.demo) stopDemo = (await Promise.resolve().then(() => (init_demo(), demo_exports))).startDemo(opts.fast ? 0.35 : 1);
   const alt = process.stdout.isTTY;
   if (alt) process.stdout.write("\x1B[?1049h\x1B[H");
+  const { installMouse: installMouse2 } = await init_mouse().then(() => mouse_exports);
+  const stopMouse = alt && process.stdin.isTTY ? installMouse2(process.stdin, process.stdout) : () => void 0;
   const restore = () => {
+    stopMouse();
     if (alt) process.stdout.write("\x1B[?1049l");
     releaseLock();
   };
   process.on("exit", restore);
+  let result2 = "quit";
   const app = render2(
-    React22.createElement(App3, {
+    React24.createElement(App3, {
       cfg,
       lang,
       initial: state,
       daily,
       setupHint,
       cwd: process.cwd(),
+      demo: opts.demo ? opts.back ? "back" : "quit" : void 0,
+      onDemo: opts.demo ? void 0 : () => result2 = "demo",
       checkUpdate: opts.demo ? void 0 : () => checkUpdateCached(lang)
     }),
     { exitOnCtrlC: true }
@@ -30846,10 +32186,14 @@ async function runPanel(opts = {}) {
   stopDemo?.();
   restore();
   process.removeListener("exit", restore);
-  process.exit(0);
+  if (opts.demo) {
+    if (home === void 0) delete process.env.COWAIT_HOME;
+    else process.env.COWAIT_HOME = home;
+  }
+  return result2;
 }
 async function checkUpdateCached(lang) {
-  const file = path11.join(dataDir(), "update.json");
+  const file = path12.join(dataDir(), "update.json");
   const cache3 = readJson(file, {});
   let latest = cache3.latest ?? null;
   if (!cache3.at || Date.now() - cache3.at > 24 * 60 * 60 * 1e3) {
@@ -30875,9 +32219,9 @@ ${r.from} \u2013 ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} 
   );
   const md = flag(args, "--md");
   const body = md ? reportMarkdown2(r, lang, version()) : reportHtml2(r, lang, version());
-  const out = opt(args, "--out") ?? path11.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
-  ensureDir(path11.dirname(out));
-  fs9.writeFileSync(out, body);
+  const out = opt(args, "--out") ?? path12.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
+  ensureDir(path12.dirname(out));
+  fs11.writeFileSync(out, body);
   ok(zh ? `\u62A5\u544A\u5DF2\u4FDD\u5B58\uFF1A${out}` : `Report saved: ${out}`);
   console.log("");
 }
@@ -30896,7 +32240,7 @@ async function cmdInstall(args, lang) {
   const file = claudeSettingsPath(scope);
   const statusline = flag(args, "--statusline");
   console.log(zh ? "\ncowait install \u5C06\u4F1A\uFF1A" : "\ncowait install will:");
-  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs9.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
+  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs11.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
   info(
     zh ? "\u6DFB\u52A0 5 \u6761 hooks\uFF08UserPromptSubmit / PostToolUse / Stop / Notification / SessionEnd\uFF09\uFF0C" + (scope === "user" ? "\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 Claude Code \u751F\u6548" : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : "add 5 hooks (UserPromptSubmit / PostToolUse / Stop / Notification / SessionEnd), " + (scope === "user" ? "for every project on this machine" : "for this project only")
   );
@@ -30935,17 +32279,17 @@ function cmdUninstall(args, lang) {
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 function smokeTest(command) {
-  const tmp = fs9.mkdtempSync(path11.join(os6.tmpdir(), "cowait-doctor-"));
+  const tmp = fs11.mkdtempSync(path12.join(os7.tmpdir(), "cowait-doctor-"));
   const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "doctor", cwd: process.cwd(), prompt: "doctor" });
   const t0 = Date.now();
   const r = spawnSync2(command, { shell: true, input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
   const ms = Date.now() - t0;
   let logged = false;
   try {
-    logged = fs9.readFileSync(path11.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
+    logged = fs11.readFileSync(path12.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
   } catch {
   }
-  fs9.rmSync(tmp, { recursive: true, force: true });
+  fs11.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: "" };
   return { ok: false, ms, detail: (r.stderr || r.error?.message || `exit ${r.status}`).toString().trim().slice(0, 300) };
 }
@@ -30957,8 +32301,8 @@ function cmdDoctor(lang) {
   } else {
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : bad)(`Node ${process.version} ${zh ? "\uFF08\u9700\u8981 \u2265 20\uFF09" : "(need \u2265 20)"}`);
-    const hookJs = path11.join(packageRoot(), "dist", "hook.js");
-    (fs9.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
+    const hookJs = path12.join(packageRoot(), "dist", "hook.js");
+    (fs11.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
   }
   let command = null;
   const inProject = hookStatus(readClaudeSettings("project")).installed.length > 0;
@@ -30982,13 +32326,13 @@ function cmdDoctor(lang) {
   else bad(`${zh ? "hook \u5B9E\u6D4B\u5931\u8D25" : "hook smoke test failed"}: ${smoke.detail}`);
   try {
     ensureDir(dataDir());
-    fs9.accessSync(dataDir(), fs9.constants.W_OK);
+    fs11.accessSync(dataDir(), fs11.constants.W_OK);
     ok(`${zh ? "\u6570\u636E\u76EE\u5F55\u53EF\u5199" : "data folder writable"}: ${dataDir()}`);
   } catch {
     bad(`${zh ? "\u6570\u636E\u76EE\u5F55\u4E0D\u53EF\u5199" : "data folder not writable"}: ${dataDir()}`);
   }
   try {
-    const m = fs9.statSync(paths.events()).mtimeMs;
+    const m = fs11.statSync(paths.events()).mtimeMs;
     info(`${zh ? "\u6700\u8FD1\u4E00\u6B21\u6536\u5230 Claude Code \u7684\u4E8B\u4EF6" : "last event from Claude Code"}: ${fmtDur(Date.now() - m)} ${zh ? "\u524D" : "ago"}`);
   } catch {
     info(zh ? "\u8FD8\u6CA1\u6536\u5230\u8FC7 Claude Code \u7684\u4E8B\u4EF6\uFF08\u88C5\u597D\u540E\u91CD\u542F Claude Code\uFF0C\u53D1\u4E00\u6761\u6D88\u606F\u8BD5\u8BD5\uFF09" : "No events from Claude Code yet (restart Claude Code after installing and send a message)");
@@ -31059,7 +32403,7 @@ function cmdSplit(lang) {
   const name = SPLIT_NAMES[plan.via];
   const opened = () => ok(zh ? `\u5DF2\u5728 ${name} \u53F3\u4FA7\u5206\u5C4F\u6253\u5F00 Cowait` : `Opened Cowait in a ${name} split`);
   if (plan.detached) {
-    const child = spawn2(plan.bin, plan.args, { detached: true, stdio: "ignore" });
+    const child = spawn4(plan.bin, plan.args, { detached: true, stdio: "ignore" });
     child.on("error", () => void 0);
     child.unref();
     opened();
@@ -31085,19 +32429,19 @@ function cmdSplit(lang) {
 async function cmdUpdate(args, lang) {
   const zh = lang === "zh";
   const kind = installKind();
-  const current = version();
+  const current2 = version();
   const kindName = {
     binary: zh ? "\u72EC\u7ACB\u53EF\u6267\u884C\u6587\u4EF6" : "standalone binary",
     npm: zh ? "npm \u5168\u5C40\u5B89\u88C5" : "npm global install",
     clone: zh ? "git \u514B\u9686" : "git clone"
   }[kind];
   console.log(zh ? `
-Cowait v${current}\uFF08${kindName}\uFF09` : `
-Cowait v${current} (${kindName})`);
+Cowait v${current2}\uFF08${kindName}\uFF09` : `
+Cowait v${current2} (${kindName})`);
   const latest = await latestVersion();
   const cmd = updateCommand(kind, lang);
   if (latest === null) info(zh ? "\u67E5\u4E0D\u5230\u6700\u65B0\u7248\u672C\uFF08\u79BB\u7EBF\u3001\u7F51\u7EDC\u6162\uFF0C\u6216\u8005\u8FD8\u6CA1\u53D1\u5E03\u5230 npm\uFF09" : "Could not check the latest version (offline, slow network, or not on npm yet)");
-  else if (isNewer(latest, current)) ok(zh ? `\u6709\u65B0\u7248\u672C\uFF1Av${latest}` : `New version available: v${latest}`);
+  else if (isNewer(latest, current2)) ok(zh ? `\u6709\u65B0\u7248\u672C\uFF1Av${latest}` : `New version available: v${latest}`);
   else ok(zh ? `\u5DF2\u7ECF\u662F\u6700\u65B0\u7248\uFF08npm \u4E0A\u6700\u65B0\u662F v${latest}\uFF09` : `Up to date (latest on npm: v${latest})`);
   if (kind === "clone") {
     if (!flag(args, "--yes") && !flag(args, "-y")) {
@@ -31117,7 +32461,7 @@ Cowait v${current} (${kindName})`);
     console.log("");
     return;
   }
-  if (latest === null || isNewer(latest, current)) info(zh ? `\u66F4\u65B0\u547D\u4EE4\uFF1A${cmd}` : `To update, run: ${cmd}`);
+  if (latest === null || isNewer(latest, current2)) info(zh ? `\u66F4\u65B0\u547D\u4EE4\uFF1A${cmd}` : `To update, run: ${cmd}`);
   console.log("");
 }
 function cmdConfig(args, lang) {

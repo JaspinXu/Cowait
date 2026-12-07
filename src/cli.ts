@@ -37,6 +37,18 @@ const info = (s: string) => console.log(`  \x1b[90m•\x1b[0m ${s}`);
 // ------------------------------------------------------------------ panel
 
 async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<void> {
+  // The welcome screen can open the demo; quitting the demo comes back to the real panel.
+  let next = await panelOnce(opts);
+  while (next === 'demo') {
+    await panelOnce({ demo: true, fast: opts.fast, back: true });
+    next = await panelOnce({});
+  }
+  process.exit(0);
+}
+
+/** One panel, from load to quit. Resolves to 'demo' when the welcome screen asked to see the demo first. */
+async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean }): Promise<'quit' | 'demo'> {
+  const home = process.env.COWAIT_HOME;
   if (opts.demo) {
     const demoHome = path.join(dataDir(), 'demo');
     fs.rmSync(demoHome, { recursive: true, force: true });
@@ -67,11 +79,16 @@ async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<
 
   const alt = process.stdout.isTTY;
   if (alt) process.stdout.write('\x1b[?1049h\x1b[H');
+  // Clicks and the wheel: reports are cut out of stdin before Ink reads keys (see ui/mouse.tsx).
+  const { installMouse } = await import('./ui/mouse.js');
+  const stopMouse = alt && process.stdin.isTTY ? installMouse(process.stdin, process.stdout) : () => undefined;
   const restore = () => {
+    stopMouse();
     if (alt) process.stdout.write('\x1b[?1049l');
     releaseLock();
   };
   process.on('exit', restore);
+  let result: 'quit' | 'demo' = 'quit';
   const app = render(
     React.createElement(App, {
       cfg,
@@ -80,6 +97,8 @@ async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<
       daily,
       setupHint,
       cwd: process.cwd(),
+      demo: opts.demo ? (opts.back ? 'back' : 'quit') : undefined,
+      onDemo: opts.demo ? undefined : () => (result = 'demo'),
       checkUpdate: opts.demo ? undefined : () => checkUpdateCached(lang),
     }),
     { exitOnCtrlC: true },
@@ -88,7 +107,11 @@ async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<
   stopDemo?.();
   restore();
   process.removeListener('exit', restore);
-  process.exit(0);
+  if (opts.demo) {
+    if (home === undefined) delete process.env.COWAIT_HOME;
+    else process.env.COWAIT_HOME = home;
+  }
+  return result;
 }
 
 /** At most one registry lookup a day; the answer is cached in the data folder. */

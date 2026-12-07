@@ -6,6 +6,7 @@ import type { Config } from '../config.js';
 import { appVersion } from '../runtime.js';
 import { t, pct, type Key } from '../i18n.js';
 import { padTo, useHint, useRefState, type ModeProps } from './common.js';
+import { Click, pressKey } from './mouse.js';
 import { Today } from './Today.js';
 
 type Screen = 'main' | 'achievements' | 'settings';
@@ -28,6 +29,7 @@ export function Me(props: ModeProps) {
     { key: 'feedback', label: 'set_feedback', value: (c) => onOff(c.feedback), next: (c) => ({ ...c, feedback: !c.feedback }) },
     { key: 'promptTitles', label: 'set_titles', value: (c) => onOff(c.promptTitles), next: (c) => ({ ...c, promptTitles: !c.promptTitles }) },
     { key: 'motion', label: 'set_motion', value: (c) => onOff(c.motion !== false), next: (c) => ({ ...c, motion: c.motion === false }) },
+    { key: 'mouse', label: 'set_mouse', value: (c) => onOff(c.mouse !== false), next: (c) => ({ ...c, mouse: c.mouse === false }) },
     { key: 'updateCheck', label: 'set_update', value: (c) => onOff(c.updateCheck), next: (c) => ({ ...c, updateCheck: !c.updateCheck }) },
   ];
 
@@ -75,12 +77,21 @@ export function Me(props: ModeProps) {
         <Text> </Text>
         {toggles.map((x, i) => {
           const on = i === cursor;
+          // A click picks the row and flips it, like ↑↓ then Enter.
           return (
-            <Text key={x.key} wrap="truncate-end">
-              <Text color="cyan">{on ? '▸ ' : '  '}</Text>
-              <Text bold={on}>{padTo(t(lang, x.label), labelW)}</Text>
-              <Text color={on ? 'cyan' : 'gray'}>{x.value(cfg)}</Text>
-            </Text>
+            <Click
+              key={x.key}
+              onClick={() => {
+                setCursor(i);
+                setCfg(x.next(cfg));
+              }}
+            >
+              <Text wrap="truncate-end">
+                <Text color="cyan">{on ? '▸ ' : '  '}</Text>
+                <Text bold={on}>{padTo(t(lang, x.label), labelW)}</Text>
+                <Text color={on ? 'cyan' : 'gray'}>{x.value(cfg)}</Text>
+              </Text>
+            </Click>
           );
         })}
       </Box>
@@ -125,10 +136,12 @@ export function Me(props: ModeProps) {
       <Text color="gray" wrap="truncate-end">
         {r.files > 0 ? t(lang, 'me_week', { t: r.turns, p: pct(r.coverage) }) : t(lang, 'me_week_none')}
       </Text>
-      <Text wrap="truncate-end">
-        <Text>{t(lang, 'me_ach', { n: unlocked.length, m: ACHIEVEMENTS.length })}</Text>
-        {latest ? <Text color="gray"> · {t(lang, 'me_ach_recent', { name: latest.name[lang] })}</Text> : null}
-      </Text>
+      <Click onClick={() => pressKey('c')}>
+        <Text wrap="truncate-end">
+          <Text>{t(lang, 'me_ach', { n: unlocked.length, m: ACHIEVEMENTS.length })}</Text>
+          {latest ? <Text color="gray"> · {t(lang, 'me_ach_recent', { name: latest.name[lang] })}</Text> : null}
+        </Text>
+      </Click>
       <Text color="gray" wrap="truncate-end">
         {t(lang, 'me_about', { v: appVersion(), repo: REPO })}
       </Text>

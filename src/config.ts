@@ -26,6 +26,14 @@ export interface Config {
   updateCheck: boolean;
   /** Small animations: text typed out, portraits that blink and talk. Off = everything appears at once. */
   motion: boolean;
+  /** Click and scroll with the mouse. Off = the terminal selects text on drag without holding Shift. */
+  mouse: boolean;
+  /** Phone tab: which phone you have ('' = not chosen yet). */
+  phone: '' | 'iphone' | 'android';
+  /** Windows + iPhone: where Pane.exe is, if it is not in Downloads or on the Desktop. */
+  panePath: string;
+  /** Hide the phone when Claude finishes or needs you, bring it back when you give Claude the next task. */
+  phoneFollow: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -41,6 +49,10 @@ export const DEFAULT_CONFIG: Config = {
   promptTitles: true,
   updateCheck: true,
   motion: true,
+  mouse: true,
+  phone: '',
+  panePath: '',
+  phoneFollow: true,
 };
 
 export function loadConfig(): Config {

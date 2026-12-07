@@ -2,8 +2,22 @@
 
 ## Unreleased
 
+**Your phone, next to the panel** (a fifth tab, Phone)
+- Pick iPhone or Android once; the tab shows a checklist for your computer and ticks off what it can check by itself (the driver, the app, a connected device). Every step that needs a download has an [Open] or [Copy command] button.
+- **Enter** (or click **▶ Open phone**) starts the mirroring app and puts its window beside the panel, or over the panel's side when the screen is full: [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) for an iPhone on Windows, iPhone Mirroring on a Mac, scrcpy for Android. Cowait never handles the picture; it only starts the app and moves its window.
+- **Follow Claude** (on by default): the phone steps aside when Claude finishes or needs you, so the "come and review" moment still reaches you, and comes back when you give Claude its next task (only if Cowait was the one that put it away).
+- Tested end to end on Windows (window placement, following Claude); macOS and Android are built to the same plan but not yet tried on real hardware.
+
+**Easier to start**
+- **Mouse everywhere**: tabs, cards, buttons, game choices, settings and the key hints in the footer all take a click; the wheel moves through lists and a right click goes back. To select text by dragging, hold Shift, or turn mouse clicks off in Me → Settings.
+- A new welcome screen: what Cowait is in three steps, one key (or click) to connect this project, and **d** for a two-minute demo that returns to the welcome screen when you're done.
+- A one-line tip the first time you open each tab; it goes away on your first key or click.
+- The help screen is shorter and fits a 60×26 pane.
+
 **Fixes**
 - A key pressed right after closing an alert or the help screen (Tab, say) is no longer swallowed.
+- The footer no longer shows the previous tab's keys for a moment after switching; a new Claude turn no longer pulls you off the Phone tab in auto mode.
+- Website: the language switch, install tabs, copy button and tab switcher work again (the page script stopped at its first line since 1.0.0).
 
 ## 1.1.0 · 2026-12-07
 

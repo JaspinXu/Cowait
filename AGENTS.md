@@ -5,16 +5,17 @@
 > [创立会话](docs/history/2026-11-01-founding-session.md)（市场调研、每个决定为什么这么做）、
 > [第一轮整体优化](docs/history/2026-11-01-optimization-pass.md)（0.2.0）、
 > [1.0.0 与开源](docs/history/2026-11-01-launch-pass.md)（按轮审阅、留存系统、三个游戏、打包分发；最后决定开源、不做付费）、
-> [周五上线](docs/history/2026-12-07-friday-ship.md)（借鉴之前做过的网页视觉小说，做成终端里的像素视觉小说）。
+> [周五上线](docs/history/2026-12-07-friday-ship.md)（借鉴之前做过的网页视觉小说，做成终端里的像素视觉小说）、
+> [鼠标与手机页](docs/history/2026-12-07-mouse-phone.md)（降低上手门槛、全鼠标操作、把手机投到面板旁边）。
 > 和用户沟通用**中文**。
 
 ---
 
 ## 1. 一句话
 
-Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干活的时间变成有用的时间。四个页面：
+Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干活的时间变成有用的时间。五个页面（键盘和鼠标都能操作）：
 **审阅**（按 Claude 的“轮”列出改了哪些文件，`y`/`n`/`Y`，写一句话 Claude 下一步就看到）、
-**游戏**（周五上线：像素视觉小说；捉虫地牢、栈机谜题、代码速打）、**学习**（抽认卡，含“用 Claude 刚写的代码出题”）、**我**（等级、连续天数、今日任务、成就、设置）。
+**游戏**（周五上线：像素视觉小说；捉虫地牢、栈机谜题、代码速打）、**学习**（抽认卡，含“用 Claude 刚写的代码出题”）、**手机**（把 iPhone/Android 投屏窗口摆到面板旁边，Claude 干完自动收起）、**我**（等级、连续天数、今日任务、成就、设置）。
 经济：⚡ 能量靠你认真审代码/刷卡/任务赚、用来玩游戏（先审后玩；没看就过不算）；💰 金币只看 Claude 的成果（干活 +3、测试通过 +10）。
 产品主线：审阅是核心，游戏和学习是奖励；激励必须对齐；审阅覆盖率必须可信；留存靠“每天都有理由回来”（连续天数、每日谜题、任务、周回顾），而不是挂机奖励。
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定）：不要再加付费墙、许可证或“Pro”之类的东西，除非用户主动提出。
@@ -23,10 +24,10 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.1.0**（2026-12-07，周五上线）；之前是 1.0.0（2026-11-01）。改动记在 `CHANGELOG.md` |
+| 版本 | **1.1.0**（2026-12-07，周五上线）；之前是 1.0.0（2026-11-01）。之后的鼠标、新欢迎页、手机页在 `CHANGELOG.md` 的 Unreleased 里，**还没发版**（用户没说发就不发） |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.1.0 已于 2026-12-07 发布**（和 `v1.1.0` 标签逐字节一致；1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步），1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 220 个，全部通过（`npm test`） |
+| 测试 | 245 个，全部通过（`npm test`） |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.1.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0 就是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -51,6 +52,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 - README 保持双语风格（居中标题 + 动图 + 徽章 + 导航行 + 叙事开头 + 三列亮点表），中英文同步改；徽章和“开发”一节里的测试数跟着改。
 - **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 全部由 `npm run media` 从真实面板录出来，界面改了就重录。官网 `site/` 也是浅色。
 - **记录每轮标题是有意改变的隐私边界**：hook 只存你消息的第一行（最多 60 字），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别再往日志里存更多 prompt 内容。
+- **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL，用户自己下载），画面不经过 Cowait，这样 Cowait 才能保持 MIT。
 - 用户偏好“能用浏览器做的就用浏览器做”；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用他电脑上的 Codex。
 
 ## 4. 用户电脑环境（Windows 11）
@@ -84,7 +86,9 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 - **诚实审阅**：`Review.tsx` 的模块级 `dwell` 累计每张卡当前内容（`id:处数`）**真正显示在屏幕上的时长**（切走、看帮助时暂停）。`y` 和 `Y` 都用 `isSkim(改动行数, 显示时长)` 判断：不够就算“没看就过”（通过但不加能量、不计覆盖率）。整轮每个文件都真看过 → `fullTurn`（每轮只奖励一次，`TurnMeta.full`）。放了 24 小时没人看的卡由 `sweep` 归档成跳过（`totals.expired`）。
 - **进度**（`engine/progress.ts`）：调用方用 `track(s, 活动)` 记今天的 `DayStat`（`state.days`，留 120 天）和 XP；App 的 `update()` 之后调用 `settleProgress` 发放任务/成就/升级并返回事件（第一次 settle 时 `level === 0`，已经满足的成就静默发放，不刷屏）。连续天数只认“有用的一天”：审过 ≥1 个文件、刷 ≥5 张卡、或解出每日谜题。今日任务按日期哈希挑：审阅/学习/游戏各一个。周回顾：每周第一次打开时显示上周（`lastRecap` 记已显示的周）。
 - **留言**：每条带 `cwd` 和 `sid`；`claimNotes(cwd, sid)`：自己会话的一定拿；否则只拿当前目录等于或在留言项目之内的，**不拿父目录的**。解析失败改名 `*.unreadable`，绝不静默删除。送达：`PostToolUse`/`UserPromptSubmit` 用 `additionalContext`；`Stop` 时 `stop_hook_active` 为假就 block 一次。
-- **面板外壳**（`ui/App.tsx`）：四个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。
+- **面板外壳**（`ui/App.tsx`）：五个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。每个页面第一次打开时顶上有一行黄色提示（`state.tips` 记看过的页面），第一次按键或点击就消失。欢迎页的 `d` 让 `cli.ts` 的 `runPanel` 先退出当前面板、在 `data/demo` 跑演示（`back` 模式），演示结束再打开真面板（`panelOnce` 循环）。
+- **鼠标**（`ui/mouse.tsx`）：`installMouse` 打开 SGR 鼠标上报、给 stdin 的 `read` 打补丁，把 `ESC [ < b ; x ; y M` 从按键流里拆出来；`Click` 组件记下自己在屏幕上的矩形（Yoga 布局算出来的），`dispatchMouse` 先命中测试再通知 `watchMouse`（先后顺序不能反：提示消失会让布局上移）。没点中任何东西时滚轮 = 上下键、右键 = Esc。底栏的按键提示也能点（`pressKey` 把按键注入 stdin）。`cfg.mouse=false` 关掉（拖动才能选中文字）。
+- **手机页**（`phone.ts`、`winctl.ts`、`ui/Phone.tsx`）：Windows + iPhone 用 Pane，Mac + iPhone 用 iPhone 镜像，Android 用 scrcpy（Linux 没有 iPhone 方案）。`detect` 查装没装、连没连（`phone.detect` 可替换，测试和录图用固定结果），`steps` 生成清单（ok/todo/manual）。`PhoneSession` 启动程序（detached）、等窗口出现、摆到终端旁边（屏幕放不下就盖在终端右侧），跟着 Claude：`turn_done`/`attention` 收起，下一轮开始时只把**自己收起的**窗口不抢焦点地放回来。窗口控制 `winctl.ts`：Windows 是常驻的 PowerShell 助手（`Add-Type` 的 C#，按行收发命令，EnumWindows/SetWindowPos TOPMOST/ShowWindow），找面板所在终端靠 `AttachConsole(面板 pid)` → `GetConsoleWindow` → `GetAncestor(GA_ROOTOWNER)`；macOS 用 osascript（要辅助功能权限），Linux 用 xdotool。**只有 Windows + Pane 实测过**。
 - **周五上线**（`game/friday*.ts`、`ui/Friday.tsx`、`ui/Pixel.tsx`）：剧本是 `fridayScript.ts` 里的双语 DSL（`day`/`card`/`say`/`fx`/`opt`/`ending`，格式写在文件头注释），加载时由 `parseStory` 解析，出错报行号；`test/friday.test.ts` 检查 flag 有读必有写、`@card+N` 排的卡都标了 `later`、文案长度、平衡（蒙特卡洛：随机玩家约一半撑到周五，看洞察的玩家 >85%，1500×2 局里每个结局都出现过）。引擎是纯函数、带种子：一周 5 天、每班约 6 张卡（固定卡 + 到期的后果卡 + 加权抽卡 + 下午固定卡），每班结束 `DAILY_WORK` 进度 +1，任一指标归零立刻进对应结局。立绘是 28×28 像素（Codex image_gen 画；所有帧合在 `scripts/art/portraits.png` 一张图里，`python scripts/art/pixelate.py` 生成调色板数据 `fridayArt.ts`，别手改），用半块字符 `▀` 画（前景是上像素、背景是下像素），嘴型/眨眼是补丁坐标；没颜色（`NO_COLOR`、哑终端）就不画立绘。打字机用 `useRefState`（同坑 1），`cfg.motion=false` 时整行直接出来。界面：立绘在左、右边是这一拍说过的话（旧的变灰，放不下先丢最早的），选项在下面；面板矮时立绘从下往上裁（少于 10 行就不画）。每天第一班免费（`fridayFree`），再上一班 2⚡；当天认真审过 3 个文件开启洞察（选项显示 ▲▼）。结算在 `meta.ts` 的 `settleFriday`。
 - **游戏页**：`Game.tsx` 是列表（周五上线排第一），`state.arcade` 记当前打开的游戏；`Dungeon.tsx`（原来的捉虫地牢，Esc 回列表，进度保留）、`Puzzle.tsx`（每日谜题按本地日期做种子，免费；练习 1⚡，不限次数）、`Sprint.tsx`（一轮 1⚡；**进行中占住整个键盘**：`setTyping(true)`，所以 `q`/`?`/Tab 都是普通字符；回合在 ref 里，暂停或结束时才写回 state，避免每个键都整份存盘）。游戏引擎都是纯函数、带种子、可序列化（`game/engine.ts`、`game/stack.ts`、`game/sprint.ts`）。
 - **其他**：事件日志 2 MB 滚动；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
@@ -109,7 +113,9 @@ src/
   game/              friday（周五上线引擎）、fridayScript（剧本）、fridayArt（立绘数据，生成的）、engine（捉虫地牢，含加班模式）、
                      meta（结算）、stack（栈机谜题）、sprint（代码速打）
   learn/             srs、decks、llm（Haiku）、generate
-  ui/                App、Review、Game（列表）、Friday、Pixel（半块像素画、立绘）、Dungeon、Puzzle、Sprint、Learn、Me、Today、common
+  phone.ts           手机页：选哪个投屏工具、检测、清单、摆放位置、PhoneSession（打开/收起/跟着 Claude）
+  winctl.ts          移动别的程序的窗口：Windows PowerShell 助手、macOS osascript、Linux xdotool
+  ui/                App、Review、Game（列表）、Friday、Pixel（半块像素画、立绘）、Dungeon、Puzzle、Sprint、Learn、Phone、Me、Today、common、mouse（鼠标）
   demo.ts            `cowait demo`（每轮带标题）；导出 CWD/EDITS/TITLES 给录图用
   cli.ts             所有子命令
 scripts/
@@ -122,7 +128,7 @@ scripts/
 site/index.html      产品官网（中英双语、浅色、单文件）
 .github/workflows/   ci.yml（三平台 × Node 20/24）、release.yml（打 v* 标签：测试→编译→签名→Release→可选 npm publish）、pages.yml（官网，私有仓库时跳过）
 test/                vitest（vitest.config.ts 只收 test/，否则会把 .claude/worktrees 里的副本也跑一遍）
-docs/media/          README 配图：demo-*.gif、review/friday/learn/me-*.png
+docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*.png（phone 只给官网用）
 ```
 
 ### 关键数字
@@ -130,6 +136,7 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/me-*.png
 - 经济：认真审过 +1⚡，针对文件留言 +2⚡，刷卡 +1⚡，今日任务 +2⚡，成就 +3⚡，每日首次打开 +5⚡，通关 / 撑到周五 +5⚡（加班模式 ×2），新结局 +3⚡。地牢 3⚡、速打 1⚡、练习谜题 1⚡、当天第二班起 2⚡；每日谜题和每天第一班免费。干活的一轮 +3💰，测试通过再 +10💰。
 - XP：审过 10、标出问题 15、留言 5、刷卡 3、每日谜题 20 + 每星 5、练习 8、速打 10、地牢每层 5、通关 50、整轮看完 10、任务 20、上完一班 15、撑到周五 50。升级所需 `100 + 40 × (等级 - 1)`。称号：实习生 1 / 初级 3 / 工程师 6 / 高级 10 / 资深 15 / 首席 20 / 传奇 30。成就 24 个。
 - 周五上线：指标 0–10、开局各 5，四个指标质量/进度/士气/信任；10 个结局（4 个归零坏结局 + 6 个周五结局，按剧本里的顺序取第一个满足的）。平衡（各 3000 周）：随机玩家撑到周五约 47%，看洞察的玩家约 98%。
+- 手机窗口：距屏幕顶 44、边距 8（都乘 DPI 缩放）；宽高比 Pane 0.62、scrcpy 0.48、iPhone 镜像 0.46；等新窗口最多 25 秒，每 400 ms 看一次。
 - 扫一眼：`min(4000, 600 + 80 × 改动行数)` ms 的**显示时长**；刷卡最短 1500 ms。
 - 卡片：每卡最多 20 处、队列上限 150 张、24 小时归档。轮次元数据留 60 个，每日统计留 120 天。
 - 栈机谜题：难度 1/2/3 = 4/5/6 个按钮、标准步数 3–4/4–5/5–7；周一二难度 1、周三四 2、周五到周日 3；编号从 2026-11-01 = #1 开始。用了提示最多两星。
@@ -139,7 +146,7 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/me-*.png
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 219 个测试
+npm test              # 先打包再跑 245 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png
@@ -168,6 +175,8 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 16. **无头 Chrome 偶尔不写截图就退出**：`record.mjs` 的截图会重试 3 次。
 17. **刚切过去的页面，`useInput` 要等一拍才挂上**：屏幕上已经出现新页面，紧接着按的键可能还是旧页面收到的。测试里的 `press` 在等到画面后再 `sleep(20)`。切页面用 `press`，等状态变化用 `until`，别用固定 sleep。1.1.0 发版时 Windows CI 挂过：关提醒后马上按的 Tab 被还没换掉的旧处理函数吞了（它读的 `alert` 是 state），所以 App 的 `alert`/`overlay` 改成了 `useRefState`（同坑 1，有回归测试）。
 18. **改了剧本先跑 `test/friday.test.ts`**：它会抓出拼错的 flag、没标 `later` 的后果卡、超长文案；结局太容易或太难也会在平衡测试里失败。看界面用真实面板截图（`record.mjs` 的画法），别只看纯文本帧，半块字符和颜色在纯文本里看不出问题。
+19. **在用户桌面上实测窗口/输入**：别用 SendKeys 发字母（中文输入法会吃掉），要往面板发键用 `AttachConsole` + `WriteConsoleInput`；后台程序抢不到前台（前台锁），点击可能落到用户自己的窗口里，看被挡住的窗口用 `PrintWindow(h, hdc, 2)` 截图；关 `cmd` 不会关它下面的 node，残留进程会占着 `panel.lock`，按 PID 关。
+20. **Windows 上 spawn 的助手拿不到面板的终端**：所有 stdio 都是管道又 `windowsHide` 时 libuv 用 `CREATE_NO_WINDOW`，助手有自己的隐藏控制台，`GetConsoleWindow` 拿到的不是终端；要先 `FreeConsole` 再 `AttachConsole(面板 pid)`。调试窗口控制：设 `COWAIT_WINLOG=<文件>`，每条命令和回复都会记下来。
 
 ## 8. 路线图 / 还没做的
 
@@ -177,6 +186,7 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 3. 手动发 npm 新版本：这台电脑上默认 registry 是 npmmirror，要加 `--registry https://registry.npmjs.org`；在 Claude 的命令通道里没法完成两步验证，要用户在自己的 PowerShell 窗口里运行 `npm publish --registry https://registry.npmjs.org`（测试刚跑过可以加 `--ignore-scripts`），按 Enter 打开浏览器确认。登录会过期（1.1.0 时就过期了）：先 `npm login --registry https://registry.npmjs.org`。可以用 `wt.exe -w new powershell -NoExit -File <脚本>` 给用户开一个窗口，里面依次运行登录和发布。**npm 从工作目录打包**：发完之前工作区要和标签一致，没提交的改动先 `git stash`。
 
 **产品**（开源项目，按社区反馈来）：
+- 手机页：等用户用自己的 iPhone 跑通 Pane（要 iOS 27 + 开发者模式），再按反馈调摆放；macOS（iPhone 镜像）和 Android（scrcpy）找机会真机验证。
 - 多人审阅覆盖率汇总（例如 `cowait report --merge` 合并几个人导出的数据）。
 - “提前问”假设队列（创立时的方向 B）：会改变 Claude 的行为，做之前和用户确认、做成可选。
 - 更多每日内容：每日谜题的往期补做、周挑战；随 Claude 产出成长的基地经营。

@@ -8,6 +8,7 @@ import { detectProvider } from '../learn/llm.js';
 import { generateCodebaseDeck, generateTopicDeck } from '../learn/generate.js';
 import { t } from '../i18n.js';
 import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps } from './common.js';
+import { Click, KEY, pressKey } from './mouse.js';
 
 export function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }: ModeProps) {
   const [reload, setReload] = useState(0);
@@ -167,7 +168,8 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
       </Text>
       <Text> </Text>
       {item ? (
-        <Box flexDirection="column" borderStyle="round" borderColor={flipped ? 'green' : 'cyan'} paddingX={1} width={boxW}>
+        // A click on the card flips it, and once flipped rates it "good" (the same as Space).
+        <Click flexDirection="column" borderStyle="round" borderColor={flipped ? 'green' : 'cyan'} paddingX={1} width={boxW} onClick={() => pressKey(KEY.space)}>
           <Text color="gray" wrap="truncate-end">
             {tx(item.deck.title, lang)} · {cur!.isNew ? t(lang, 'ln_new') : t(lang, 'ln_review')}
           </Text>
@@ -178,7 +180,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
               <Labeled label={t(lang, 'ln_a') + (lang === 'zh' ? '：' : ': ')} text={tx(item.card.a, lang)} width={inner} labelColor="green" />
             </>
           ) : null}
-        </Box>
+        </Click>
       ) : (
         <Box flexDirection="column">
           <Text color="green">{t(lang, 'ln_done')}</Text>
