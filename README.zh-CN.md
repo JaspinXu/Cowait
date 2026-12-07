@@ -346,3 +346,5 @@ scripts/                打包、编译、安装脚本、录制配图
 ## License
 
 [MIT](LICENSE)
+
+Cowait 是独立项目，和 Anthropic、Apple、Google 以及 Pane、scrcpy 的作者都没有关联，也没有得到他们的认可。Claude 和 Claude Code 是 Anthropic 的商标；iPhone 和 iPhone 镜像（iPhone Mirroring）是 Apple Inc. 的商标；Android 是 Google LLC 的商标。这里提到它们只是为了说明 Cowait 能和什么一起用。

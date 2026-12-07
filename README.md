@@ -351,3 +351,5 @@ scripts/                build, compile, install scripts, media recording
 ## License
 
 [MIT](LICENSE)
+
+Cowait is an independent project, not affiliated with or endorsed by Anthropic, Apple, Google, or the makers of Pane and scrcpy. Claude and Claude Code are trademarks of Anthropic; iPhone and iPhone Mirroring are trademarks of Apple Inc.; Android is a trademark of Google LLC. They are named here only to say what Cowait works with.
