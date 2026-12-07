@@ -636,6 +636,7 @@ var init_i18n = __esm({
         ph_h_pane: "\u653E\u5728\u201C\u4E0B\u8F7D\u201D\u6216\u684C\u9762\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u627E\u5230\uFF1B\u653E\u5728\u522B\u5904\u5C31\u6309 p \u586B\u8DEF\u5F84\u3002",
         ph_runs: "\u4F1A\u8FD0\u884C\uFF1A{path}\uFF08\u6362\u4E00\u4E2A\u6309 p\uFF09",
         ph_gone: "\u4E4B\u524D\u7528\u7684 {path} \u4E0D\u89C1\u4E86\uFF1A\u6309 p \u9009\u5B83\u7684\u65B0\u4F4D\u7F6E\uFF0C\u6216\u8005\u91CD\u65B0\u4E0B\u8F7D",
+        hooks_refreshed: "Cowait \u7684 hooks \u5DF2\u66F4\u65B0\u4E3A\u65B0\u5199\u6CD5\uFF08\u6CA1\u53CD\u5E94\u5C31\u91CD\u5F00 Claude Code\uFF09",
         ph_s_ios27: "iPhone \u5347\u5230 iOS 27 \u6216\u66F4\u9AD8\uFF0C\u6253\u5F00\u5F00\u53D1\u8005\u6A21\u5F0F",
         ph_h_ios27: "\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u5F00\u53D1\u8005\u6A21\u5F0F\u3002iOS 26 \u53CA\u66F4\u65E9\u80FD\u8FDE\u4E0A\uFF0C\u4F46\u6CA1\u6709\u753B\u9762\u3002",
         ph_s_trust: "\u6570\u636E\u7EBF\u8FDE\u4E0A\u7535\u8111\uFF0C\u89E3\u9501 iPhone\uFF0C\u70B9\u201C\u4FE1\u4EFB\u6B64\u7535\u8111\u201D",
@@ -986,6 +987,7 @@ var init_i18n = __esm({
         ph_h_pane: "Keep it in Downloads or on the Desktop and Cowait finds it; elsewhere, press p to give the path.",
         ph_runs: "Runs {path} (p for another)",
         ph_gone: "{path} is gone: press p to say where it is now, or download it again",
+        hooks_refreshed: "Cowait\u2019s hooks were updated (no effect? reopen Claude Code)",
         ph_s_ios27: "Update the iPhone to iOS 27 or newer and turn on Developer Mode",
         ph_h_ios27: "Settings \u2192 Privacy & Security \u2192 Developer Mode. iOS 26 and older connect but send no picture.",
         ph_s_trust: "Plug it in with a cable, unlock it, tap Trust This Computer",
@@ -1707,18 +1709,33 @@ var init_economy = __esm({
 import fs4 from "node:fs";
 import os2 from "node:os";
 import path4 from "node:path";
+import { spawnSync } from "node:child_process";
 function claudeSettingsPath(scope, cwd2 = process.cwd()) {
   if (scope === "project") return path4.join(cwd2, ".claude", "settings.local.json");
   const dir = process.env.CLAUDE_CONFIG_DIR || path4.join(os2.homedir(), ".claude");
   return path4.join(dir, "settings.json");
 }
-function hookCommand() {
-  if (isCompiled()) return `"${fwd(process.execPath)}" hook ${HOOK_MARK}`;
-  return `"${fwd(process.execPath)}" "${fwd(path4.join(packageRoot(), "dist", "hook.js"))}" ${HOOK_MARK}`;
+function hookExec() {
+  if (isCompiled()) return { command: process.execPath, args: ["hook", HOOK_MARK] };
+  return { command: process.execPath, args: [path4.join(packageRoot(), "dist", "hook.js"), HOOK_MARK] };
+}
+function showExec(e) {
+  return [e.command, ...e.args].map((a) => /[\s"]/.test(a) ? `"${a}"` : a).join(" ");
+}
+function portableCommand(program, args, byName, platform2 = process.platform) {
+  if (platform2 !== "win32") return [program, ...args].map((a) => /^[\w.:/+=-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`).join(" ");
+  const p = fwd(program);
+  const first2 = /^[\w.:/+-]+$/.test(p) ? p : byName;
+  return [first2, ...args.map((a) => /^[\w.:/+=-]+$/.test(fwd(a)) ? fwd(a) : `'${fwd(a).replace(/'/g, "''")}'`)].join(" ");
 }
 function statuslineCommand() {
-  if (isCompiled()) return `"${fwd(process.execPath)}" statusline ${STATUS_MARK}`;
-  return `"${fwd(process.execPath)}" "${fwd(path4.join(packageRoot(), "dist", "cli.js"))}" statusline ${STATUS_MARK}`;
+  if (isCompiled()) return portableCommand(process.execPath, ["statusline", STATUS_MARK], "cowait");
+  return portableCommand(process.execPath, [path4.join(packageRoot(), "dist", "cli.js"), "statusline", STATUS_MARK], "node");
+}
+function splitCommandLine(line) {
+  const out = [];
+  for (const m of line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
 }
 function removeHooks(settings) {
   const s = structuredClone(settings);
@@ -1726,18 +1743,18 @@ function removeHooks(settings) {
   for (const ev of Object.keys(s.hooks)) {
     const arr = s.hooks[ev];
     if (!Array.isArray(arr)) continue;
-    const kept = arr.map((entry) => ({ ...entry, hooks: (entry?.hooks ?? []).filter((h) => !ours(h?.command, HOOK_MARK)) })).filter((entry) => entry.hooks.length > 0);
+    const kept = arr.map((entry) => ({ ...entry, hooks: (entry?.hooks ?? []).filter((h) => !ours(h, HOOK_MARK)) })).filter((entry) => entry.hooks.length > 0);
     if (kept.length) s.hooks[ev] = kept;
     else delete s.hooks[ev];
   }
   if (Object.keys(s.hooks).length === 0) delete s.hooks;
   return s;
 }
-function addHooks(settings, command) {
+function addHooks(settings, exec3) {
   const s = removeHooks(settings);
   s.hooks ??= {};
   for (const [ev, matcher] of HOOK_EVENTS) {
-    const entry = { hooks: [{ type: "command", command, timeout: 10 }] };
+    const entry = { hooks: [{ type: "command", command: exec3.command, args: exec3.args, timeout: 10 }] };
     if (matcher) entry.matcher = "*";
     s.hooks[ev] = [...Array.isArray(s.hooks[ev]) ? s.hooks[ev] : [], entry];
   }
@@ -1746,17 +1763,25 @@ function addHooks(settings, command) {
 function hookStatus(settings) {
   const installed = [];
   const missing = [];
+  let old = false;
   for (const [ev] of HOOK_EVENTS) {
     const arr = settings?.hooks?.[ev];
-    const found = Array.isArray(arr) && arr.some((e) => (e?.hooks ?? []).some((h) => ours(h?.command, HOOK_MARK)));
-    (found ? installed : missing).push(ev);
+    const mine = Array.isArray(arr) ? arr.flatMap((e) => Array.isArray(e?.hooks) ? e.hooks : []).filter((h) => ours(h, HOOK_MARK)) : [];
+    if (mine.some(outdated)) old = true;
+    (mine.length ? installed : missing).push(ev);
   }
-  return { installed, missing };
+  return { installed, missing, outdated: old };
 }
-function ourHookCommand(settings) {
+function ourHook(settings) {
   for (const arr of Object.values(settings?.hooks ?? {})) {
     if (!Array.isArray(arr)) continue;
-    for (const e of arr) for (const h of e?.hooks ?? []) if (ours(h?.command, HOOK_MARK)) return h.command;
+    for (const e of arr)
+      for (const h of Array.isArray(e?.hooks) ? e.hooks : []) {
+        if (!ours(h, HOOK_MARK)) continue;
+        if (Array.isArray(h.args)) return { command: String(h.command), args: h.args.map(String) };
+        const [command, ...args] = splitCommandLine(String(h.command));
+        return { command, args };
+      }
   }
   return null;
 }
@@ -1771,28 +1796,45 @@ function readSettings(file) {
   }
 }
 function writeSettings(file, s) {
-  ensureDir(path4.dirname(file));
-  fs4.writeFileSync(file, JSON.stringify(s, null, 2) + "\n");
+  let real = file;
+  try {
+    real = fs4.realpathSync(file);
+  } catch {
+  }
+  writeJsonAtomic(real, s, true);
 }
-function stamp() {
-  return (/* @__PURE__ */ new Date()).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+function stamp(d = /* @__PURE__ */ new Date()) {
+  const n = (x) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}`;
+}
+function backupSettings(file, scope, cwd2) {
+  const dir = path4.join(dataDir(), "backups");
+  ensureDir(dir);
+  const project = scope === "project" ? `${path4.basename(path4.resolve(cwd2 ?? process.cwd())).replace(/[^\w.-]+/g, "_")}-` : "";
+  const base = path4.join(dir, `${scope}-${project}${path4.basename(file)}-${stamp()}`);
+  for (let i = 1; ; i++) {
+    const target = i === 1 ? base : `${base}-${i}`;
+    try {
+      fs4.copyFileSync(file, target, fs4.constants.COPYFILE_EXCL);
+      return target;
+    } catch (e) {
+      if (e?.code !== "EEXIST" || i > 50) throw e;
+    }
+  }
 }
 function install(opts) {
   const file = claudeSettingsPath(opts.scope, opts.cwd);
   const { settings, existed } = readSettings(file);
   let backup;
-  if (existed) {
-    backup = `${file}.cowait-backup-${stamp()}`;
-    fs4.copyFileSync(file, backup);
-  }
-  let next = addHooks(settings, hookCommand());
+  if (existed) backup = backupSettings(file, opts.scope, opts.cwd);
+  let next = addHooks(settings, hookExec());
   let status = "not-requested";
   if (opts.statusline) {
     const cur = next.statusLine;
-    if (cur && !ours(cur.command, STATUS_MARK) && !opts.force) {
+    if (cur && !ours(cur, STATUS_MARK) && !opts.force) {
       status = "kept-existing";
     } else {
-      if (cur && !ours(cur.command, STATUS_MARK)) writeJsonAtomic(prevStatusFile(), cur, true);
+      if (cur && !ours(cur, STATUS_MARK)) writeJsonAtomic(prevStatusFile(), cur, true);
       next = { ...next, statusLine: { type: "command", command: statuslineCommand(), padding: 0 } };
       status = "set";
     }
@@ -1805,7 +1847,7 @@ function uninstall(opts) {
   const { settings, existed } = readSettings(file);
   if (!existed) return { file, changed: false };
   let next = removeHooks(settings);
-  if (next.statusLine && ours(next.statusLine.command, STATUS_MARK)) {
+  if (next.statusLine && ours(next.statusLine, STATUS_MARK)) {
     const prev = readJson(prevStatusFile(), null);
     if (prev) next = { ...next, statusLine: prev };
     else {
@@ -1814,11 +1856,50 @@ function uninstall(opts) {
     }
   }
   const changed = JSON.stringify(next) !== JSON.stringify(settings);
+  let backup;
   if (changed) {
-    fs4.copyFileSync(file, `${file}.cowait-backup-${stamp()}`);
+    backup = backupSettings(file, opts.scope, opts.cwd);
     writeSettings(file, next);
   }
-  return { file, changed };
+  return { file, changed, backup };
+}
+function olderThan(v, min) {
+  for (let i = 0; i < 3; i++) if (v[i] !== min[i]) return v[i] < min[i];
+  return false;
+}
+function claudeVersion() {
+  const r = spawnSync("claude --version", { shell: true, encoding: "utf8", timeout: 15e3, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: "1" } });
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(r.stdout ?? "");
+  return r.status === 0 && m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+function refreshHooks(scope, cwd2, opts = {}) {
+  if ((opts.platform ?? process.platform) !== "win32") return null;
+  const file = claudeSettingsPath(scope, cwd2);
+  let read2;
+  try {
+    read2 = readSettings(file);
+  } catch {
+    return null;
+  }
+  const { settings, existed } = read2;
+  const exec3 = ourHook(settings);
+  const hooksOld = !!exec3 && hookStatus(settings).outdated;
+  const line = settings.statusLine;
+  let statusCmd = null;
+  if (line && ours(line, STATUS_MARK) && typeof line.command === "string") {
+    const [program, ...args] = splitCommandLine(line.command);
+    const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? "node" : "cowait", "win32");
+    if (cmd !== line.command) statusCmd = cmd;
+  }
+  if (!existed || !hooksOld && !statusCmd) return null;
+  const v = hooksOld ? (opts.version ?? claudeVersion)() : null;
+  const convert = hooksOld && !!exec3 && !(v && olderThan(v, MIN_CLAUDE));
+  if (!convert && !statusCmd) return null;
+  let next = convert && exec3 ? addHooks(settings, exec3) : settings;
+  if (statusCmd) next = { ...next, statusLine: { ...line, command: statusCmd } };
+  const backup = backupSettings(file, scope, cwd2);
+  writeSettings(file, next);
+  return { file, backup };
 }
 function readClaudeSettings(scope, cwd2) {
   try {
@@ -1827,7 +1908,7 @@ function readClaudeSettings(scope, cwd2) {
     return {};
   }
 }
-var HOOK_MARK, STATUS_MARK, HOOK_EVENTS, fwd, ours, prevStatusFile;
+var HOOK_MARK, STATUS_MARK, HOOK_EVENTS, fwd, ours, outdated, prevStatusFile, MIN_CLAUDE;
 var init_install = __esm({
   "src/install.ts"() {
     "use strict";
@@ -1844,17 +1925,19 @@ var init_install = __esm({
       ["SessionEnd", false]
     ];
     fwd = (p) => p.replace(/\\/g, "/");
-    ours = (cmd, mark) => typeof cmd === "string" && cmd.includes(mark);
+    ours = (h, mark) => !!h && (typeof h.command === "string" && h.command.includes(mark) || Array.isArray(h.args) && h.args.includes(mark));
+    outdated = (h) => ours(h, HOOK_MARK) && !Array.isArray(h.args);
     prevStatusFile = () => path4.join(dataDir(), "statusline.prev.json");
+    MIN_CLAUDE = [2, 1, 139];
   }
 });
 
 // src/learn/llm.ts
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync as spawnSync2 } from "node:child_process";
 import os3 from "node:os";
 function hasClaudeCli() {
   if (cliAvailable === void 0) {
-    const r = process.platform === "win32" ? spawnSync("claude --version", { shell: true, timeout: 1e4, stdio: "ignore", windowsHide: true }) : spawnSync("claude", ["--version"], { timeout: 1e4, stdio: "ignore" });
+    const r = process.platform === "win32" ? spawnSync2("claude --version", { shell: true, timeout: 1e4, stdio: "ignore", windowsHide: true }) : spawnSync2("claude", ["--version"], { timeout: 1e4, stdio: "ignore" });
     cliAvailable = r.status === 0;
   }
   return cliAvailable;
@@ -27172,7 +27255,7 @@ function RecapView({ r, lang, width }) {
     /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
   ] });
 }
-function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo }) {
+function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, notice }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
   const [cfg, setCfgState] = (0, import_react41.useState)(initialCfg);
@@ -27318,6 +27401,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const s = structuredClone(ref.current);
     celebrate(settleProgress(s));
     commit(s);
+    if (notice) pushToast({ text: notice, color: "yellow", kind: "reward" });
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate().then((u) => {
         if (u) pushToast({ text: t(lang, "update_avail", { v: u.version, cmd: u.command }), color: "magenta", kind: "reward" });
@@ -28069,7 +28153,7 @@ init_install();
 import fs11 from "node:fs";
 import os8 from "node:os";
 import path12 from "node:path";
-import { spawn as spawn4, spawnSync as spawnSync2 } from "node:child_process";
+import { spawn as spawn4, spawnSync as spawnSync3 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 // src/statusline.ts
@@ -28445,6 +28529,7 @@ async function panelOnce(opts) {
   if (opts.demo) state.onboarded = true;
   const daily = grantDaily(state, Date.now());
   saveState(state);
+  const refreshed = opts.demo ? [] : ["user", "project"].map((sc) => refreshHooks(sc)).filter((r) => r !== null);
   const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
   const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs11.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
@@ -28469,6 +28554,7 @@ async function panelOnce(opts) {
       initial: state,
       daily,
       setupHint,
+      notice: refreshed.length ? t(lang, "hooks_refreshed") : void 0,
       cwd: process.cwd(),
       demo: opts.demo ? opts.back ? "back" : "quit" : void 0,
       onDemo: opts.demo ? void 0 : () => result2 = "demo",
@@ -28558,10 +28644,15 @@ async function cmdInstall(args, lang) {
   if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
   ok(`${zh ? "\u6570\u636E\u76EE\u5F55" : "data folder"}: ${dataDir()}`);
   if (r.statusline === "set") ok(zh ? "\u5DF2\u542F\u7528 Cowait \u72B6\u6001\u680F" : "Cowait status line enabled");
+  const cv = claudeVersion();
+  if (cv && olderThan(cv, MIN_CLAUDE))
+    bad(
+      zh ? `\u4F60\u7684 Claude Code \u662F ${cv.join(".")}\uFF0CCowait \u7684 hooks \u9700\u8981 ${MIN_CLAUDE.join(".")} \u6216\u66F4\u65B0 \u2014\u2014 \u5148\u8FD0\u884C claude update` : `Your Claude Code is ${cv.join(".")}; Cowait's hooks need ${MIN_CLAUDE.join(".")} or newer \u2014 run claude update first`
+    );
   if (r.statusline === "kept-existing")
     info(zh ? "\u4F60\u5DF2\u7ECF\u6709\u81EA\u5B9A\u4E49\u72B6\u6001\u680F\uFF0C\u6CA1\u6709\u8986\u76D6\uFF08\u52A0 --force \u53EF\u66FF\u6362\uFF0C\u5378\u8F7D\u65F6\u4F1A\u8FD8\u539F\uFF09" : "You already have a custom status line; kept it (use --force to replace; uninstall restores it)");
   console.log(
-    zh ? "\n\u4E0B\u4E00\u6B65\uFF1A\n  1. \u91CD\u542F\u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4F1A\u8BDD\uFF0C\u8BA9\u65B0 hooks \u751F\u6548\n  2. \u5728\u65C1\u8FB9\u5F00\u4E00\u4E2A\u7EC8\u7AEF\u5206\u5C4F\u8FD0\u884C `cowait`\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2 \u91CC\u53EF\u4EE5\u76F4\u63A5 `cowait split`\uFF09\n  3. \u4E0D\u653E\u5FC3\u53EF\u4EE5\u5148\u8DD1 `cowait doctor` \u81EA\u68C0\uFF0C\u6216 `cowait demo` \u8BD5\u73A9\n" : "\nNext:\n  1. Restart running Claude Code sessions so the hooks load\n  2. Run `cowait` in a pane next to Claude Code (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2)\n  3. `cowait doctor` checks the setup, `cowait demo` lets you try it\n"
+    zh ? "\n\u4E0B\u4E00\u6B65\uFF1A\n  1. \u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4E00\u822C\u4F1A\u81EA\u52A8\u52A0\u8F7D\u65B0 hooks\uFF1B\u6CA1\u6709\u53CD\u5E94\u5C31\u91CD\u5F00\u4E00\u4E2A\u4F1A\u8BDD\n  2. \u5728\u65C1\u8FB9\u5F00\u4E00\u4E2A\u7EC8\u7AEF\u5206\u5C4F\u8FD0\u884C `cowait`\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2 \u91CC\u53EF\u4EE5\u76F4\u63A5 `cowait split`\uFF09\n  3. \u4E0D\u653E\u5FC3\u53EF\u4EE5\u5148\u8DD1 `cowait doctor` \u81EA\u68C0\uFF0C\u6216 `cowait demo` \u8BD5\u73A9\n" : "\nNext:\n  1. Running Claude Code sessions normally pick up new hooks by themselves; if one does not, open a new session\n  2. Run `cowait` in a pane next to Claude Code (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2)\n  3. `cowait doctor` checks the setup, `cowait demo` lets you try it\n"
   );
 }
 function cmdUninstall(args, lang) {
@@ -28569,14 +28660,15 @@ function cmdUninstall(args, lang) {
   const r = uninstall({ scope });
   const zh = lang === "zh";
   if (r.changed) ok(zh ? `\u5DF2\u4ECE ${r.file} \u79FB\u9664 Cowait \u7684 hooks\uFF08\u5176\u4ED6\u914D\u7F6E\u539F\u6837\u4FDD\u7559\uFF09` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
-  else info(zh ? `${r.file} \u91CC\u6CA1\u6709 Cowait \u7684\u914D\u7F6E` : `No Cowait entries in ${r.file}`);
+  if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
+  if (!r.changed) info(zh ? `${r.file} \u91CC\u6CA1\u6709 Cowait \u7684\u914D\u7F6E` : `No Cowait entries in ${r.file}`);
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
-function smokeTest(command) {
+function smokeTest(exec3) {
   const tmp = fs11.mkdtempSync(path12.join(os8.tmpdir(), "cowait-doctor-"));
   const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "doctor", cwd: process.cwd(), prompt: "doctor" });
   const t0 = Date.now();
-  const r = spawnSync2(command, { shell: true, input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
+  const r = spawnSync3(exec3.command, exec3.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
   const ms = Date.now() - t0;
   let logged = false;
   try {
@@ -28587,6 +28679,8 @@ function smokeTest(command) {
   if (r.status === 0 && logged) return { ok: true, ms, detail: "" };
   return { ok: false, ms, detail: (r.stderr || r.error?.message || `exit ${r.status}`).toString().trim().slice(0, 300) };
 }
+var normPath2 = (x) => process.platform === "win32" ? x.replace(/\\/g, "/").toLowerCase() : x;
+var samePath = (a, b) => normPath2(a) === normPath2(b);
 function cmdDoctor(lang) {
   const zh = lang === "zh";
   console.log(zh ? "\nCowait \u81EA\u68C0\n" : "\nCowait doctor\n");
@@ -28598,7 +28692,8 @@ function cmdDoctor(lang) {
     const hookJs = path12.join(packageRoot(), "dist", "hook.js");
     (fs11.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
   }
-  let command = null;
+  let hook = null;
+  let outdated2 = null;
   const inProject = hookStatus(readClaudeSettings("project")).installed.length > 0;
   for (const scope of ["user", "project"]) {
     const s = readClaudeSettings(scope);
@@ -28610,12 +28705,26 @@ function cmdDoctor(lang) {
       else bad(zh ? `${file} \u91CC\u8FD8\u6CA1\u6709 Cowait \u7684 hooks \u2014\u2014 \u8FD0\u884C cowait install\uFF08\u6216 cowait install --project \u53EA\u88C5\u5F53\u524D\u9879\u76EE\uFF09` : `No Cowait hooks in ${file} \u2014 run cowait install (or cowait install --project)`);
       continue;
     }
-    command ??= ourHookCommand(s);
+    hook ??= ourHook(s);
+    if (st.outdated) outdated2 ??= scope;
     if (st.missing.length) bad(`${file}: ${zh ? "\u7F3A\u5C11" : "missing"} ${st.missing.join(", ")}`);
     else ok(`${zh ? "hooks \u5DF2\u914D\u7F6E" : "hooks configured"} (${st.installed.length}/5): ${file}`);
   }
-  if (command && command !== hookCommand()) info(zh ? `\u5DF2\u914D\u7F6E\u7684 hook \u547D\u4EE4\u6307\u5411\u522B\u5904\uFF1A${command}` : `Configured hook command points elsewhere: ${command}`);
-  const smoke = smokeTest(command ?? hookCommand());
+  if (outdated2)
+    bad(
+      zh ? `\u8FD9\u4E9B hooks \u662F\u65E7\u7248\u5199\u6CD5\uFF08\u4E00\u884C\u547D\u4EE4\uFF09\uFF0CClaude Code \u7528 PowerShell \u8DD1 hook \u65F6\u4F1A\u5931\u8D25 \u2014\u2014 \u6253\u5F00\u4E00\u6B21\u9762\u677F\u4F1A\u81EA\u52A8\u66F4\u65B0\uFF0C\u6216\u8FD0\u884C cowait install${outdated2 === "project" ? " --project" : ""}` : `These hooks use the old one-line command, which fails when Claude Code runs hooks in PowerShell \u2014 open the panel once (it updates them) or run cowait install${outdated2 === "project" ? " --project" : ""}`
+    );
+  const mine = hookExec();
+  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
+    info(zh ? `\u5DF2\u914D\u7F6E\u7684 hook \u6307\u5411\u522B\u5904\uFF1A${showExec(hook)}` : `Configured hook points elsewhere: ${showExec(hook)}`);
+  const cv = claudeVersion();
+  if (!cv) info(zh ? "\u6CA1\u627E\u5230 claude \u547D\u4EE4\uFF0C\u6CA1\u6CD5\u68C0\u67E5 Claude Code \u7684\u7248\u672C" : "claude is not on PATH; could not check the Claude Code version");
+  else if (olderThan(cv, MIN_CLAUDE))
+    bad(
+      zh ? `Claude Code ${cv.join(".")} \u592A\u65E7\uFF0CCowait \u7684 hooks \u9700\u8981 ${MIN_CLAUDE.join(".")} \u6216\u66F4\u65B0 \u2014\u2014 \u8FD0\u884C claude update` : `Claude Code ${cv.join(".")} is too old: Cowait's hooks need ${MIN_CLAUDE.join(".")} or newer \u2014 run claude update`
+    );
+  else ok(`Claude Code ${cv.join(".")}`);
+  const smoke = smokeTest(hook ?? mine);
   if (smoke.ok) ok(zh ? `hook \u5B9E\u6D4B\u901A\u8FC7\uFF08${smoke.ms}ms\uFF09` : `hook smoke test passed (${smoke.ms}ms)`);
   else bad(`${zh ? "hook \u5B9E\u6D4B\u5931\u8D25" : "hook smoke test failed"}: ${smoke.detail}`);
   try {
@@ -28703,7 +28812,7 @@ function cmdSplit(lang) {
     opened();
     return;
   }
-  const r = spawnSync2(plan.bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3 });
+  const r = spawnSync3(plan.bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3 });
   if (r.status === 0) {
     opened();
     return;
@@ -28745,7 +28854,7 @@ Cowait v${current2} (${kindName})`);
     }
     console.log(`
 > ${cmd}`);
-    const r = spawnSync2("git", ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
+    const r = spawnSync3("git", ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
     if (r.status !== 0) {
       bad(zh ? "git pull \u6CA1\u6709\u6210\u529F\uFF0C\u89C1\u4E0A\u9762\u7684\u8F93\u51FA" : "git pull did not succeed, see above");
       process.exitCode = 1;
