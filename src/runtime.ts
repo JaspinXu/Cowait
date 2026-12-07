@@ -98,22 +98,68 @@ const ITERM_SCRIPT = [
   'end run',
 ];
 
+/** Narrower than this, the panel cannot lay itself out (it asks to be widened instead). */
+export const PANEL_MIN_COLS = 40;
+
+/**
+ * How much of the current pane (percent) the panel's split takes: 40%, or more when 40% would be
+ * narrower than the panel needs and the pane has room for both (Claude Code keeps at least half).
+ * `cols` is the width of the pane being split; unknown (output is not a terminal) means 40%.
+ */
+export function splitPercent(cols: number | undefined): number {
+  if (!cols || cols <= 0) return 40;
+  // +1 column for the divider and for rounding down.
+  const need = Math.ceil((100 * (PANEL_MIN_COLS + 1)) / cols);
+  return need > 40 && need <= 50 ? need : 40;
+}
+
+/** tmux 3.1 added percentages to split-window -l; older tmux only takes -p (still accepted, deprecated). */
+function tmuxTakesPercentL(version: string | undefined): boolean {
+  const m = /(\d+)\.(\d+)/.exec(version ?? '');
+  if (!m) return false; // unknown: -p works on every tmux
+  const [major, minor] = [Number(m[1]), Number(m[2])];
+  return major > 3 || (major === 3 && minor >= 1);
+}
+
+export interface SplitContext {
+  /** What `tmux -V` printed (only asked inside tmux), e.g. "tmux 3.0a". */
+  tmuxVersion?: string;
+  /** Width of the pane being split, when known. */
+  cols?: number;
+  /** Running inside WSL (see isWsl). */
+  wsl?: boolean;
+}
+
+/** A Linux program inside WSL: Windows Terminal's WT_SESSION leaks in, but wt.exe can't run Linux paths. */
+export function isWsl(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, procVersion: string): boolean {
+  return platform === 'linux' && (!!env.WSL_DISTRO_NAME || /microsoft/i.test(procVersion));
+}
+
+/** An IDE's built-in terminal: a WT_SESSION there was inherited from the tab that started the IDE. */
+const ideTerminal = (env: NodeJS.ProcessEnv) => env.TERM_PROGRAM === 'vscode' || /^JetBrains/i.test(env.TERMINAL_EMULATOR ?? '');
+
 /**
  * How to open the panel in a split next to the current pane, or null when no supported
  * terminal is detected. Multiplexers come first: tmux inside WezTerm should split the tmux window.
  * Every launcher gets the command as separate arguments, never as one concatenated shell string,
  * except tmux, whose split-window takes a shell command (each argument is quoted).
  */
-export function splitPlan(cmd: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): SplitPlan | null {
-  if (env.TMUX) return { via: 'tmux', bin: 'tmux', args: ['split-window', '-h', '-l', '40%', '-c', cwd, cmd.map(shQuote).join(' ')] };
+export function splitPlan(cmd: string[], cwd: string, env: NodeJS.ProcessEnv = process.env, ctx: SplitContext = {}): SplitPlan | null {
+  const pct = splitPercent(ctx.cols);
+  if (env.TMUX) {
+    // `-l 40%` fails on tmux before 3.1 (Ubuntu 20.04, Debian 10, RHEL 8) with "create pane failed: -l invalid".
+    const size = tmuxTakesPercentL(ctx.tmuxVersion) ? ['-l', `${pct}%`] : ['-p', String(pct)];
+    return { via: 'tmux', bin: 'tmux', args: ['split-window', '-h', ...size, '-c', cwd, cmd.map(shQuote).join(' ')] };
+  }
   if (env.ZELLIJ)
     return { via: 'zellij', bin: 'zellij', args: ['run', '--direction', 'right', '--close-on-exit', '--name', 'cowait', '--cwd', cwd, '--', ...cmd] };
   if (env.WEZTERM_PANE)
-    return { via: 'wezterm', bin: 'wezterm', args: ['cli', 'split-pane', '--right', '--percent', '40', '--cwd', cwd, '--', ...cmd] };
+    return { via: 'wezterm', bin: 'wezterm', args: ['cli', 'split-pane', '--right', '--percent', String(pct), '--cwd', cwd, '--', ...cmd] };
   // Needs remote control (allow_remote_control in kitty.conf); vsplit needs the splits layout.
-  if (env.KITTY_WINDOW_ID) return { via: 'kitty', bin: 'kitty', args: ['@', 'launch', '--location=vsplit', '--bias=40', '--cwd=current', ...cmd] };
+  if (env.KITTY_WINDOW_ID) return { via: 'kitty', bin: 'kitty', args: ['@', 'launch', '--location=vsplit', `--bias=${pct}`, '--cwd=current', ...cmd] };
   // osascript hands the arguments after the -e lines to `on run argv`; cwd and cmd are absolute paths.
   if (env.TERM_PROGRAM === 'iTerm.app') return { via: 'iterm2', bin: 'osascript', args: [...ITERM_SCRIPT.flatMap((l) => ['-e', l]), cwd, ...cmd] };
-  if (env.WT_SESSION) return { via: 'windows-terminal', bin: 'wt.exe', args: ['-w', '0', 'sp', '-V', '-s', '0.4', '-d', cwd, ...cmd], detached: true };
+  if (env.WT_SESSION && !ctx.wsl && !ideTerminal(env))
+    return { via: 'windows-terminal', bin: 'wt.exe', args: ['-w', '0', 'sp', '-V', '-s', String(pct / 100), '-d', cwd, ...cmd], detached: true };
   return null;
 }

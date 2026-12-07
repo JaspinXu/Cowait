@@ -8,7 +8,7 @@ import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, ty
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
-import { acquireLock, loadState, releaseLock, saveState } from './engine/store.js';
+import { acquireLock, LOCK_BEAT_MS, loadState, lockHolder, releaseLock, saveState, touchLock } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import {
@@ -33,7 +33,7 @@ import {
 import { statusLine } from './statusline.js';
 import { detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
-import { appVersion, isCompiled, selfCommand, splitPlan } from './runtime.js';
+import { appVersion, isCompiled, isWsl, selfCommand, splitPlan } from './runtime.js';
 import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
 import { levelInfo, levelTitle, streak } from './engine/progress.js';
 
@@ -66,6 +66,14 @@ function hooksOffMessage(off: HooksOff, zh: boolean): string {
 // ------------------------------------------------------------------ panel
 
 async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<void> {
+  // The panel reads single keys and draws a screen: both ends must be a terminal. Without one (Claude Code's
+  // Bash tool, `!cowait`, a pipe, ssh without -t, Git Bash in mintty) Ink crashes with its own raw-mode error,
+  // or draws into a pipe nobody sees, after the daily bonus was spent. Say what to do before touching anything.
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    const lang = resolveLang(loadConfig());
+    console.error(t(lang, 'not_tty') + (process.platform === 'win32' ? `\n${t(lang, 'not_tty_win')}` : ''));
+    process.exit(1);
+  }
   // The welcome screen can open the demo; quitting the demo comes back to the real panel.
   let next = await panelOnce(opts);
   while (next === 'demo') {
@@ -114,9 +122,23 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   // Clicks and the wheel: reports are cut out of stdin before Ink reads keys (see ui/mouse.tsx).
   const { installMouse } = await import('./ui/mouse.js');
   const stopMouse = alt && process.stdin.isTTY ? installMouse(process.stdin, process.stdout) : () => undefined;
+  // Keep the lock fresh: a lock nobody touches for 30 s is treated as left behind by a killed panel.
+  const beat = setInterval(touchLock, LOCK_BEAT_MS);
+  beat.unref();
+  // Mouse off, back to the main screen with the cursor on, lock given back: once, however the panel ends.
+  let restored = false;
   const restore = () => {
+    if (restored) return;
+    restored = true;
+    clearInterval(beat);
     stopMouse();
-    if (alt) process.stdout.write('\x1b[?1049l');
+    if (alt) {
+      try {
+        process.stdout.write('\x1b[?1049l\x1b[?25h');
+      } catch {
+        /* the terminal is already gone */
+      }
+    }
     releaseLock();
   };
   process.on('exit', restore);
@@ -136,7 +158,34 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     }),
     { exitOnCtrlC: true },
   );
-  await app.waitUntilExit();
+  // Closing the window or pane (SIGHUP, on Windows too), kill / pkill (SIGTERM), kill -INT and Ctrl+Break
+  // never emit 'exit': Ink's signal-exit unmounts and re-raises the signal, so restore() never ran (lock left
+  // behind; a surviving shell stuck in the alternate screen with mouse reporting on). signal-exit stands
+  // aside when the signal has other listeners: unmount Ink, restore, then exit as the signal would have.
+  const signals: NodeJS.Signals[] = ['SIGHUP', 'SIGTERM', 'SIGINT', ...(process.platform === 'win32' ? (['SIGBREAK'] as const) : [])];
+  const onSignal = (sig: NodeJS.Signals) => {
+    try {
+      app.unmount();
+    } catch {
+      /* the terminal is already gone */
+    }
+    stopDemo?.();
+    restore();
+    process.exit(128 + (os.constants.signals[sig] ?? 1));
+  };
+  for (const sig of signals) process.on(sig, onSignal);
+  try {
+    await app.waitUntilExit();
+  } catch (e) {
+    // An error in any render or effect: Ink draws it on the alternate screen, which leaving throws away.
+    // Leave first, then say what happened on the normal screen, with where to report it.
+    stopDemo?.();
+    restore();
+    console.error(`${(e as Error)?.stack ?? e}\n\n${t(lang, 'crashed')}`);
+    process.exit(1);
+  } finally {
+    for (const sig of signals) process.off(sig, onSignal);
+  }
   stopDemo?.();
   restore();
   process.removeListener('exit', restore);
@@ -456,9 +505,59 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
 
 const SPLIT_NAMES = { tmux: 'tmux', zellij: 'zellij', wezterm: 'WezTerm', kitty: 'kitty', iterm2: 'iTerm2', 'windows-terminal': 'Windows Terminal' };
 
-function cmdSplit(lang: Lang): void {
+/** Start a launcher that keeps running (wt.exe hands off and exits): resolves once it has started, or with its error. */
+function spawnDetached(bin: string, args: string[]): Promise<Error | null> {
+  return new Promise((resolve) => {
+    // Neither event within 3 s (a runtime that never says): assume it started, as before.
+    const timer = setTimeout(() => resolve(null), 3000);
+    const done = (e: Error | null) => {
+      clearTimeout(timer);
+      resolve(e);
+    };
+    try {
+      const child = spawn(bin, args, { detached: true, stdio: 'ignore' });
+      child.once('spawn', () => done(null));
+      child.once('error', (e) => done(e));
+      child.unref();
+    } catch (e) {
+      done(e as Error);
+    }
+  });
+}
+
+async function cmdSplit(lang: Lang): Promise<void> {
   const zh = lang === 'zh';
-  const plan = splitPlan(selfCommand(), process.cwd());
+  // A second panel for this data folder would only print "already running" in a pane that tmux, zellij,
+  // kitty and iTerm2 close at once: say it here, in the user's own pane, and open nothing.
+  const holder = lockHolder();
+  if (holder) {
+    bad(t(lang, 'another', { pid: holder }));
+    info(zh ? '在那个面板里按 q 退出后，再运行 cowait split' : 'Press q in that panel to quit it, then run cowait split again');
+    process.exitCode = 1;
+    return;
+  }
+  const env = process.env;
+  let procVersion = '';
+  try {
+    if (process.platform === 'linux') procVersion = fs.readFileSync('/proc/version', 'utf8');
+  } catch {
+    /* not there */
+  }
+  const ctx = {
+    wsl: isWsl(env, process.platform, procVersion),
+    cols: process.stdout.isTTY ? process.stdout.columns : undefined,
+    // tmux before 3.1 rejects `-l 40%`.
+    tmuxVersion: env.TMUX ? spawnSync('tmux', ['-V'], { encoding: 'utf8', timeout: 5000 }).stdout?.trim() : undefined,
+  };
+  const plan = splitPlan(selfCommand(), process.cwd(), env, ctx);
+  if (!plan && ctx.wsl && env.WT_SESSION) {
+    console.log(
+      zh
+        ? '在 WSL 里 Cowait 没法自己打开 Windows Terminal 分屏。按 Alt+Shift+D 分出一个窗格，在里面进入项目目录运行：cowait'
+        : 'Inside WSL, Cowait cannot open a Windows Terminal pane by itself. Press Alt+Shift+D to split this pane, then run this in your project folder there: cowait',
+    );
+    return;
+  }
   if (!plan) {
     console.log(
       zh
@@ -469,19 +568,23 @@ function cmdSplit(lang: Lang): void {
   }
   const name = SPLIT_NAMES[plan.via];
   const opened = () => ok(zh ? `已在 ${name} 右侧分屏打开 Cowait` : `Opened Cowait in a ${name} split`);
+  let failure: string;
   if (plan.detached) {
-    const child = spawn(plan.bin, plan.args, { detached: true, stdio: 'ignore' });
-    child.on('error', () => undefined);
-    child.unref();
-    opened();
-    return;
+    const err = await spawnDetached(plan.bin, plan.args);
+    if (!err) {
+      opened();
+      return;
+    }
+    failure = err.message;
+  } else {
+    const r = spawnSync(plan.bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000 });
+    if (r.status === 0) {
+      opened();
+      return;
+    }
+    failure = (r.error?.message || r.stderr || `exit ${r.status}`).toString();
   }
-  const r = spawnSync(plan.bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000 });
-  if (r.status === 0) {
-    opened();
-    return;
-  }
-  bad(`${zh ? `${name} 分屏失败` : `${name} split failed`}: ${(r.error?.message || r.stderr || `exit ${r.status}`).toString().trim().slice(0, 300)}`);
+  bad(`${zh ? `${name} 分屏失败` : `${name} split failed`}: ${failure.trim().slice(0, 300)}`);
   if (plan.via === 'kitty')
     info(
       zh

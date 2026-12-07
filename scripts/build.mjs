@@ -33,6 +33,15 @@ const common = {
         b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export default { initialize() {}, connectToDevTools() {} };' }));
       },
     },
+    {
+      // With CI or CONTINUOUS_INTEGRATION set, Ink draws nothing until it exits (the panel stays blank).
+      // The panel only runs in an interactive terminal, so it is never "in CI": some shells export CI anyway.
+      name: 'stub-is-in-ci',
+      setup(b) {
+        b.onResolve({ filter: /^is-in-ci$/ }, () => ({ path: 'is-in-ci', namespace: 'stub-ci' }));
+        b.onLoad({ filter: /.*/, namespace: 'stub-ci' }, () => ({ contents: 'export default false;' }));
+      },
+    },
   ],
 };
 

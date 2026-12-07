@@ -377,6 +377,10 @@ const S = {
     tip_close: '知道了 ✕',
     stopped: '⚠ Claude 出错停下了：{msg}',
     rv_cut: '… 还有 {n} 行改动没显示（去文件里看）',
+    not_tty: 'Cowait 面板要在交互式终端里运行（它要读单个按键），这里不是。\n在 Claude Code 旁边开一个终端分屏运行 cowait，或者运行 cowait split 自动分屏。',
+    not_tty_win: 'Git Bash 自带的窗口（mintty）不算：请在 Windows Terminal 里打开。',
+    crashed: 'Cowait 面板出错退出了。请把上面的内容报告到 https://github.com/JaspinXu/Cowait/issues',
+    too_narrow: 'Cowait 至少要 {min} 列宽（现在 {n} 列）：请把这个窗格拉宽',
   },
   en: {
     brand: 'Cowait',
@@ -731,6 +735,10 @@ const S = {
     tip_close: 'Got it ✕',
     stopped: '⚠ Claude stopped on an error: {msg}',
     rv_cut: '… {n} more lines not shown (open the file)',
+    not_tty: 'The Cowait panel needs an interactive terminal (it reads single keys), and this is not one.\nRun cowait in a terminal pane next to Claude Code, or run cowait split to open that pane.',
+    not_tty_win: 'Git Bash in its own window (mintty) does not count: open it in Windows Terminal.',
+    crashed: 'The Cowait panel crashed. Please report the text above at https://github.com/JaspinXu/Cowait/issues',
+    too_narrow: 'Cowait needs at least {min} columns (now {n}): widen this pane',
   },
 } as const;
 

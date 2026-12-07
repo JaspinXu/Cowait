@@ -52,6 +52,16 @@
 - The event log stays small even if you never open the panel: past 8 MB the hook starts a new file and keeps only the previous one. A very large log left by an older version no longer stops the panel from starting ("Cannot create a string longer than…"); the panel reads the log in small pieces.
 - Terminal control sequences inside a changed file, a path, a turn title or a notification are shown as `␛` instead of reaching your terminal: a file with an OSC 52 sequence could set your clipboard (Windows Terminal, kitty) when its card was shown.
 - A change too large to keep whole (a rewrite of a big file, a MultiEdit with many edits, a long new file) now ends with "… N more lines not shown (open the file)", and the card's +/− counts and the "really read it" timer use its real size. It used to be cut without a word, so the card looked smaller than the change.
+- After a panel was closed with its window (not with q), Cowait no longer refuses to start with "another panel is already running" when Windows has given that PID to some other program: a running panel refreshes its lock every 10 s, and a lock older than 30 s is ignored.
+- `cowait split` no longer says ✓ when nothing opened: a panel already running for the same data folder is reported in your own pane (before, tmux, zellij, kitty and iTerm2 flashed a pane that closed at once), and a Windows Terminal that cannot be started is reported as a failure.
+- `cowait split` works in tmux older than 3.1 (Ubuntu 20.04, Debian 10, RHEL 8), which rejected the split size with "-l invalid".
+- `cowait split` gives the panel at least 40 columns when the window has room for both (40% of a 90-column window was too narrow to draw).
+- Inside WSL, `cowait split` says how to open the pane instead of handing Windows Terminal Linux paths; from a VS Code or JetBrains terminal it no longer opens the panel in some other Windows Terminal window.
+- Running `cowait` where it has no terminal (Claude Code's `!cowait`, a pipe, ssh without -t, Git Bash's own window) says to run it in a terminal pane or use `cowait split`, instead of crashing with Ink's "Raw mode is not supported" after spending the day's +5⚡.
+- If the panel ever crashes, the error stays on screen with a link for reporting it; before, it was printed on the panel's own screen and wiped as the panel closed, so the panel just vanished.
+- Closing the panel's window or pane, or stopping it with `kill`, `pkill node` or Ctrl+Break, now gives the lock back and restores the terminal (main screen, mouse reporting off, cursor on); before, a shell that outlived it was left in the panel's screen typing mouse codes at every click.
+- In a shell that exports `CI` or `CONTINUOUS_INTEGRATION` (some dev containers do), the panel is drawn again instead of staying blank.
+- In a pane narrower than 40 columns the panel shows one line, "Cowait needs at least 40 columns (now N): widen this pane", instead of a screen that wraps and scrolls into garbage; it comes back as you widen the pane. At 40 columns every tab stays in the header (the "auto Tab ⇄" hint steps aside).
 
 ## 1.1.0 · 2026-12-07
 

@@ -54,7 +54,13 @@ export function renderSized(tree: ReactElement, columns: number, rows: number) {
     exitOnCtrlC: false,
     patchConsole: false,
   });
-  return { stdin, lastFrame: () => stdout.frames.at(-1) ?? '', unmount: () => inst.unmount() };
+  /** The user drags the pane wider or narrower. */
+  const resize = (c: number, r: number) => {
+    stdout.columns = c;
+    stdout.rows = r;
+    stdout.emit('resize');
+  };
+  return { stdin, lastFrame: () => stdout.frames.at(-1) ?? '', unmount: () => inst.unmount(), resize };
 }
 
 /** Widest line of a frame, in terminal columns. */
