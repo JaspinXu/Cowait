@@ -31,6 +31,9 @@
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
 - A note written while Claude was running a subagent (Explore, Plan, a background agent) now reaches the main conversation; the subagent's next tool call used to take it, and the main agent never saw it.
+- A note on one session's change waits for that session: a second Claude tab, a worktree session or a `claude -p` script in the same project no longer takes it (it may once that session has ended, or after 30 minutes). The "Noted" message now says when that session will see it.
+- Windows: a note is no longer handed to Claude two or more times when Claude runs several tools at once.
+- A note is removed only after the hook's reply has been written: a full disk or a failed write no longer loses it at the end of a turn.
 
 ## 1.1.0 · 2026-12-07
 

@@ -335,6 +335,28 @@ describe('notes to Claude', () => {
     app.unmount();
   });
 
+  it('a note on a finished session’s change says it goes with your next message, even while another tab works', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 'a', cwd: '/proj' });
+    emit(editEv(t + 1, '/proj/a.ts', 'a', 'b', '/proj', 'a'));
+    emit({ t: t + 2, k: 'stop', sid: 'a', cwd: '/proj' });
+    // A second Claude tab in the same project is still working: the note waits for tab a anyway.
+    emit({ t: t + 3, k: 'prompt', sid: 'b', cwd: '/proj' });
+    await until(() => (app.lastFrame() ?? '').includes('Claude is working'));
+    app.stdin.write('x'); // close the "finished" alert
+    await until(() => !(app.lastFrame() ?? '').includes('Claude finished'));
+    app.stdin.write('n');
+    await until(() => (app.lastFrame() ?? '').includes('Note'));
+    await typeKeys(app, 'keep the old name');
+    app.stdin.write('\r');
+    await until(() => pendingNotes().length > 0);
+    expect(pendingNotes()[0]).toMatchObject({ sid: 'a', text: 'keep the old name' });
+    await until(() => (app.lastFrame() ?? '').includes('Noted'));
+    expect(app.lastFrame()).toContain('goes along with your next message');
+    app.unmount();
+  });
+
   it('Esc closes the note box without sending anything', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     await sleep(60);

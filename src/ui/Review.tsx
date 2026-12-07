@@ -298,7 +298,10 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
       recordNote(s, { id: noteId, t: at, text, file: target.file, cwd });
     });
     if (selRef.current === target.id) setSel(next);
-    toast(t(lang, busy ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
+    // The note waits for the session that made the change, so that session decides when Claude sees it.
+    const owner = target.sid ? st.sessions[target.sid] : undefined;
+    const soon = owner ? owner.status !== 'idle' : busy;
+    toast(t(lang, soon ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
     setScroll(0);
   };
 
