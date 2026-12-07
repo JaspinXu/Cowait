@@ -108,66 +108,51 @@ describe('panel', () => {
     expect(f).toContain('Claude finished');
     expect(f).toContain('2 files changed');
     expect(f).toContain('+3💰');
-    app.stdin.write('x'); // any key dismisses
-    await sleep(40);
+    await press(app, 'x', 'All caught up'); // any key dismisses
     expect(app.lastFrame()).not.toContain('Claude finished');
-    expect(app.lastFrame()).toContain('All caught up');
 
-    // Play: the game list, then a Debug Dungeon run.
-    app.stdin.write('\t');
-    await sleep(60);
-    expect(app.lastFrame()).toContain('Stack Puzzle');
+    // Play: the game list, then a Debug Dungeon run. Every screen change waits for the new
+    // screen (press), and every state change for the saved state: fixed sleeps flake on slow CI.
+    await press(app, '\t', 'Stack Puzzle');
     expect(app.lastFrame()).toContain('Friday Ship');
-    app.stdin.write('2');
-    await sleep(60);
-    expect(app.lastFrame()).toContain('Debug Dungeon');
+    await press(app, '2', 'Debug Dungeon');
     const before = loadState().energy;
-    app.stdin.write('n');
-    await sleep(60);
-    f = app.lastFrame()!;
-    expect(f).toContain('Floor 1/6');
-    expect(f).toContain('Hand');
+    await press(app, 'n', 'Floor 1/6');
+    expect(app.lastFrame()).toContain('Hand');
     expect(loadState().energy).toBe(before - 3);
     const focus = loadState().game!.battle!.focus;
     app.stdin.write('1');
-    await sleep(40);
+    await until(() => loadState().game!.battle!.focus < focus);
     expect(loadState().game!.battle!.focus).toBeLessThan(focus);
     app.stdin.write('e');
-    await sleep(40);
+    await until(() => loadState().game!.battle!.turn === 2);
     expect(loadState().game!.battle!.turn).toBe(2);
-    app.stdin.write('\x1b'); // back to the list; the run is kept
-    await sleep(60);
+    await press(app, '\x1b', 'Stack Puzzle'); // back to the list; the run is kept
     expect(app.lastFrame()).toContain('Floor 1/6');
     expect(loadState().game).not.toBeNull();
 
     // Learn: flip a card, think about it, rate it.
-    app.stdin.write('\t');
-    await sleep(60);
-    expect(app.lastFrame()).toContain('Q:');
-    app.stdin.write(' ');
+    await press(app, '\t', 'Q:');
+    await press(app, ' ', 'A:');
     await sleep(1500);
-    expect(app.lastFrame()).toContain('A:');
     app.stdin.write('2');
-    await sleep(60);
+    await until(() => loadState().totals.learned === 1);
     expect(loadState().totals.learned).toBe(1);
 
     // Me: level, streak, quests.
-    app.stdin.write('\t');
-    await sleep(60);
+    await press(app, '\t', 'Lv.');
     f = app.lastFrame()!;
-    expect(f).toContain('Lv.');
     expect(f).toContain('streak');
     expect(f).toContain("Today's quests");
 
     // Help overlay and auto toggle.
-    app.stdin.write('?');
-    await sleep(40);
-    expect(app.lastFrame()).toContain('Two currencies');
+    await press(app, '?', 'Two currencies');
     app.stdin.write('x');
-    await sleep(40);
+    await until(() => !(app.lastFrame() ?? '').includes('Two currencies'));
+    await sleep(20);
     expect(app.lastFrame()).toContain('auto Tab');
     app.stdin.write('a');
-    await sleep(40);
+    await until(() => !(app.lastFrame() ?? '').includes('auto Tab'));
     expect(app.lastFrame()).not.toContain('auto Tab');
     app.unmount();
   });

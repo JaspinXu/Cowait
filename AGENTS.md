@@ -166,7 +166,7 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 14. **这个 harness 里 bash heredoc 偶尔解析失败**（内容里有反引号或某些引号组合时）：大段替换先用 Write 写成文件再跑，或者直接用 Edit。
 15. **vitest 会扫到 `.claude/worktrees/` 里 agent 的副本**：`vitest.config.ts` 只收 `test/`。
 16. **无头 Chrome 偶尔不写截图就退出**：`record.mjs` 的截图会重试 3 次。
-17. **刚切过去的页面，`useInput` 要等一拍才挂上**：屏幕上已经出现新页面，紧接着按的键可能还是旧页面收到的。测试里的 `press` 在等到画面后再 `sleep(20)`。
+17. **刚切过去的页面，`useInput` 要等一拍才挂上**：屏幕上已经出现新页面，紧接着按的键可能还是旧页面收到的。测试里的 `press` 在等到画面后再 `sleep(20)`。切页面别用"按键 + 固定 sleep(60)"：Windows 的 CI 机器慢，1.1.0 发版时就这样挂过一次；切页面用 `press`，等状态变化用 `until`。
 18. **改了剧本先跑 `test/friday.test.ts`**：它会抓出拼错的 flag、没标 `later` 的后果卡、超长文案；结局太容易或太难也会在平衡测试里失败。看界面用真实面板截图（`record.mjs` 的画法），别只看纯文本帧，半块字符和颜色在纯文本里看不出问题。
 
 ## 8. 路线图 / 还没做的
