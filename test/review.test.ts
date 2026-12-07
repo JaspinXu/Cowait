@@ -150,4 +150,14 @@ describe('diff rows', () => {
     );
     expect(rows.map((r) => r.text)).toEqual(['', '  x']);
   });
+
+  it('draws control sequences from cards saved by older versions as a visible ␛, never raw', () => {
+    // An old log or state.json can still hold a change made before the hook cleaned them.
+    const card = { file: 'x', kind: 'write' as const, hunks: [{ old: '', new: 'a\x1b]52;c;ZWNobyBwd25lZAo=\x07b\x07\x9b31m\rc' }] };
+    const text = diffRows(cardDiff(card), 80)
+      .map((r) => r.text)
+      .join('\n');
+    expect(text).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
+    expect(text).toContain('a␛b31mc');
+  });
 });

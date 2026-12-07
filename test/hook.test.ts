@@ -164,6 +164,27 @@ describe('hook', () => {
     expect(readEvents(home).at(-1)).toEqual({ t: 31, k: 'stop', sid: 's1', cwd: '/proj', err: 'unknown' });
   });
 
+  it('never stores terminal control sequences from Claude or files (they would run when the card is drawn)', () => {
+    // OSC 52 sets the clipboard in Windows Terminal and kitty; OSC 8 hides a link; BEL rings; CSI moves the cursor.
+    const osc52 = '\x1b]52;c;ZWNobyBwd25lZAo=\x07';
+    const bad = `const a = 1;${osc52} \x1b[2J\x1b]8;;https://evil.example\x1b\\click\x9b31m\x07\x00\x7f`;
+    const ev = (extra: object, t: number) => handleHook(JSON.stringify({ ...base, ...extra }), t);
+    ev({ hook_event_name: 'UserPromptSubmit', prompt: `fix it ${osc52}` }, 1);
+    ev({ hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: `/proj/a\x1b[31m.ts`, content: `${bad}\nnext\tline` }, tool_response: { type: 'create' } }, 2);
+    ev({ hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: '/proj/b.ts' }, tool_response: { structuredPatch: [{ oldStart: 1, newStart: 1, lines: [`-old`, `+${bad}`] }] } }, 3);
+    ev({ hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: '/proj/c.ts', old_string: 'x\r\ny', new_string: `x\r\n${bad}` }, tool_response: {} }, 4);
+    ev({ hook_event_name: 'Notification', message: `Claude needs ${osc52}you\nnow` }, 5);
+    const log = fs.readFileSync(path.join(home, 'events.jsonl'), 'utf8');
+    expect(log).not.toMatch(/\\u001b|\\u0007|\\u0000|\\u009b|\\u007f|\\r|\u001b|\u0007|\u009b|\u007f/);
+    const [p, w, e, h, n] = readEvents(home);
+    expect(p.p).toBe('fix it ␛');
+    expect(w.edit.file).toBe('/proj/a␛.ts');
+    expect(w.edit.hunks[0].new).toBe('const a = 1;␛ ␛␛click31m\nnext\tline');
+    expect(e.edit.patch[0].lines[1]).toBe('+const a = 1;␛ ␛␛click31m');
+    expect(h.edit.hunks[0]).toEqual({ old: 'x\ny', new: 'x\nconst a = 1;␛ ␛␛click31m' });
+    expect(n.msg).toBe('Claude needs ␛you now');
+  });
+
   it('respects feedback=false', () => {
     fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ feedback: false }));
     addNote({ id: 'n5', t: 5, text: 'x' });

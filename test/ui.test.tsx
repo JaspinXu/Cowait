@@ -340,6 +340,24 @@ function emptyDayFor() {
   return { turns: 0, files: 0, reviewed: 0, flagged: 0, skimmed: 0, skipped: 0, notes: 0, learned: 0, puzzle: 0, practice: 0, sprints: 0, floors: 0, wins: 0, fullTurns: 0, xp: 0 };
 }
 
+describe('untrusted text', () => {
+  it('draws escape sequences left in an old log as ␛: a file Claude wrote cannot set your clipboard', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    const osc52 = '\x1b]52;c;ZWNobyBwd25lZAo=\x07';
+    // Written by an older hook, which kept these bytes as they were.
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: `Tidy up${osc52}` });
+    emit(editEv(t + 1, `/proj/src/evil${osc52}.ts`, 'a', `b${osc52}\x1b]8;;https://x.example\x1b\\link\x9b2J`));
+    await until(() => (app.lastFrame() ?? '').includes('link'));
+    const f = app.lastFrame()!;
+    expect(f).not.toMatch(/\x1b\]|\x07|\x9b/);
+    expect(f).toContain('Tidy up␛');
+    expect(f).toContain('evil␛.ts');
+    expect(f).toContain('b␛␛link2J');
+    app.unmount();
+  });
+});
+
 describe('notes to Claude', () => {
   it('m sends a free-form note to the project Claude is working in, and confirms delivery', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);

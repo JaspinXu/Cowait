@@ -1,6 +1,6 @@
 /** Turn a review card into displayable diff lines. */
 import { structuredPatch } from 'diff';
-import type { EditInfo } from '../events.js';
+import { safeText, type EditInfo } from '../events.js';
 import { splitByWidth } from '../text.js';
 
 export interface DiffLine {
@@ -82,7 +82,8 @@ export function diffRows(lines: DiffLine[], width: number): DiffRow[] {
       out.push({ type: d.type, text: d.text, no: d.no });
       continue;
     }
-    splitByWidth(d.text.replace(/\t/g, '  '), width).forEach((text, i) =>
+    // safeText again: cards saved by older versions still hold raw control sequences.
+    splitByWidth(safeText(d.text).replace(/\t/g, '  '), width).forEach((text, i) =>
       out.push(i === 0 ? { type: d.type, text, no: d.no } : { type: d.type, text, cont: true }),
     );
   }

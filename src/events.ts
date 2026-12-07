@@ -51,10 +51,32 @@ export type IEvent =
 const MAX_TEXT = 4000;
 const MAX_PATCH_LINES = 240;
 
+/**
+ * An escape sequence: CSI (`ESC [ … final`), a string command (OSC, DCS, PM, APC, SOS: `ESC ]`… up
+ * to BEL or `ESC \`, never past a line end), or a short escape. OSC 52 sets the clipboard, OSC 8
+ * hides a link, CSI moves the cursor or clears the screen.
+ */
+const ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
+/** C0 controls but tab and newline, DEL, and C1 (0x80–0x9f, which some terminals read as ESC sequences). */
+const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+
+/**
+ * Text from Claude or from files, made safe to store and draw in a terminal: escape sequences
+ * become a visible ␛ (so a reviewer sees something was there) and other control characters go.
+ * Tabs stay. Newlines stay in `multiline` text (CRLF becomes LF), else they become spaces.
+ */
+export function safeText(s: string, multiline = false): string {
+  const out = s.replace(ESC_SEQ, '␛');
+  return (multiline ? out.replace(/\r\n?/g, '\n') : out.replace(/\r?\n/g, ' ')).replace(CONTROLS, '');
+}
+
 function clip(s: unknown, max = MAX_TEXT): string {
   const str = typeof s === 'string' ? s : '';
   return str.length > max ? str.slice(0, max) + '\n…' : str;
 }
+
+/** A clipped, safe multi-line text (file content, an edit's old or new string). */
+const body = (s: unknown, max = MAX_TEXT) => safeText(clip(s, max), true);
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
@@ -66,7 +88,7 @@ const TITLE_MAX = 60;
 export function promptTitle(prompt: unknown): string | undefined {
   const line = str(prompt)
     .split(/\r?\n/)
-    .map((x) => x.replace(/\s+/g, ' ').trim())
+    .map((x) => safeText(x).replace(/\s+/g, ' ').trim())
     .find(Boolean);
   if (!line) return undefined;
   const chars = Array.from(line);
@@ -82,34 +104,34 @@ function readPatch(resp: any): PatchHunk[] | undefined {
     if (!h || !Array.isArray(h.lines) || budget <= 0) continue;
     const lines = (h.lines as unknown[]).filter((l): l is string => typeof l === 'string').slice(0, budget);
     budget -= lines.length;
-    out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l) => clip(l, 400)) });
+    out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l) => safeText(clip(l, 400))) });
   }
   return out.length ? out : undefined;
 }
 
 function editInfo(tool: string, input: any, resp: any): EditInfo | undefined {
-  const file = str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath);
+  const file = safeText(str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath));
   if (!file) return undefined;
   const patch = readPatch(resp);
   switch (tool) {
     case 'Edit':
-      return { file, kind: 'edit', patch, hunks: patch ? undefined : [{ old: clip(input?.old_string), new: clip(input?.new_string) }] };
+      return { file, kind: 'edit', patch, hunks: patch ? undefined : [{ old: body(input?.old_string), new: body(input?.new_string) }] };
     case 'MultiEdit': {
       const edits = Array.isArray(input?.edits) ? input.edits : [];
       return {
         file,
         kind: 'multiedit',
         patch,
-        hunks: patch ? undefined : edits.slice(0, 12).map((e: any) => ({ old: clip(e?.old_string, 1500), new: clip(e?.new_string, 1500) })),
+        hunks: patch ? undefined : edits.slice(0, 12).map((e: any) => ({ old: body(e?.old_string, 1500), new: body(e?.new_string, 1500) })),
       };
     }
     case 'Write': {
       const created = resp?.type === 'create';
       if (patch && !created) return { file, kind: 'write', patch };
-      return { file, kind: 'write', created, hunks: [{ old: '', new: clip(input?.content) }] };
+      return { file, kind: 'write', created, hunks: [{ old: '', new: body(input?.content) }] };
     }
     case 'NotebookEdit':
-      return { file, kind: 'notebook', hunks: [{ old: '', new: clip(input?.new_source) }] };
+      return { file, kind: 'notebook', hunks: [{ old: '', new: body(input?.new_source) }] };
     default:
       return undefined;
   }
@@ -146,7 +168,7 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): IEvent | null {
   if (!p || typeof p !== 'object') return null;
   const sid = str(p.session_id) || 'unknown';
-  const cwd = str(p.cwd);
+  const cwd = safeText(str(p.cwd));
   switch (p.hook_event_name) {
     case 'UserPromptSubmit': {
       const ev: IEvent = { t: now, k: 'prompt', sid, cwd };
@@ -155,7 +177,7 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
       return ev;
     }
     case 'PostToolUse': {
-      const tool = str(p.tool_name) || 'tool';
+      const tool = safeText(str(p.tool_name)) || 'tool';
       const ev: IEvent = { t: now, k: 'tool', sid, cwd, tool };
       const edit = editInfo(tool, p.tool_input, p.tool_response);
       if (edit) ev.edit = edit;
@@ -173,13 +195,13 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
       // For StopFailure this is the API error string itself, not Claude's words.
       const why = str(p.last_assistant_message)
         .split(/\r?\n/)
-        .map((x) => x.trim())
+        .map((x) => safeText(x).trim())
         .find(Boolean);
       if (why) ev.why = Array.from(why).slice(0, 120).join('');
       return ev;
     }
     case 'Notification': {
-      const ev: IEvent = { t: now, k: 'notify', sid, cwd, msg: clip(p.message, 200) };
+      const ev: IEvent = { t: now, k: 'notify', sid, cwd, msg: safeText(clip(p.message, 200)) };
       const nt = str(p.notification_type);
       if (nt) ev.nt = nt.slice(0, 40);
       return ev;
