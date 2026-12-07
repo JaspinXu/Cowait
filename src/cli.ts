@@ -31,7 +31,7 @@ import {
   type Scope,
 } from './install.js';
 import { statusLine } from './statusline.js';
-import { detectProvider } from './learn/llm.js';
+import { aiErrorText, apiHost, detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
 import { appVersion, isCompiled, isWsl, selfCommand, splitPlan } from './runtime.js';
 import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
@@ -362,7 +362,7 @@ function smokeTest(exec: HookExec): { ok: boolean; ms: number; detail: string } 
 const normPath = (x: string) => (process.platform === 'win32' ? x.replace(/\\/g, '/').toLowerCase() : x);
 const samePath = (a: string, b: string) => normPath(a) === normPath(b);
 
-function cmdDoctor(lang: Lang): void {
+async function cmdDoctor(lang: Lang): Promise<void> {
   const zh = lang === 'zh';
   console.log(zh ? '\nCowait 自检\n' : '\nCowait doctor\n');
   if (isCompiled()) {
@@ -462,10 +462,10 @@ function cmdDoctor(lang: Lang): void {
         : 'No events from Claude Code yet (send Claude Code a message; if nothing arrives, open a new session)',
     );
   }
-  const prov = detectProvider(loadConfig());
+  const prov = await detectProvider(loadConfig());
   info(
     `${zh ? 'AI 出题' : 'AI flashcards'}: ${
-      prov === 'anthropic' ? 'ANTHROPIC_API_KEY' : prov === 'claude-cli' ? (zh ? 'claude 命令（用你已登录的账号）' : 'claude CLI (your signed-in account)') : zh ? '不可用（内置卡组照常能用）' : 'unavailable (built-in decks still work)'
+      prov === 'anthropic' ? (process.env.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : 'ANTHROPIC_AUTH_TOKEN') + (apiHost() ? ` → ${apiHost()}` : '') : prov === 'claude-cli' ? (zh ? 'claude 命令（用你已登录的账号）' : 'claude CLI (your signed-in account)') : zh ? '不可用（内置卡组照常能用）' : 'unavailable (built-in decks still work)'
     }`,
   );
   console.log('');
@@ -500,14 +500,20 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
   }
   const n = Math.max(3, Math.min(30, Number(opt(args, '-n') ?? 12) || 12));
   const cfg = loadConfig();
-  if (!detectProvider(cfg)) {
+  if (!(await detectProvider(cfg))) {
     console.log(t(lang, 'ln_no_provider'));
     process.exit(1);
   }
   console.log(zh ? `正在为「${topic}」出 ${n} 张卡……` : `Writing ${n} cards on "${topic}"…`);
   const { generateTopicDeck } = await import('./learn/generate.js');
   const { saveDeck } = await import('./learn/decks.js');
-  const d = await generateTopicDeck(topic, n, lang, cfg);
+  let d;
+  try {
+    d = await generateTopicDeck(topic, n, lang, cfg);
+  } catch (e) {
+    console.log(t(lang, 'ln_failed', { e: aiErrorText(e, lang) }));
+    process.exit(1);
+  }
   saveDeck(d);
   chooseDeck(d.id);
   ok(zh ? `好了，共 ${d.cards.length} 张，已设为当前卡组` : `Done: ${d.cards.length} cards, set as the current deck`);

@@ -11,6 +11,7 @@ import { pendingNotes } from '../src/feedback.js';
 import { weekKey } from '../src/engine/progress.js';
 import { solve, type PuzzleRun } from '../src/game/stack.js';
 import { t } from '../src/i18n.js';
+import { allDecks } from '../src/learn/decks.js';
 import { tempDir, tempHome } from './helpers.js';
 import { renderSized, widest } from './render.js';
 
@@ -146,7 +147,7 @@ describe('panel', () => {
     // Learn: flip a card, think about it, rate it.
     await press(app, '\t', 'Q:');
     await press(app, ' ', 'A:');
-    await sleep(1500);
+    await sleep(1600); // counted from the flip
     app.stdin.write('2');
     await until(() => loadState().totals.learned === 1);
     expect(loadState().totals.learned).toBe(1);
@@ -785,6 +786,41 @@ describe('reviewing', () => {
     expect(app.lastFrame()).toContain('too quick');
     expect(loadState().energy).toBe(10);
     expect(loadState().totals.learned).toBe(0);
+    app.unmount();
+  });
+
+  it('the moment to think is counted from the flip, not from the question', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await sleep(60);
+    await press(app, '\t', 'Friday Ship');
+    await press(app, '\t', 'Q:');
+    await sleep(1700); // a long look at the question…
+    await press(app, ' ', 'A:');
+    app.stdin.write('2'); // …then rated the instant the answer shows
+    await until(() => (app.lastFrame() ?? '').includes('too quick'));
+    expect(app.lastFrame()).toContain('too quick');
+    expect(loadState().energy).toBe(10);
+    app.unmount();
+  }, 10_000);
+
+  it('a card already rated today earns no ⚡ the second time ("again" cannot farm energy)', async () => {
+    // The first card the Learn tab shows was rated "again" a minute ago, so it is due again now.
+    const first = allDecks()[0].cards[0].id;
+    const st = ready();
+    st.srs[first] = { box: 0, due: Date.now() - 1000, seen: 1 };
+    const app = render(<App cfg={cfgEn} lang="en" initial={st} daily={0} pollMs={30} />);
+    await sleep(60);
+    await press(app, '\t', 'Friday Ship');
+    await press(app, '\t', 'Q:');
+    await press(app, ' ', 'A:');
+    await sleep(1600);
+    app.stdin.write('1');
+    await until(() => loadState().srs[first]?.seen === 2);
+    expect(loadState().srs[first].seen).toBe(2);
+    expect(loadState().energy).toBe(10);
+    expect(loadState().totals.learned).toBe(0);
+    await until(() => (app.lastFrame() ?? '').includes('already counted today'));
+    expect(app.lastFrame()).toContain('already counted today');
     app.unmount();
   });
 });

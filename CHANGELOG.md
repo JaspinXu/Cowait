@@ -86,6 +86,15 @@
 - A pane under 40 columns shows one line asking for a wider pane instead of a screen that wraps into garbage; at 40 columns all five tabs fit in the header ("auto Tab ⇄" shrinks to "⇄").
 - The welcome screen shows all its choices (Esc later, L language) in a 60×26 split and an 80×24 terminal, in English too; **q** closes it like Esc. In a shorter pane it drops the introduction rather than the choices.
 - Opened in your home folder (where a new pane usually starts) or a drive root, the welcome screen no longer offers to hook up "this project", which no Claude Code session would read: it says to run `cowait` in your project folder or press **g** for every project. **i** on the Review tab does the same.
+- AI decks over the API go where Claude Code goes: `ANTHROPIC_BASE_URL` (a gateway or relay) and `ANTHROPIC_AUTH_TOKEN` are honoured, so a gateway key is no longer sent to api.anthropic.com; an API error says how to switch to the `claude` CLI, and `cowait doctor` names the gateway.
+- Large AI decks (`cowait learn "topic" -n 30`, Chinese decks) are no longer lost when the answer runs long: there is room for 30 cards, and an answer cut off partway keeps the cards that came through whole. A refusal says so instead of "bad JSON".
+- AI decks through the `claude` CLI run as one plain text request: no tools, no MCP servers, none of your hooks, no project settings, no auto-memory and no saved session, in a fresh private folder removed afterwards (on Linux it used to run in the shared /tmp, where another account could plant settings).
+- When `claude -p` fails, the Learn tab shows what it said (stdout too) and suggests `/login` when the sign-in has expired, instead of "claude exited with code 1".
+- AI decks: Chinese cards no longer get garbled characters (�) when the answer arrives in pieces; a `claude -p` that runs past 3 minutes is stopped together with what it started (on Windows it kept running); the first check for the `claude` CLI no longer freezes the panel for up to 10 seconds.
+- Friday Ship: a week saved with a card or choice the script no longer has no longer crashes the panel at every wait; that shift starts over the same morning (free), or the week ends with a note. Any game that cannot draw its save shows a message instead of closing the panel, and Esc goes back to the list.
+- The daily Stack Puzzle no longer vanishes at midnight: a puzzle you are playing stays on screen and counts for the day you started it, and the next day the menu offers to finish it (**y**).
+- A "quiz on recent changes" deck is titled with your local time, not UTC (in Singapore it showed the previous day before 8 am).
+- Flashcards pay ⚡ once per card per day: rating a card "again" over and over (it comes back after a minute) no longer earns endless ⚡ and XP. The 1.5-second moment to think now starts when the answer shows, not the question.
 
 ## 1.1.0 · 2026-12-07
 

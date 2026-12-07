@@ -6,13 +6,13 @@ import { ECON } from '../engine/economy.js';
 import { FLOORS } from '../game/engine.js';
 import { puzzleNumber } from '../game/stack.js';
 import { t, type Key } from '../i18n.js';
-import { useHint, type ModeProps } from './common.js';
-import { Click, pressKey } from './mouse.js';
+import { Para, useHint, type ModeProps } from './common.js';
+import { Click, KEY, pressKey } from './mouse.js';
 import { Dungeon } from './Dungeon.js';
 import { Puzzle } from './Puzzle.js';
 import { Sprint } from './Sprint.js';
 import { Friday } from './Friday.js';
-import { DAYS, ENDINGS, WEEKDAY } from '../game/friday.js';
+import { DAYS, ENDINGS, WEEKDAY, checkRun } from '../game/friday.js';
 
 const GAMES: { id: Arcade; name: Key; desc: Key }[] = [
   { id: 'friday', name: 'fr_name', desc: 'fr_desc' },
@@ -20,6 +20,36 @@ const GAMES: { id: Arcade; name: Key; desc: Key }[] = [
   { id: 'puzzle', name: 'gp_name', desc: 'gp_desc' },
   { id: 'sprint', name: 'gs_name', desc: 'gs_desc' },
 ];
+
+/** Catches a game screen that throws while drawing, and shows `fallback` instead. */
+class GameGuard extends React.Component<{ fallback: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function GameCrashed({ lang, active, blocked, width, setHint, onExit }: ModeProps & { onExit: () => void }) {
+  useInput(
+    (_input, key) => {
+      if (!blocked() && key.escape) onExit();
+    },
+    { isActive: active },
+  );
+  useHint(setHint, t(lang, 'gm_crashed_keys'), active);
+  return (
+    <Box flexDirection="column">
+      <Para text={t(lang, 'gm_crashed')} width={width - 1} color="yellow" />
+      <Text> </Text>
+      <Click onClick={() => pressKey(KEY.esc)}>
+        <Text color="cyan">{t(lang, 'gm_crashed_keys')}</Text>
+      </Click>
+    </Box>
+  );
+}
 
 /** The Play tab: a short list of games built for waiting, each one key per step. */
 export function Game(props: ModeProps) {
@@ -46,16 +76,29 @@ export function Game(props: ModeProps) {
   useHint(setHint, t(lang, 'gm_hub_keys'), active && !arcade);
 
   const exit = () => openGame(null);
-  if (arcade === 'friday') return <Friday {...props} onExit={exit} />;
-  if (arcade === 'dungeon') return <Dungeon {...props} onExit={exit} />;
-  if (arcade === 'puzzle') return <Puzzle {...props} onExit={exit} />;
-  if (arcade === 'sprint') return <Sprint {...props} onExit={exit} />;
+  const screen =
+    arcade === 'friday' ? (
+      <Friday {...props} onExit={exit} />
+    ) : arcade === 'dungeon' ? (
+      <Dungeon {...props} onExit={exit} />
+    ) : arcade === 'puzzle' ? (
+      <Puzzle {...props} onExit={exit} />
+    ) : arcade === 'sprint' ? (
+      <Sprint {...props} onExit={exit} />
+    ) : null;
+  // A game that cannot draw its save must not take the panel down with it (Ink exits on an uncaught render error).
+  if (screen)
+    return (
+      <GameGuard key={arcade} fallback={<GameCrashed {...props} onExit={exit} />}>
+        {screen}
+      </GameGuard>
+    );
 
   // What each game is up to right now: the line that makes you want to go back in.
   const today = localDay(now);
   const status = (id: Arcade): [string, string] => {
     if (id === 'friday') {
-      const r = st.friday;
+      const r = checkRun(st.friday).run;
       if (r && r.phase !== 'ending') return [t(lang, 'fr_status_day', { d: WEEKDAY[r.day - 1][lang], n: r.day, m: DAYS }), 'yellow'];
       if (st.fridayFree !== today) return [t(lang, 'gm_free_daily'), 'green'];
       return [t(lang, 'gm_cost', { n: ECON.shiftCost }), st.energy >= ECON.shiftCost ? 'cyan' : 'gray'];

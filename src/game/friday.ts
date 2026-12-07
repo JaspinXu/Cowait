@@ -499,4 +499,47 @@ export function endingById(id: string | null): Ending | undefined {
   return STORY.endings.find((e) => e.id === id);
 }
 
+/**
+ * A saved week checked against the script as it is now: a release can rename or remove a card or
+ * an option, and a save keeps a week for days. Unknown ids that nothing reads any more are dropped
+ * quietly; a shift that cannot go on restarts at the beginning of its day ('restarted'); a week
+ * that makes no sense any more is dropped ('dropped'). Returns a copy when anything changed.
+ */
+export function checkRun(run: FridayRun | null): { run: FridayRun | null; fixed: 'restarted' | 'dropped' | null } {
+  if (!run) return { run, fixed: null };
+  const known = (id: unknown) => typeof id === 'string' && !!STORY.cards[id];
+  const pickOk = (p: Pick | undefined) => !!p && known(p.card) && !!STORY.cards[p.card].options[p.choice];
+  const meters = (m: unknown) => !!m && METERS.every((k) => typeof (m as any)[k] === 'number');
+  if (typeof run !== 'object' || !Number.isInteger(run.day) || run.day < 1 || run.day > DAYS || !meters(run.meters) || !meters(run.start)) return { run: null, fixed: 'dropped' };
+  if (run.phase === 'ending') return endingById(run.ending) ? { run, fixed: null } : { run: null, fixed: 'dropped' };
+  const today = Array.isArray(run.today) ? run.today : [];
+  const lists = [run.used, run.queue, run.deck];
+  const tidy = lists.every(Array.isArray) && run.used.every(known) && run.queue.every((q) => known(q?.card)) && run.deck.every(known);
+  const shiftOk =
+    run.phase === 'intro' ||
+    (run.phase === 'report' && today.every(pickOk)) ||
+    ((run.phase === 'card' || run.phase === 'react') &&
+      known(run.card) &&
+      today.every(pickOk) &&
+      (run.phase === 'card' || (run.choice !== null && !!STORY.cards[run.card!].options[run.choice])));
+  if (tidy && shiftOk && Array.isArray(run.today)) return { run, fixed: null };
+  const r: FridayRun = structuredClone(run);
+  r.used = (Array.isArray(r.used) ? r.used : []).filter(known);
+  r.queue = (Array.isArray(r.queue) ? r.queue : []).filter((q) => known(q?.card));
+  r.deck = (Array.isArray(r.deck) ? r.deck : []).filter(known);
+  r.today = today;
+  if (r.phase === 'report') {
+    // The day is over: only its summary names the cards, so the unknown picks just leave it.
+    r.today = today.filter(pickOk);
+    return { run: r, fixed: null };
+  }
+  if (shiftOk) return { run: r, fixed: null };
+  // The shift cannot go on: back to the morning of the same day, with the meters it started with.
+  // Its cards are dealt again (flags it set stay: they are a few and only ever unlock cards).
+  const played = new Set([...today.map((p) => p?.card), r.card]);
+  r.used = r.used.filter((id) => !played.has(id));
+  Object.assign(r, { meters: { ...r.start }, phase: 'intro', card: null, choice: null, deck: [], pos: 0, total: 0, shown: {}, today: [], worked: undefined });
+  return { run: r, fixed: 'restarted' };
+}
+
 export const ENDINGS = STORY.endings.map((e) => e.id);

@@ -1,22 +1,64 @@
 /** AI-generated decks: any topic you want to learn, or "understand what Claude just changed". */
 import type { Config } from '../config.js';
-import type { ReviewCard } from '../engine/state.js';
+import { localDay, type ReviewCard } from '../engine/state.js';
 import { cardDiff, diffText } from '../engine/diff.js';
-import { complete } from './llm.js';
+import { AiError, complete, type Reply } from './llm.js';
 import type { Deck } from './decks.js';
 
 const LANG_NAME = { zh: 'Simplified Chinese', en: 'English' } as const;
 
-export function parseCards(text: string): { q: string; a: string }[] {
+type QA = { q: string; a: string };
+
+const usable = (arr: any[]): QA[] =>
+  arr.filter((c: any) => c && typeof c.q === 'string' && typeof c.a === 'string' && c.q.trim() && c.a.trim()).map((c: any) => ({ q: c.q.trim(), a: c.a.trim() }));
+
+export function parseCards(text: string): QA[] {
   const start = text.indexOf('[');
   const end = text.lastIndexOf(']');
   if (start < 0 || end <= start) throw new Error('No JSON array in model output');
   const arr = JSON.parse(text.slice(start, end + 1));
   if (!Array.isArray(arr)) throw new Error('Model output is not an array');
-  const cards = arr
-    .filter((c: any) => c && typeof c.q === 'string' && typeof c.a === 'string' && c.q.trim() && c.a.trim())
-    .map((c: any) => ({ q: c.q.trim(), a: c.a.trim() }));
+  const cards = usable(arr);
   if (!cards.length) throw new Error('Model returned no usable cards');
+  return cards;
+}
+
+/** The cards that came through whole in a JSON array cut off partway (the answer hit max_tokens). */
+export function wholeCards(text: string): QA[] {
+  const start = text.indexOf('[');
+  if (start < 0) return [];
+  const found: any[] = [];
+  let depth = 0;
+  let from = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = start + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{') {
+      if (depth++ === 0) from = i;
+    } else if (ch === '}' && depth > 0) {
+      if (--depth === 0) {
+        try {
+          found.push(JSON.parse(text.slice(from, i + 1)));
+        } catch {
+          /* a broken card: skip it */
+        }
+      }
+    } else if (ch === ']' && depth === 0) break;
+  }
+  return usable(found);
+}
+
+/** Cards from the model's answer: all of them, or the whole ones if the answer was cut off. */
+function cardsFrom(reply: Reply): QA[] {
+  if (!reply.cut) return parseCards(reply.text);
+  const cards = wholeCards(reply.text);
+  if (!cards.length) throw new AiError('cut');
   return cards;
 }
 
@@ -43,7 +85,7 @@ export async function generateTopicDeck(topic: string, n: number, lang: 'zh' | '
     'Each question must be answerable in one breath; each answer is 1-3 accurate, concrete sentences. No numbering, no markdown.',
     FORMAT,
   ].join('\n');
-  const cards = parseCards(await complete(prompt, cfg));
+  const cards = cardsFrom(await complete(prompt, cfg));
   return toDeck(`topic-${slug(topic)}-${Date.now().toString(36)}`, topic, cards);
 }
 
@@ -79,8 +121,10 @@ export async function generateCodebaseDeck(recent: ReviewCard[], n: number, lang
     '</changes>',
     FORMAT,
   ].join('\n');
-  const cards = parseCards(await complete(prompt, cfg));
-  const day = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const cards = cardsFrom(await complete(prompt, cfg));
+  // The time on the user's clock (toISOString would give UTC: 8 hours off in Singapore).
+  const d = new Date();
+  const day = `${localDay(d.getTime())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const title = lang === 'zh' ? `看懂最近的改动 · ${day}` : `Recent changes · ${day}`;
   return toDeck(`changes-${Date.now().toString(36)}`, title, cards);
 }

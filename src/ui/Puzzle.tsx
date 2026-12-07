@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { ECON } from '../engine/economy.js';
 import { track, unlock } from '../engine/progress.js';
@@ -25,15 +25,27 @@ const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const stackText = (xs: number[]) => (xs.length ? `[ ${xs.join('  ')} ]` : '[ ]');
 
 /** Stack Puzzle: one daily puzzle for everyone, plus practice puzzles. */
+/** Noon of a YYYY-MM-DD local day: a moment that is surely inside it. */
+const noonOf = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12).getTime();
+/** The local day before `day`. */
+const dayBefore = (day: string) => localDay(noonOf(day) - 24 * 60 * 60 * 1000);
+
 export function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit }: ModeProps & { onExit: () => void }) {
   const [msg, setMsg] = useState<{ text: string; color: string } | null>(null);
   const today = localDay(now);
   const run: PuzzleRun | null = st.puzzle;
   const day = st.days[today];
   const dailyStars = day?.puzzle ?? 0;
+  // Yesterday's daily, unsolved, can still be finished today (it counts for yesterday). It stays on
+  // screen when midnight passes mid-game, and the menu offers it ("y") until it is done or today ends.
+  const [resumed, setResumed] = useState<string | null>(null);
+  const onScreen = useRef<string | null>(null);
+  const leftover = run && run.mode === 'daily' && !run.solved && run.day === dayBefore(today) ? run : null;
+  const kept = (r: PuzzleRun | null) => !!r?.day && (r.day === today || (r.day === dayBefore(today) && (resumed === r.day || onScreen.current === r.day)));
   // A finished or stale run is not "in progress": show the menu.
-  const live = run && !run.solved && (run.mode === 'practice' || run.day === today) ? run : null;
-  const justSolved = run?.solved && (run.mode === 'practice' || run.day === today) ? run : null;
+  const live = run && !run.solved && (run.mode === 'practice' || kept(run)) ? run : null;
+  const justSolved = run?.solved && (run.mode === 'practice' || kept(run)) ? run : null;
+  onScreen.current = (live ?? justSolved)?.mode === 'daily' ? (live ?? justSolved)!.day ?? null : null;
 
   const act = (fn: (r: PuzzleRun, s: State) => void) =>
     update((s) => {
@@ -44,11 +56,18 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
       if (!was && r.solved) {
         const n = stars(r.puzzle, r.prog.length, r.hints);
         s.totals.puzzles++;
-        if (r.mode === 'daily' && r.day === localDay(Date.now())) track(s, 'puzzle', Date.now(), n);
+        // A daily counts for its own day, also when it is finished after midnight.
+        if (r.mode === 'daily' && r.day && (r.day === localDay(Date.now()) || r.day === dayBefore(localDay(Date.now())))) track(s, 'puzzle', noonOf(r.day), n);
         else track(s, 'practice');
         if (n === 3) unlock(s, 'puzzle_perfect');
       }
     });
+
+  const resumeYesterday = () => {
+    if (!leftover) return;
+    setResumed(leftover.day!);
+    setMsg(null);
+  };
 
   const startDaily = () => {
     if (dailyStars) return setMsg({ text: t(lang, 'pz_daily_done', { stars: starText(dailyStars) }), color: 'green' });
@@ -100,6 +119,7 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
         return;
       }
       if (key.return) startDaily();
+      else if (input === 'y') resumeYesterday();
       else if (input === 'p') startPractice();
     },
     { isActive: active },
@@ -116,7 +136,7 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
           <Text bold color="magenta">
             {t(lang, 'pz_title')}
           </Text>
-          <Text color="gray"> · {r?.mode === 'practice' ? t(lang, 'pz_practice') : t(lang, 'pz_daily', { n: puzzleNumber(today) })}</Text>
+          <Text color="gray"> · {r?.mode === 'practice' ? t(lang, 'pz_practice') : t(lang, 'pz_daily', { n: puzzleNumber(r?.mode === 'daily' && r.day ? r.day : today) })}</Text>
         </Text>
       </Box>
       {r ? <Text color="gray">{t(lang, 'pz_level', { n: r.puzzle.difficulty })}</Text> : null}
@@ -207,6 +227,11 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
           </Text>
         </Click>
       )}
+      {leftover ? (
+        <Click onClick={() => pressKey('y')}>
+          <Text color="cyan">{t(lang, 'pz_menu_yesterday', { n: puzzleNumber(leftover.day!) })}</Text>
+        </Click>
+      ) : null}
       <Click onClick={() => pressKey('p')}>
         <Text color="cyan">{t(lang, 'pz_menu_practice', { c: `${ECON.practiceCost}⚡` })}</Text>
       </Click>

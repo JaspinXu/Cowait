@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { allDecks, saveDeck, tx, type Deck, type Flashcard } from '../learn/decks.js';
-import { nextCard, rate, dueCount, type Rating } from '../learn/srs.js';
+import { nextCard, rate, dueCount, lastRated, type Rating } from '../learn/srs.js';
+import { localDay } from '../engine/state.js';
 import { ECON } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
-import { detectProvider } from '../learn/llm.js';
+import { aiErrorText, detectProvider } from '../learn/llm.js';
 import { generateCodebaseDeck, generateTopicDeck } from '../learn/generate.js';
 import { t } from '../i18n.js';
 import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps } from './common.js';
@@ -29,7 +30,8 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
   const [msg, setMsg] = useState('');
   const [busyGen, setBusyGen] = useState(false);
   const topic = useLine();
-  const shownAt = useRef(Date.now());
+  // When the answer showed: the moment to think about it is counted from the flip.
+  const flippedAt = useRef(0);
 
   // Pick a card whenever there is none (first render, deck switch, after rating).
   useEffect(() => {
@@ -38,11 +40,6 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
       setFlipped(false);
     }
   }, [cur, deckId, cards]);
-
-  // Start the clock whenever a new question appears.
-  useEffect(() => {
-    shownAt.current = Date.now();
-  }, [cur?.id]);
 
   // When nothing was due, look again every so often (cards become due over time).
   useEffect(() => {
@@ -64,24 +61,29 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
   const doRate = (r: Rating) => {
     if (!curRef.current) return;
     const id = curRef.current.id;
-    // Flip-and-rate in a blink is not studying: keep the rating, skip the reward.
-    const quick = Date.now() - shownAt.current < ECON.minStudyMs;
+    // Flip-and-rate in a blink is not studying, and a card pays once a day ("again" brings it
+    // back in a minute): keep the rating, skip the reward.
+    const now = Date.now();
+    const quick = now - flippedAt.current < ECON.minStudyMs;
+    let repeat = false;
     update((s) => {
-      s.srs[id] = rate(s.srs[id], r, Date.now());
-      if (!quick) {
+      const prev = s.srs[id];
+      repeat = !!prev && localDay(lastRated(prev)) === localDay(now);
+      s.srs[id] = rate(prev, r, now);
+      if (!quick && !repeat) {
         s.energy += ECON.learnCard;
         s.totals.learned++;
         track(s, 'learned');
       }
     });
-    setMsg(quick ? t(lang, 'ln_quick') : t(lang, 'ln_gained', { n: ECON.learnCard }));
+    setMsg(t(lang, quick ? 'ln_quick' : repeat ? 'ln_repeat' : 'ln_gained', { n: ECON.learnCard }));
     setFlipped(false);
     setCur(null);
   };
 
   const run = async (make: () => Promise<Deck>) => {
     if (busyGen) return;
-    if (!detectProvider(cfg)) {
+    if (!(await detectProvider(cfg))) {
       setMsg(t(lang, 'ln_no_provider'));
       return;
     }
@@ -97,7 +99,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
       setCur(null);
       setMsg(t(lang, 'ln_generated', { t: tx(d.title, lang), n: d.cards.length }));
     } catch (e: any) {
-      setMsg(t(lang, 'ln_failed', { e: String(e?.message ?? e).slice(0, 120) }));
+      setMsg(t(lang, 'ln_failed', { e: aiErrorText(e, lang) }));
     } finally {
       setBusyGen(false);
     }
@@ -130,7 +132,10 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
         return void run(() => generateCodebaseDeck(st.review.slice(-8), 8, lang, cfg));
       }
       if (!curRef.current) return;
-      if (!flippedRef.current && (input === ' ' || key.return)) return setFlipped(true);
+      if (!flippedRef.current && (input === ' ' || key.return)) {
+        flippedAt.current = Date.now();
+        return setFlipped(true);
+      }
       if (flippedRef.current) {
         if (input === '1') doRate('again');
         else if (input === '2' || input === ' ' || key.return) doRate('good');

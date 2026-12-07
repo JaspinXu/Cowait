@@ -205,7 +205,7 @@ Spaced-repetition flashcards with five built-in bilingual decks: Git, networking
 - `t`: any topic, the AI writes 12 cards.
 - `g`: a quiz on **Claude's latest changes**: what changed, why, and what is worth double-checking.
 
-AI decks use a small, cheap model (Haiku): through `ANTHROPIC_API_KEY` if set, otherwise your signed-in `claude` CLI.
+AI decks use a small, cheap model (Haiku): through `ANTHROPIC_API_KEY` if set (at `ANTHROPIC_BASE_URL` when you use a gateway, like Claude Code), otherwise your signed-in `claude` CLI. To always use the CLI: `cowait config llm claude-cli`.
 
 ### Phone
 
@@ -238,7 +238,7 @@ Level and XP, your streak, today's quests, how much Claude did this week and how
 
 | | Earned by | Spent on |
 |---|---|---|
-| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day (a panel left open overnight gets it when the day changes), +5 for beating the dungeon or making it to Friday, +3 for a new ending. Unread approvals, notes on changes you didn't read and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
+| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard (once a card a day), +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon or making it to Friday, +3 for a new ending. Unread approvals, notes on changes you didn't read and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
 | 💰 **Coins** | **Claude's results only**: +3 for a turn that used tools, +10 more when its tests pass. A chat-only turn earns 0 however long it takes | Permanent Debug Dungeon gear: ergonomic chair, noise-cancelling headphones, espresso machine, second monitor, mechanical keyboard |
 
 ## Open source
@@ -324,7 +324,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 **Never kept**: the rest of your messages, file contents Claude read, the commands Claude runs and their output (only whether a command was a test run, and whether it passed).
 **Private to your account**: on macOS and Linux the data folder is created `0700` and its files `0600`, so other accounts on a shared machine can't read them (a folder left open by an older version is closed up when the panel starts). On Windows your user profile's permissions do the same.
 
-**The only network calls, both optional**: at most one npm lookup a day for a newer version (`updateCheck`); when you ask the AI for a deck, the topic or your last few diffs go to the model. No account, no analytics, no telemetry, no ads.
+**The only network calls, both optional**: at most one npm lookup a day for a newer version (`updateCheck`); when you ask the AI for a deck, the topic or your last few diffs go to the model (through the `claude` CLI that is a single text request: no tools, MCP servers or hooks, and no saved session). No account, no analytics, no telemetry, no ads.
 
 ## Development
 
