@@ -165,7 +165,7 @@ function turnLine(g: TurnGroup, st: State, lang: Lang, now: number, manyProjects
 
 // ---------------------------------------------------------------- component
 
-export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setupHint, toast, setHint, focusTurn, clearFocus }: ModeProps) {
+export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, toast, setHint, focusTurn, clearFocus }: ModeProps) {
   const groups = useMemo(() => reviewGroups(st), [st.review, st.turns]);
   const flat = useMemo(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState<string | null>(null);
@@ -349,14 +349,18 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     const last = [...st.turns].reverse().find((m) => m.files > 0);
     return (
       <Box flexDirection="column">
-        {setupHint ? (
+        {setup ? (
           <>
             <Text bold color="yellow">
               {t(lang, 'rv_setup')}
             </Text>
-            <Click onClick={() => pressKey('i')}>
-              <Para text={t(lang, 'rv_setup_cmd')} width={paraW} />
-            </Click>
+            {setup === 'hook' ? (
+              <Click onClick={() => pressKey('i')}>
+                <Para text={t(lang, 'rv_setup_cmd')} width={paraW} />
+              </Click>
+            ) : (
+              <Para text={t(lang, 'rv_setup_home')} width={paraW} />
+            )}
             <Para text={t(lang, 'rv_setup_then')} width={paraW} color="gray" />
           </>
         ) : (

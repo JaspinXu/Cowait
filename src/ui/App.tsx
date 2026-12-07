@@ -19,7 +19,7 @@ import { Game } from './Game.js';
 import { Me } from './Me.js';
 import { Phone } from './Phone.js';
 import { phone } from '../phone.js';
-import { InputLine, Para, fit, newNoteId, useLine, useRefState } from './common.js';
+import { InputLine, Para, fit, newNoteId, useLine, useRefState, type ModeProps } from './common.js';
 import { splitByWidth, wrapText } from '../text.js';
 import stringWidth from 'string-width';
 import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
@@ -41,6 +41,16 @@ const STALE_MS = 15_000;
 const TOAST_LINES = 3;
 /** The narrowest pane the panel is laid out for. */
 const MIN_COLS = 40;
+
+/**
+ * Can "hook up this project" work here? Claude Code reads a project's settings only for sessions
+ * started in that project, so hooks written in the home folder (where a new pane usually opens)
+ * or a drive root would reach no project at all.
+ */
+export function projectFolder(cwd: string, home = os.homedir()): boolean {
+  const dir = path.resolve(cwd);
+  return path.parse(dir).root !== dir && normPath(dir) !== normPath(path.resolve(home));
+}
 
 /** A folder for one line of `room` columns: the home folder as ~, and the end kept when it is too long. */
 function shortPath(p: string, room: number): string {
@@ -138,7 +148,7 @@ function Help({ lang, width }: { lang: Lang; width: number }) {
   );
 }
 
-function Welcome({ lang, width, height, hooked, cwd }: { lang: Lang; width: number; height: number; hooked: boolean; cwd: string }) {
+function Welcome({ lang, width, height, hooked, cwd, inProject }: { lang: Lang; width: number; height: number; hooked: boolean; cwd: string; inProject: boolean }) {
   const stepsList: [string, string][] = [
     [t(lang, 'wl_s1'), t(lang, 'wl_s1_d')],
     [t(lang, 'wl_s2'), t(lang, 'wl_s2_d')],
@@ -152,14 +162,17 @@ function Welcome({ lang, width, height, hooked, cwd }: { lang: Lang; width: numb
   // [key shown, key pressed, text, colour, bold]
   const opts: [string, string, string, string | undefined, boolean][] = hooked
     ? [['Enter', KEY.enter, t(lang, 'wl_start'), undefined, true]]
-    : [
-        ['Enter', KEY.enter, folder ? `${here}  ${folder}` : here, undefined, true],
-        ['g', 'g', t(lang, 'wl_global'), 'gray', false],
-      ];
+    : inProject
+      ? [
+          ['Enter', KEY.enter, folder ? `${here}  ${folder}` : here, undefined, true],
+          ['g', 'g', t(lang, 'wl_global'), 'gray', false],
+        ]
+      : // The home folder is no project: there is no "this project" to offer.
+        [['g', 'g', t(lang, 'wl_global'), undefined, true]];
   opts.push(['d', 'd', t(lang, 'wl_demo'), 'gray', false]);
   if (!hooked) opts.push(['Esc', KEY.esc, t(lang, 'wl_later'), 'gray', false]);
   opts.push(['L', 'L', t(lang, 'wl_lang'), 'gray', false]);
-  const status = t(lang, hooked ? 'wl_ready' : 'wl_connect');
+  const status = t(lang, hooked ? 'wl_ready' : inProject ? 'wl_connect' : 'wl_home');
   // A pane too short for everything keeps the choices and drops the introduction.
   const lines = (s: string, w: number) => wrapText(s, w).length;
   const introH = lines(t(lang, 'wl_lead'), width) + 2 + stepsList.reduce((n, [, d]) => n + lines(d, width - labW), 0) + 1;
@@ -250,6 +263,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const [recap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
   const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
   const [hooked, setHooked] = useState(!setupHint);
+  const [inProject] = useState(() => projectFolder(cwd));
   const [typing, setTyping] = useState(false);
   const typingRef = useRef(false);
   typingRef.current = typing;
@@ -583,6 +597,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (overlay === 'welcome') {
       if (input === 'L') setCfg({ ...cfg, lang: lang === 'zh' ? 'en' : 'zh' });
       else if (key.return) {
+        // In the home folder there is no project to hook up: say where to run Cowait instead.
+        if (!hooked && !inProject) return showToast(t(lang, 'i_home'), 'yellow');
         if (!hooked) hookUp('project');
         finishWelcome();
       } else if (input === 'g' && !hooked) {
@@ -592,8 +608,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         // Not onboarded yet: after the demo the welcome screen comes back, to hook up for real.
         onDemo();
         exit();
-        // q leaves the welcome screen as everywhere else, the same way as Esc (later).
-      } else if (key.escape || input === 'q') finishWelcome();
+      }
+      // q leaves the welcome screen as everywhere else, the same way as Esc (later).
+      else if (key.escape || input === 'q') finishWelcome();
       return;
     }
     if (overlay === 'recap') return closeRecap();
@@ -628,7 +645,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       setCfg({ ...cfg, autoMode: !cfg.autoMode });
       showToast(t(lang, cfg.autoMode ? 'auto_off' : 'auto_on'), 'gray');
     }
-    else if (input === 'i' && !hooked) hookUp('project');
+    else if (input === 'i' && !hooked) {
+      if (inProject) hookUp('project');
+      else showToast(t(lang, 'i_home'), 'yellow');
+    }
     else if (input === '?') setOverlay('help');
     else if (input === 'q') exit();
   });
@@ -696,7 +716,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const tipLines = tipText ? wrapText(tipText, width - 1 - closeW).length + 1 : 0;
   tipShown.current = tipText ? mode : null;
   const showSetup = !hooked && st.offset === 0 && Object.keys(st.sessions).length === 0;
-  const modeProps = {
+  const modeProps: ModeProps = {
     st,
     update,
     cfg,
@@ -708,7 +728,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
-    setupHint: showSetup,
+    setup: showSetup ? (inProject ? 'hook' : 'home') : null,
     toast: showToast,
     setHint,
     setCfg,
@@ -805,7 +825,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         {/* flexShrink 0: content taller than the pane is clipped at the bottom, never squeezed line by line. */}
         <Box flexDirection="column" flexShrink={0}>
           {overlay === 'welcome' ? (
-            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} cwd={cwd} />
+            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} cwd={cwd} inProject={inProject} />
           ) : overlay === 'recap' && recap ? (
             <Click onClick={() => pressKey(KEY.esc)}>
               <RecapView r={recap} lang={lang} width={width - 1} />

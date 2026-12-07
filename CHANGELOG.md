@@ -39,6 +39,7 @@
 - Messages at the bottom wrap instead of being cut off: clicking ⚡💰 now explains both in two short lines, and the new-version notice says `cowait update` when the update command is too long to read there.
 - A pane under 40 columns shows one line asking for a wider pane instead of a screen that wraps into garbage; at 40 columns all five tabs fit in the header ("auto Tab ⇄" shrinks to "⇄").
 - The welcome screen shows all its choices (Esc later, L language) in a 60×26 split and an 80×24 terminal, in English too; **q** closes it like Esc. In a shorter pane it drops the introduction rather than the choices.
+- Opened in your home folder (where a new pane usually starts) or a drive root, the welcome screen no longer offers to hook up "this project", which no Claude Code session would read: it says to run `cowait` in your project folder or press **g** for every project. **i** on the Review tab does the same.
 
 ## 1.1.0 · 2026-12-07
 

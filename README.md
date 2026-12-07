@@ -139,11 +139,11 @@ The install scripts check SHA-256 sums, install into your user folder (no admin 
 
 ## First run
 
-Run `cowait split` in your project folder and the panel opens in a pane to the right of Claude Code (in other terminals, open a pane yourself and run `cowait`; the layout is designed for a narrow pane, 60 columns and up, and needs at least 40).
+Run `cowait split` in your project folder and the panel opens in a pane to the right of Claude Code (in other terminals, open a pane in your project folder and run `cowait`; the layout is designed for a narrow pane, 60 columns and up, and needs at least 40).
 
 The first time, a welcome screen asks:
 
-- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`)
+- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`). In your home folder, where a new pane often opens, there is no project to hook up: the screen asks you to run `cowait` in your project folder, or press **g**
 - **g**: hook up every project (backs up `~/.claude/settings.json` first)
 - **d**: see the demo first (made-up data, changes nothing; `q` brings you back here)
 - **Esc** (or **q**): later; `cowait install` works any time

@@ -380,6 +380,9 @@ const S = {
     rv_flag_local: '✎ 已标出 +{n}⚡，没转达：留言转达已关（我 → 设置）',
     rv_note_local: '✎ 备注（转达已关，只留在这里）：',
     too_narrow: 'Cowait：请把面板拉宽到 40 列',
+    wl_home: '这里是用户主目录，不是项目：到项目文件夹里运行 cowait，或者按 g 为所有项目接入。',
+    i_home: '用户主目录不是项目：到项目文件夹里运行 cowait',
+    rv_setup_home: '这里是用户主目录：到项目文件夹里运行 cowait，或者运行 cowait install 为所有项目接入。',
   },
   en: {
     brand: 'Cowait',
@@ -737,6 +740,9 @@ const S = {
     rv_flag_local: '✎ Flagged +{n}⚡, not sent: relay is off (Me → Settings)',
     rv_note_local: '✎ Note (relay is off, it stays here): ',
     too_narrow: 'Cowait: widen to 40 columns',
+    wl_home: 'This is your home folder, not a project: run cowait in your project folder, or press g to hook up every project.',
+    i_home: 'Home folder, not a project: run cowait in your project folder',
+    rv_setup_home: 'This is your home folder: run cowait in your project folder, or cowait install to hook up every project.',
   },
 } as const;
 

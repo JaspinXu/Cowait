@@ -3,7 +3,7 @@ import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render } from 'ink-testing-library';
-import { App } from '../src/ui/App.js';
+import { App, projectFolder } from '../src/ui/App.js';
 import { localDay, newState, type State } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig } from '../src/config.js';
@@ -307,6 +307,78 @@ describe('first run', () => {
           app.unmount();
         }
       });
+
+  /** Run with the home folder (and Claude Code's user settings) in a scratch folder. */
+  const withHome = async (fn: (fake: string) => Promise<void>) => {
+    const fake = tempDir('home-');
+    const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+    process.env.HOME = process.env.USERPROFILE = fake;
+    process.env.CLAUDE_CONFIG_DIR = path.join(fake, '.claude');
+    try {
+      await fn(fake);
+    } finally {
+      for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  };
+
+  it('opened in the home folder, Enter explains instead of hooking up a folder no project reads', () =>
+    withHome(async (fake) => {
+      const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={fake} />);
+      await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
+      expect(app.lastFrame()).not.toContain('Hook up this project only');
+      expect(app.lastFrame()).toContain('home folder');
+      app.stdin.write('\r');
+      await until(() => (app.lastFrame() ?? '').includes('project folder'));
+      await sleep(100);
+      expect(fs.existsSync(path.join(fake, '.claude', 'settings.local.json'))).toBe(false);
+      expect(fs.existsSync(path.join(fake, '.claude', 'settings.json'))).toBe(false);
+      expect(app.lastFrame()).toContain('Welcome to Cowait');
+      // g still hooks up every project.
+      app.stdin.write('g');
+      const user = path.join(fake, '.claude', 'settings.json');
+      await until(() => fs.existsSync(user));
+      expect(Object.keys(JSON.parse(fs.readFileSync(user, 'utf8')).hooks)).toContain('PostToolUse');
+      app.unmount();
+    }));
+
+  it('opened in the home folder, the welcome screen still shows every choice at 60×26 and 80×24', () =>
+    withHome(async (fake) => {
+      for (const lang of ['en', 'zh'] as const)
+        for (const [cols, rows] of [
+          [60, 26],
+          [80, 24],
+        ] as const) {
+          const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={newState()} daily={0} pollMs={30} setupHint cwd={fake} />, cols, rows);
+          await until(() => app.lastFrame().includes(t(lang, 'wl_title')));
+          const f = app.lastFrame();
+          for (const k of ['g', 'd', 'Esc', 'L']) expect(f, `${lang} ${cols}×${rows} ${k}:\n${f}`).toMatch(new RegExp(`^${k} `, 'm'));
+          expect(f).not.toMatch(/^Enter /m);
+          expect(widest(f)).toBeLessThanOrEqual(cols);
+          app.unmount();
+        }
+    }));
+
+  it('i in the home folder explains instead of writing settings.local.json there', () =>
+    withHome(async (fake) => {
+      const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} setupHint cwd={fake} />);
+      await until(() => (app.lastFrame() ?? '').includes('not hooked into Claude Code yet'));
+      expect(app.lastFrame()).not.toContain('Press i to hook up this project');
+      app.stdin.write('i');
+      await until(() => (app.lastFrame() ?? '').includes('project folder'));
+      await sleep(100);
+      expect(fs.existsSync(path.join(fake, '.claude', 'settings.local.json'))).toBe(false);
+      expect(app.lastFrame()).toContain('project folder');
+      app.unmount();
+    }));
+
+  it('the home folder and a drive root are not project folders', () =>
+    withHome(async (fake) => {
+      expect(projectFolder(fake)).toBe(false);
+      expect(projectFolder(fake + path.sep)).toBe(false);
+      expect(projectFolder(path.parse(fake).root)).toBe(false);
+      expect(projectFolder(path.join(fake, 'code', 'app'))).toBe(true);
+    }));
 
   it('q closes the welcome screen like Esc, without hooking anything up', async () => {
     const proj = tempDir('proj-');

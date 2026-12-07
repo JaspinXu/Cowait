@@ -134,11 +134,11 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 
 ## 第一次打开
 
-在你的项目目录里运行 `cowait split`，面板会在 Claude Code 右边分屏打开（其他终端里，自己开一个窗格运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用，最少要 40 列）。
+在你的项目目录里运行 `cowait split`，面板会在 Claude Code 右边分屏打开（其他终端里，自己开一个窗格，在项目目录里运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用，最少要 40 列）。
 
 第一次打开会看到欢迎页：
 
-- **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`）
+- **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`）。新窗格常常从用户主目录打开，那里没有项目可接：欢迎页会提示你到项目目录里运行 `cowait`，或者按 **g**
 - **g**：为所有项目接入（先备份 `~/.claude/settings.json` 再改）
 - **d**：先看演示（假数据，不改任何设置；按 `q` 回到这里）
 - **Esc**（或 **q**）：以后再说；随时可以运行 `cowait install`
