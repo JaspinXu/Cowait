@@ -5,7 +5,7 @@ import path from 'node:path';
 import { render } from 'ink-testing-library';
 import { App } from '../src/ui/App.js';
 import { newState, type State } from '../src/engine/state.js';
-import { loadState } from '../src/engine/store.js';
+import { chooseDeck, loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { tempHome } from './helpers.js';
 
@@ -20,6 +20,25 @@ const ready = (): State => ({ ...newState(), onboarded: true, tips: ['review', '
 let home: string;
 beforeEach(() => {
   home = tempHome();
+});
+
+describe('`cowait learn` while the panel is open', () => {
+  it('the new deck becomes the current one and stays so', async () => {
+    const deck = { id: 'rust-lifetimes', title: { zh: 'Rust 生命周期', en: 'Rust lifetimes' }, cards: [{ id: 'q1', q: 'What is a lifetime?', a: 'How long a borrow lives.' }], generated: true };
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await sleep(100);
+    // What the command does once the deck is written.
+    fs.mkdirSync(path.join(home, 'decks'), { recursive: true });
+    fs.writeFileSync(path.join(home, 'decks', 'rust-lifetimes.json'), JSON.stringify(deck));
+    chooseDeck('rust-lifetimes');
+    // Claude keeps working meanwhile, and the panel saves what it folds in.
+    const t = Date.now();
+    fs.appendFileSync(path.join(home, 'events.jsonl'), JSON.stringify({ t, k: 'prompt', sid: 's', cwd: '/p' }) + '\n' + JSON.stringify({ t: t + 1, k: 'stop', sid: 's', cwd: '/p' }) + '\n');
+    await until(() => loadState().totals.turns === 1, 6000);
+    expect(loadState().totals.turns).toBe(1);
+    expect(loadState().learnDeck).toBe('rust-lifetimes');
+    app.unmount();
+  }, 10000);
 });
 
 describe('saving progress from the panel', () => {

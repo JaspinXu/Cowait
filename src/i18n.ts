@@ -380,6 +380,7 @@ const S = {
     state_reset: '进度文件损坏且没有备份，只能从头开始（坏文件已另存）',
     dropped: '待审队列满了：{n} 个较早的改动没看就归档了',
     rv_queued_quick: '✎ 已记下，会转给 Claude（太快了，不算审过，没有 ⚡）',
+    deck_ready: '新卡组好了，已设为当前卡组（在「学习」页）',
   },
   en: {
     brand: 'Cowait',
@@ -737,6 +738,7 @@ const S = {
     state_reset: 'State file was damaged, no backup: starting over',
     dropped: 'Queue full: {n} older changes were archived unread',
     rv_queued_quick: '✎ Noted for Claude (too quick to count as read: no ⚡)',
+    deck_ready: 'New deck ready: now the current one (Learn tab)',
   },
 } as const;
 

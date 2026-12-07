@@ -12,7 +12,8 @@ import { Click, KEY, pressKey } from './mouse.js';
 
 export function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }: ModeProps) {
   const [reload, setReload] = useState(0);
-  const decks = useMemo(() => allDecks(), [reload]);
+  // Read again when the deck changes: `cowait learn` may have just written a new one.
+  const decks = useMemo(() => allDecks(), [reload, st.learnDeck]);
   const deckId = st.learnDeck === 'all' || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : 'all';
   const pool: Deck[] = deckId === 'all' ? decks : decks.filter((d) => d.id === deckId);
   const cards = useMemo(() => {

@@ -1,5 +1,6 @@
 /** Disk I/O for the panel: state file, incremental event reading, log rotation, single-instance lock. */
 import fs from 'node:fs';
+import path from 'node:path';
 import { paths } from '../paths.js';
 import { ensureDir, parseJson, pause, readJson, writeJsonAtomic } from '../fsutil.js';
 import type { IEvent } from '../events.js';
@@ -58,6 +59,34 @@ export function currentState(now = Date.now()): State {
   s.offset = offset;
   sweep(s, now);
   return s;
+}
+
+const deckRequest = () => path.join(dataDir(), 'deck-request.json');
+
+/**
+ * `cowait learn` wrote a deck: make it the current one. It goes to the panel (the one running, or
+ * the next to open) through a small file, never by editing state.json, which a running panel
+ * would overwrite on its next save.
+ */
+export function chooseDeck(id: string): void {
+  writeJsonAtomic(deckRequest(), { deck: id });
+}
+
+/** The deck `cowait learn` asked for, if any. The request is used up. */
+export function takeDeckRequest(): string | null {
+  const file = deckRequest();
+  let raw: { deck?: unknown } | null = null;
+  try {
+    raw = parseJson(fs.readFileSync(file, 'utf8'));
+  } catch (e: any) {
+    if (e?.code === 'ENOENT') return null;
+  }
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    /* gone already */
+  }
+  return typeof raw?.deck === 'string' ? raw.deck : null;
 }
 
 export interface Opened {

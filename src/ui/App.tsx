@@ -5,7 +5,7 @@ import type { Config } from '../config.js';
 import { saveConfig } from '../config.js';
 import { applyEvents, sweep, type Signal } from '../engine/reducer.js';
 import { busySessions, pendingCards, recordNote, turnByKey, waitingNotes, type State } from '../engine/state.js';
-import { readNewEvents, rotateIfLarge, saveState } from '../engine/store.js';
+import { readNewEvents, rotateIfLarge, saveState, takeDeckRequest } from '../engine/store.js';
 import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js';
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
 import { addNote } from '../feedback.js';
@@ -425,6 +425,14 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const dropped = sigs.reduce((n, x) => n + (x.type === 'dropped' ? x.count : 0), 0);
     if (dropped) pushToast({ text: t(lang, 'dropped', { n: dropped }), color: 'yellow', kind: 'reward' });
     if (evs.length) celebrate(evs);
+    // `cowait learn` in another terminal made a deck: it becomes the current one here.
+    const deck = takeDeckRequest();
+    if (deck) {
+      update((x) => {
+        x.learnDeck = deck;
+      });
+      showToast(t(lang, 'deck_ready'), 'cyan');
+    }
     // Second granularity: React skips the re-render when the value has not changed.
     setNow(Math.floor(t0 / 1000) * 1000);
   };

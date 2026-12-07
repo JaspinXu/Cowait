@@ -42,6 +42,7 @@
 - A note on a file follows the same reading-time rule as `y`: written before the change could have been read, it still goes to Claude but earns no ⚡ or XP and does not count toward review coverage (the toast says so).
 - `cowait report`: the per-project table can only show the changes still in the review queue (the latest 150); when the period had more, it now says so instead of silently disagreeing with the totals above it.
 - `cowait stats` and `cowait report` now include what Claude did since the panel last ran (they used to show 0 turns after an afternoon with the panel closed). They only read: the panel still counts those turns, with their rewards, when it next opens.
+- `cowait learn "topic"` with the panel open: the new deck now becomes the current one in the panel (with a toast) instead of being undone by the panel's next save.
 
 ## 1.1.0 · 2026-12-07
 

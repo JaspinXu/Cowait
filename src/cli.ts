@@ -8,7 +8,7 @@ import { loadConfig, saveConfig, DEFAULT_CONFIG, type Config } from './config.js
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
-import { acquireLock, currentState, loadState, openState, releaseLock, saveState } from './engine/store.js';
+import { acquireLock, chooseDeck, currentState, loadState, openState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
@@ -378,9 +378,7 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
   const { saveDeck } = await import('./learn/decks.js');
   const d = await generateTopicDeck(topic, n, lang, cfg);
   saveDeck(d);
-  const s = loadState();
-  s.learnDeck = d.id;
-  saveState(s);
+  chooseDeck(d.id);
   ok(zh ? `好了，共 ${d.cards.length} 张，已设为当前卡组` : `Done: ${d.cards.length} cards, set as the current deck`);
 }
 
