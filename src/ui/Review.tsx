@@ -165,7 +165,7 @@ function turnLine(g: TurnGroup, st: State, lang: Lang, now: number, manyProjects
 
 // ---------------------------------------------------------------- component
 
-export function Review({ st, update, lang, active, blocked, width, height, now, busy, setTyping, setupHint, toast, setHint, focusTurn, clearFocus }: ModeProps) {
+export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setupHint, toast, setHint, focusTurn, clearFocus }: ModeProps) {
   const groups = useMemo(() => reviewGroups(st), [st.review, st.turns]);
   const flat = useMemo(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState<string | null>(null);
@@ -287,18 +287,22 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
     const target = noteCard.current;
     setTyping(false);
     if (!target || !text) return;
+    // Relay off: the flag and its note stay here. Nothing is queued, or Claude would get it
+    // the day relaying is turned back on, attached to some unrelated task.
+    const relay = cfg.feedback;
     const noteId = newNoteId();
     const at = Date.now();
     const cwd = target.cwd || undefined;
-    addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd, sid: target.sid });
+    if (relay) addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd, sid: target.sid });
     let gain = 0;
     const next = neighbour(target.id);
     update((s) => {
-      gain = applyVerdict(s, target.id, 'flag', { note: text, noteId });
-      recordNote(s, { id: noteId, t: at, text, file: target.file, cwd });
+      gain = applyVerdict(s, target.id, 'flag', { note: text, noteId: relay ? noteId : undefined });
+      if (relay) recordNote(s, { id: noteId, t: at, text, file: target.file, cwd });
     });
     if (selRef.current === target.id) setSel(next);
-    toast(t(lang, busy ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
+    if (relay) toast(t(lang, busy ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
+    else toast(t(lang, 'rv_flag_local', { n: gain }), 'yellow');
     setScroll(0);
   };
 
@@ -456,7 +460,7 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
         })}
       </Click>
       {line.value !== null ? (
-        <InputLine prompt={t(lang, 'rv_note')} value={line.value} />
+        <InputLine prompt={t(lang, cfg.feedback ? 'rv_note' : 'rv_note_local')} value={line.value} />
       ) : below > 0 ? (
         <Click onClick={() => pressKey(KEY.space)}>
           <Text color="gray">{t(lang, 'rv_more', { n: below })}</Text>

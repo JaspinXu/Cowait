@@ -278,7 +278,7 @@ flowchart LR
 |---|---|---|
 | `lang` | `auto` | `zh` / `en` / `auto`（跟随系统语言） |
 | `autoMode` | `true` | 自动切换页面：有改动先审，等得短刷卡，等得长玩游戏 |
-| `feedback` | `true` | 是否把留言转达给 Claude |
+| `feedback` | `true` | 是否把留言转达给 Claude（关掉后 `n` 只在本地标出，不发送） |
 | `bell` | `true` | Claude 完成或需要你时响铃 |
 | `promptTitles` | `true` | 记录你每条消息的第一行作为这一轮的标题（只存本机） |
 | `updateCheck` | `true` | 每天最多查一次 npm 上有没有新版本 |

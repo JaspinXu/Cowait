@@ -35,6 +35,7 @@
 - Clicking **Enter** in the Play list footer opens the selected game (it moved the cursor down).
 - Settings in a narrow pane: long labels wrap instead of being cut and running into their value ("drag selecton").
 - Friday Ship portraits follow the colours the panel really draws: NO_COLOR alone no longer hides them while everything else stays coloured.
+- With **Relay notes to Claude** off, **n** flags the file and keeps your note in Cowait, and says it was not sent. Before, it queued the note anyway, said Claude would see it, and delivered it whenever relaying was turned back on.
 
 ## 1.1.0 · 2026-12-07
 

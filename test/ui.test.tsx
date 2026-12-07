@@ -357,6 +357,27 @@ describe('notes to Claude', () => {
     app.unmount();
   });
 
+  it('with relay off, n flags the file but queues nothing for Claude, and says so', async () => {
+    const app = render(<App cfg={{ ...cfgEn, feedback: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    emit(editEv(Date.now(), '/proj/a.ts', 'a', 'b'));
+    await until(() => (app.lastFrame() ?? '').includes('a.ts'));
+    await sleep(50);
+    app.stdin.write('n');
+    await sleep(40);
+    app.stdin.write('wrong approach');
+    await sleep(40);
+    app.stdin.write('\r');
+    await until(() => loadState().totals.flagged === 1);
+    expect(loadState().review[0]).toMatchObject({ status: 'flag', note: 'wrong approach' });
+    expect(pendingNotes()).toEqual([]);
+    await until(() => (app.lastFrame() ?? '').includes('Flagged'));
+    const f = app.lastFrame()!;
+    expect(f).not.toContain('Claude sees it');
+    expect(f).toContain('not sent');
+    expect(f).not.toContain('✎1');
+    app.unmount();
+  });
+
   it('Esc closes the note box without sending anything', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     await sleep(60);

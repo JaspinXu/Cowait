@@ -283,7 +283,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 |---|---|---|
 | `lang` | `auto` | `zh` / `en` / `auto` (system language) |
 | `autoMode` | `true` | switch tabs automatically: changes first, short waits learn, long waits play |
-| `feedback` | `true` | relay your notes to Claude |
+| `feedback` | `true` | relay your notes to Claude (off: `n` still flags the file, nothing is sent) |
 | `bell` | `true` | ring when Claude finishes or needs you |
 | `promptTitles` | `true` | keep the first line of each message as the turn's title (local only) |
 | `updateCheck` | `true` | look for a newer version on npm at most once a day |

@@ -377,6 +377,8 @@ const S = {
     tip_close: '知道了 ✕',
     rc_quiet: '上周 Claude 没改代码。',
     ph_path_keys: 'Enter 保存 · Esc 取消',
+    rv_flag_local: '✎ 已标出 +{n}⚡，没转达：留言转达已关（我 → 设置）',
+    rv_note_local: '✎ 备注（转达已关，只留在这里）：',
   },
   en: {
     brand: 'Cowait',
@@ -731,6 +733,8 @@ const S = {
     tip_close: 'Got it ✕',
     rc_quiet: 'No code changes from Claude last week.',
     ph_path_keys: 'Enter save · Esc cancel',
+    rv_flag_local: '✎ Flagged +{n}⚡, not sent: relay is off (Me → Settings)',
+    rv_note_local: '✎ Note (relay is off, it stays here): ',
   },
 } as const;
 
