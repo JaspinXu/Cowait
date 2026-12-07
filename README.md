@@ -306,6 +306,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 
 **Kept on your machine**: the event log (rotated past 2 MB), panel state, the **first line** of each message you send Claude (up to 60 characters, as the turn's title; can be switched off), Claude's changes (clipped to a few thousand characters), your notes, AI-written decks.
 **Never kept**: the rest of your messages, file contents Claude read, command output.
+**Private to your account**: on macOS and Linux the data folder is created `0700` and its files `0600`, so other accounts on a shared machine can't read them (a folder left open by an older version is closed up when the panel starts). On Windows your user profile's permissions do the same.
 
 **The only network calls, both optional**: at most one npm lookup a day for a newer version (`updateCheck`); when you ask the AI for a deck, the topic or your last few diffs go to the model. No account, no analytics, no telemetry, no ads.
 

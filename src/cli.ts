@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline/promises';
 import { loadConfig, saveConfig, DEFAULT_CONFIG, type Config } from './config.js';
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
-import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
+import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, loadState, openState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
@@ -62,6 +62,8 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     console.error(t(lang, 'another', { pid: lock.pid }));
     process.exit(1);
   }
+  // macOS/Linux: a data folder left open to other accounts by an older version is closed up.
+  tightenDataDir();
   // A damaged state.json is set aside, never overwritten, and the last good copy is used.
   const { state, recovered } = openState();
   const restoredNote = recovered ? t(lang, recovered.from === 'backup' ? 'state_restored' : 'state_reset') : '';

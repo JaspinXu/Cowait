@@ -1,8 +1,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { dataDir, within } from './paths.js';
+
+/**
+ * The data folder holds Claude's diffs, the first line of your prompts, Bash commands and your
+ * notes. On macOS and Linux what Cowait creates there is private to your account (0700 folders,
+ * 0600 files) whatever the umask, so other accounts on a shared machine cannot read it. Windows
+ * keeps the user profile private by its ACLs, and mode bits mean nothing there.
+ */
+export function privateMode(p: string, kind: 'dir' | 'file', platform: NodeJS.Platform = process.platform): number | undefined {
+  if (platform === 'win32' || !within(p, dataDir())) return undefined;
+  return kind === 'dir' ? 0o700 : 0o600;
+}
+
+/**
+ * A data folder made by an older version (or by hand) may be open to other accounts: close it
+ * (best effort). Its files then cannot be reached by anyone else, whatever their own modes.
+ * Returns whether anything was changed.
+ */
+export function tightenDataDir(platform: NodeJS.Platform = process.platform): boolean {
+  if (platform === 'win32') return false;
+  try {
+    const dir = dataDir();
+    if ((fs.statSync(dir).mode & 0o077) === 0) return false;
+    fs.chmodSync(dir, 0o700);
+    return true;
+  } catch {
+    return false; // not there yet, or not ours to change
+  }
+}
 
 export function ensureDir(dir: string): void {
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(dir, { recursive: true, mode: privateMode(dir, 'dir') });
 }
 
 /** Parse JSON, tolerating the UTF-8 BOM that Windows tools (PowerShell 5, Notepad) like to add. */
@@ -58,7 +87,7 @@ export function writeJsonAtomic(file: string, data: unknown, pretty = false, opt
   const body = pretty ? JSON.stringify(data, null, 2) + '\n' : JSON.stringify(data);
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   try {
-    const fd = fs.openSync(tmp, 'w');
+    const fd = fs.openSync(tmp, 'w', privateMode(file, 'file'));
     try {
       fs.writeFileSync(fd, body);
       fs.fsyncSync(fd);
@@ -85,5 +114,5 @@ export function writeJsonAtomic(file: string, data: unknown, pretty = false, opt
 
 export function appendLine(file: string, line: string): void {
   ensureDir(path.dirname(file));
-  fs.appendFileSync(file, line + '\n');
+  fs.appendFileSync(file, line + '\n', { mode: privateMode(file, 'file') });
 }

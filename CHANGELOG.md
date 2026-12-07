@@ -32,6 +32,7 @@
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
 - A damaged progress file (a power cut mid-save, a full disk) no longer resets your level, streak, achievements and flashcards: each save keeps the last good copy as `state.json.bak`, the panel restores it and tells you, and the damaged file is kept as `state.json.corrupt-<time>`. Saves are flushed to disk before they replace the old file.
 - Windows: a save no longer rewrites `state.json` in place when another program (the status line, an antivirus scan) has it open; it waits a moment and replaces it whole. A save that still fails (a full disk, say) no longer crashes the panel: it says so and tries again.
+- macOS/Linux: the data folder (Claude's diffs, your prompt titles and notes) is now private to your account: created `0700` with `0600` files, also by the install script, and a folder an older version left readable by other accounts is closed up when the panel starts.
 
 ## 1.1.0 · 2026-12-07
 
