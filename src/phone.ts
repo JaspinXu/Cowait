@@ -349,6 +349,8 @@ export class PhoneSession {
   start: Starter = startApp;
   /** The phone app Cowait started last: while it runs, Enter does not start a second copy. */
   private app?: { tool: PhoneTool; running: boolean; failed?: PhoneError };
+  /** Counts opens and releases: an open whose number is no longer current was cancelled. */
+  private gen = 0;
 
   constructor(private ctl: () => WinCtl = winCtl) {}
 
@@ -365,32 +367,48 @@ export class PhoneSession {
   /** Open the phone (or take over its window if it is already open), place it and bring it to the front. */
   async open(tool: PhoneTool, env: PhoneEnv): Promise<void> {
     if (this.view.status === 'starting') return;
+    const gen = ++this.gen;
+    // You switched to the other phone (release) while this one was opening: it stops at its next step.
+    const stale = () => gen !== this.gen;
+    const end = (error: PhoneError) => {
+      if (!stale()) this.set({ status: 'off', error });
+    };
     this.set({ status: 'starting', tool, error: undefined });
     const ctl = this.ctl();
+    const target = TARGETS[tool];
+    // A window Cowait started or moved for a phone you switched away from goes to the taskbar,
+    // unless you opened that phone again meanwhile.
+    const letGo = async () => {
+      if (this.view.tool !== tool) await ctl.hide(target);
+    };
     // A window tool that cannot work here would look like a phone window that never appears.
     const problem = await ctl.check();
-    if (problem) return this.set({ status: 'off', error: problem });
+    if (problem) return end(problem);
     // Asked now, while the terminal is still the window in front.
     const screen = await ctl.screen();
     const rect = screen ? dock(screen, tool) : null;
-    const target = TARGETS[tool];
+    if (stale()) return;
     let st = await ctl.state(target);
+    if (stale()) return;
     if (st === 'none') {
       // The copy started last time is still on its way (or its window is out of sight): wait for it.
       if (!this.running(tool)) {
         const err = this.launch(tool, env, rect);
-        if (err) return this.set({ status: 'off', error: err });
+        if (err) return end(err);
       }
       const until = Date.now() + this.waitMs;
       while ((st = await ctl.state(target)) === 'none' && Date.now() < until) {
         const failed = this.app?.tool === tool ? this.app.failed : undefined;
-        if (failed) return this.set({ status: 'off', error: failed });
+        if (failed) return end(failed);
         await sleep(400);
       }
-      if (st === 'none') return this.set({ status: 'off', error: this.running(tool) ? 'running' : 'nowindow' });
+      if (st === 'none') return end(this.running(tool) ? 'running' : 'nowindow');
+      // Started for a phone you switched away from, and it showed up anyway.
+      if (stale()) return letGo();
     }
     if (rect) await ctl.place(target, rect, true);
     else await ctl.show(target, true);
+    if (stale()) return letGo();
     this.byUs = false;
     this.set({ status: 'on' });
   }
@@ -464,13 +482,17 @@ export class PhoneSession {
     });
   }
 
-  /** You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it be. */
+  /**
+   * You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it
+   * be. One still opening stops where it is (see open).
+   */
   release(): Promise<void> {
+    this.gen++;
     return this.serial(async () => {
       const tool = this.view.tool;
       if (tool && this.view.status === 'on') await this.ctl().hide(TARGETS[tool]);
       this.byUs = false;
-      if (this.view.status !== 'starting') this.set({ status: 'off', tool: undefined, error: undefined });
+      this.set({ status: 'off', tool: undefined, error: undefined });
     });
   }
 
@@ -488,6 +510,7 @@ export class PhoneSession {
   }
 
   reset(): void {
+    this.gen++;
     this.chain = Promise.resolve();
     this.view = { status: 'off' };
     this.byUs = false;

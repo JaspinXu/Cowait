@@ -34,6 +34,7 @@
 - Linux: a minimized phone window now counts as hidden, so the Phone tab no longer flips back to "open" a few seconds after hiding it, and Follow Claude brings it back on the next task.
 - When Cowait can't move windows (Linux without xdotool or X11, macOS without permission to control System Events and Finder, PowerShell blocked on Windows), the Phone tab says so and what to do, instead of waiting 25 seconds and asking whether the phone is plugged in. Linux has a checklist step for xdotool.
 - Pressing Enter again no longer starts a second copy of the phone app while the first one still runs; an app that won't start or quits at once is reported right away.
+- Switching to the other phone while one is still opening stops that one: its window is no longer put on top beside the panel and kept following Claude.
 
 ## 1.1.0 · 2026-12-07
 

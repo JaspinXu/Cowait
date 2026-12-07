@@ -299,6 +299,40 @@ describe('starting the phone app', () => {
     expect(phone.view).toMatchObject({ status: 'off', error: 'spawn' });
     expect(Date.now() - t0).toBeLessThan(2500);
   });
+
+  it('switching to the other phone while one opens leaves its window alone', async () => {
+    // The Pane window is already up; the first call to the window helper takes a moment.
+    ctl.st = 'shown';
+    const screen = ctl.screen.bind(ctl);
+    ctl.screen = async () => {
+      await sleep(150);
+      return screen();
+    };
+    const opening = phone.open('pane', { platform: 'win32', pane: 'C:/x/Pane.exe' });
+    await sleep(30);
+    await phone.release();
+    await opening;
+    expect(phone.view).toMatchObject({ status: 'off', tool: undefined });
+    // Not placed on top beside the panel, and no longer following Claude.
+    await phone.claudeDone();
+    await phone.claudeStarted();
+    expect(ctl.calls).toEqual([]);
+  });
+
+  it('a window that shows up after you switched phones is put away', async () => {
+    phone.start = (bin) => {
+      // The phone app's window appears half a second after it starts.
+      setTimeout(() => (ctl.st = 'shown'), 500);
+      return fakeApp('setTimeout(() => {}, 20000)')(bin);
+    };
+    phone.waitMs = 5000;
+    const opening = phone.open('scrcpy', { platform: 'win32', scrcpy: 'C:/x/scrcpy.exe' });
+    await sleep(100);
+    await phone.release();
+    await opening;
+    expect(phone.view).toMatchObject({ status: 'off', tool: undefined });
+    expect(ctl.calls).toEqual(['hide']);
+  });
 });
 
 describe('when windows cannot be moved', () => {
