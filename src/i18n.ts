@@ -375,6 +375,9 @@ const S = {
     tip_learn: '抽认卡：先自己想答案，再按空格翻面，按记住了多少打分。',
     tip_me: '等级、连续天数、今日任务都在这；设置在下面，点一下就能改。',
     tip_close: '知道了 ✕',
+    ai_try_cli: 'Claude Code 能用的话，改走 claude 命令：cowait config llm claude-cli',
+    ai_cut: '回答写到一半被截断了，一张完整的卡都没有。少要几张再试试。',
+    ai_refusal: '模型拒绝写这组卡。换个主题试试。',
   },
   en: {
     brand: 'Cowait',
@@ -727,6 +730,9 @@ const S = {
     tip_learn: 'Flashcards: think of the answer, press Space to flip, then grade how well you knew it.',
     tip_me: 'Your level, streak and daily quests. Settings are below: click one to change it.',
     tip_close: 'Got it ✕',
+    ai_try_cli: 'if Claude Code works here, try: cowait config llm claude-cli',
+    ai_cut: 'The answer was cut off before a single card was complete. Try fewer cards.',
+    ai_refusal: 'The model declined to write these cards. Try another topic.',
   },
 } as const;
 

@@ -30,6 +30,8 @@
 - If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
+- AI decks over the API go where Claude Code goes: `ANTHROPIC_BASE_URL` (a gateway or relay) and `ANTHROPIC_AUTH_TOKEN` are honoured, so a gateway key is no longer sent to api.anthropic.com; an API error says how to switch to the `claude` CLI, and `cowait doctor` names the gateway.
+- Large AI decks (`cowait learn "topic" -n 30`, Chinese decks) are no longer lost when the answer runs long: there is room for 30 cards, and an answer cut off partway keeps the cards that came through whole. A refusal says so instead of "bad JSON".
 
 ## 1.1.0 · 2026-12-07
 

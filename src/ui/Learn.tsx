@@ -4,7 +4,7 @@ import { allDecks, saveDeck, tx, type Deck, type Flashcard } from '../learn/deck
 import { nextCard, rate, dueCount, type Rating } from '../learn/srs.js';
 import { ECON } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
-import { detectProvider } from '../learn/llm.js';
+import { aiErrorText, detectProvider } from '../learn/llm.js';
 import { generateCodebaseDeck, generateTopicDeck } from '../learn/generate.js';
 import { t } from '../i18n.js';
 import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps } from './common.js';
@@ -96,7 +96,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
       setCur(null);
       setMsg(t(lang, 'ln_generated', { t: tx(d.title, lang), n: d.cards.length }));
     } catch (e: any) {
-      setMsg(t(lang, 'ln_failed', { e: String(e?.message ?? e).slice(0, 120) }));
+      setMsg(t(lang, 'ln_failed', { e: aiErrorText(e, lang) }));
     } finally {
       setBusyGen(false);
     }

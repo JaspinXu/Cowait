@@ -13,7 +13,7 @@ import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
 import { statusLine } from './statusline.js';
-import { detectProvider } from './learn/llm.js';
+import { aiErrorText, apiHost, detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
 import { appVersion, isCompiled, selfCommand, splitPlan } from './runtime.js';
 import { installKind, isNewer, latestVersion, updateCommand } from './update.js';
@@ -323,7 +323,7 @@ function cmdDoctor(lang: Lang): void {
   const prov = detectProvider(loadConfig());
   info(
     `${zh ? 'AI 出题' : 'AI flashcards'}: ${
-      prov === 'anthropic' ? 'ANTHROPIC_API_KEY' : prov === 'claude-cli' ? (zh ? 'claude 命令（用你已登录的账号）' : 'claude CLI (your signed-in account)') : zh ? '不可用（内置卡组照常能用）' : 'unavailable (built-in decks still work)'
+      prov === 'anthropic' ? (process.env.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : 'ANTHROPIC_AUTH_TOKEN') + (apiHost() ? ` → ${apiHost()}` : '') : prov === 'claude-cli' ? (zh ? 'claude 命令（用你已登录的账号）' : 'claude CLI (your signed-in account)') : zh ? '不可用（内置卡组照常能用）' : 'unavailable (built-in decks still work)'
     }`,
   );
   console.log('');
@@ -364,7 +364,13 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
   console.log(zh ? `正在为「${topic}」出 ${n} 张卡……` : `Writing ${n} cards on "${topic}"…`);
   const { generateTopicDeck } = await import('./learn/generate.js');
   const { saveDeck } = await import('./learn/decks.js');
-  const d = await generateTopicDeck(topic, n, lang, cfg);
+  let d;
+  try {
+    d = await generateTopicDeck(topic, n, lang, cfg);
+  } catch (e) {
+    console.log(t(lang, 'ln_failed', { e: aiErrorText(e, lang) }));
+    process.exit(1);
+  }
   saveDeck(d);
   const s = loadState();
   s.learnDeck = d.id;

@@ -192,7 +192,7 @@ Spaced-repetition flashcards with five built-in bilingual decks: Git, networking
 - `t`: any topic, the AI writes 12 cards.
 - `g`: a quiz on **Claude's latest changes**: what changed, why, and what is worth double-checking.
 
-AI decks use a small, cheap model (Haiku): through `ANTHROPIC_API_KEY` if set, otherwise your signed-in `claude` CLI.
+AI decks use a small, cheap model (Haiku): through `ANTHROPIC_API_KEY` if set (at `ANTHROPIC_BASE_URL` when you use a gateway, like Claude Code), otherwise your signed-in `claude` CLI. To always use the CLI: `cowait config llm claude-cli`.
 
 ### Phone
 

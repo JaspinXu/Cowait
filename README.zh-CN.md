@@ -187,7 +187,7 @@ Claude 干完一轮时，面板响铃并弹出提醒（用时、改了几个文�
 - `t`：输入任意主题，AI 出 12 张卡。
 - `g`：AI 根据 **Claude 刚刚的改动**出题：改了什么、为什么改、哪里值得再确认。
 
-AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API，没有就用你已经登录的 `claude` 命令。
+AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API（设了 `ANTHROPIC_BASE_URL` 网关就和 Claude Code 一样发到网关），没有就用你已经登录的 `claude` 命令。想一直用 claude 命令：`cowait config llm claude-cli`。
 
 ### 手机
 
