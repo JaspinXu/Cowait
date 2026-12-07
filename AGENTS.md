@@ -6,7 +6,8 @@
 > [第一轮整体优化](docs/history/2026-11-01-optimization-pass.md)（0.2.0）、
 > [1.0.0 与开源](docs/history/2026-11-01-launch-pass.md)（按轮审阅、留存系统、三个游戏、打包分发；最后决定开源、不做付费）、
 > [周五上线](docs/history/2026-12-07-friday-ship.md)（借鉴之前做过的网页视觉小说，做成终端里的像素视觉小说）、
-> [鼠标与手机页](docs/history/2026-12-07-mouse-phone.md)（降低上手门槛、全鼠标操作、把手机投到面板旁边）。
+> [鼠标与手机页](docs/history/2026-12-07-mouse-phone.md)（降低上手门槛、全鼠标操作、把手机投到面板旁边）、
+> [发布前加固](docs/history/2026-12-08-release-hardening.md)（按“明天交给上万用户”的标准全面审查：83 条问题分 8 组并行修复，真实 Claude Code 端到端验证）。
 > 和用户沟通用**中文**。
 
 ---
@@ -20,14 +21,14 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 产品主线：审阅是核心，游戏和学习是奖励；激励必须对齐；审阅覆盖率必须可信；留存靠“每天都有理由回来”（连续天数、每日谜题、任务、周回顾），而不是挂机奖励。
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定）：不要再加付费墙、许可证或“Pro”之类的东西，除非用户主动提出。
 
-## 2. 当前状态（2026-12-07）
+## 2. 当前状态（2026-12-08）
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.1.0**（2026-12-07，周五上线）；之前是 1.0.0（2026-11-01）。之后的鼠标、新欢迎页、手机页在 `CHANGELOG.md` 的 Unreleased 里，**还没发版**（用户没说发就不发） |
+| 版本 | **1.1.0**（2026-12-07，周五上线）；之前是 1.0.0（2026-11-01）。之后的鼠标、新欢迎页、手机页和 2026-12-08 的发布前加固（hooks 不经 shell、留言只送一次且送对会话、Windows 不从当前目录启动程序等几十项修复）都在 `CHANGELOG.md` 的 Unreleased 里，**还没发版**（用户没说发就不发） |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.1.0 已于 2026-12-07 发布**（和 `v1.1.0` 标签逐字节一致；1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步），1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 252 个，全部通过（`npm test`） |
+| 测试 | 529 个（`npm test`）。本机负载高时 UI 计时类用例偶尔随机失败一个（每次不同，单独重跑就过），CI 上自动重试 2 次 |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.1.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0 就是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -80,18 +81,19 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
          一次性拦 Stop
 ```
 
-- **Hook 事件**：`UserPromptSubmit`、`PostToolUse`（matcher `*`）、`Stop`、`Notification`、`SessionEnd`。故意**不**挂 `PreToolUse`。参数里带标记 `--cowait-hook`，安装/卸载靠它识别。**写成 exec form**：`{"type":"command","command":"<node>","args":["<root>/dist/hook.js","--cowait-hook"]}`（独立可执行文件是 `"<exe>"` + `["hook","--cowait-hook"]`），Claude Code ≥ 2.1.139 不经 shell 直接启动。1.1 及以前写的是一行命令 `"<node>" "<hook.js>" --cowait-hook`：Claude Code 用 PowerShell 跑 hook 时（没装 Git Bash，本机装了也是）PowerShell 把带引号的第一个词当字符串，**一个 hook 都不跑**。面板启动时 `refreshHooks` 把旧写法原地升级（只在 Windows、Claude Code 够新时；备份进 `<数据目录>/backups`），`doctor` 会标出旧写法和太旧的 Claude Code。状态栏没有 exec form，用 `portableCommand`（Windows 上程序路径不加引号，有空格就用 PATH 里的名字），PowerShell 和 Git Bash 都能跑。所有 settings 备份都放 `<数据目录>/backups`，不放项目的 `.claude/` 里（git 不忽略，可能被提交）。
+- **Hook 事件**：`UserPromptSubmit`、`PostToolUse`（matcher `*`）、`Stop`、`StopFailure`（API 出错停下：额度、过载等，面板立刻提示、这一轮不给金币）、`Notification`（只有 `permission_prompt`、`idle_prompt`、`elicitation_*` 才算“Claude 需要你”）、`SessionEnd`。Claude Code 自己送进来的消息（子代理回报 `<agent-message …>`、后台任务通知）也会触发 `UserPromptSubmit`：记成不带文字的 `sys` 事件，进行中的一轮不拆开。故意**不**挂 `PreToolUse`。参数里带标记 `--cowait-hook`，安装/卸载靠它识别。**写成 exec form**：`{"type":"command","command":"<node>","args":["<root>/dist/hook.js","--cowait-hook"]}`（独立可执行文件是 `"<exe>"` + `["hook","--cowait-hook"]`），Claude Code ≥ 2.1.139 不经 shell 直接启动。1.1 及以前写的是一行命令 `"<node>" "<hook.js>" --cowait-hook`：Claude Code 用 PowerShell 跑 hook 时（没装 Git Bash，本机装了也是）PowerShell 把带引号的第一个词当字符串，**一个 hook 都不跑**。面板启动时 `refreshHooks` 把旧写法原地升级（只在 Windows、Claude Code 够新时；备份进 `<数据目录>/backups`），`doctor` 会标出旧写法和太旧的 Claude Code。状态栏没有 exec form，用 `portableCommand`（Windows 上程序路径不加引号，有空格就用 PATH 里的名字），PowerShell 和 Git Bash 都能跑。所有 settings 备份都放 `<数据目录>/backups`，不放项目的 `.claude/` 里（git 不忽略，可能被提交）。
 - **hook 的铁律**：无第三方依赖、永远 exit 0、4 秒硬超时、只在有留言要转达时才输出。`COWAIT_INTERNAL=1` 时什么都不做。Windows 上退出前要等 `stdout.write` 回调。`hook.ts` 的入口判断靠 esbuild define `__COWAIT_HOOK_ENTRY__`（否则 cli 包里也带着 hook 代码，每条命令都会触发一次 hook）。延迟：Windows 独立可执行文件约 32 ms，`node dist/hook.js` 约 50 ms。
 - **按轮审阅**（`engine/reducer.ts`、`ui/Review.tsx`）：`prompt` 事件开一个 `TurnMeta`（`key = sid@turnStart`，`title` 来自事件的 `p`），同一轮里同一个文件的修改合到一张卡的 `more` 里（每卡最多 20 处）。面板按轮分组、**最新的一轮在前**，选中项按卡片 id 记（不按下标，新改动进来光标不会跳）。旧版本存下的没有 `turn` 的卡片，`normalizeState` 按会话和 10 分钟静默切成轮。
 - **诚实审阅**：`Review.tsx` 的模块级 `dwell` 累计每张卡当前内容（`id:处数`）**真正显示在屏幕上的时长**（切走、看帮助时暂停）。`y` 和 `Y` 都用 `isSkim(改动行数, 显示时长)` 判断：不够就算“没看就过”（通过但不加能量、不计覆盖率）。整轮每个文件都真看过 → `fullTurn`（每轮只奖励一次，`TurnMeta.full`）。放了 24 小时没人看的卡由 `sweep` 归档成跳过（`totals.expired`）。
 - **进度**（`engine/progress.ts`）：调用方用 `track(s, 活动)` 记今天的 `DayStat`（`state.days`，留 120 天）和 XP；App 的 `update()` 之后调用 `settleProgress` 发放任务/成就/升级并返回事件（第一次 settle 时 `level === 0`，已经满足的成就静默发放，不刷屏）。连续天数只认“有用的一天”：审过 ≥1 个文件、刷 ≥5 张卡、或解出每日谜题。今日任务按日期哈希挑：审阅/学习/游戏各一个。周回顾：每周第一次打开时显示上周（`lastRecap` 记已显示的周）。
-- **留言**：每条带 `cwd` 和 `sid`；`claimNotes(cwd, sid)`：自己会话的一定拿；否则只拿当前目录等于或在留言项目之内的，**不拿父目录的**。解析失败改名 `*.unreadable`，绝不静默删除。送达：`PostToolUse`/`UserPromptSubmit` 用 `additionalContext`；`Stop` 时 `stop_hook_active` 为假就 block 一次。
+- **留言**：每条带 `cwd` 和 `sid`；`claimNotes(cwd, sid)`：认领靠 `wx` 独占创建 `.claim` 文件（几个工具同时跑也只送一次，60 秒没删的认领算过期）；带 `sid` 的留言只给那个会话，除非它已结束（`SessionEnd` 记在 `<数据目录>/ended/`）或留言超过 30 分钟；不带 `sid` 的只拿当前目录等于或在留言项目之内的，**不拿父目录的**；子代理（payload 里有 `agent_id`）**不拿**留言。hook 的输出写成功之后才删留言。解析失败改名 `*.unreadable`，绝不静默删除。送达：`PostToolUse`/`UserPromptSubmit` 用 `additionalContext`；`Stop` 时 `stop_hook_active` 为假就 block 一次。
 - **面板外壳**（`ui/App.tsx`）：五个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。每个页面第一次打开时顶上有一行黄色提示（`state.tips` 记看过的页面），第一次按键或点击就消失。欢迎页的 `d` 让 `cli.ts` 的 `runPanel` 先退出当前面板、在 `data/demo` 跑演示（`back` 模式），演示结束再打开真面板（`panelOnce` 循环）。
 - **鼠标**（`ui/mouse.tsx`）：`installMouse` 打开 SGR 鼠标上报、给 stdin 的 `read` 打补丁，把 `ESC [ < b ; x ; y M` 从按键流里拆出来；`Click` 组件记下自己在屏幕上的矩形（Yoga 布局算出来的），`dispatchMouse` 先命中测试再通知 `watchMouse`（先后顺序不能反：提示消失会让布局上移）。没点中任何东西时滚轮 = 上下键、右键 = Esc。底栏的按键提示也能点（`pressKey` 把按键注入 stdin）。`cfg.mouse=false` 关掉（拖动才能选中文字）。
 - **手机页**（`phone.ts`、`winctl.ts`、`ui/Phone.tsx`）：Windows + iPhone 用 Pane，Mac + iPhone 用 iPhone 镜像，Android 用 scrcpy（Linux 没有 iPhone 方案）。`detect` 查装没装、连没连（`phone.detect` 可替换，测试和录图用固定结果），`steps` 生成清单（ok/todo/manual）。`PhoneSession` 启动程序（detached）、等窗口出现、摆到终端旁边（屏幕放不下就盖在终端右侧），跟着 Claude：`turn_done`/`attention` 收起，下一轮开始时只把**自己收起的**窗口不抢焦点地放回来。窗口控制 `winctl.ts`：Windows 是常驻的 PowerShell 助手（`Add-Type` 的 C#，按行收发命令，EnumWindows/SetWindowPos TOPMOST/ShowWindow），找面板所在终端靠 `AttachConsole(面板 pid)` → `GetConsoleWindow` → `GetAncestor(GA_ROOTOWNER)`；macOS 用 osascript（要辅助功能权限），Linux 用 xdotool。窗口标题用 Base64 传给助手（PowerShell 按控制台代码页读输入，Pane 标题里的“—”会变乱码）；Pane 按完整标题前缀 `Pane — ` 找（Chrome 的窗口类所有 Chromium/Electron 应用都用）。`PhoneSession` 的收起/放回/摆放/同步用 promise 链串行（Claude 干完又马上开工时两个操作会撞车）。用户选过的 Pane.exe 不见了就让用户重选，不自动换成别的下载。**只有 Windows + Pane 实测过**。
 - **周五上线**（`game/friday*.ts`、`ui/Friday.tsx`、`ui/Pixel.tsx`）：剧本是 `fridayScript.ts` 里的双语 DSL（`day`/`card`/`say`/`fx`/`opt`/`ending`，格式写在文件头注释），加载时由 `parseStory` 解析，出错报行号；`test/friday.test.ts` 检查 flag 有读必有写、`@card+N` 排的卡都标了 `later`、文案长度、平衡（蒙特卡洛：随机玩家约一半撑到周五，看洞察的玩家 >85%，1500×2 局里每个结局都出现过）。引擎是纯函数、带种子：一周 5 天、每班约 6 张卡（固定卡 + 到期的后果卡 + 加权抽卡 + 下午固定卡），每班结束 `DAILY_WORK` 进度 +1，任一指标归零立刻进对应结局。立绘是 28×28 像素（Codex image_gen 画；所有帧合在 `scripts/art/portraits.png` 一张图里，`python scripts/art/pixelate.py` 生成调色板数据 `fridayArt.ts`，别手改），用半块字符 `▀` 画（前景是上像素、背景是下像素），嘴型/眨眼是补丁坐标；没颜色（`NO_COLOR`、哑终端）就不画立绘。打字机用 `useRefState`（同坑 1），`cfg.motion=false` 时整行直接出来。界面：立绘在左、右边是这一拍说过的话（旧的变灰，放不下先丢最早的），选项在下面；面板矮时立绘从下往上裁（少于 10 行就不画）。每天第一班免费（`fridayFree`），再上一班 2⚡；当天认真审过 3 个文件开启洞察（选项显示 ▲▼）。结算在 `meta.ts` 的 `settleFriday`。
 - **游戏页**：`Game.tsx` 是列表（周五上线排第一），`state.arcade` 记当前打开的游戏；`Dungeon.tsx`（原来的捉虫地牢，Esc 回列表，进度保留）、`Puzzle.tsx`（每日谜题按本地日期做种子，免费；练习 1⚡，不限次数）、`Sprint.tsx`（一轮 1⚡；**进行中占住整个键盘**：`setTyping(true)`，所以 `q`/`?`/Tab 都是普通字符；回合在 ref 里，暂停或结束时才写回 state，避免每个键都整份存盘）。游戏引擎都是纯函数、带种子、可序列化（`game/engine.ts`、`game/stack.ts`、`game/sprint.ts`）。
-- **其他**：事件日志 2 MB 滚动；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
+- **启动外部程序**：`src/exepath.ts` 在 `cli.ts`/`hook.ts` 最先 import，设 `NoDefaultCurrentDirectoryInExePath=1`（Windows 默认会先在当前目录找程序，别人仓库里的 `wt.exe`/`claude.bat` 会被执行）；Windows 自带工具用 `systemExe()` 全路径，`wt.exe` 用 `onPath()` 只在 PATH 的绝对目录里找，需要 shell 时用 `shellExe()`（全路径的 cmd.exe）。新加的 spawn 都要走这几个函数。AI 卡组的 `claude -p` 用 `--tools ""`、`--strict-mcp-config`、`--setting-sources user`、关掉 hooks 和自动记忆的 `--settings` 文件、`--no-session-persistence`，在 `mkdtemp` 建的私有临时目录里跑，跑完删掉。
+- **其他**：事件日志 2 MB 滚动（面板关着时 hook 自己在 8 MB 时换成 `events.1.jsonl`）；状态文件写坏了从 `state.json.bak` 恢复（被杀毒软件等占着时先等最多 3 秒，不算损坏）；显示到终端的外来文字（改动、路径、标题、通知、模型写的抽认卡）都过 `events.ts` 的 `safeText`（终端转义变 `␛`，双向控制字符变 `⁇`）；macOS/Linux 上数据目录 0700、文件 0600；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
 - **界面布局**：按 60 列窄分屏设计，测试里中英文各有一次 60×26 全界面溢出检查；预览脚本还查过 46 列。大段文字用 `Para`/`Labeled`（`text.ts` 的 `wrapText`）。
 
 ### 文件地图
@@ -146,7 +148,7 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 252 个测试
+npm test              # 先打包再跑 529 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png
@@ -179,6 +181,8 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 20. **Windows 上 spawn 的助手拿不到面板的终端**：所有 stdio 都是管道又 `windowsHide` 时 libuv 用 `CREATE_NO_WINDOW`，助手有自己的隐藏控制台，`GetConsoleWindow` 拿到的不是终端；要先 `FreeConsole` 再 `AttachConsole(面板 pid)`。调试窗口控制：设 `COWAIT_WINLOG=<文件>`，每条命令和回复都会记下来。
 21. **定时器里读设置要走 ref**：按键改了设置（`setCfg`）之后，React 的重新渲染可能排在下一次轮询定时器后面，定时器拿到的还是旧 `cfg`。App 的轮询通过 `tickRef` 调最新一次渲染的 `tick`；要立刻生效的开关（跟着 Claude、响铃）从 `cfgRef` 读（`setCfg` 里同步更新）。统计测试是否稳定时，要数“每轮 N 个全部通过”，别只 grep 失败标记：文件加载失败时没有 ×。
 22. **hook 能不能跑，要用真的 `claude -p` 验证**：单元测试直接 spawn `node hook.js` 测不出 shell 的问题。2026-12-07 实测：这台电脑装了 Git Bash，Claude Code 2.1.337 仍用 PowerShell 跑 hook，1.1 写的 `"<node>" "<hook.js>"` 一个都不跑（PowerShell 报“意外的标记”）。验证方法：临时项目 + `COWAIT_HOME=<临时目录>` + 一条留言，`claude -p` 之后看 `events.jsonl` 有没有 prompt/tool/stop，回答里有没有留言要求的词。测完把 `~/.claude/projects/` 里对应的会话目录移进回收站。
+23. **UI 测试一个失败会连锁拖垮一片**：失败的用例走不到 `unmount`，它的面板还在后台轮询同一个数据目录、读按键。`test/setup.ts` 在每个用例后卸载所有面板（`ink-testing-library` 的 `cleanup` + `render.ts` 的 `unmountAll`），别去掉。等画面时别用页脚里本来就有的词（页脚一直有“m note to Claude”，等 `Note` 会立刻满足，字就打到了留言框外面）：等留言框自己的提示（`Tell Claude`），按键用 `press`。
+24. **按审阅规则写测试**：卡片显示时长不够（`isSkim`）时，`y` 和留言都算“没看就过”，不加能量、不计 `flagged`/`reviewed`。测试里要先 `sleep` 够时间（两行改动约 800 ms）再按键，否则会一直等一个永远不会变的计数。
 
 ## 8. 路线图 / 还没做的
 
