@@ -50,7 +50,43 @@ export interface HookExec {
 
 export function hookExec(): HookExec {
   if (isCompiled()) return { command: process.execPath, args: ['hook', HOOK_MARK] };
-  return { command: process.execPath, args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] };
+  return { command: stableNode(), args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] };
+}
+
+const realOr = (p: string) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+/**
+ * The node to write into hooks. process.execPath has its links resolved: with Homebrew it is
+ * /opt/homebrew/Cellar/node/24.1.0/bin/node, which the next `brew upgrade` deletes. When the first
+ * node on PATH leads to this very node (/opt/homebrew/bin/node, a link that upgrades move along),
+ * that PATH entry is written instead; any other node first on PATH leaves the running one.
+ */
+export function stableNode(execPath = process.execPath): string {
+  const name = process.platform === 'win32' ? 'node.exe' : 'node';
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!dir || !path.isAbsolute(dir)) continue;
+    const entry = path.join(dir, name);
+    try {
+      if (!fs.statSync(entry).isFile()) continue;
+    } catch {
+      continue;
+    }
+    const norm = (p: string) => (process.platform === 'win32' ? realOr(p).toLowerCase() : realOr(p));
+    return norm(entry) === norm(execPath) ? entry : execPath;
+  }
+  return execPath;
+}
+
+/** A file a hook needs that is gone: its program (given as a path) or its script. */
+export function missingFile(e: HookExec): string | null {
+  for (const p of [e.command, ...e.args.filter((a) => /\.[cm]?js$/i.test(a))]) if (path.isAbsolute(p) && !fs.existsSync(p)) return p;
+  return null;
 }
 
 /** One line for people to read (doctor): the program, then its arguments. */
@@ -72,7 +108,7 @@ export function portableCommand(program: string, args: string[], byName: string,
 
 export function statuslineCommand(): string {
   if (isCompiled()) return portableCommand(process.execPath, ['statusline', STATUS_MARK], 'cowait');
-  return portableCommand(process.execPath, [path.join(packageRoot(), 'dist', 'cli.js'), 'statusline', STATUS_MARK], 'node');
+  return portableCommand(stableNode(), [path.join(packageRoot(), 'dist', 'cli.js'), 'statusline', STATUS_MARK], 'node');
 }
 
 /** One of ours: the marker is in its arguments (exec form) or in its command line (1.1 and older). */
@@ -105,11 +141,28 @@ export function removeHooks(settings: Settings): Settings {
   return s;
 }
 
-export function addHooks(settings: Settings, exec: HookExec): Settings {
+/**
+ * exec: a program and its arguments (Claude Code 2.1.139+). line: one command line for a shell,
+ * for a Claude Code known to be older, which ignores `args` and would run bare node. The line is
+ * the portable one, so Git Bash and PowerShell run it as well as sh.
+ */
+export type HookForm = 'exec' | 'line';
+
+export function lineCommand(e: HookExec, platform: NodeJS.Platform = process.platform): string {
+  return portableCommand(e.command, e.args, isCompiled() ? 'cowait' : 'node', platform);
+}
+
+/** The form to write for this Claude Code: exec unless it is known to be too old for it. */
+export function hookForm(v: [number, number, number] | null): HookForm {
+  return v && olderThan(v, MIN_CLAUDE) ? 'line' : 'exec';
+}
+
+export function addHooks(settings: Settings, exec: HookExec, form: HookForm = 'exec'): Settings {
   const s = removeHooks(settings);
   s.hooks ??= {};
+  const hook = form === 'exec' ? { type: 'command', command: exec.command, args: exec.args, timeout: 10 } : { type: 'command', command: lineCommand(exec), timeout: 10 };
   for (const [ev, matcher] of HOOK_EVENTS) {
-    const entry: any = { hooks: [{ type: 'command', command: exec.command, args: exec.args, timeout: 10 }] };
+    const entry: any = { hooks: [{ ...hook }] };
     if (matcher) entry.matcher = '*';
     s.hooks[ev] = [...(Array.isArray(s.hooks[ev]) ? s.hooks[ev] : []), entry];
   }
@@ -199,18 +252,66 @@ function backupSettings(file: string, scope: Scope, cwd?: string): string {
 
 const prevStatusFile = () => path.join(dataDir(), 'statusline.prev.json');
 
+/** The pattern Claude Code itself adds to the global git excludes for this file. */
+export const LOCAL_SETTINGS_RULE = '**/.claude/settings.local.json';
+
+/**
+ * Keep a project's settings.local.json out of git. Claude Code ignores the file only when it
+ * writes it itself; one Cowait created would go out with the next `git add -A`, taking this
+ * machine's paths to teammates, whose Claude Code would then fail on every hook. The rule goes in
+ * the repository's own .git/info/exclude: never committed, nothing shared changes. Returns that
+ * file when a rule was added; null when git ignores the file already, there is no repository or
+ * no git (never fails an install).
+ */
+export function keepOutOfGit(file: string): string | null {
+  const dir = path.dirname(file);
+  const git = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 5000, windowsHide: true });
+  try {
+    // 0: ignored already, 1: not ignored, 128: not a repository; an error: no git.
+    if (git('check-ignore', '-q', path.basename(file)).status !== 1) return null;
+    const where = git('rev-parse', '--git-path', 'info/exclude'); // right in worktrees and submodules too
+    if (where.status !== 0 || !where.stdout.trim()) return null;
+    const exclude = path.resolve(dir, where.stdout.trim());
+    let text = '';
+    try {
+      text = fs.readFileSync(exclude, 'utf8');
+    } catch {
+      /* not there yet */
+    }
+    if (text.split(/\r?\n/).some((l) => l.trim() === LOCAL_SETTINGS_RULE)) return null;
+    ensureDir(path.dirname(exclude));
+    const sep = text && !text.endsWith('\n') ? '\n' : '';
+    fs.appendFileSync(exclude, `${sep}# Cowait: per-machine Claude Code settings (absolute paths)\n${LOCAL_SETTINGS_RULE}\n`);
+    return exclude;
+  } catch {
+    return null;
+  }
+}
+
 export interface InstallResult {
   file: string;
   backup?: string;
   statusline: 'set' | 'kept-existing' | 'not-requested';
+  /** The .git/info/exclude a rule for a project's settings.local.json went into. */
+  excluded?: string;
+  /** How the hooks were written (see HookForm). */
+  form: HookForm;
 }
 
-export function install(opts: { scope: Scope; statusline?: boolean; force?: boolean; cwd?: string }): InstallResult {
+export function install(opts: {
+  scope: Scope;
+  statusline?: boolean;
+  force?: boolean;
+  cwd?: string;
+  /** Claude Code's version (default: `claude --version`, asked once per process). */
+  version?: () => [number, number, number] | null;
+}): InstallResult {
   const file = claudeSettingsPath(opts.scope, opts.cwd);
   const { settings, existed } = readSettings(file);
   let backup: string | undefined;
   if (existed) backup = backupSettings(file, opts.scope, opts.cwd);
-  let next = addHooks(settings, hookExec());
+  const form = hookForm((opts.version ?? claudeVersion)());
+  let next = addHooks(settings, hookExec(), form);
   let status: InstallResult['statusline'] = 'not-requested';
   if (opts.statusline) {
     const cur = next.statusLine;
@@ -223,7 +324,8 @@ export function install(opts: { scope: Scope; statusline?: boolean; force?: bool
     }
   }
   writeSettings(file, next);
-  return { file, backup, statusline: status };
+  const excluded = opts.scope === 'project' ? (keepOutOfGit(file) ?? undefined) : undefined;
+  return { file, backup, statusline: status, excluded, form };
 }
 
 export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string; changed: boolean; backup?: string } {
@@ -248,12 +350,6 @@ export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string;
   return { file, changed, backup };
 }
 
-/**
- * Bring hooks written by Cowait 1.1 or older (a shell command line) up to the exec form, in
- * place: the same program and script, a backup first, nothing else touched. The panel runs this
- * on start, so upgrading fixes a Windows machine whose Claude Code runs hooks in PowerShell
- * without anyone having to install again. A status line of ours gets the portable form too.
- */
 /** Exec-form hooks (a program and its arguments, no shell) arrived in Claude Code 2.1.139. */
 export const MIN_CLAUDE: [number, number, number] = [2, 1, 139];
 
@@ -262,21 +358,44 @@ export function olderThan(v: number[], min: number[]): boolean {
   return false;
 }
 
-/** Claude Code's version from `claude --version`, or null when it is not on PATH. */
+const parseVersion = (s: string): [number, number, number] | null => {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(s);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+};
+
+let knownClaude: [number, number, number] | null | undefined;
+
+/**
+ * Claude Code's version from `claude --version` (asked once per process), or null when it is not
+ * on PATH. COWAIT_CLAUDE_VERSION, when set, answers instead (a version, or anything else for
+ * "unknown"): the tests use it so they never start the real claude.
+ */
 export function claudeVersion(): [number, number, number] | null {
+  const given = process.env.COWAIT_CLAUDE_VERSION;
+  if (given !== undefined) return parseVersion(given);
+  if (knownClaude !== undefined) return knownClaude;
   const r = spawnSync('claude --version', { shell: true, encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
-  const m = /(\d+)\.(\d+)\.(\d+)/.exec(r.stdout ?? '');
-  return r.status === 0 && m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  knownClaude = r.status === 0 ? parseVersion(r.stdout ?? '') : null;
+  return knownClaude;
 }
 
+/**
+ * Keep the hooks of ours that the panel finds on start runnable, in place (a backup first,
+ * nothing else touched), so an upgrade fixes things without anyone having to install again:
+ * - a program or script that no longer exists (a Node upgrade deleted the versioned node, pnpm
+ *   moved the package, the binary moved) is rewritten for this copy of Cowait, on every platform,
+ *   in the form this Claude Code runs;
+ * - on Windows, a shell command line written by 1.1 or older, which PowerShell cannot run, becomes
+ *   the same program and script in exec form, once Claude Code is new enough for it (sh runs the
+ *   old line fine);
+ * - our status line likewise: repaired everywhere, made portable on Windows.
+ */
 export function refreshHooks(
   scope: Scope,
   cwd?: string,
   opts: { platform?: NodeJS.Platform; version?: () => [number, number, number] | null } = {},
 ): { file: string; backup: string } | null {
-  // Only Windows needs it: sh runs the old command line fine, and an old Claude Code there
-  // (before exec form) would be broken by the change.
-  if ((opts.platform ?? process.platform) !== 'win32') return null;
+  const platform = opts.platform ?? process.platform;
   const file = claudeSettingsPath(scope, cwd);
   let read: { settings: Settings; existed: boolean };
   try {
@@ -285,25 +404,80 @@ export function refreshHooks(
     return null;
   }
   const { settings, existed } = read;
+  if (!existed) return null;
   const exec = ourHook(settings);
-  const hooksOld = !!exec && hookStatus(settings).outdated;
+  const dead = !!exec && missingFile(exec) !== null;
+  const old = !!exec && !dead && platform === 'win32' && hookStatus(settings).outdated;
   const line = settings.statusLine;
   let statusCmd: string | null = null;
   if (line && ours(line, STATUS_MARK) && typeof line.command === 'string') {
     const [program, ...args] = splitCommandLine(line.command);
-    const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? 'node' : 'cowait', 'win32');
-    if (cmd !== line.command) statusCmd = cmd;
+    if (missingFile({ command: program, args })) statusCmd = statuslineCommand();
+    else if (platform === 'win32') {
+      const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? 'node' : 'cowait', 'win32');
+      if (cmd !== line.command) statusCmd = cmd;
+    }
   }
-  if (!existed || (!hooksOld && !statusCmd)) return null;
-  // A Claude Code too old for exec form would ignore the arguments: leave its hooks alone (doctor says why).
-  const v = hooksOld ? (opts.version ?? claudeVersion)() : null;
-  const convert = hooksOld && !!exec && !(v && olderThan(v, MIN_CLAUDE));
-  if (!convert && !statusCmd) return null;
-  let next = convert && exec ? addHooks(settings, exec) : settings;
+  if (!dead && !old && !statusCmd) return null;
+  // A Claude Code too old for exec form would ignore the arguments: it keeps (or gets) a command line.
+  const form = dead || old ? hookForm((opts.version ?? claudeVersion)()) : 'exec';
+  let next = settings;
+  if (dead) next = addHooks(settings, hookExec(), form);
+  else if (old && exec && form === 'exec') next = addHooks(settings, exec);
   if (statusCmd) next = { ...next, statusLine: { ...line, command: statusCmd } };
+  if (next === settings) return null;
   const backup = backupSettings(file, scope, cwd);
   writeSettings(file, next);
   return { file, backup };
+}
+
+/** Where an organization's managed settings live (Claude Code reads them first). */
+export function managedSettingsDir(platform: NodeJS.Platform = process.platform): string {
+  if (platform === 'win32') return 'C:\\Program Files\\ClaudeCode';
+  if (platform === 'darwin') return '/Library/Application Support/ClaudeCode';
+  return '/etc/claude-code';
+}
+
+/** A settings object, or null for a missing, empty, broken or non-object file. */
+function readQuiet(file: string): Settings | null {
+  try {
+    const s = parseJson<unknown>(fs.readFileSync(file, 'utf8'));
+    return s && typeof s === 'object' && !Array.isArray(s) ? (s as Settings) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface HooksOff {
+  key: 'disableAllHooks' | 'allowManagedHooksOnly';
+  file: string;
+}
+
+/**
+ * The setting that keeps Claude Code from running Cowait's hooks, if any, and the file it is in:
+ * `disableAllHooks: true` (any settings file) or `allowManagedHooksOnly: true` (managed settings).
+ * Files are read in Claude Code's order, the value that wins is the one that counts: managed
+ * (drop-ins in managed-settings.d after the base file), then the project's local and shared
+ * settings, then the user's. Policies pushed by MDM or a server are not visible here.
+ */
+export function hooksOff(cwd = process.cwd(), managedDir = managedSettingsDir()): HooksOff | null {
+  let dropIns: string[] = [];
+  try {
+    dropIns = fs
+      .readdirSync(path.join(managedDir, 'managed-settings.d'))
+      .filter((f) => f.endsWith('.json') && !f.startsWith('.'))
+      .sort()
+      .map((f) => path.join(managedDir, 'managed-settings.d', f));
+  } catch {
+    /* none */
+  }
+  const read = (file: string) => ({ file, s: readQuiet(file) });
+  const managed = [path.join(managedDir, 'managed-settings.json'), ...dropIns].reverse().map(read); // the winner first
+  const mine = [claudeSettingsPath('project', cwd), path.join(cwd, '.claude', 'settings.json'), claudeSettingsPath('user', cwd)].map(read);
+  const only = managed.find((m) => typeof m.s?.allowManagedHooksOnly === 'boolean');
+  if (only?.s?.allowManagedHooksOnly === true) return { key: 'allowManagedHooksOnly', file: only.file };
+  const off = [...managed, ...mine].find((m) => typeof m.s?.disableAllHooks === 'boolean');
+  return off?.s?.disableAllHooks === true ? { key: 'disableAllHooks', file: off.file } : null;
 }
 
 export function readClaudeSettings(scope: Scope, cwd?: string): Settings {

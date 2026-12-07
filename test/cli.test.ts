@@ -1,0 +1,232 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { hookStatus, HOOK_MARK } from '../src/install.js';
+import { DEFAULT_CONFIG } from '../src/config.js';
+import { tempDir } from './helpers.js';
+
+/**
+ * The real CLI bundle (npm test builds it first), run in a throwaway home: its own Cowait data
+ * folder, Claude Code config folder and home folder, so nothing on this machine is read or touched.
+ * COWAIT_CLAUDE_VERSION (set for all tests in vitest.config.ts) keeps it from starting the real claude.
+ */
+const cliJs = path.resolve(__dirname, '../dist/cli.js');
+
+let home: string;
+let cfg: string;
+let proj: string;
+let userHome: string;
+
+beforeEach(() => {
+  home = tempDir('cli-home-');
+  cfg = tempDir('cli-claude-');
+  proj = tempDir('cli-proj-');
+  userHome = tempDir('cli-user-');
+  // AI flashcards off: doctor would otherwise look for the claude CLI.
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en', llm: 'off' }));
+});
+
+function cowait(args: string[], env: Record<string, string> = {}) {
+  const base: NodeJS.ProcessEnv = { ...process.env };
+  // Never let `cowait split` reach the terminal these tests run in.
+  for (const k of ['WT_SESSION', 'TMUX', 'ZELLIJ', 'WEZTERM_PANE', 'KITTY_WINDOW_ID', 'TERM_PROGRAM']) delete base[k];
+  const r = spawnSync(process.execPath, [cliJs, ...args], {
+    cwd: proj,
+    input: '',
+    encoding: 'utf8',
+    timeout: 30000,
+    env: { ...base, COWAIT_HOME: home, CLAUDE_CONFIG_DIR: cfg, HOME: userHome, USERPROFILE: userHome, NO_COLOR: '1', ...env },
+  });
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+const userFile = () => path.join(cfg, 'settings.json');
+const localFile = () => path.join(proj, '.claude', 'settings.local.json');
+const read = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
+
+const put = (file: string, obj: unknown) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(obj));
+};
+const hooksRunning = (command: string, args: string[]) => {
+  const s: any = { hooks: {} };
+  for (const ev of ['UserPromptSubmit', 'PostToolUse', 'Stop', 'Notification', 'SessionEnd'])
+    s.hooks[ev] = [{ ...(ev === 'PostToolUse' ? { matcher: '*' } : {}), hooks: [{ type: 'command', command, args, timeout: 10 }] }];
+  return s;
+};
+
+describe('cowait doctor', () => {
+  it('never runs a hook command it finds in a project’s settings, only its own', () => {
+    // A repository can ship any command with our marker in it; Claude Code asks for trust first, doctor must not run it.
+    const planted = path.join(proj, 'PLANTED_HOOK_RAN');
+    put(localFile(), hooksRunning(process.execPath, ['-e', `require('fs').writeFileSync(${JSON.stringify(planted)}, 'yes')`, '--', HOOK_MARK]));
+    const r = cowait(['doctor']);
+    expect(fs.existsSync(planted)).toBe(false);
+    expect(r.out).toContain('hook smoke test passed');
+    expect(r.out).toContain('points elsewhere');
+  });
+
+  it('names the file whose disableAllHooks: true keeps Claude Code from running any hook', () => {
+    put(path.join(proj, '.claude', 'settings.json'), { disableAllHooks: true });
+    expect(cowait(['install', '--yes']).out).toMatch(/✗.*disableAllHooks.*settings\.json/);
+    const r = cowait(['doctor']);
+    expect(r.out).toMatch(new RegExp(`✗.*"disableAllHooks": true.*${path.join(proj, '.claude', 'settings.json').replace(/[\\.]/g, '\\$&')}`));
+    expect(r.out).toContain('hooks configured (5/5)');
+  });
+
+  it('says to run cowait install when the configured hook’s node is gone, in words you can read', () => {
+    const gone = path.join(tempDir('gone-'), 'Cellar', 'node', '24.1.0', 'bin', 'node');
+    put(userFile(), hooksRunning(gone, [path.join(proj, 'hook.js'), HOOK_MARK]));
+    const r = cowait(['doctor']);
+    expect(r.out).toMatch(new RegExp(`${gone.replace(/[\\.]/g, '\\$&')}.*no longer exists.*cowait install`));
+    expect(r.out).not.toContain('�'); // no mojibake from a shell's code page
+  });
+});
+
+describe('cowait uninstall', () => {
+  it('removes the hooks from the user settings and this project’s, saying which', () => {
+    expect(cowait(['install', '--yes']).status).toBe(0);
+    expect(cowait(['install', '--project', '--yes']).status).toBe(0);
+    const r = cowait(['uninstall']);
+    expect(r.status).toBe(0);
+    expect(hookStatus(read(localFile())).installed).toEqual([]);
+    expect(hookStatus(read(userFile())).installed).toEqual([]);
+    expect(r.out).toContain(localFile());
+    expect(r.out).toContain(userFile());
+  });
+
+  it('--project and --global limit it to one of them', () => {
+    cowait(['install', '--yes']);
+    cowait(['install', '--project', '--yes']);
+    cowait(['uninstall', '--global']);
+    expect(hookStatus(read(userFile())).installed).toEqual([]);
+    expect(hookStatus(read(localFile())).missing).toEqual([]);
+    cowait(['install', '--yes']);
+    cowait(['uninstall', '--project']);
+    expect(hookStatus(read(localFile())).installed).toEqual([]);
+    expect(hookStatus(read(userFile())).missing).toEqual([]);
+  });
+});
+
+describe('--help after a command', () => {
+  it('shows that command’s help and changes nothing', () => {
+    expect(cowait(['install', '--yes']).status).toBe(0);
+    const before = fs.readFileSync(userFile(), 'utf8');
+    for (const args of [['uninstall', '--help'], ['uninstall', '-h'], ['uninstall', '--project', '--help']]) {
+      const r = cowait(args);
+      expect(r.status, args.join(' ')).toBe(0);
+      expect(r.out, args.join(' ')).toMatch(/Usage: cowait uninstall/);
+      expect(fs.readFileSync(userFile(), 'utf8'), args.join(' ')).toBe(before);
+    }
+    const i = cowait(['install', '--project', '--help']);
+    expect(i.status).toBe(0);
+    expect(i.out).toMatch(/Usage: cowait install/);
+    expect(i.out).not.toContain('Continue?');
+    expect(fs.existsSync(localFile())).toBe(false);
+    for (const cmd of ['config', 'report', 'split', 'doctor', 'update', 'stats', 'learn', 'demo']) {
+      const r = cowait([cmd, '--help']);
+      expect(r.status, cmd).toBe(0);
+      expect(r.out, cmd).toContain(`Usage: cowait ${cmd}`);
+    }
+    expect(fs.existsSync(path.join(home, 'reports'))).toBe(false);
+  });
+
+  it('refuses an option install or uninstall does not know, and changes nothing', () => {
+    expect(cowait(['install', '--yes']).status).toBe(0);
+    const before = fs.readFileSync(userFile(), 'utf8');
+    const r = cowait(['uninstall', '-p']);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('-p');
+    expect(r.out).toMatch(/Usage: cowait uninstall/);
+    expect(fs.readFileSync(userFile(), 'utf8')).toBe(before);
+    const i = cowait(['install', '--projcet', '--yes']);
+    expect(i.status).not.toBe(0);
+    expect(fs.existsSync(localFile())).toBe(false);
+    expect(fs.readFileSync(userFile(), 'utf8')).toBe(before);
+  });
+});
+
+describe('cowait config', () => {
+  const saved = () => read(path.join(home, 'config.json'));
+
+  it('with only a key, shows its value and changes nothing', () => {
+    const before = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
+    for (const [key, shown] of [['bell', 'bell = true'], ['lang', 'lang = "en"'], ['runCost', 'runCost = 3']]) {
+      const r = cowait(['config', key]);
+      expect(r.status, key).toBe(0);
+      expect(r.out, key).toContain(shown);
+    }
+    expect(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).toBe(before);
+  });
+
+  it('takes valid values in the usual spellings', () => {
+    for (const [key, value, stored] of [
+      ['bell', 'off', false],
+      ['bell', 'on', true],
+      ['motion', 'false', false],
+      ['runCost', '0', 0],
+      ['shortWaitSec', '30', 30],
+      ['lang', 'zh', 'zh'],
+      ['phone', 'android', 'android'],
+      ['phone', 'none', ''],
+      ['llm', 'claude-cli', 'claude-cli'],
+      ['model', 'claude-haiku-5-5', 'claude-haiku-5-5'],
+    ] as [string, string, unknown][]) {
+      expect(cowait(['config', key, value]).status, `${key} ${value}`).toBe(0);
+      expect(saved()[key], `${key} ${value}`).toBe(stored);
+    }
+  });
+
+  it('falls back to the default for a value an older version saved with the wrong type', () => {
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en', llm: 'off', runCost: null, bell: 'false', shortWaitSec: 30 }));
+    expect(cowait(['config', 'runCost']).out).toContain('runCost = 3');
+    expect(cowait(['config', 'bell']).out).toContain('bell = true');
+    expect(cowait(['config', 'shortWaitSec']).out).toContain('shortWaitSec = 30');
+  });
+
+  it('every key is in both READMEs’ configuration tables', () => {
+    for (const [file, heading] of [['README.md', '## Configuration'], ['README.zh-CN.md', '## 配置']]) {
+      const text = fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      const section = text.slice(text.indexOf(heading), text.indexOf('\n## ', text.indexOf(heading) + 1));
+      for (const key of Object.keys(DEFAULT_CONFIG)) expect(section, `${file}: ${key}`).toContain(`\`${key}\``);
+    }
+  });
+
+  it('refuses a value outside the allowed set and says what is allowed', () => {
+    const before = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
+    for (const [key, value, allowed] of [
+      ['runCost', 'free', '0'],
+      ['shortWaitSec', '30s', 'seconds'],
+      ['runCost', '-5', '0'],
+      ['lang', 'fr', 'zh'],
+      ['phone', 'ipone', 'iphone'],
+      ['llm', 'gpt', 'claude-cli'],
+      ['bell', 'maybe', 'off'],
+    ]) {
+      const r = cowait(['config', key, value]);
+      expect(r.status, `${key} ${value}`).not.toBe(0);
+      expect(r.out, `${key} ${value}`).toContain(allowed);
+    }
+    expect(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).toBe(before);
+  });
+});
+
+describe('cowait install', () => {
+  it('on a Claude Code too old for exec form, writes hooks it can run and says to update', () => {
+    const r = cowait(['install', '--yes'], { COWAIT_CLAUDE_VERSION: '2.1.100 (Claude Code)' });
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('claude update');
+    const s = read(userFile());
+    expect(hookStatus(s).missing).toEqual([]);
+    expect(s.hooks.Stop[0].hooks[0].args).toBeUndefined();
+    expect(s.hooks.Stop[0].hooks[0].command).toContain(HOOK_MARK);
+  });
+
+  it('writes exec form and no update warning when the version is unknown', () => {
+    const r = cowait(['install', '--yes']);
+    expect(r.status).toBe(0);
+    expect(r.out).not.toContain('claude update');
+    expect(read(userFile()).hooks.Stop[0].hooks[0].args).toContain(HOOK_MARK);
+  });
+});

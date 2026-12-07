@@ -7,5 +7,7 @@ export default defineConfig({
     // a key can now and then reach a screen before its handler is attached (AGENTS.md pitfall 17),
     // so CI tries a failed test up to twice more. Locally there is no retry: a timing bug shows up.
     retry: process.env.CI ? 2 : 0,
+    // install() and doctor ask `claude --version`: tests never start the real claude ("unknown" here).
+    env: { COWAIT_CLAUDE_VERSION: 'unknown' },
   },
 });

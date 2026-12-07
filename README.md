@@ -135,7 +135,20 @@ curl -fsSL https://github.com/JaspinXu/Cowait/releases/latest/download/install.s
 irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | iex             # Windows PowerShell
 ```
 
-The install scripts check SHA-256 sums, install into your user folder (no admin rights) and update in place when run again. Or download from [Releases](https://github.com/JaspinXu/Cowait/releases/latest).
+The install scripts check SHA-256 sums, install into your user folder (no admin rights) and update in place when run again. Or download a file from [Releases](https://github.com/JaspinXu/Cowait/releases/latest) and run `cowait install` with it. On macOS a downloaded file first needs `chmod +x cowait-darwin-arm64` and `xattr -d com.apple.quarantine cowait-darwin-arm64` (the binaries are signed but not notarized, so Gatekeeper blocks a quarantined one; the install script needs neither step). To update a file downloaded by hand, download the new one and run `cowait install` with it again.
+
+### Uninstall
+
+Take the hooks out first, while the `cowait` command still exists:
+
+```bash
+cowait uninstall              # your user settings and this project's .claude/settings.local.json
+npm rm -g cowait-cli          # or delete the standalone binary (below)
+```
+
+`cowait uninstall` removes Cowait from `~/.claude/settings.json` and from the project folder you run it in; if you hooked up other projects too, run it in each of them. A standalone binary: delete `%LOCALAPPDATA%\Programs\cowait` and take it off your user PATH (Windows), or delete `~/.cowait/bin` and the `~/.local/bin/cowait` link (macOS, Linux). Your data stays in `~/.cowait` (a clone: its `data` folder) until you delete it.
+
+Removed Cowait first? Then Claude Code shows a hook error on every event, because the hooks point at a file that is gone. Install Cowait again and run `cowait uninstall`, or delete the hooks that mention `--cowait-hook` (and a `statusLine` with `--cowait-statusline`) from `~/.claude/settings.json` and the project's `.claude/settings.local.json`.
 
 ## First run
 
@@ -143,7 +156,7 @@ Run `cowait split` in your project folder and the panel opens in a pane to the r
 
 The first time, a welcome screen asks:
 
-- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`)
+- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`; in a git repository Cowait adds that file to `.git/info/exclude`, so it is never committed)
 - **g**: hook up every project (backs up `~/.claude/settings.json` first)
 - **d**: see the demo first (made-up data, changes nothing; `q` brings you back here)
 - **Esc**: later; `cowait install` works any time
@@ -152,7 +165,7 @@ Every line on it is also a button. Restart Claude Code, give it a task, and the 
 
 ## The five tabs
 
-`Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto-switching, `?` help, `q` quit. The mouse works everywhere: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text while mouse support is on, hold Shift as you drag (or turn the mouse off in settings).
+`Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto-switching, `?` help, `q` quit. The mouse works everywhere: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text while mouse support is on, hold a key as you drag: Shift in Windows Terminal and most Linux terminals, Option in iTerm2, Fn in macOS Terminal. Or turn the mouse off in Me → Settings.
 
 ### Review
 
@@ -266,18 +279,20 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 | `cowait` | open the panel |
 | `cowait split` | open the panel in a split (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2) |
 | `cowait install [--project] [--statusline] [--yes]` | shows exactly what will change and asks first. Installs into `~/.claude/settings.json`, or only the current project with `--project`; `--statusline` also enables a status line (model · folder · 🔥⚡💰 · waiting files) |
-| `cowait uninstall [--project]` | remove Cowait's hooks, nothing else |
+| `cowait uninstall [--global \| --project]` | remove Cowait's hooks from your user settings and this project's (or only one of them), nothing else |
 | `cowait doctor` | check the setup, including a real run of the hook |
 | `cowait demo [--fast]` | a simulated Claude session in a throwaway data folder |
 | `cowait stats` | level, streak, turns, review coverage, game records |
 | `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read |
 | `cowait learn "topic" [-n 12]` | have AI write a deck from the command line |
 | `cowait update [--yes]` | check for a newer version and print the update command for your install |
-| `cowait config [key value]` | show or change settings |
+| `cowait config [key [value]]` | show all settings, one setting, or change one |
+
+`cowait <command> --help` explains each command and changes nothing.
 
 ## Configuration
 
-Most settings can be switched in the panel under Me → Settings. From the command line: `cowait config <key> <value>`.
+Most settings can be switched in the panel under Me → Settings. From the command line: `cowait config <key>` shows one, `cowait config <key> <value>` changes it (a value outside the allowed ones is refused). Booleans take `true` / `false` or `on` / `off`.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -291,8 +306,9 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | `shortWaitSec` | `45` | waits predicted shorter than this get flashcards instead of a game |
 | `llm` | `auto` | where AI decks come from: `auto` / `anthropic` / `claude-cli` / `off` |
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | model for AI decks |
-| `mouse` | `true` | clicks and the wheel; off lets the terminal select text on drag without Shift |
-| `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` |
+| `motion` | `true` | small animations: text typed out, portraits that blink and talk |
+| `mouse` | `true` | clicks and the wheel; off lets a plain drag select text |
+| `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` (`none` unsets it) |
 | `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop |
 | `phoneFollow` | `true` | hide the phone when Claude finishes, bring it back on the next task |
 

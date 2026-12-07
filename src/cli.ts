@@ -4,19 +4,37 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { loadConfig, saveConfig, DEFAULT_CONFIG, type Config } from './config.js';
+import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, type Config } from './config.js';
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, loadState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
-import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
+import {
+  claudeSettingsPath,
+  claudeVersion,
+  hookExec,
+  hooksOff,
+  hookStatus,
+  install,
+  MIN_CLAUDE,
+  missingFile,
+  olderThan,
+  ourHook,
+  readClaudeSettings,
+  refreshHooks,
+  showExec,
+  uninstall,
+  type HookExec,
+  type HooksOff,
+  type Scope,
+} from './install.js';
 import { statusLine } from './statusline.js';
 import { detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
 import { appVersion, isCompiled, selfCommand, splitPlan } from './runtime.js';
-import { installKind, isNewer, latestVersion, updateCommand } from './update.js';
+import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
 import { levelInfo, levelTitle, streak } from './engine/progress.js';
 
 const version = appVersion;
@@ -33,6 +51,17 @@ function opt(args: string[], name: string): string | undefined {
 const ok = (s: string) => console.log(`  \x1b[32m✓\x1b[0m ${s}`);
 const bad = (s: string) => console.log(`  \x1b[31m✗\x1b[0m ${s}`);
 const info = (s: string) => console.log(`  \x1b[90m•\x1b[0m ${s}`);
+
+/** Why Claude Code will not run the hooks, and what to do about it (see hooksOff). */
+function hooksOffMessage(off: HooksOff, zh: boolean): string {
+  if (off.key === 'allowManagedHooksOnly')
+    return zh
+      ? `你的组织只允许它下发的 hooks（${off.file} 里的 allowManagedHooksOnly），Claude Code 不会运行 Cowait 的 hooks —— 请联系管理员`
+      : `Your organization allows only its own hooks (allowManagedHooksOnly in ${off.file}), so Claude Code will not run Cowait's — ask your administrator`;
+  return zh
+    ? `Claude Code 不会运行任何 hook："disableAllHooks": true 在 ${off.file} 里 —— 删掉这一行（或改成 false）`
+    : `Claude Code will not run any hooks: "disableAllHooks": true in ${off.file} — remove it (or set it to false)`;
+}
 
 // ------------------------------------------------------------------ panel
 
@@ -200,17 +229,27 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   }
 
   const r = install({ scope, statusline, force: flag(args, '--force') });
-  console.log(zh ? '\nCowait 已接入 Claude Code ✓' : '\nCowait is hooked into Claude Code ✓');
+  const off = hooksOff();
+  if (off) {
+    console.log(zh ? '\nCowait 的 hooks 已写好，但 Claude Code 现在不会运行它们：' : "\nCowait's hooks are written, but Claude Code will not run them yet:");
+    bad(hooksOffMessage(off, zh));
+  } else console.log(zh ? '\nCowait 已接入 Claude Code ✓' : '\nCowait is hooked into Claude Code ✓');
   ok(`${zh ? '配置文件' : 'settings'}: ${r.file}`);
   if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
+  if (r.excluded)
+    ok(
+      zh
+        ? `已让 git 忽略 .claude/settings.local.json（规则写在 ${r.excluded}，只在本机，不会被提交）`
+        : `Kept .claude/settings.local.json out of git (a rule in ${r.excluded}, local to this clone, never committed)`,
+    );
   ok(`${zh ? '数据目录' : 'data folder'}: ${dataDir()}`);
   if (r.statusline === 'set') ok(zh ? '已启用 Cowait 状态栏' : 'Cowait status line enabled');
   const cv = claudeVersion();
-  if (cv && olderThan(cv, MIN_CLAUDE))
+  if (r.form === 'line' && cv)
     bad(
       zh
-        ? `你的 Claude Code 是 ${cv.join('.')}，Cowait 的 hooks 需要 ${MIN_CLAUDE.join('.')} 或更新 —— 先运行 claude update`
-        : `Your Claude Code is ${cv.join('.')}; Cowait's hooks need ${MIN_CLAUDE.join('.')} or newer — run claude update first`,
+        ? `你的 Claude Code 是 ${cv.join('.')}，比 ${MIN_CLAUDE.join('.')} 旧：hooks 先按旧写法（一行命令）写入，能用；请运行 claude update`
+        : `Your Claude Code is ${cv.join('.')}, older than ${MIN_CLAUDE.join('.')}: the hooks were written as one command line, which it can run; please run claude update`,
     );
   if (r.statusline === 'kept-existing')
     info(zh ? '你已经有自定义状态栏，没有覆盖（加 --force 可替换，卸载时会还原）' : 'You already have a custom status line; kept it (use --force to replace; uninstall restores it)');
@@ -221,13 +260,21 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   );
 }
 
+/**
+ * Both places Cowait installs to: the user settings and this folder's project settings (the
+ * welcome screen's default), so `cowait uninstall` before removing Cowait leaves no hook behind.
+ */
 function cmdUninstall(args: string[], lang: Lang): void {
-  const scope: Scope = flag(args, '--project') ? 'project' : 'user';
-  const r = uninstall({ scope });
   const zh = lang === 'zh';
-  if (r.changed) ok(zh ? `已从 ${r.file} 移除 Cowait 的 hooks（其他配置原样保留）` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
-  if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
-  if (!r.changed) info(zh ? `${r.file} 里没有 Cowait 的配置` : `No Cowait entries in ${r.file}`);
+  const only = flag(args, '--project') !== flag(args, '--global');
+  const scopes: Scope[] = only ? [flag(args, '--project') ? 'project' : 'user'] : ['user', 'project'];
+  for (const scope of scopes) {
+    const r = uninstall({ scope });
+    if (r.changed) ok(zh ? `已从 ${r.file} 移除 Cowait 的 hooks（其他配置原样保留）` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
+    if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
+    if (!r.changed) info(zh ? `${r.file} 里没有 Cowait 的配置` : `No Cowait entries in ${r.file}`);
+  }
+  if (scopes.includes('project')) info(zh ? '其他项目也接入过？在每个项目文件夹里运行一次 cowait uninstall' : 'Hooked up other project folders too? Run cowait uninstall in each of them');
   info(zh ? `你的数据还在 ${dataDir()}，不需要可以直接删除` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 
@@ -246,7 +293,9 @@ function smokeTest(exec: HookExec): { ok: boolean; ms: number; detail: string } 
   }
   fs.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: '' };
-  return { ok: false, ms, detail: (r.stderr || r.error?.message || `exit ${r.status}`).toString().trim().slice(0, 300) };
+  // No shell in between, so this is the hook's own (UTF-8) output or Node's error, never a console code page.
+  const detail = (r.stderr ?? '').toString().trim() || r.error?.message || (r.status === 0 ? 'it ran but logged no event' : `exit ${r.status}`);
+  return { ok: false, ms, detail: detail.slice(0, 300) };
 }
 
 /** Paths compare without case or slash direction on Windows. */
@@ -280,21 +329,39 @@ function cmdDoctor(lang: Lang): void {
       else bad(zh ? `${file} 里还没有 Cowait 的 hooks —— 运行 cowait install（或 cowait install --project 只装当前项目）` : `No Cowait hooks in ${file} — run cowait install (or cowait install --project)`);
       continue;
     }
-    hook ??= ourHook(s);
-    if (st.outdated) outdated ??= scope;
+    const configured = ourHook(s);
+    hook ??= configured;
+    // A Node upgrade or a moved package leaves hooks that fail on every event (install fixes their form too).
+    const gone = configured && missingFile(configured);
+    if (st.outdated && !gone) outdated ??= scope;
     if (st.missing.length) bad(`${file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')}`);
     else ok(`${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/5): ${file}`);
+    const again = `cowait install${scope === 'project' ? ' --project' : ''}`;
+    if (gone)
+      bad(
+        zh
+          ? `这些 hooks 要运行 ${gone}，它已经不在了 —— 运行 ${again}（或打开一次面板，会自动修好）`
+          : `These hooks run ${gone}, which no longer exists — run ${again} (or open the panel once; it repairs them)`,
+      );
   }
-  if (outdated)
+  const off = hooksOff();
+  if (off) bad(hooksOffMessage(off, zh));
+  const mine = hookExec();
+  // Only ever shown, never run: a project's settings can hold any command with our marker in it.
+  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
+    info(
+      zh
+        ? `已配置的 hook 指向别处（自检不运行它）：${showExec(hook)}；cowait install 会改成指向这一份`
+        : `Configured hook points elsewhere (doctor does not run it): ${showExec(hook)}; cowait install points it here`,
+    );
+  const cv = claudeVersion();
+  // sh runs a one-line hook fine, and a Claude Code too old for exec form needs one (the version line says so).
+  if (outdated && process.platform === 'win32' && !(cv && olderThan(cv, MIN_CLAUDE)))
     bad(
       zh
         ? `这些 hooks 是旧版写法（一行命令），Claude Code 用 PowerShell 跑 hook 时会失败 —— 打开一次面板会自动更新，或运行 cowait install${outdated === 'project' ? ' --project' : ''}`
         : `These hooks use the old one-line command, which fails when Claude Code runs hooks in PowerShell — open the panel once (it updates them) or run cowait install${outdated === 'project' ? ' --project' : ''}`,
     );
-  const mine = hookExec();
-  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
-    info(zh ? `已配置的 hook 指向别处：${showExec(hook)}` : `Configured hook points elsewhere: ${showExec(hook)}`);
-  const cv = claudeVersion();
   if (!cv) info(zh ? '没找到 claude 命令，没法检查 Claude Code 的版本' : 'claude is not on PATH; could not check the Claude Code version');
   else if (olderThan(cv, MIN_CLAUDE))
     bad(
@@ -303,9 +370,14 @@ function cmdDoctor(lang: Lang): void {
         : `Claude Code ${cv.join('.')} is too old: Cowait's hooks need ${MIN_CLAUDE.join('.')} or newer — run claude update`,
     );
   else ok(`Claude Code ${cv.join('.')}`);
-  const smoke = smokeTest(hook ?? mine);
+  const smoke = smokeTest(mine);
   if (smoke.ok) ok(zh ? `hook 实测通过（${smoke.ms}ms）` : `hook smoke test passed (${smoke.ms}ms)`);
-  else bad(`${zh ? 'hook 实测失败' : 'hook smoke test failed'}: ${smoke.detail}`);
+  else
+    bad(
+      zh
+        ? `hook 实测失败：${smoke.detail} —— 重新安装 Cowait，再运行 cowait install`
+        : `hook smoke test failed: ${smoke.detail} — reinstall Cowait, then run cowait install`,
+    );
 
   try {
     ensureDir(dataDir());
@@ -318,7 +390,11 @@ function cmdDoctor(lang: Lang): void {
     const m = fs.statSync(paths.events()).mtimeMs;
     info(`${zh ? '最近一次收到 Claude Code 的事件' : 'last event from Claude Code'}: ${fmtDur(Date.now() - m)} ${zh ? '前' : 'ago'}`);
   } catch {
-    info(zh ? '还没收到过 Claude Code 的事件（装好后重启 Claude Code，发一条消息试试）' : 'No events from Claude Code yet (restart Claude Code after installing and send a message)');
+    info(
+      zh
+        ? '还没收到过 Claude Code 的事件（给 Claude Code 发一条消息试试；没反应就重开一个会话）'
+        : 'No events from Claude Code yet (send Claude Code a message; if nothing arrives, open a new session)',
+    );
   }
   const prov = detectProvider(loadConfig());
   info(
@@ -420,9 +496,10 @@ async function cmdUpdate(args: string[], lang: Lang): Promise<void> {
   const zh = lang === 'zh';
   const kind = installKind();
   const current = version();
+  const pm = packageManager();
   const kindName = {
     binary: zh ? '独立可执行文件' : 'standalone binary',
-    npm: zh ? 'npm 全局安装' : 'npm global install',
+    npm: zh ? `${pm} 全局安装` : `${pm} global install`,
     clone: zh ? 'git 克隆' : 'git clone',
   }[kind];
   console.log(zh ? `\nCowait v${current}（${kindName}）` : `\nCowait v${current} (${kindName})`);
@@ -450,7 +527,16 @@ async function cmdUpdate(args: string[], lang: Lang): Promise<void> {
     console.log('');
     return;
   }
-  if (latest === null || isNewer(latest, current)) info(zh ? `更新命令：${cmd}` : `To update, run: ${cmd}`);
+  if (latest === null || isNewer(latest, current)) {
+    info(zh ? `更新命令：${cmd}` : `To update, run: ${cmd}`);
+    // A file downloaded by hand stays put: the hooks keep running it until they are pointed at the new copy.
+    if (kind === 'binary' && !replacesInPlace())
+      info(
+        zh
+          ? `这一份（${process.execPath}）是手动下载的：安装脚本会另装一份新的。装好后用新的那份运行 cowait install（接入过的项目里再运行 cowait install --project），Claude Code 才会用上它`
+          : `This copy (${process.execPath}) was downloaded by hand, so the installer adds a new one. Then run cowait install with the new copy (and cowait install --project in projects you hooked up) so Claude Code uses it`,
+      );
+  }
   console.log('');
 }
 
@@ -462,15 +548,40 @@ function cmdConfig(args: string[], lang: Lang): void {
     console.log(JSON.stringify(cfg, null, 2));
     return;
   }
+  const zh = lang === 'zh';
   if (!(key in DEFAULT_CONFIG)) {
-    console.log(lang === 'zh' ? `没有这个配置项：${key}` : `Unknown key: ${key}`);
+    console.log(zh ? `没有这个配置项：${key}（可用的：${Object.keys(DEFAULT_CONFIG).join(', ')}）` : `Unknown key: ${key} (keys: ${Object.keys(DEFAULT_CONFIG).join(', ')})`);
     process.exit(1);
   }
-  const def = (DEFAULT_CONFIG as any)[key];
-  const v: any = typeof def === 'boolean' ? ['1', 'true', 'on', 'yes'].includes(String(value).toLowerCase()) : typeof def === 'number' ? Number(value) : value;
-  const next = { ...cfg, [key]: v } as Config;
-  saveConfig(next);
-  ok(`${key} = ${JSON.stringify(v)}`);
+  const k = key as keyof Config;
+  // Only a key: show it (it used to switch a boolean off).
+  if (value === undefined) {
+    console.log(`${k} = ${JSON.stringify(cfg[k])}`);
+    return;
+  }
+  const v = parseSetting(k, value);
+  if (v === undefined) {
+    const rule = SETTING_RULES[k];
+    const allowed =
+      rule.kind === 'bool'
+        ? zh
+          ? 'true / false（或 on / off）'
+          : 'true / false (or on / off)'
+        : rule.kind === 'enum'
+          ? rule.values.join(' / ')
+          : rule.kind === 'int'
+            ? zh
+              ? `${rule.unit ? '秒数，' : ''}${rule.min} 到 ${rule.max} 的整数`
+              : `${rule.unit ? `${rule.unit}, ` : ''}a whole number from ${rule.min} to ${rule.max}`
+            : zh
+              ? '不能为空'
+              : 'any text, not empty';
+    bad(zh ? `${k} 不能设为 ${JSON.stringify(value)}，可以是：${allowed}（什么都没改）` : `${k} cannot be ${JSON.stringify(value)}; allowed: ${allowed} (nothing was changed)`);
+    process.exitCode = 1;
+    return;
+  }
+  saveConfig({ ...cfg, [k]: v } as Config);
+  ok(`${k} = ${JSON.stringify(v)}`);
 }
 
 async function cmdStatusline(): Promise<void> {
@@ -496,6 +607,124 @@ async function cmdStatusline(): Promise<void> {
   process.stdout.write(statusLine(input, loadState(), resolveLang(loadConfig())));
 }
 
+/** `cowait <command> --help`: each command's usage, and the options it accepts (null: not checked). */
+const COMMANDS: Record<string, { options: string[] | null; zh: string; en: string }> = {
+  panel: {
+    options: null,
+    zh: '用法：cowait\n\n打开面板（放在 Claude Code 旁边的分屏里）。也可以写 cowait panel 或 cowait start。',
+    en: 'Usage: cowait\n\nOpens the panel (put it in a pane next to Claude Code). Also: cowait panel, cowait start.',
+  },
+  install: {
+    options: ['--project', '--global', '--statusline', '--force', '--yes', '-y'],
+    zh: `用法：cowait install [--project] [--statusline [--force]] [--yes]
+
+接入 Claude Code：先列出要改什么，问过你再改，改之前先备份。
+  （不加参数）    写入 ~/.claude/settings.json，对所有项目生效
+  --project      只装到当前项目（.claude/settings.local.json，会让 git 忽略它）
+  --statusline   同时启用 Cowait 状态栏（已有的不覆盖，除非加 --force）
+  --yes, -y      不再询问（脚本里用）`,
+    en: `Usage: cowait install [--project] [--statusline [--force]] [--yes]
+
+Hooks Cowait into Claude Code. Shows what will change and asks first; backs the file up.
+  (no option)    ~/.claude/settings.json, for every project
+  --project      only this project (.claude/settings.local.json, kept out of git)
+  --statusline   also enable the Cowait status line (yours is kept unless --force)
+  --yes, -y      do not ask (for scripts)`,
+  },
+  uninstall: {
+    options: ['--project', '--global'],
+    zh: `用法：cowait uninstall [--global | --project]
+
+从用户配置（~/.claude/settings.json）和当前项目（.claude/settings.local.json）里
+移除 Cowait 的 hooks 和状态栏，其他配置不动。卸载 Cowait 之前先运行它。
+  --global       只处理用户配置
+  --project      只处理当前项目`,
+    en: `Usage: cowait uninstall [--global | --project]
+
+Removes Cowait's hooks and status line from your user settings (~/.claude/settings.json)
+and this project's (.claude/settings.local.json); nothing else is touched.
+Run it before removing Cowait.
+  --global       only the user settings
+  --project      only this project`,
+  },
+  doctor: {
+    options: null,
+    zh: '用法：cowait doctor\n\n自检：Node、hooks 的配置、实际运行一次 Cowait 自己的 hook、数据目录、Claude Code 的版本。',
+    en: "Usage: cowait doctor\n\nChecks the setup: Node, the hooks in Claude Code's settings, a real run of Cowait's own hook, the data folder, Claude Code's version.",
+  },
+  demo: {
+    options: null,
+    zh: '用法：cowait demo [--fast]\n\n用模拟的 Claude 会话试玩面板，数据是假的、单独存放，不需要 Claude Code。\n  --fast         模拟的会话走得更快',
+    en: 'Usage: cowait demo [--fast]\n\nThe panel with a simulated Claude session, in a throwaway data folder; no Claude Code needed.\n  --fast         a faster simulated session',
+  },
+  split: {
+    options: null,
+    zh: '用法：cowait split\n\n在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2）。',
+    en: 'Usage: cowait split\n\nOpens the panel in a pane on the right (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2).',
+  },
+  update: {
+    options: null,
+    zh: '用法：cowait update [--yes]\n\n检查新版本，给出这种安装方式的更新命令。\n  --yes          git 克隆安装：直接运行 git pull',
+    en: 'Usage: cowait update [--yes]\n\nChecks for a newer version and prints the update command for this install.\n  --yes          for a git clone: run the git pull',
+  },
+  learn: {
+    options: null,
+    zh: '用法：cowait learn "主题" [-n 12]\n\n让 AI 出一组抽认卡，设为当前卡组。\n  -n 12          卡片数量（3–30）',
+    en: 'Usage: cowait learn "topic" [-n 12]\n\nHas AI write a flashcard deck and makes it the current one.\n  -n 12          how many cards (3–30)',
+  },
+  stats: {
+    options: null,
+    zh: '用法：cowait stats\n\n等级、连续天数、Claude 的轮次、审阅覆盖率、游戏纪录。',
+    en: 'Usage: cowait stats\n\nLevel, streak, Claude turns, review coverage, game records.',
+  },
+  report: {
+    options: null,
+    zh: '用法：cowait report [--days 7] [--md] [--out 文件]\n\n审阅报告：每天、每个项目 Claude 改了什么，你看了多少。\n  --days 7       最近几天（1–120）\n  --md           Markdown 而不是网页\n  --out 文件     保存到哪里（默认在数据目录的 reports 里）',
+    en: 'Usage: cowait report [--days 7] [--md] [--out file]\n\nA review report: per day and per project, what Claude changed and what you read.\n  --days 7       how many days (1–120)\n  --md           Markdown instead of a web page\n  --out file     where to save it (default: reports in the data folder)',
+  },
+  config: {
+    options: null,
+    zh: `用法：cowait config [键 [值]]
+
+  cowait config           所有配置
+  cowait config 键        这一项现在的值
+  cowait config 键 值     修改（会检查值是否有效）
+配置项见 README 的“配置”一节，大部分也能在 我 → 设置 里改。`,
+    en: `Usage: cowait config [key [value]]
+
+  cowait config           all settings
+  cowait config key       one setting's value
+  cowait config key value change it (the value is checked)
+The keys are listed in the README (Configuration); most are also in Me → Settings.`,
+  },
+  statusline: {
+    options: null,
+    zh: '用法：cowait statusline\n\nClaude Code 的状态栏调用它（stdin 传入 JSON）；启用：cowait install --statusline。',
+    en: 'Usage: cowait statusline\n\nRun by Claude Code for its status line (JSON on stdin); enable it with cowait install --statusline.',
+  },
+};
+COMMANDS.start = COMMANDS.panel;
+
+/**
+ * Before any command runs: `--help`/`-h` anywhere prints its usage and does nothing else, and
+ * install/uninstall refuse an option they do not know (`uninstall -p` must not quietly act on the
+ * user settings). Returns true when the command should not run.
+ */
+function stopBefore(cmd: string, args: string[], lang: Lang): boolean {
+  const c = COMMANDS[cmd];
+  if (!c) return false;
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(c[lang]);
+    return true;
+  }
+  const unknown = c.options ? args.filter((a) => !c.options!.includes(a)) : [];
+  if (!unknown.length) return false;
+  console.log(lang === 'zh' ? `不认识的参数：${unknown.join(' ')}（什么都没改）\n` : `Unknown option: ${unknown.join(' ')} (nothing was changed)\n`);
+  console.log(c[lang]);
+  process.exitCode = 2;
+  return true;
+}
+
 function help(lang: Lang): void {
   const zh = lang === 'zh';
   console.log(
@@ -508,7 +737,8 @@ function help(lang: Lang): void {
       --project          只装到当前项目（.claude/settings.local.json）
       --yes              不再询问，直接安装（脚本里用）
       --statusline       同时启用 Cowait 状态栏（不会覆盖你已有的状态栏，除非加 --force）
-  cowait uninstall       移除 hooks（其他配置不动）
+  cowait uninstall       从用户配置和当前项目移除 hooks（其他配置不动）
+      --global / --project   只处理其中一处
   cowait doctor          自检
   cowait demo [--fast]   用模拟的 Claude 会话试玩，不需要 Claude Code
   cowait split           在右侧分屏打开面板（Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2）
@@ -516,7 +746,9 @@ function help(lang: Lang): void {
   cowait learn "主题"    让 AI 出一组卡片 [-n 12]
   cowait stats           查看统计（含 AI 代码人工审阅覆盖率）
   cowait report          生成审阅报告网页 [--days 7] [--md] [--out 文件]
-  cowait config [键 值]  查看或修改配置
+  cowait config [键 值]  查看或修改配置（只写键：看它现在的值）
+
+每个命令的详细说明：cowait <命令> --help
 `
       : `Cowait v${version()} — turn time spent waiting on Claude Code into useful time
 
@@ -526,7 +758,8 @@ Usage:
       --project          install for the current project only (.claude/settings.local.json)
       --yes              skip the confirmation (for scripts)
       --statusline       also enable the Cowait status line (never replaces yours unless --force)
-  cowait uninstall       remove the hooks (nothing else is touched)
+  cowait uninstall       remove the hooks from your user settings and this project's
+      --global / --project   only one of them (nothing else is touched)
   cowait doctor          check the setup
   cowait demo [--fast]   try it with a simulated Claude session, no Claude Code needed
   cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2)
@@ -534,7 +767,9 @@ Usage:
   cowait learn "topic"   have AI write a flashcard deck [-n 12]
   cowait stats           stats, including human review coverage of AI code
   cowait report          a review report page [--days 7] [--md] [--out file]
-  cowait config [k v]    show or change settings
+  cowait config [k [v]]  show or change settings
+
+More on each command: cowait <command> --help
 `,
   );
 }
@@ -544,6 +779,7 @@ async function main(): Promise<void> {
   // Claude Code runs this on every tool call (standalone binary): go straight to the hook, read nothing else.
   if (cmd === 'hook') return runHookProcess();
   const lang = resolveLang(loadConfig());
+  if (cmd !== undefined && stopBefore(cmd, args, lang)) return;
   switch (cmd) {
     case undefined:
     case 'panel':

@@ -10,7 +10,7 @@
 - Pane is only looked for under the names its download gets (`Pane.exe`, `Pane (1).exe`, `Pane-1.4.0.exe`), the tab shows which file it will run, and the one you open first is kept (**p** to change it). Pane 1.4.0's source and `Pane.exe` were checked before this shipped; see the README.
 
 **Easier to start**
-- **Mouse everywhere**: tabs, cards, buttons, game choices, settings and the key hints in the footer all take a click; the wheel moves through lists and a right click goes back. To select text by dragging, hold Shift, or turn mouse clicks off in Me → Settings.
+- **Mouse everywhere**: tabs, cards, buttons, game choices, settings and the key hints in the footer all take a click; the wheel moves through lists and a right click goes back. To select text by dragging, hold Shift (Option in iTerm2, Fn in macOS Terminal; the help screen names the one for your terminal), or turn mouse clicks off in Me → Settings.
 - A new welcome screen: what Cowait is in three steps, one key (or click) to connect this project, and **d** for a two-minute demo that returns to the welcome screen when you're done.
 - A one-line tip the first time you open each tab; it goes away on your first key or click.
 - The help screen is shorter and fits a 60×26 pane.
@@ -30,6 +30,16 @@
 - If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
+- Hooking up one project inside a git repository no longer leaves `.claude/settings.local.json` for `git add -A` to commit (with this machine's paths in it): Cowait adds it to the repository's `.git/info/exclude`, which is never committed.
+- With a Claude Code older than 2.1.139 (which ignores a hook's separate arguments), `cowait install` writes the hooks as one command line it can run, and says to run `claude update`; the panel switches them to the new form once Claude Code is new enough.
+- Hooks keep working when Homebrew upgrades Node (or nvm, mise, pnpm remove the old folder): they name node the way PATH does (`/opt/homebrew/bin/node`, not the versioned folder), opening the panel repairs hooks whose node or script is gone, and `cowait doctor` names the missing file and says to run `cowait install`.
+- `cowait doctor` only runs Cowait's own hook for its check, never a command it finds in a project's settings, and its error text is readable on Chinese, Japanese and Korean Windows.
+- `cowait install` and `cowait doctor` say so, naming the file, when `"disableAllHooks": true` (or an organization's `allowManagedHooksOnly`) keeps Claude Code from running any hook; before, everything looked green and the panel just stayed empty.
+- `cowait uninstall` removes Cowait from your user settings **and** this project's `.claude/settings.local.json` (where the welcome screen's Enter puts it); `--global` or `--project` limits it to one. Before, it only looked at the user settings and said there was nothing to remove.
+- `--help` (or `-h`) after any command prints that command's help and does nothing else; `cowait uninstall --help` used to remove the hooks at once. `install` and `uninstall` refuse options they don't know instead of ignoring them.
+- `cowait config <key>` shows that setting instead of switching it off, and `cowait config <key> <value>` refuses a value outside the allowed ones (and says which are allowed) instead of saving `null` or a typo. A value saved wrong by an older version falls back to the default. The README's settings table now lists `motion`.
+- The update command fits how Cowait was installed: pnpm, yarn and bun global installs get their own command instead of `npm i -g` (which made a second copy), and a standalone binary in a folder of your choosing gets that folder passed to the installer, so the copy the hooks run is the one replaced. For a binary downloaded by hand, `cowait update` says to run `cowait install` with the new copy.
+- The README now says how to uninstall (`cowait uninstall` before `npm rm -g cowait-cli` or deleting the binary, and how to clean up if you didn't), and what a macOS binary downloaded from Releases needs before it runs (`chmod +x`, `xattr -d com.apple.quarantine`).
 
 ## 1.1.0 · 2026-12-07
 

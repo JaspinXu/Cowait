@@ -55,8 +55,70 @@ export const DEFAULT_CONFIG: Config = {
   phoneFollow: true,
 };
 
+/** What `cowait config <key> <value>` accepts for each key. */
+export type SettingRule =
+  | { kind: 'bool' }
+  | { kind: 'enum'; values: string[] }
+  | { kind: 'int'; min: number; max: number; unit?: 'seconds' }
+  | { kind: 'text'; empty: boolean };
+
+const bool: SettingRule = { kind: 'bool' };
+
+export const SETTING_RULES: Record<keyof Config, SettingRule> = {
+  lang: { kind: 'enum', values: ['auto', 'zh', 'en'] },
+  autoMode: bool,
+  runCost: { kind: 'int', min: 0, max: 99 },
+  feedback: bool,
+  bell: bool,
+  llm: { kind: 'enum', values: ['auto', 'anthropic', 'claude-cli', 'off'] },
+  model: { kind: 'text', empty: false },
+  cliModel: { kind: 'text', empty: false },
+  shortWaitSec: { kind: 'int', min: 0, max: 3600, unit: 'seconds' },
+  promptTitles: bool,
+  updateCheck: bool,
+  motion: bool,
+  mouse: bool,
+  // none: not chosen yet (an empty argument is hard to type in some shells)
+  phone: { kind: 'enum', values: ['iphone', 'android', 'none'] },
+  panePath: { kind: 'text', empty: true },
+  phoneFollow: bool,
+};
+
+/** The value to store for `cowait config <key> <raw>`, or undefined when raw is not allowed. */
+export function parseSetting(key: keyof Config, raw: string): Config[keyof Config] | undefined {
+  const rule = SETTING_RULES[key];
+  const v = raw.trim();
+  switch (rule.kind) {
+    case 'bool': {
+      const lc = v.toLowerCase();
+      if (['true', 'on', 'yes', '1'].includes(lc)) return true;
+      if (['false', 'off', 'no', '0'].includes(lc)) return false;
+      return undefined;
+    }
+    case 'enum': {
+      const lc = v.toLowerCase();
+      if (key === 'phone' && (lc === 'none' || lc === '')) return '';
+      return rule.values.includes(lc) ? (lc as Config[keyof Config]) : undefined;
+    }
+    case 'int': {
+      if (!/^\d+$/.test(v)) return undefined;
+      const n = Number(v);
+      return n >= rule.min && n <= rule.max ? n : undefined;
+    }
+    case 'text':
+      return v || rule.empty ? raw : undefined;
+  }
+}
+
 export function loadConfig(): Config {
-  return { ...DEFAULT_CONFIG, ...readJson<Partial<Config>>(paths.config(), {}) };
+  const saved = readJson<Record<string, unknown> | null>(paths.config(), {}) ?? {};
+  const cfg: Record<string, unknown> = { ...DEFAULT_CONFIG, ...saved };
+  // A value of the wrong type means the default (older versions of `cowait config runCost` saved null).
+  for (const [k, def] of Object.entries(DEFAULT_CONFIG)) {
+    const v = cfg[k];
+    if (typeof v !== typeof def || (typeof v === 'number' && !Number.isFinite(v))) cfg[k] = def;
+  }
+  return cfg as unknown as Config;
 }
 
 export function saveConfig(cfg: Config): void {

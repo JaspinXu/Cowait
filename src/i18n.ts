@@ -511,7 +511,7 @@ const S = {
     set_titles: 'Keep turn titles',
     set_update: 'Check for updates',
     set_motion: 'Animation (typing, blinking)',
-    set_mouse: 'Mouse clicks (off: drag selects text without Shift)',
+    set_mouse: 'Mouse clicks (off: a plain drag selects text)',
     set_keys: '↑↓ select · Enter toggle · Esc back',
     ach_title: 'Achievements {n}/{m}',
     ach_keys: '↑↓ scroll · Esc back',
@@ -743,9 +743,20 @@ export interface HelpContent {
   sections: { title: string; rows: [string, string][] }[];
 }
 
+/**
+ * The key held while dragging to select text when the panel has the mouse: Option in iTerm2, Fn
+ * in macOS Terminal, Shift in Windows Terminal and most Linux terminals.
+ */
+export function selectKey(env: Record<string, string | undefined> = process.env): string {
+  if (env.TERM_PROGRAM === 'iTerm.app') return 'Option';
+  if (env.TERM_PROGRAM === 'Apple_Terminal') return 'Fn';
+  return 'Shift';
+}
+
 /** The `?` overlay, as label/description rows so it can wrap neatly in a narrow pane. */
-export function helpContent(lang: Lang): HelpContent {
+export function helpContent(lang: Lang, env: Record<string, string | undefined> = process.env): HelpContent {
   // Kept short on purpose: the whole page fits a 60×26 split pane.
+  const sel = selectKey(env);
   if (lang === 'zh')
     return {
       intro: 'Claude 干完活或要你确认时，面板会响铃。',
@@ -763,7 +774,7 @@ export function helpContent(lang: Lang): HelpContent {
         {
           title: '随时可用',
           rows: [
-            ['鼠标', '点按钮和卡片，滚轮翻，右键返回；按住 Shift 拖可以选中文字。'],
+            ['鼠标', `点按钮和卡片，滚轮翻，右键返回；按住 ${sel} 拖可以选中文字。`],
             ['m a q', '给 Claude 留言 · 自动切换页面 · 退出'],
           ],
         },
@@ -792,7 +803,7 @@ export function helpContent(lang: Lang): HelpContent {
       {
         title: 'Any time',
         rows: [
-          ['Mouse', 'Click anything, wheel scrolls, right-click backs out. Shift+drag selects text.'],
+          ['Mouse', `Click anything, wheel scrolls, right-click backs out. ${sel}+drag selects text.`],
           ['m a q', 'note to Claude · auto-switch tabs · quit'],
         ],
       },
