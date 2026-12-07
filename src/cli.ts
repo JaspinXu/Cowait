@@ -212,11 +212,11 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   ok(`${zh ? '数据目录' : 'data folder'}: ${dataDir()}`);
   if (r.statusline === 'set') ok(zh ? '已启用 Cowait 状态栏' : 'Cowait status line enabled');
   const cv = claudeVersion();
-  if (cv && olderThan(cv, MIN_CLAUDE))
+  if (r.form === 'line' && cv)
     bad(
       zh
-        ? `你的 Claude Code 是 ${cv.join('.')}，Cowait 的 hooks 需要 ${MIN_CLAUDE.join('.')} 或更新 —— 先运行 claude update`
-        : `Your Claude Code is ${cv.join('.')}; Cowait's hooks need ${MIN_CLAUDE.join('.')} or newer — run claude update first`,
+        ? `你的 Claude Code 是 ${cv.join('.')}，比 ${MIN_CLAUDE.join('.')} 旧：hooks 先按旧写法（一行命令）写入，能用；请运行 claude update`
+        : `Your Claude Code is ${cv.join('.')}, older than ${MIN_CLAUDE.join('.')}: the hooks were written as one command line, which it can run; please run claude update`,
     );
   if (r.statusline === 'kept-existing')
     info(zh ? '你已经有自定义状态栏，没有覆盖（加 --force 可替换，卸载时会还原）' : 'You already have a custom status line; kept it (use --force to replace; uninstall restores it)');
@@ -291,16 +291,17 @@ function cmdDoctor(lang: Lang): void {
     if (st.missing.length) bad(`${file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')}`);
     else ok(`${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/5): ${file}`);
   }
-  if (outdated)
+  const mine = hookExec();
+  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
+    info(zh ? `已配置的 hook 指向别处：${showExec(hook)}` : `Configured hook points elsewhere: ${showExec(hook)}`);
+  const cv = claudeVersion();
+  // sh runs a one-line hook fine, and a Claude Code too old for exec form needs one (the version line says so).
+  if (outdated && process.platform === 'win32' && !(cv && olderThan(cv, MIN_CLAUDE)))
     bad(
       zh
         ? `这些 hooks 是旧版写法（一行命令），Claude Code 用 PowerShell 跑 hook 时会失败 —— 打开一次面板会自动更新，或运行 cowait install${outdated === 'project' ? ' --project' : ''}`
         : `These hooks use the old one-line command, which fails when Claude Code runs hooks in PowerShell — open the panel once (it updates them) or run cowait install${outdated === 'project' ? ' --project' : ''}`,
     );
-  const mine = hookExec();
-  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
-    info(zh ? `已配置的 hook 指向别处：${showExec(hook)}` : `Configured hook points elsewhere: ${showExec(hook)}`);
-  const cv = claudeVersion();
   if (!cv) info(zh ? '没找到 claude 命令，没法检查 Claude Code 的版本' : 'claude is not on PATH; could not check the Claude Code version');
   else if (olderThan(cv, MIN_CLAUDE))
     bad(

@@ -105,11 +105,28 @@ export function removeHooks(settings: Settings): Settings {
   return s;
 }
 
-export function addHooks(settings: Settings, exec: HookExec): Settings {
+/**
+ * exec: a program and its arguments (Claude Code 2.1.139+). line: one command line for a shell,
+ * for a Claude Code known to be older, which ignores `args` and would run bare node. The line is
+ * the portable one, so Git Bash and PowerShell run it as well as sh.
+ */
+export type HookForm = 'exec' | 'line';
+
+export function lineCommand(e: HookExec, platform: NodeJS.Platform = process.platform): string {
+  return portableCommand(e.command, e.args, isCompiled() ? 'cowait' : 'node', platform);
+}
+
+/** The form to write for this Claude Code: exec unless it is known to be too old for it. */
+export function hookForm(v: [number, number, number] | null): HookForm {
+  return v && olderThan(v, MIN_CLAUDE) ? 'line' : 'exec';
+}
+
+export function addHooks(settings: Settings, exec: HookExec, form: HookForm = 'exec'): Settings {
   const s = removeHooks(settings);
   s.hooks ??= {};
+  const hook = form === 'exec' ? { type: 'command', command: exec.command, args: exec.args, timeout: 10 } : { type: 'command', command: lineCommand(exec), timeout: 10 };
   for (const [ev, matcher] of HOOK_EVENTS) {
-    const entry: any = { hooks: [{ type: 'command', command: exec.command, args: exec.args, timeout: 10 }] };
+    const entry: any = { hooks: [{ ...hook }] };
     if (matcher) entry.matcher = '*';
     s.hooks[ev] = [...(Array.isArray(s.hooks[ev]) ? s.hooks[ev] : []), entry];
   }
@@ -241,14 +258,24 @@ export interface InstallResult {
   statusline: 'set' | 'kept-existing' | 'not-requested';
   /** The .git/info/exclude a rule for a project's settings.local.json went into. */
   excluded?: string;
+  /** How the hooks were written (see HookForm). */
+  form: HookForm;
 }
 
-export function install(opts: { scope: Scope; statusline?: boolean; force?: boolean; cwd?: string }): InstallResult {
+export function install(opts: {
+  scope: Scope;
+  statusline?: boolean;
+  force?: boolean;
+  cwd?: string;
+  /** Claude Code's version (default: `claude --version`, asked once per process). */
+  version?: () => [number, number, number] | null;
+}): InstallResult {
   const file = claudeSettingsPath(opts.scope, opts.cwd);
   const { settings, existed } = readSettings(file);
   let backup: string | undefined;
   if (existed) backup = backupSettings(file, opts.scope, opts.cwd);
-  let next = addHooks(settings, hookExec());
+  const form = hookForm((opts.version ?? claudeVersion)());
+  let next = addHooks(settings, hookExec(), form);
   let status: InstallResult['statusline'] = 'not-requested';
   if (opts.statusline) {
     const cur = next.statusLine;
@@ -262,7 +289,7 @@ export function install(opts: { scope: Scope; statusline?: boolean; force?: bool
   }
   writeSettings(file, next);
   const excluded = opts.scope === 'project' ? (keepOutOfGit(file) ?? undefined) : undefined;
-  return { file, backup, statusline: status, excluded };
+  return { file, backup, statusline: status, excluded, form };
 }
 
 export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string; changed: boolean; backup?: string } {
@@ -301,11 +328,25 @@ export function olderThan(v: number[], min: number[]): boolean {
   return false;
 }
 
-/** Claude Code's version from `claude --version`, or null when it is not on PATH. */
+const parseVersion = (s: string): [number, number, number] | null => {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(s);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+};
+
+let knownClaude: [number, number, number] | null | undefined;
+
+/**
+ * Claude Code's version from `claude --version` (asked once per process), or null when it is not
+ * on PATH. COWAIT_CLAUDE_VERSION, when set, answers instead (a version, or anything else for
+ * "unknown"): the tests use it so they never start the real claude.
+ */
 export function claudeVersion(): [number, number, number] | null {
+  const given = process.env.COWAIT_CLAUDE_VERSION;
+  if (given !== undefined) return parseVersion(given);
+  if (knownClaude !== undefined) return knownClaude;
   const r = spawnSync('claude --version', { shell: true, encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
-  const m = /(\d+)\.(\d+)\.(\d+)/.exec(r.stdout ?? '');
-  return r.status === 0 && m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  knownClaude = r.status === 0 ? parseVersion(r.stdout ?? '') : null;
+  return knownClaude;
 }
 
 export function refreshHooks(

@@ -4,7 +4,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import {
   addHooks,
+  claudeVersion,
   removeHooks,
+  hookExec,
   hookStatus,
   install,
   uninstall,
@@ -69,6 +71,19 @@ describe('settings merge', () => {
   it('takes command lines apart the way the shell did', () => {
     expect(splitCommandLine(`"C:/a b/node.exe" "x.js" ${HOOK_MARK}`)).toEqual(['C:/a b/node.exe', 'x.js', HOOK_MARK]);
     expect(splitCommandLine(`'/opt/x y/cowait' hook ${HOOK_MARK}`)).toEqual(['/opt/x y/cowait', 'hook', HOOK_MARK]);
+  });
+
+  it('takes Claude Code’s version from COWAIT_CLAUDE_VERSION when set (the tests never start claude)', () => {
+    const saved = process.env.COWAIT_CLAUDE_VERSION;
+    try {
+      process.env.COWAIT_CLAUDE_VERSION = '2.1.100 (Claude Code)';
+      expect(claudeVersion()).toEqual([2, 1, 100]);
+      process.env.COWAIT_CLAUDE_VERSION = 'unknown';
+      expect(claudeVersion()).toBeNull();
+    } finally {
+      if (saved === undefined) delete process.env.COWAIT_CLAUDE_VERSION;
+      else process.env.COWAIT_CLAUDE_VERSION = saved;
+    }
   });
 
   it('compares versions', () => {
@@ -146,6 +161,23 @@ describe('install / uninstall on disk', () => {
     expect(path.basename(a.backup!)).toMatch(/-\d{8}-\d{6}$/);
     expect(JSON.parse(fs.readFileSync(a.backup!, 'utf8'))).toEqual({ env: { SECRET: 'x' } });
     expect(JSON.parse(fs.readFileSync(local, 'utf8'))).toEqual({ env: { SECRET: 'x' } });
+  });
+
+  it('writes the one-line command for a Claude Code too old for exec form, which would run bare node', () => {
+    const file = path.join(cfgDir, 'settings.json');
+    const old = install({ scope: 'user', version: () => [2, 1, 100] });
+    let hook = JSON.parse(fs.readFileSync(file, 'utf8')).hooks.Stop[0].hooks[0];
+    expect(hook.args).toBeUndefined();
+    expect(old.form).toBe('line');
+    const e = hookExec();
+    expect(hook.command).toBe(portableCommand(e.command, e.args, 'node'));
+    // What the shell then runs is our program and script (the panel upgrades it once Claude Code is new enough).
+    expect(splitCommandLine(hook.command).map((a) => a.replace(/\\/g, '/'))).toEqual([e.command, ...e.args].map((a) => a.replace(/\\/g, '/')));
+    for (const v of [() => null, () => [2, 1, 139] as [number, number, number]]) {
+      expect(install({ scope: 'user', version: v }).form).toBe('exec');
+      hook = JSON.parse(fs.readFileSync(file, 'utf8')).hooks.Stop[0].hooks[0];
+      expect(hook).toMatchObject({ command: e.command, args: e.args });
+    }
   });
 
   it('creates settings.json when there is none, and refuses broken JSON', () => {

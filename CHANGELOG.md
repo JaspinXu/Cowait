@@ -31,6 +31,7 @@
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
 - Hooking up one project inside a git repository no longer leaves `.claude/settings.local.json` for `git add -A` to commit (with this machine's paths in it): Cowait adds it to the repository's `.git/info/exclude`, which is never committed.
+- With a Claude Code older than 2.1.139 (which ignores a hook's separate arguments), `cowait install` writes the hooks as one command line it can run, and says to run `claude update`; the panel switches them to the new form once Claude Code is new enough.
 
 ## 1.1.0 · 2026-12-07
 
