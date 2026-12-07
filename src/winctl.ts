@@ -299,17 +299,28 @@ export function parseScreen(line: string): Screen | null {
 
 // ------------------------------------------------------------------ macOS
 
-function run(bin: string, args: string[], timeoutMs = 8000): Promise<{ ok: boolean; out: string }> {
-  return new Promise((resolve) => {
-    execFile(bin, args, { timeout: timeoutMs, windowsHide: true }, (err, stdout) => resolve({ ok: !err, out: String(stdout ?? '').trim() }));
-  });
+/** One command's result: `missing` when the program is not installed at all. */
+export interface RunResult {
+  ok: boolean;
+  out: string;
+  missing?: boolean;
 }
+/** Runs a command; tests pass a stand-in that answers like the real tools. */
+export type Run = (bin: string, args: string[], timeoutMs?: number) => Promise<RunResult>;
+
+const runCmd: Run = (bin, args, timeoutMs = 8000) =>
+  new Promise((resolve) => {
+    execFile(bin, args, { timeout: timeoutMs, windowsHide: true }, (err, stdout) =>
+      resolve({ ok: !err, out: String(stdout ?? '').trim(), missing: (err as NodeJS.ErrnoException | null)?.code === 'ENOENT' }),
+    );
+  });
 
 const q = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
 
-class MacCtl implements WinCtl {
+export class MacCtl implements WinCtl {
+  constructor(private run: Run = runCmd) {}
   private osa(script: string) {
-    return run('osascript', ['-e', script]);
+    return this.run('osascript', ['-e', script]);
   }
   async screen(): Promise<Screen | null> {
     const r = await this.osa(
@@ -360,40 +371,47 @@ class MacCtl implements WinCtl {
 
 // ------------------------------------------------------------------ Linux (X11, xdotool)
 
-class XdoCtl implements WinCtl {
-  private async id(t: WinTarget): Promise<string | null> {
+export class XdoCtl implements WinCtl {
+  constructor(private run: Run = runCmd) {}
+  private async id(t: WinTarget, visible = false): Promise<string | null> {
     if (!t.title) return null;
-    const r = await run('xdotool', ['search', '--name', `^${t.title.replace(/[^\w ]/g, '.')}`]);
+    const r = await this.run('xdotool', ['search', ...(visible ? ['--onlyvisible'] : []), '--name', `^${t.title.replace(/[^\w ]/g, '.')}`]);
     return r.ok && r.out ? r.out.split('\n')[0] : null;
   }
   async screen(): Promise<Screen | null> {
-    const a = await run('xdotool', ['getactivewindow', 'getwindowgeometry', '--shell']);
-    const d = await run('xdotool', ['getdisplaygeometry']);
+    const a = await this.run('xdotool', ['getactivewindow', 'getwindowgeometry', '--shell']);
+    const d = await this.run('xdotool', ['getdisplaygeometry']);
     if (!a.ok || !d.ok) return null;
     const v = (k: string) => Number(new RegExp(`^${k}=(-?\\d+)`, 'm').exec(a.out)?.[1] ?? NaN);
     const [dw, dh] = d.out.split(/\s+/).map(Number);
     return parseScreen(`${v('X')} ${v('Y')} ${v('WIDTH')} ${v('HEIGHT')} 0 0 ${dw} ${dh} 96`);
   }
   async state(t: WinTarget): Promise<WinState> {
-    return (await this.id(t)) ? 'shown' : 'none';
+    const id = await this.id(t);
+    if (!id) return 'none';
+    // xdotool finds a minimized window like any other; the window manager marks it hidden (EWMH).
+    const p = await this.run('xprop', ['-id', id, '_NET_WM_STATE']);
+    if (p.ok) return /_NET_WM_STATE_HIDDEN/.test(p.out) ? 'min' : 'shown';
+    // No xprop: a minimized window is unmapped, and --onlyvisible leaves it out.
+    return (await this.id(t, true)) ? 'shown' : 'min';
   }
   async place(t: WinTarget, r: Rect, activate: boolean): Promise<boolean> {
     const id = await this.id(t);
     if (!id) return false;
-    await run('xdotool', ['windowmap', id, 'windowmove', id, String(r.x), String(r.y), 'windowsize', id, String(r.w), String(r.h)]);
-    if (activate) await run('xdotool', ['windowactivate', id]);
+    await this.run('xdotool', ['windowmap', id, 'windowmove', id, String(r.x), String(r.y), 'windowsize', id, String(r.w), String(r.h)]);
+    if (activate) await this.run('xdotool', ['windowactivate', id]);
     return true;
   }
   async show(t: WinTarget, activate: boolean): Promise<boolean> {
     const id = await this.id(t);
     if (!id) return false;
-    await run('xdotool', activate ? ['windowactivate', id] : ['windowmap', id]);
+    await this.run('xdotool', activate ? ['windowactivate', id] : ['windowmap', id]);
     return true;
   }
   async hide(t: WinTarget): Promise<boolean> {
     const id = await this.id(t);
     if (!id) return false;
-    return (await run('xdotool', ['windowminimize', id])).ok;
+    return (await this.run('xdotool', ['windowminimize', id])).ok;
   }
   dispose(): void {}
 }

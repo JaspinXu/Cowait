@@ -31,6 +31,7 @@
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
 - A phone window you minimized yourself no longer pops back over the panel when you give Claude its next task.
+- Linux: a minimized phone window now counts as hidden, so the Phone tab no longer flips back to "open" a few seconds after hiding it, and Follow Claude brings it back on the next task.
 
 ## 1.1.0 · 2026-12-07
 

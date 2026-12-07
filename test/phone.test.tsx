@@ -7,8 +7,8 @@ import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
-import { detect, dock, findPane, parseAdb, phone, ready, scrcpyArgs, steps, toolFor, type PhoneEnv } from '../src/phone.js';
-import { parseScreen, setWinCtl, type Rect, type Screen, type WinCtl, type WinState } from '../src/winctl.js';
+import { detect, dock, findPane, parseAdb, phone, PhoneSession, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
+import { parseScreen, setWinCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
 import { clickOn, renderSized, widest } from './render.js';
@@ -46,6 +46,35 @@ class FakeCtl implements WinCtl {
     return true;
   }
   dispose() {}
+}
+
+/**
+ * A pretend X11 desktop with one scrcpy window, answering xdotool and xprop as they answer on a
+ * real one: `search` fails (exit 1) when nothing matches, and a minimized window is still found by
+ * `search --name` but carries _NET_WM_STATE_HIDDEN.
+ */
+function fakeX(tools: { xprop?: boolean; xdotool?: boolean } = {}) {
+  const win = { id: '62914562', open: true, hidden: false };
+  const calls: string[] = [];
+  const run: Run = async (bin, args) => {
+    calls.push(`${bin} ${args.join(' ')}`);
+    if ((bin === 'xprop' && tools.xprop === false) || (bin === 'xdotool' && tools.xdotool === false)) return { ok: false, out: '', missing: true };
+    if (bin === 'xprop') {
+      if (!win.open) return { ok: false, out: '' };
+      return { ok: true, out: win.hidden ? '_NET_WM_STATE(ATOM) = _NET_WM_STATE_HIDDEN, _NET_WM_STATE_ABOVE' : '_NET_WM_STATE(ATOM) = _NET_WM_STATE_ABOVE' };
+    }
+    const [cmd] = args;
+    if (cmd === 'search') {
+      const found = win.open && (!args.includes('--onlyvisible') || !win.hidden);
+      return found ? { ok: true, out: win.id } : { ok: false, out: '' };
+    }
+    if (cmd === 'getactivewindow') return { ok: true, out: 'WINDOW=1\nX=0\nY=0\nWIDTH=1600\nHEIGHT=1000\nSCREEN=0' };
+    if (cmd === 'getdisplaygeometry') return { ok: true, out: '1920 1080' };
+    if (cmd === 'windowminimize') win.hidden = true;
+    if (cmd === 'windowactivate' || cmd === 'windowmap') win.hidden = false;
+    return { ok: true, out: '' };
+  };
+  return { run, win, calls };
 }
 
 describe('which tool for which phone', () => {
@@ -200,6 +229,33 @@ describe('the phone follows Claude', () => {
     ctl.st = 'none';
     await phone.open('pane', { platform: 'win32' });
     expect(phone.view).toMatchObject({ status: 'off', error: 'missing' });
+  });
+});
+
+describe('Linux windows (xdotool)', () => {
+  it('a minimized phone counts as hidden, so Follow Claude brings it back after a sync', async () => {
+    const x = fakeX();
+    const s = new PhoneSession(() => new XdoCtl(x.run));
+    await s.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    expect(s.view.status).toBe('on');
+    await s.claudeDone();
+    expect(x.win.hidden).toBe(true);
+    // The Phone tab's tick, every 3 seconds while you look at it.
+    await s.sync();
+    expect(s.view.status).toBe('hidden');
+    await s.claudeStarted();
+    expect(s.view.status).toBe('on');
+    expect(x.win.hidden).toBe(false);
+  });
+
+  it('without xprop, a window xdotool cannot see as visible is minimized', async () => {
+    const x = fakeX({ xprop: false });
+    const xdo = new XdoCtl(x.run);
+    expect(await xdo.state(TARGETS.scrcpy)).toBe('shown');
+    x.win.hidden = true;
+    expect(await xdo.state(TARGETS.scrcpy)).toBe('min');
+    x.win.open = false;
+    expect(await xdo.state(TARGETS.scrcpy)).toBe('none');
   });
 });
 
