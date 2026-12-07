@@ -23,7 +23,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.0.0** 已发布；main 上还有没发版的「周五上线」（`CHANGELOG.md` 的 Unreleased，发版要用户点头） |
+| 版本 | **1.1.0**（2026-12-07，周五上线）；之前是 1.0.0（2026-11-01）。改动记在 `CHANGELOG.md` |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.0.0 已于 2026-11-01 发布**（npm 页面上的 README 是发布时那一版，之后 README 的改动要等下次发版才会同步过去），从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
 | 测试 | 219 个，全部通过（`npm test`） |

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 · 2026-12-07
 
 **Friday Ship, a pixel-art visual novel** (the first game on the Play list)
 - A week at a five-person startup: you're the new engineer, and on Friday the first customer goes live. Six characters with pixel portraits that talk (the mouth moves while a line types out) and blink; one shift of about six scenes a day.
