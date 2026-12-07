@@ -8,6 +8,7 @@ import {
   removeHooks,
   hookExec,
   hookStatus,
+  hooksOff,
   install,
   lineCommand,
   statuslineCommand,
@@ -310,6 +311,54 @@ describe('hooks survive a Node or Cowait upgrade', () => {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
     expect(s.hooks.Stop[0].hooks[0]).toEqual({ type: 'command', command: lineCommand(hookExec()), timeout: 10 });
     expect(s.statusLine).toEqual({ ...statusLine, command: statuslineCommand() });
+  });
+});
+
+describe('settings that stop Claude Code running our hooks', () => {
+  let cfg: string, proj: string, managed: string;
+  const put = (file: string, obj: unknown) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(obj));
+  };
+  beforeEach(() => {
+    tempHome();
+    cfg = tempDir('claude-cfg-');
+    proj = tempDir('proj-');
+    managed = tempDir('managed-');
+    process.env.CLAUDE_CONFIG_DIR = cfg;
+  });
+
+  it('finds the disableAllHooks: true that install keeps next to our five hooks', () => {
+    const user = path.join(cfg, 'settings.json');
+    fs.writeFileSync(user, '﻿' + JSON.stringify({ disableAllHooks: true }));
+    install({ scope: 'user', version: () => null });
+    expect(hookStatus(JSON.parse(fs.readFileSync(user, 'utf8'))).missing).toEqual([]);
+    expect(hooksOff(proj, managed)).toEqual({ key: 'disableAllHooks', file: user });
+  });
+
+  it('follows Claude Code’s precedence: managed, then local, then project, then user', () => {
+    expect(hooksOff(proj, managed)).toBeNull();
+    put(path.join(cfg, 'settings.json'), { disableAllHooks: true });
+    const shared = path.join(proj, '.claude', 'settings.json');
+    put(shared, { disableAllHooks: false });
+    expect(hooksOff(proj, managed)).toBeNull();
+    const local = path.join(proj, '.claude', 'settings.local.json');
+    put(local, { disableAllHooks: true });
+    expect(hooksOff(proj, managed)).toEqual({ key: 'disableAllHooks', file: local });
+    put(path.join(managed, 'managed-settings.json'), { disableAllHooks: false });
+    expect(hooksOff(proj, managed)).toBeNull();
+    // Drop-in files come after the base file, in name order: the last one wins.
+    put(path.join(managed, 'managed-settings.d', '10-a.json'), { allowManagedHooksOnly: false });
+    put(path.join(managed, 'managed-settings.d', '20-b.json'), { allowManagedHooksOnly: true });
+    expect(hooksOff(proj, managed)).toEqual({ key: 'allowManagedHooksOnly', file: path.join(managed, 'managed-settings.d', '20-b.json') });
+  });
+
+  it('shrugs off missing, empty and broken files', () => {
+    fs.writeFileSync(path.join(cfg, 'settings.json'), '{ broken');
+    put(path.join(proj, '.claude', 'settings.json'), 'not an object');
+    fs.writeFileSync(path.join(managed, 'managed-settings.json'), '');
+    expect(hooksOff(proj, managed)).toBeNull();
+    expect(hooksOff(proj, path.join(managed, 'nowhere'))).toBeNull();
   });
 });
 

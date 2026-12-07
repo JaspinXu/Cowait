@@ -63,6 +63,14 @@ describe('cowait doctor', () => {
     expect(r.out).toContain('points elsewhere');
   });
 
+  it('names the file whose disableAllHooks: true keeps Claude Code from running any hook', () => {
+    put(path.join(proj, '.claude', 'settings.json'), { disableAllHooks: true });
+    expect(cowait(['install', '--yes']).out).toMatch(/✗.*disableAllHooks.*settings\.json/);
+    const r = cowait(['doctor']);
+    expect(r.out).toMatch(new RegExp(`✗.*"disableAllHooks": true.*${path.join(proj, '.claude', 'settings.json').replace(/[\\.]/g, '\\$&')}`));
+    expect(r.out).toContain('hooks configured (5/5)');
+  });
+
   it('says to run cowait install when the configured hook’s node is gone, in words you can read', () => {
     const gone = path.join(tempDir('gone-'), 'Cellar', 'node', '24.1.0', 'bin', 'node');
     put(userFile(), hooksRunning(gone, [path.join(proj, 'hook.js'), HOOK_MARK]));

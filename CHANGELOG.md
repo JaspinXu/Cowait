@@ -34,6 +34,7 @@
 - With a Claude Code older than 2.1.139 (which ignores a hook's separate arguments), `cowait install` writes the hooks as one command line it can run, and says to run `claude update`; the panel switches them to the new form once Claude Code is new enough.
 - Hooks keep working when Homebrew upgrades Node (or nvm, mise, pnpm remove the old folder): they name node the way PATH does (`/opt/homebrew/bin/node`, not the versioned folder), opening the panel repairs hooks whose node or script is gone, and `cowait doctor` names the missing file and says to run `cowait install`.
 - `cowait doctor` only runs Cowait's own hook for its check, never a command it finds in a project's settings, and its error text is readable on Chinese, Japanese and Korean Windows.
+- `cowait install` and `cowait doctor` say so, naming the file, when `"disableAllHooks": true` (or an organization's `allowManagedHooksOnly`) keeps Claude Code from running any hook; before, everything looked green and the panel just stayed empty.
 
 ## 1.1.0 · 2026-12-07
 

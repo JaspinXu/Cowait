@@ -431,6 +431,55 @@ export function refreshHooks(
   return { file, backup };
 }
 
+/** Where an organization's managed settings live (Claude Code reads them first). */
+export function managedSettingsDir(platform: NodeJS.Platform = process.platform): string {
+  if (platform === 'win32') return 'C:\\Program Files\\ClaudeCode';
+  if (platform === 'darwin') return '/Library/Application Support/ClaudeCode';
+  return '/etc/claude-code';
+}
+
+/** A settings object, or null for a missing, empty, broken or non-object file. */
+function readQuiet(file: string): Settings | null {
+  try {
+    const s = parseJson<unknown>(fs.readFileSync(file, 'utf8'));
+    return s && typeof s === 'object' && !Array.isArray(s) ? (s as Settings) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface HooksOff {
+  key: 'disableAllHooks' | 'allowManagedHooksOnly';
+  file: string;
+}
+
+/**
+ * The setting that keeps Claude Code from running Cowait's hooks, if any, and the file it is in:
+ * `disableAllHooks: true` (any settings file) or `allowManagedHooksOnly: true` (managed settings).
+ * Files are read in Claude Code's order, the value that wins is the one that counts: managed
+ * (drop-ins in managed-settings.d after the base file), then the project's local and shared
+ * settings, then the user's. Policies pushed by MDM or a server are not visible here.
+ */
+export function hooksOff(cwd = process.cwd(), managedDir = managedSettingsDir()): HooksOff | null {
+  let dropIns: string[] = [];
+  try {
+    dropIns = fs
+      .readdirSync(path.join(managedDir, 'managed-settings.d'))
+      .filter((f) => f.endsWith('.json') && !f.startsWith('.'))
+      .sort()
+      .map((f) => path.join(managedDir, 'managed-settings.d', f));
+  } catch {
+    /* none */
+  }
+  const read = (file: string) => ({ file, s: readQuiet(file) });
+  const managed = [path.join(managedDir, 'managed-settings.json'), ...dropIns].reverse().map(read); // the winner first
+  const mine = [claudeSettingsPath('project', cwd), path.join(cwd, '.claude', 'settings.json'), claudeSettingsPath('user', cwd)].map(read);
+  const only = managed.find((m) => typeof m.s?.allowManagedHooksOnly === 'boolean');
+  if (only?.s?.allowManagedHooksOnly === true) return { key: 'allowManagedHooksOnly', file: only.file };
+  const off = [...managed, ...mine].find((m) => typeof m.s?.disableAllHooks === 'boolean');
+  return off?.s?.disableAllHooks === true ? { key: 'disableAllHooks', file: off.file } : null;
+}
+
 export function readClaudeSettings(scope: Scope, cwd?: string): Settings {
   try {
     return readSettings(claudeSettingsPath(scope, cwd)).settings;

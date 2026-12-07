@@ -11,7 +11,25 @@ import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, loadState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
-import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, missingFile, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
+import {
+  claudeSettingsPath,
+  claudeVersion,
+  hookExec,
+  hooksOff,
+  hookStatus,
+  install,
+  MIN_CLAUDE,
+  missingFile,
+  olderThan,
+  ourHook,
+  readClaudeSettings,
+  refreshHooks,
+  showExec,
+  uninstall,
+  type HookExec,
+  type HooksOff,
+  type Scope,
+} from './install.js';
 import { statusLine } from './statusline.js';
 import { detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
@@ -33,6 +51,17 @@ function opt(args: string[], name: string): string | undefined {
 const ok = (s: string) => console.log(`  \x1b[32m✓\x1b[0m ${s}`);
 const bad = (s: string) => console.log(`  \x1b[31m✗\x1b[0m ${s}`);
 const info = (s: string) => console.log(`  \x1b[90m•\x1b[0m ${s}`);
+
+/** Why Claude Code will not run the hooks, and what to do about it (see hooksOff). */
+function hooksOffMessage(off: HooksOff, zh: boolean): string {
+  if (off.key === 'allowManagedHooksOnly')
+    return zh
+      ? `你的组织只允许它下发的 hooks（${off.file} 里的 allowManagedHooksOnly），Claude Code 不会运行 Cowait 的 hooks —— 请联系管理员`
+      : `Your organization allows only its own hooks (allowManagedHooksOnly in ${off.file}), so Claude Code will not run Cowait's — ask your administrator`;
+  return zh
+    ? `Claude Code 不会运行任何 hook："disableAllHooks": true 在 ${off.file} 里 —— 删掉这一行（或改成 false）`
+    : `Claude Code will not run any hooks: "disableAllHooks": true in ${off.file} — remove it (or set it to false)`;
+}
 
 // ------------------------------------------------------------------ panel
 
@@ -200,7 +229,11 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   }
 
   const r = install({ scope, statusline, force: flag(args, '--force') });
-  console.log(zh ? '\nCowait 已接入 Claude Code ✓' : '\nCowait is hooked into Claude Code ✓');
+  const off = hooksOff();
+  if (off) {
+    console.log(zh ? '\nCowait 的 hooks 已写好，但 Claude Code 现在不会运行它们：' : "\nCowait's hooks are written, but Claude Code will not run them yet:");
+    bad(hooksOffMessage(off, zh));
+  } else console.log(zh ? '\nCowait 已接入 Claude Code ✓' : '\nCowait is hooked into Claude Code ✓');
   ok(`${zh ? '配置文件' : 'settings'}: ${r.file}`);
   if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
   if (r.excluded)
@@ -303,6 +336,8 @@ function cmdDoctor(lang: Lang): void {
           : `These hooks run ${gone}, which no longer exists — run ${again} (or open the panel once; it repairs them)`,
       );
   }
+  const off = hooksOff();
+  if (off) bad(hooksOffMessage(off, zh));
   const mine = hookExec();
   // Only ever shown, never run: a project's settings can hold any command with our marker in it.
   if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
