@@ -715,7 +715,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const closeW = lang === 'zh' ? 10 : 9;
   const tipLines = tipText ? wrapText(tipText, width - 1 - closeW).length + 1 : 0;
   tipShown.current = tipText ? mode : null;
-  const showSetup = !hooked && st.offset === 0 && Object.keys(st.sessions).length === 0;
+  // Nothing has ever come from Claude Code: not hooked up yet, or hooked up and waiting for the
+  // first event (a running session picks new hooks up by itself; if it does not, a new one will).
+  const neverHeard = st.offset === 0 && Object.keys(st.sessions).length === 0 && st.totals.turns === 0 && st.totals.cards === 0;
+  const setup: ModeProps['setup'] = !neverHeard ? null : !hooked ? (inProject ? 'hook' : 'home') : demo ? null : 'wait';
   const modeProps: ModeProps = {
     st,
     update,
@@ -728,7 +731,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
-    setup: showSetup ? (inProject ? 'hook' : 'home') : null,
+    setup,
     toast: showToast,
     setHint,
     setCfg,

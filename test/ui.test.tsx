@@ -270,7 +270,22 @@ describe('first run', () => {
     expect(loadState().onboarded).toBe(true);
     f = app.lastFrame()!;
     expect(f).not.toContain('Welcome to Cowait');
-    expect(f).toContain('restart Claude Code');
+    expect(f).toContain('Hooked up');
+    app.unmount();
+  });
+
+  it('after hooking up, the Review tab says what to do until Claude Code sends its first event', async () => {
+    const proj = tempDir('proj-');
+    const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={proj} />);
+    await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
+    app.stdin.write('\r');
+    await until(() => loadState().onboarded);
+    // Long after the "hooked up" toast is gone.
+    await sleep(3000);
+    expect(app.lastFrame()).toContain('new Claude Code session');
+    emit({ t: Date.now(), k: 'prompt', sid: 's', cwd: proj });
+    await until(() => !(app.lastFrame() ?? '').includes('new Claude Code session'));
+    expect(app.lastFrame()).not.toContain('new Claude Code session');
     app.unmount();
   });
 

@@ -349,7 +349,14 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     const last = [...st.turns].reverse().find((m) => m.files > 0);
     return (
       <Box flexDirection="column">
-        {setup ? (
+        {setup === 'wait' ? (
+          <>
+            <Text bold color="cyan">
+              {t(lang, 'rv_wait')}
+            </Text>
+            <Para text={t(lang, 'rv_wait_d')} width={paraW} color="gray" />
+          </>
+        ) : setup ? (
           <>
             <Text bold color="yellow">
               {t(lang, 'rv_setup')}

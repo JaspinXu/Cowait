@@ -64,7 +64,7 @@ const S = {
     level_up: '⬆ 升到 {l} 级 · {t}',
     expired: '{n} 个放了一天多没审的改动已归档',
     update_avail: '有新版本 {v}：运行 {cmd}',
-    installed_ok: '✓ 已接入：重启 Claude Code 就生效',
+    installed_ok: '✓ 已接入：给 Claude 发条消息，看这里有没有反应',
     install_failed: '接入失败：{e}',
     another: '另一个 Cowait 面板已经在运行（PID {pid}）。同一时间只能开一个，不然奖励会被算两次。',
     // welcome
@@ -129,7 +129,7 @@ const S = {
     rv_empty_keys: 'Tab 去玩或学 · m 给 Claude 留言',
     rv_setup: 'Cowait 还没接入 Claude Code。',
     rv_setup_cmd: '按 i 为当前项目接入，或者运行 cowait install --project',
-    rv_setup_then: '接入后重启 Claude Code。只想先看看效果：cowait demo',
+    rv_setup_then: '正在运行的 Claude Code 会自己加载。只想先看看效果：cowait demo',
     // me
     me_level: 'Lv.{l} {title}',
     me_streak: '🔥 连续 {n} 天',
@@ -383,6 +383,8 @@ const S = {
     wl_home: '这里是用户主目录，不是项目：到项目文件夹里运行 cowait，或者按 g 为所有项目接入。',
     i_home: '用户主目录不是项目：到项目文件夹里运行 cowait',
     rv_setup_home: '这里是用户主目录：到项目文件夹里运行 cowait，或者运行 cowait install 为所有项目接入。',
+    rv_wait: '已接入，等 Claude Code 的第一个事件',
+    rv_wait_d: '给 Claude 发条消息，这里就会有反应。还是没动静的话，新开一个 Claude Code 会话。',
   },
   en: {
     brand: 'Cowait',
@@ -434,7 +436,7 @@ const S = {
     level_up: '⬆ Level {l} · {t}',
     expired: '{n} {n:change|changes} left unreviewed for over a day {n:was|were} archived',
     update_avail: 'Cowait {v} is out: run {cmd}',
-    installed_ok: '✓ Hooked up: restart Claude Code and it is live',
+    installed_ok: '✓ Hooked up: send Claude a message and watch this panel',
     install_failed: 'Could not hook up: {e}',
     another: 'Another Cowait panel is already running (PID {pid}). Only one at a time, or rewards would count twice.',
     wl_title: 'Welcome to Cowait',
@@ -496,7 +498,7 @@ const S = {
     rv_empty_keys: 'Tab play or learn · m note to Claude',
     rv_setup: 'Cowait is not hooked into Claude Code yet.',
     rv_setup_cmd: 'Press i to hook up this project, or run cowait install --project',
-    rv_setup_then: 'Then restart Claude Code. Just looking? Try: cowait demo',
+    rv_setup_then: 'Running Claude Code sessions pick it up by themselves. Just looking? Try: cowait demo',
     me_level: 'Lv.{l} {title}',
     me_streak: '🔥 {n}-day streak',
     me_streak_todo: 'not yet today',
@@ -743,6 +745,8 @@ const S = {
     wl_home: 'This is your home folder, not a project: run cowait in your project folder, or press g to hook up every project.',
     i_home: 'Home folder, not a project: run cowait in your project folder',
     rv_setup_home: 'This is your home folder: run cowait in your project folder, or cowait install to hook up every project.',
+    rv_wait: 'Hooked up: waiting for Claude Code’s first event',
+    rv_wait_d: 'Send Claude a message and it shows up here. Nothing after that? Open a new Claude Code session.',
   },
 } as const;
 
