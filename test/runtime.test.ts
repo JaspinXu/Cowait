@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { appVersion, isBunfsPath, isCompiled, packageRoot, selfCommand, setCompiledForTests, shQuote, splitPlan } from '../src/runtime.js';
 import { dataDir } from '../src/paths.js';
-import { hookExec, hookStatus, install, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
+import { hookExec, hookStatus, install, stableNode, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
 import { addNote } from '../src/feedback.js';
 import { readEvents, tempDir, tempHome } from './helpers.js';
 
@@ -69,9 +69,12 @@ describe('data folder of a standalone binary', () => {
 describe('commands written into Claude Code settings', () => {
   const win = process.platform === 'win32';
   it('uses Node + dist files normally', () => {
-    expect(hookExec()).toEqual({ command: process.execPath, args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] });
+    // This very node, named the way PATH names it when PATH leads to it (see stableNode).
+    expect(hookExec()).toEqual({ command: stableNode(), args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] });
+    expect(fs.realpathSync(hookExec().command)).toBe(fs.realpathSync(process.execPath));
+    const node = stableNode();
     const cli = fwd(path.join(packageRoot(), 'dist', 'cli.js'));
-    if (win) expect(statuslineCommand()).toBe(`${/\s/.test(process.execPath) ? 'node' : fwd(process.execPath)} ${/\s/.test(cli) ? `'${cli}'` : cli} statusline ${STATUS_MARK}`);
+    if (win) expect(statuslineCommand()).toBe(`${/\s/.test(node) ? 'node' : fwd(node)} ${/\s/.test(cli) ? `'${cli}'` : cli} statusline ${STATUS_MARK}`);
     else expect(statuslineCommand()).toContain(`statusline ${STATUS_MARK}`);
   });
 

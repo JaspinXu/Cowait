@@ -9,6 +9,8 @@ import {
   hookExec,
   hookStatus,
   install,
+  lineCommand,
+  statuslineCommand,
   uninstall,
   ourHook,
   olderThan,
@@ -249,6 +251,68 @@ describe('a project install keeps the per-machine settings file out of git', () 
   });
 });
 
+describe('hooks survive a Node or Cowait upgrade', () => {
+  let cfgDir: string;
+  let file: string;
+  let savedPath: string | undefined;
+  const recent = () => [2, 1, 340] as [number, number, number];
+  beforeEach(() => {
+    tempHome();
+    cfgDir = tempDir('claude-cfg-');
+    process.env.CLAUDE_CONFIG_DIR = cfgDir;
+    file = path.join(cfgDir, 'settings.json');
+    savedPath = process.env.PATH;
+  });
+  afterEach(() => {
+    process.env.PATH = savedPath;
+  });
+
+  it('names node by the PATH entry that leads to it (Homebrew’s bin/node), not the versioned folder it resolves to', () => {
+    // bin -> the folder this node lives in, the way /opt/homebrew/bin/node links into Cellar/node/<version>.
+    const bin = path.join(tempDir('brew-'), 'bin');
+    fs.symlinkSync(path.dirname(process.execPath), bin, 'junction');
+    const entry = path.join(bin, path.basename(process.execPath));
+    process.env.PATH = [bin, savedPath].join(path.delimiter);
+    expect(hookExec().command).toBe(entry);
+    install({ scope: 'user', version: () => null });
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).hooks.Stop[0].hooks[0].command).toBe(entry);
+    // Another node first on PATH: keep the one that is running.
+    const other = path.join(tempDir('other-'), path.basename(process.execPath));
+    fs.writeFileSync(other, '');
+    process.env.PATH = [path.dirname(other), bin, savedPath].join(path.delimiter);
+    expect(hookExec().command).toBe(process.execPath);
+  });
+
+  it('repairs hooks whose node or script was deleted, on every platform, and leaves working ones alone', () => {
+    const gone = path.join(tempDir('gone-'), 'Cellar', 'node', '24.1.0', 'bin', 'node');
+    for (const platform of ['darwin', 'linux', 'win32'] as NodeJS.Platform[]) {
+      fs.writeFileSync(file, JSON.stringify({ ...addHooks({}, { command: gone, args: [path.join(path.dirname(gone), 'hook.js'), HOOK_MARK] }), model: 'opus' }));
+      const r = refreshHooks('user', undefined, { platform, version: recent });
+      expect(r, platform).not.toBeNull();
+      const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(ourHook(s)).toEqual(hookExec());
+      expect(hookStatus(s)).toEqual({ installed: ALL, missing: [], outdated: false });
+      expect(s.model).toBe('opus');
+      expect(refreshHooks('user', undefined, { platform, version: recent })).toBeNull();
+    }
+    // The node is there but the package moved (pnpm keeps one folder per version).
+    const script = path.join(tempDir('pnpm-'), '.pnpm', 'cowait-cli@1.1.0', 'node_modules', 'cowait-cli', 'dist', 'hook.js');
+    fs.writeFileSync(file, JSON.stringify(addHooks({}, { command: process.execPath, args: [script, HOOK_MARK] })));
+    expect(refreshHooks('user', undefined, { platform: 'linux', version: recent })).not.toBeNull();
+    expect(ourHook(JSON.parse(fs.readFileSync(file, 'utf8')))).toEqual(hookExec());
+  });
+
+  it('repairs a deleted one-line hook in the form this Claude Code runs, and our status line too', () => {
+    const gone = path.join(tempDir('gone-'), 'node');
+    const statusLine = { type: 'command', command: `'${gone}' '${path.join(path.dirname(gone), 'cli.js')}' statusline ${STATUS_MARK}`, padding: 0 };
+    fs.writeFileSync(file, JSON.stringify({ ...oldStyle(`"${gone}" "${path.join(path.dirname(gone), 'hook.js')}" ${HOOK_MARK}`), statusLine }));
+    expect(refreshHooks('user', undefined, { platform: 'linux', version: () => [2, 1, 100] })).not.toBeNull();
+    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(s.hooks.Stop[0].hooks[0]).toEqual({ type: 'command', command: lineCommand(hookExec()), timeout: 10 });
+    expect(s.statusLine).toEqual({ ...statusLine, command: statuslineCommand() });
+  });
+});
+
 describe('settings.json saved with a BOM', () => {
   it('still parses and installs', () => {
     tempHome();
@@ -267,15 +331,25 @@ describe('hooks written by 1.1 or older are brought up to date', () => {
   let file: string;
   let home: string;
   const recent = () => [2, 1, 340] as [number, number, number];
+  // A program and scripts that exist, so these hooks still run (only their form is old).
+  const node = process.execPath.replace(/\\/g, '/');
+  let script: string;
+  let cli: string;
   beforeEach(() => {
     home = tempHome();
     cfgDir = tempDir('claude-cfg-');
     process.env.CLAUDE_CONFIG_DIR = cfgDir;
     file = path.join(cfgDir, 'settings.json');
+    const dist = path.join(tempDir('live-'), 'a b', 'dist');
+    fs.mkdirSync(dist, { recursive: true });
+    script = path.join(dist, 'hook.js').replace(/\\/g, '/');
+    cli = path.join(dist, 'cli.js').replace(/\\/g, '/');
+    fs.writeFileSync(script, '');
+    fs.writeFileSync(cli, '');
   });
 
   it('rewrites them in place on Windows, with a backup, and only once', () => {
-    const old = { ...oldStyle(`"D:/nodejs/node.exe" "G:/a b/dist/hook.js" ${HOOK_MARK}`), model: 'opus' };
+    const old = { ...oldStyle(`"${node}" "${script}" ${HOOK_MARK}`), model: 'opus' };
     old.hooks.Stop.unshift({ hooks: [{ type: 'command', command: 'say done' }] });
     fs.writeFileSync(file, JSON.stringify(old));
     const r = refreshHooks('user', undefined, { platform: 'win32', version: recent });
@@ -286,23 +360,24 @@ describe('hooks written by 1.1 or older are brought up to date', () => {
     expect(JSON.parse(fs.readFileSync(r!.backup, 'utf8'))).toEqual(old);
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
     expect(hookStatus(s)).toEqual({ installed: ALL, missing: [], outdated: false });
-    expect(ourHook(s)).toEqual({ command: 'D:/nodejs/node.exe', args: ['G:/a b/dist/hook.js', HOOK_MARK] });
+    expect(ourHook(s)).toEqual({ command: node, args: [script, HOOK_MARK] });
     expect(s.hooks.Stop[0]).toEqual({ hooks: [{ type: 'command', command: 'say done' }] });
     expect(s.model).toBe('opus');
     expect(refreshHooks('user', undefined, { platform: 'win32', version: recent })).toBeNull();
   });
 
   it('fixes our status line too, and leaves someone else’s alone', () => {
-    const ours = { ...addHooks({}, exec), statusLine: { type: 'command', command: `"D:/nodejs/node.exe" "G:/Cowait/dist/cli.js" statusline ${STATUS_MARK}`, padding: 0 } };
+    const live = { command: node, args: [script, HOOK_MARK] };
+    const ours = { ...addHooks({}, live), statusLine: { type: 'command', command: `"${node}" "${cli}" statusline ${STATUS_MARK}`, padding: 0 } };
     fs.writeFileSync(file, JSON.stringify(ours));
     expect(refreshHooks('user', undefined, { platform: 'win32', version: recent })).not.toBeNull();
-    expect(JSON.parse(fs.readFileSync(file, 'utf8')).statusLine).toEqual({ type: 'command', command: `D:/nodejs/node.exe G:/Cowait/dist/cli.js statusline ${STATUS_MARK}`, padding: 0 });
-    fs.writeFileSync(file, JSON.stringify({ ...addHooks({}, exec), statusLine: { type: 'command', command: '"C:/my status.exe"' } }));
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).statusLine).toEqual({ type: 'command', command: portableCommand(node, [cli, 'statusline', STATUS_MARK], 'node', 'win32'), padding: 0 });
+    fs.writeFileSync(file, JSON.stringify({ ...addHooks({}, live), statusLine: { type: 'command', command: '"C:/my status.exe"' } }));
     expect(refreshHooks('user', undefined, { platform: 'win32', version: recent })).toBeNull();
   });
 
   it('leaves them alone where sh runs them, for a Claude Code too old for the new form, and in broken JSON', () => {
-    const old = JSON.stringify(oldStyle(`"/usr/bin/node" "/opt/cowait/dist/hook.js" ${HOOK_MARK}`));
+    const old = JSON.stringify(oldStyle(`"${node}" "${script}" ${HOOK_MARK}`));
     fs.writeFileSync(file, old);
     expect(refreshHooks('user', undefined, { platform: 'darwin', version: recent })).toBeNull();
     expect(refreshHooks('user', undefined, { platform: 'win32', version: () => [2, 1, 100] })).toBeNull();

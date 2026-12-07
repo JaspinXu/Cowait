@@ -11,7 +11,7 @@ import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, loadState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
-import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
+import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, missingFile, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
 import { statusLine } from './statusline.js';
 import { detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
@@ -252,7 +252,9 @@ function smokeTest(exec: HookExec): { ok: boolean; ms: number; detail: string } 
   }
   fs.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: '' };
-  return { ok: false, ms, detail: (r.stderr || r.error?.message || `exit ${r.status}`).toString().trim().slice(0, 300) };
+  // No shell in between, so this is the hook's own (UTF-8) output or Node's error, never a console code page.
+  const detail = (r.stderr ?? '').toString().trim() || r.error?.message || (r.status === 0 ? 'it ran but logged no event' : `exit ${r.status}`);
+  return { ok: false, ms, detail: detail.slice(0, 300) };
 }
 
 /** Paths compare without case or slash direction on Windows. */
@@ -286,14 +288,29 @@ function cmdDoctor(lang: Lang): void {
       else bad(zh ? `${file} 里还没有 Cowait 的 hooks —— 运行 cowait install（或 cowait install --project 只装当前项目）` : `No Cowait hooks in ${file} — run cowait install (or cowait install --project)`);
       continue;
     }
-    hook ??= ourHook(s);
+    const configured = ourHook(s);
+    hook ??= configured;
     if (st.outdated) outdated ??= scope;
     if (st.missing.length) bad(`${file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')}`);
     else ok(`${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/5): ${file}`);
+    // A Node upgrade or a moved package leaves hooks that fail on every event.
+    const gone = configured && missingFile(configured);
+    const again = `cowait install${scope === 'project' ? ' --project' : ''}`;
+    if (gone)
+      bad(
+        zh
+          ? `这些 hooks 要运行 ${gone}，它已经不在了 —— 运行 ${again}（或打开一次面板，会自动修好）`
+          : `These hooks run ${gone}, which no longer exists — run ${again} (or open the panel once; it repairs them)`,
+      );
   }
   const mine = hookExec();
+  // Only ever shown, never run: a project's settings can hold any command with our marker in it.
   if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
-    info(zh ? `已配置的 hook 指向别处：${showExec(hook)}` : `Configured hook points elsewhere: ${showExec(hook)}`);
+    info(
+      zh
+        ? `已配置的 hook 指向别处（自检不运行它）：${showExec(hook)}；cowait install 会改成指向这一份`
+        : `Configured hook points elsewhere (doctor does not run it): ${showExec(hook)}; cowait install points it here`,
+    );
   const cv = claudeVersion();
   // sh runs a one-line hook fine, and a Claude Code too old for exec form needs one (the version line says so).
   if (outdated && process.platform === 'win32' && !(cv && olderThan(cv, MIN_CLAUDE)))
@@ -310,9 +327,14 @@ function cmdDoctor(lang: Lang): void {
         : `Claude Code ${cv.join('.')} is too old: Cowait's hooks need ${MIN_CLAUDE.join('.')} or newer — run claude update`,
     );
   else ok(`Claude Code ${cv.join('.')}`);
-  const smoke = smokeTest(hook ?? mine);
+  const smoke = smokeTest(mine);
   if (smoke.ok) ok(zh ? `hook 实测通过（${smoke.ms}ms）` : `hook smoke test passed (${smoke.ms}ms)`);
-  else bad(`${zh ? 'hook 实测失败' : 'hook smoke test failed'}: ${smoke.detail}`);
+  else
+    bad(
+      zh
+        ? `hook 实测失败：${smoke.detail} —— 重新安装 Cowait，再运行 cowait install`
+        : `hook smoke test failed: ${smoke.detail} — reinstall Cowait, then run cowait install`,
+    );
 
   try {
     ensureDir(dataDir());
@@ -325,7 +347,11 @@ function cmdDoctor(lang: Lang): void {
     const m = fs.statSync(paths.events()).mtimeMs;
     info(`${zh ? '最近一次收到 Claude Code 的事件' : 'last event from Claude Code'}: ${fmtDur(Date.now() - m)} ${zh ? '前' : 'ago'}`);
   } catch {
-    info(zh ? '还没收到过 Claude Code 的事件（装好后重启 Claude Code，发一条消息试试）' : 'No events from Claude Code yet (restart Claude Code after installing and send a message)');
+    info(
+      zh
+        ? '还没收到过 Claude Code 的事件（给 Claude Code 发一条消息试试；没反应就重开一个会话）'
+        : 'No events from Claude Code yet (send Claude Code a message; if nothing arrives, open a new session)',
+    );
   }
   const prov = detectProvider(loadConfig());
   info(

@@ -50,7 +50,43 @@ export interface HookExec {
 
 export function hookExec(): HookExec {
   if (isCompiled()) return { command: process.execPath, args: ['hook', HOOK_MARK] };
-  return { command: process.execPath, args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] };
+  return { command: stableNode(), args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] };
+}
+
+const realOr = (p: string) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+/**
+ * The node to write into hooks. process.execPath has its links resolved: with Homebrew it is
+ * /opt/homebrew/Cellar/node/24.1.0/bin/node, which the next `brew upgrade` deletes. When the first
+ * node on PATH leads to this very node (/opt/homebrew/bin/node, a link that upgrades move along),
+ * that PATH entry is written instead; any other node first on PATH leaves the running one.
+ */
+export function stableNode(execPath = process.execPath): string {
+  const name = process.platform === 'win32' ? 'node.exe' : 'node';
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!dir || !path.isAbsolute(dir)) continue;
+    const entry = path.join(dir, name);
+    try {
+      if (!fs.statSync(entry).isFile()) continue;
+    } catch {
+      continue;
+    }
+    const norm = (p: string) => (process.platform === 'win32' ? realOr(p).toLowerCase() : realOr(p));
+    return norm(entry) === norm(execPath) ? entry : execPath;
+  }
+  return execPath;
+}
+
+/** A file a hook needs that is gone: its program (given as a path) or its script. */
+export function missingFile(e: HookExec): string | null {
+  for (const p of [e.command, ...e.args.filter((a) => /\.[cm]?js$/i.test(a))]) if (path.isAbsolute(p) && !fs.existsSync(p)) return p;
+  return null;
 }
 
 /** One line for people to read (doctor): the program, then its arguments. */
@@ -72,7 +108,7 @@ export function portableCommand(program: string, args: string[], byName: string,
 
 export function statuslineCommand(): string {
   if (isCompiled()) return portableCommand(process.execPath, ['statusline', STATUS_MARK], 'cowait');
-  return portableCommand(process.execPath, [path.join(packageRoot(), 'dist', 'cli.js'), 'statusline', STATUS_MARK], 'node');
+  return portableCommand(stableNode(), [path.join(packageRoot(), 'dist', 'cli.js'), 'statusline', STATUS_MARK], 'node');
 }
 
 /** One of ours: the marker is in its arguments (exec form) or in its command line (1.1 and older). */
@@ -314,12 +350,6 @@ export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string;
   return { file, changed, backup };
 }
 
-/**
- * Bring hooks written by Cowait 1.1 or older (a shell command line) up to the exec form, in
- * place: the same program and script, a backup first, nothing else touched. The panel runs this
- * on start, so upgrading fixes a Windows machine whose Claude Code runs hooks in PowerShell
- * without anyone having to install again. A status line of ours gets the portable form too.
- */
 /** Exec-form hooks (a program and its arguments, no shell) arrived in Claude Code 2.1.139. */
 export const MIN_CLAUDE: [number, number, number] = [2, 1, 139];
 
@@ -349,14 +379,23 @@ export function claudeVersion(): [number, number, number] | null {
   return knownClaude;
 }
 
+/**
+ * Keep the hooks of ours that the panel finds on start runnable, in place (a backup first,
+ * nothing else touched), so an upgrade fixes things without anyone having to install again:
+ * - a program or script that no longer exists (a Node upgrade deleted the versioned node, pnpm
+ *   moved the package, the binary moved) is rewritten for this copy of Cowait, on every platform,
+ *   in the form this Claude Code runs;
+ * - on Windows, a shell command line written by 1.1 or older, which PowerShell cannot run, becomes
+ *   the same program and script in exec form, once Claude Code is new enough for it (sh runs the
+ *   old line fine);
+ * - our status line likewise: repaired everywhere, made portable on Windows.
+ */
 export function refreshHooks(
   scope: Scope,
   cwd?: string,
   opts: { platform?: NodeJS.Platform; version?: () => [number, number, number] | null } = {},
 ): { file: string; backup: string } | null {
-  // Only Windows needs it: sh runs the old command line fine, and an old Claude Code there
-  // (before exec form) would be broken by the change.
-  if ((opts.platform ?? process.platform) !== 'win32') return null;
+  const platform = opts.platform ?? process.platform;
   const file = claudeSettingsPath(scope, cwd);
   let read: { settings: Settings; existed: boolean };
   try {
@@ -365,22 +404,28 @@ export function refreshHooks(
     return null;
   }
   const { settings, existed } = read;
+  if (!existed) return null;
   const exec = ourHook(settings);
-  const hooksOld = !!exec && hookStatus(settings).outdated;
+  const dead = !!exec && missingFile(exec) !== null;
+  const old = !!exec && !dead && platform === 'win32' && hookStatus(settings).outdated;
   const line = settings.statusLine;
   let statusCmd: string | null = null;
   if (line && ours(line, STATUS_MARK) && typeof line.command === 'string') {
     const [program, ...args] = splitCommandLine(line.command);
-    const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? 'node' : 'cowait', 'win32');
-    if (cmd !== line.command) statusCmd = cmd;
+    if (missingFile({ command: program, args })) statusCmd = statuslineCommand();
+    else if (platform === 'win32') {
+      const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? 'node' : 'cowait', 'win32');
+      if (cmd !== line.command) statusCmd = cmd;
+    }
   }
-  if (!existed || (!hooksOld && !statusCmd)) return null;
-  // A Claude Code too old for exec form would ignore the arguments: leave its hooks alone (doctor says why).
-  const v = hooksOld ? (opts.version ?? claudeVersion)() : null;
-  const convert = hooksOld && !!exec && !(v && olderThan(v, MIN_CLAUDE));
-  if (!convert && !statusCmd) return null;
-  let next = convert && exec ? addHooks(settings, exec) : settings;
+  if (!dead && !old && !statusCmd) return null;
+  // A Claude Code too old for exec form would ignore the arguments: it keeps (or gets) a command line.
+  const form = dead || old ? hookForm((opts.version ?? claudeVersion)()) : 'exec';
+  let next = settings;
+  if (dead) next = addHooks(settings, hookExec(), form);
+  else if (old && exec && form === 'exec') next = addHooks(settings, exec);
   if (statusCmd) next = { ...next, statusLine: { ...line, command: statusCmd } };
+  if (next === settings) return null;
   const backup = backupSettings(file, scope, cwd);
   writeSettings(file, next);
   return { file, backup };

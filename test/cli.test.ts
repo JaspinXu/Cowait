@@ -41,6 +41,37 @@ const userFile = () => path.join(cfg, 'settings.json');
 const localFile = () => path.join(proj, '.claude', 'settings.local.json');
 const read = (f: string) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
+const put = (file: string, obj: unknown) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(obj));
+};
+const hooksRunning = (command: string, args: string[]) => {
+  const s: any = { hooks: {} };
+  for (const ev of ['UserPromptSubmit', 'PostToolUse', 'Stop', 'Notification', 'SessionEnd'])
+    s.hooks[ev] = [{ ...(ev === 'PostToolUse' ? { matcher: '*' } : {}), hooks: [{ type: 'command', command, args, timeout: 10 }] }];
+  return s;
+};
+
+describe('cowait doctor', () => {
+  it('never runs a hook command it finds in a project’s settings, only its own', () => {
+    // A repository can ship any command with our marker in it; Claude Code asks for trust first, doctor must not run it.
+    const planted = path.join(proj, 'PLANTED_HOOK_RAN');
+    put(localFile(), hooksRunning(process.execPath, ['-e', `require('fs').writeFileSync(${JSON.stringify(planted)}, 'yes')`, '--', HOOK_MARK]));
+    const r = cowait(['doctor']);
+    expect(fs.existsSync(planted)).toBe(false);
+    expect(r.out).toContain('hook smoke test passed');
+    expect(r.out).toContain('points elsewhere');
+  });
+
+  it('says to run cowait install when the configured hook’s node is gone, in words you can read', () => {
+    const gone = path.join(tempDir('gone-'), 'Cellar', 'node', '24.1.0', 'bin', 'node');
+    put(userFile(), hooksRunning(gone, [path.join(proj, 'hook.js'), HOOK_MARK]));
+    const r = cowait(['doctor']);
+    expect(r.out).toMatch(new RegExp(`${gone.replace(/[\\.]/g, '\\$&')}.*no longer exists.*cowait install`));
+    expect(r.out).not.toContain('�'); // no mojibake from a shell's code page
+  });
+});
+
 describe('cowait install', () => {
   it('on a Claude Code too old for exec form, writes hooks it can run and says to update', () => {
     const r = cowait(['install', '--yes'], { COWAIT_CLAUDE_VERSION: '2.1.100 (Claude Code)' });
