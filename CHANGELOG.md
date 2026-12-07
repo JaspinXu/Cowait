@@ -30,6 +30,7 @@
 - If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
+- A note written while Claude was running a subagent (Explore, Plan, a background agent) now reaches the main conversation; the subagent's next tool call used to take it, and the main agent never saw it.
 
 ## 1.1.0 · 2026-12-07
 

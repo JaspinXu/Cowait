@@ -108,6 +108,27 @@ describe('hook', () => {
     expect(pendingNotes()).toHaveLength(1); // kept for the next prompt
   });
 
+  it('leaves notes for the main conversation while a subagent is calling tools', () => {
+    addNote({ id: 'n7', t: 5, text: 'rename foo to bar', cwd: '/proj', sid: 's1' });
+    // A subagent's tool call carries the parent's session_id plus agent_id; what we print lands in the subagent.
+    const sub = { ...base, agent_id: 'a-123', agent_type: 'Explore' };
+    expect(handleHook(JSON.stringify({ ...sub, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {}, tool_response: {} }), 10)).toBeNull();
+    expect(handleHook(JSON.stringify({ ...sub, hook_event_name: 'Stop', stop_hook_active: false }), 11)).toBeNull();
+    expect(pendingNotes()).toHaveLength(1);
+    // Still logged: a subagent's edits are this session's changes to review.
+    expect(readEvents(home)[0]).toEqual({ t: 10, k: 'tool', sid: 's1', cwd: '/proj', tool: 'Read' });
+    // The main agent's own PostToolUse for the Agent tool, when the subagent returns, delivers it.
+    const out = handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_input: {}, tool_response: {} }), 20);
+    expect(JSON.parse(out!).hookSpecificOutput.additionalContext).toContain('"rename foo to bar"');
+    expect(readEvents(home).at(-1)).toEqual({ t: 20, k: 'delivered', sid: 's1', ids: ['n7'] });
+  });
+
+  it('still relays in a main session started with --agent (agent_type but no agent_id)', () => {
+    addNote({ id: 'n8', t: 5, text: 'add a test', cwd: '/proj', sid: 's1' });
+    const out = handleHook(JSON.stringify({ ...base, agent_type: 'reviewer', hook_event_name: 'PostToolUse', tool_name: 'Read' }), 10);
+    expect(JSON.parse(out!).hookSpecificOutput.additionalContext).toContain('"add a test"');
+  });
+
   it('respects feedback=false', () => {
     fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ feedback: false }));
     addNote({ id: 'n5', t: 5, text: 'x' });

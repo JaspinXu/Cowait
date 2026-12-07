@@ -36,8 +36,15 @@ export function handleHook(raw: string, now = Date.now()): string | null {
   const name: string = p?.hook_event_name ?? '';
   const sid: string = typeof p?.session_id === 'string' ? p.session_id : 'unknown';
   const cwd: string | undefined = typeof p?.cwd === 'string' && p.cwd ? p.cwd : undefined;
-  const { relay, titles } = hookConfig();
-  const ev = toEvent(p, now, { titles });
+  const config = hookConfig();
+  // Tool calls inside a subagent (Explore, Plan, the Agent tool, background agents, teammates) fire
+  // the same hooks with the parent's session_id plus an agent_id, and what we print lands in the
+  // subagent's own context. Leave notes for the main agent: its PostToolUse on the Agent tool when
+  // the subagent returns, its Stop, or the next prompt. Not agent_type: `claude --agent x` sets it
+  // on the main session too.
+  const inSubagent = typeof p?.agent_id === 'string' && p.agent_id !== '';
+  const relay = config.relay && !inSubagent;
+  const ev = toEvent(p, now, { titles: config.titles });
 
   if (name === 'Stop') {
     // Notes left while Claude was working: keep Claude going so it can address them.
