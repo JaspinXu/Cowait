@@ -147,14 +147,14 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 
 ## 第一次打开
 
-在你的项目目录里运行 `cowait split`，面板会在 Claude Code 右边分屏打开（其他终端里和 WSL 里，自己开一个窗格运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用，最少要 40 列）。
+在你的项目目录里运行 `cowait split`，面板会在 Claude Code 右边分屏打开（其他终端里和 WSL 里，自己开一个窗格，在项目目录里运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用，最少要 40 列）。
 
 第一次打开会看到欢迎页：
 
-- **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`；在 git 仓库里会把它加进 `.git/info/exclude`，不会被提交）
+- **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`；在 git 仓库里会把它加进 `.git/info/exclude`，不会被提交）。新窗格常常从用户主目录打开，那里没有项目可接：欢迎页会提示你到项目目录里运行 `cowait`，或者按 **g**
 - **g**：为所有项目接入（先备份 `~/.claude/settings.json` 再改）
 - **d**：先看演示（假数据，不改任何设置；按 `q` 回到这里）
-- **Esc**：以后再说；随时可以运行 `cowait install`
+- **Esc**（或 **q**）：以后再说；随时可以运行 `cowait install`
 
 每一行也都能直接用鼠标点。接入后重启 Claude Code，给它派个活，面板就动起来了。`cowait doctor` 会自检一遍（真的跑一次 hook）。
 
@@ -293,7 +293,7 @@ flowchart LR
 |---|---|---|
 | `lang` | `auto` | `zh` / `en` / `auto`（跟随系统语言） |
 | `autoMode` | `true` | 自动切换页面：有改动先审，等得短刷卡，等得长玩游戏 |
-| `feedback` | `true` | 是否把留言转达给 Claude |
+| `feedback` | `true` | 是否把留言转达给 Claude（关掉后 `n` 只在本地标出，不发送） |
 | `bell` | `true` | Claude 完成或需要你时响铃 |
 | `promptTitles` | `true` | 记录你每条消息的第一行作为这一轮的标题（只存本机） |
 | `updateCheck` | `true` | 每天最多查一次 npm 上有没有新版本 |

@@ -172,7 +172,7 @@ function turnLine(g: TurnGroup, st: State, lang: Lang, now: number, manyProjects
 
 // ---------------------------------------------------------------- component
 
-export function Review({ st, update, lang, active, blocked, width, height, now, busy, setTyping, setupHint, toast, setHint, focusTurn, clearFocus }: ModeProps) {
+export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, toast, setHint, focusTurn, clearFocus }: ModeProps) {
   const groups = useMemo(() => reviewGroups(st), [st.review, st.turns]);
   const flat = useMemo(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState<string | null>(null);
@@ -294,10 +294,13 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
     const target = noteCard.current;
     setTyping(false);
     if (!target || !text) return;
+    // Relay off: the flag and its note stay here. Nothing is queued, or Claude would get it
+    // the day relaying is turned back on, attached to some unrelated task.
+    const relay = cfg.feedback;
     const noteId = newNoteId();
     const at = Date.now();
     const cwd = target.cwd || undefined;
-    addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd, sid: target.sid });
+    if (relay) addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd, sid: target.sid });
     let gain = 0;
     let quick = false;
     const next = neighbour(target.id);
@@ -305,14 +308,15 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
       // The same reading-time rule as y: a note on a change you did not read is sent, not paid.
       const c = s.review.find((x) => x.id === target.id);
       quick = !!c && isSkim(changedLines(c), shownMs(contentKey(c)));
-      gain = applyVerdict(s, target.id, 'flag', { note: text, noteId, quick });
-      recordNote(s, { id: noteId, t: at, text, file: target.file, cwd });
+      gain = applyVerdict(s, target.id, 'flag', { note: text, noteId: relay ? noteId : undefined, quick });
+      if (relay) recordNote(s, { id: noteId, t: at, text, file: target.file, cwd });
     });
     if (selRef.current === target.id) setSel(next);
     // The note waits for the session that made the change, so that session decides when Claude sees it.
     const owner = target.sid ? st.sessions[target.sid] : undefined;
     const soon = owner ? owner.status !== 'idle' : busy;
-    if (quick) toast(t(lang, 'rv_queued_quick'), 'yellow');
+    if (!relay) toast(t(lang, 'rv_flag_local', { n: gain }), 'yellow');
+    else if (quick) toast(t(lang, 'rv_queued_quick'), 'yellow');
     else toast(t(lang, soon ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
     setScroll(0);
   };
@@ -363,14 +367,25 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
     const lastAt = last ? (last.end ?? Math.max(last.start, ...st.review.filter((c) => c.turn === last.key).map((c) => c.last ?? c.t))) : 0;
     return (
       <Box flexDirection="column">
-        {setupHint ? (
+        {setup === 'wait' ? (
+          <>
+            <Text bold color="cyan">
+              {t(lang, 'rv_wait')}
+            </Text>
+            <Para text={t(lang, 'rv_wait_d')} width={paraW} color="gray" />
+          </>
+        ) : setup ? (
           <>
             <Text bold color="yellow">
               {t(lang, 'rv_setup')}
             </Text>
-            <Click onClick={() => pressKey('i')}>
-              <Para text={t(lang, 'rv_setup_cmd')} width={paraW} />
-            </Click>
+            {setup === 'hook' ? (
+              <Click onClick={() => pressKey('i')}>
+                <Para text={t(lang, 'rv_setup_cmd')} width={paraW} />
+              </Click>
+            ) : (
+              <Para text={t(lang, 'rv_setup_home')} width={paraW} />
+            )}
             <Para text={t(lang, 'rv_setup_then')} width={paraW} color="gray" />
           </>
         ) : (
@@ -481,7 +496,7 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
         })}
       </Click>
       {line.value !== null ? (
-        <InputLine prompt={t(lang, 'rv_note')} value={line.value} />
+        <InputLine prompt={t(lang, cfg.feedback ? 'rv_note' : 'rv_note_local')} value={line.value} />
       ) : below > 0 ? (
         <Click onClick={() => pressKey(KEY.space)}>
           <Text color="gray">{t(lang, 'rv_more', { n: below })}</Text>

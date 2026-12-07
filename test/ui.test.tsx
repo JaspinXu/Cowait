@@ -3,13 +3,14 @@ import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render } from 'ink-testing-library';
-import { App } from '../src/ui/App.js';
+import { App, projectFolder } from '../src/ui/App.js';
 import { localDay, newState, type State } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig } from '../src/config.js';
 import { pendingNotes } from '../src/feedback.js';
 import { weekKey } from '../src/engine/progress.js';
 import { solve, type PuzzleRun } from '../src/game/stack.js';
+import { t } from '../src/i18n.js';
 import { tempDir, tempHome } from './helpers.js';
 import { renderSized, widest } from './render.js';
 
@@ -258,6 +259,21 @@ describe('panel', () => {
     }
   });
 
+  it('a new version toast is readable whole in a 60-column pane, even for the long installer command', async () => {
+    const command = 'irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | iex';
+    const app = renderSized(
+      <App cfg={{ ...cfgEn, updateCheck: true }} lang="en" initial={ready()} daily={0} pollMs={30} checkUpdate={async () => ({ version: '9.9.9', command })} />,
+      60,
+      26,
+    );
+    await until(() => app.lastFrame().includes('9.9.9'));
+    const f = app.lastFrame();
+    expect(f).toContain('Cowait 9.9.9 is out');
+    expect(f).toContain('cowait update');
+    expect(widest(f)).toBeLessThanOrEqual(60);
+    app.unmount();
+  });
+
   it('says so when it brought the hooks up to date on start, after the daily bonus', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={5} pollMs={30} notice="Cowait’s hooks now use the new format" />);
     await sleep(60);
@@ -288,7 +304,22 @@ describe('first run', () => {
     expect(loadState().onboarded).toBe(true);
     f = app.lastFrame()!;
     expect(f).not.toContain('Welcome to Cowait');
-    expect(f).toContain('restart Claude Code');
+    expect(f).toContain('Hooked up');
+    app.unmount();
+  });
+
+  it('after hooking up, the Review tab says what to do until Claude Code sends its first event', async () => {
+    const proj = tempDir('proj-');
+    const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={proj} />);
+    await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
+    app.stdin.write('\r');
+    await until(() => loadState().onboarded);
+    // Long after the "hooked up" toast is gone.
+    await sleep(3000);
+    expect(app.lastFrame()).toContain('new Claude Code session');
+    emit({ t: Date.now(), k: 'prompt', sid: 's', cwd: proj });
+    await until(() => !(app.lastFrame() ?? '').includes('new Claude Code session'));
+    expect(app.lastFrame()).not.toContain('new Claude Code session');
     app.unmount();
   });
 
@@ -305,6 +336,109 @@ describe('first run', () => {
     app.stdin.write('i');
     await sleep(60);
     expect(fs.existsSync(path.join(proj, '.claude', 'settings.local.json'))).toBe(true);
+    app.unmount();
+  });
+
+  for (const [cols, rows] of [
+    [60, 26],
+    [80, 24],
+  ] as const)
+    for (const lang of ['en', 'zh'] as const)
+      it(`the welcome screen shows every choice at ${cols}×${rows} (${lang})`, async () => {
+        const proj = tempDir('proj-');
+        for (const hooked of [false, true]) {
+          const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={newState()} daily={0} pollMs={30} setupHint={!hooked} cwd={proj} />, cols, rows);
+          await until(() => app.lastFrame().includes(t(lang, 'wl_title')));
+          const f = app.lastFrame();
+          for (const k of hooked ? ['Enter', 'd', 'L'] : ['Enter', 'g', 'd', 'Esc', 'L']) expect(f, `${k} (hooked: ${hooked}):\n${f}`).toMatch(new RegExp(`^${k} `, 'm'));
+          expect(f).toContain(t(lang, 'wl_lang'));
+          expect(widest(f)).toBeLessThanOrEqual(cols);
+          app.unmount();
+        }
+      });
+
+  /** Run with the home folder (and Claude Code's user settings) in a scratch folder. */
+  const withHome = async (fn: (fake: string) => Promise<void>) => {
+    const fake = tempDir('home-');
+    const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+    process.env.HOME = process.env.USERPROFILE = fake;
+    process.env.CLAUDE_CONFIG_DIR = path.join(fake, '.claude');
+    try {
+      await fn(fake);
+    } finally {
+      for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  };
+
+  it('opened in the home folder, Enter explains instead of hooking up a folder no project reads', () =>
+    withHome(async (fake) => {
+      const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={fake} />);
+      await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
+      expect(app.lastFrame()).not.toContain('Hook up this project only');
+      expect(app.lastFrame()).toContain('home folder');
+      app.stdin.write('\r');
+      await until(() => (app.lastFrame() ?? '').includes('project folder'));
+      await sleep(100);
+      expect(fs.existsSync(path.join(fake, '.claude', 'settings.local.json'))).toBe(false);
+      expect(fs.existsSync(path.join(fake, '.claude', 'settings.json'))).toBe(false);
+      expect(app.lastFrame()).toContain('Welcome to Cowait');
+      // g still hooks up every project.
+      app.stdin.write('g');
+      const user = path.join(fake, '.claude', 'settings.json');
+      await until(() => fs.existsSync(user));
+      expect(Object.keys(JSON.parse(fs.readFileSync(user, 'utf8')).hooks)).toContain('PostToolUse');
+      app.unmount();
+    }));
+
+  it('opened in the home folder, the welcome screen still shows every choice at 60×26 and 80×24', () =>
+    withHome(async (fake) => {
+      for (const lang of ['en', 'zh'] as const)
+        for (const [cols, rows] of [
+          [60, 26],
+          [80, 24],
+        ] as const) {
+          const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={newState()} daily={0} pollMs={30} setupHint cwd={fake} />, cols, rows);
+          await until(() => app.lastFrame().includes(t(lang, 'wl_title')));
+          const f = app.lastFrame();
+          for (const k of ['g', 'd', 'Esc', 'L']) expect(f, `${lang} ${cols}×${rows} ${k}:\n${f}`).toMatch(new RegExp(`^${k} `, 'm'));
+          expect(f).not.toMatch(/^Enter /m);
+          expect(widest(f)).toBeLessThanOrEqual(cols);
+          app.unmount();
+        }
+    }));
+
+  it('i in the home folder explains instead of writing settings.local.json there', () =>
+    withHome(async (fake) => {
+      const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} setupHint cwd={fake} />);
+      await until(() => (app.lastFrame() ?? '').includes('not hooked into Claude Code yet'));
+      expect(app.lastFrame()).not.toContain('Press i to hook up this project');
+      app.stdin.write('i');
+      await until(() => (app.lastFrame() ?? '').includes('project folder'));
+      await sleep(100);
+      expect(fs.existsSync(path.join(fake, '.claude', 'settings.local.json'))).toBe(false);
+      expect(app.lastFrame()).toContain('project folder');
+      app.unmount();
+    }));
+
+  it('the home folder and a drive root are not project folders', () =>
+    withHome(async (fake) => {
+      expect(projectFolder(fake)).toBe(false);
+      expect(projectFolder(fake + path.sep)).toBe(false);
+      expect(projectFolder(path.parse(fake).root)).toBe(false);
+      expect(projectFolder(path.join(fake, 'code', 'app'))).toBe(true);
+    }));
+
+  it('q closes the welcome screen like Esc, without hooking anything up', async () => {
+    const proj = tempDir('proj-');
+    const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={proj} />);
+    await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
+    app.stdin.write('q');
+    await until(() => loadState().onboarded);
+    expect(loadState().onboarded).toBe(true);
+    await until(() => !(app.lastFrame() ?? '').includes('Welcome to Cowait'));
+    expect(app.lastFrame()).toContain('cowait install --project');
+    expect(fs.existsSync(path.join(proj, '.claude'))).toBe(false);
     app.unmount();
   });
 
@@ -333,6 +467,27 @@ describe('first run', () => {
     await sleep(60);
     expect(app.lastFrame()).not.toContain('Last week');
     expect(loadState().lastRecap).toBe(weekKey(Date.now()));
+    app.unmount();
+  });
+
+  it('the recap talks about last week, and only claims learning that happened', async () => {
+    const lastMonday = new Date(weekKey(Date.now()) + 'T12:00:00');
+    lastMonday.setDate(lastMonday.getDate() - 7);
+    // A week of chat-only turns, no flashcards.
+    const quiet = ready();
+    quiet.days[localDay(lastMonday.getTime())] = { ...emptyDayFor(), turns: 3, xp: 10 };
+    let app = render(<App cfg={cfgEn} lang="en" initial={quiet} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('Last week'));
+    expect(app.lastFrame()).not.toContain('kept learning');
+    expect(app.lastFrame()).not.toContain('this week');
+    app.unmount();
+    // Most changes unread.
+    home = tempHome();
+    const lax = ready();
+    lax.days[localDay(lastMonday.getTime())] = { ...emptyDayFor(), turns: 4, files: 10, reviewed: 1, xp: 10 };
+    app = render(<App cfg={cfgEn} lang="en" initial={lax} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('Last week'));
+    expect(app.lastFrame()).toContain('Most changes went unread last week');
     app.unmount();
   });
 });
@@ -421,6 +576,27 @@ describe('notes to Claude', () => {
     expect(pendingNotes()[0]).toMatchObject({ sid: 'a', text: 'keep the old name' });
     await until(() => (app.lastFrame() ?? '').includes('Noted'));
     expect(app.lastFrame()).toContain('goes along with your next message');
+    app.unmount();
+  });
+
+  it('with relay off, n flags the file but queues nothing for Claude, and says so', async () => {
+    const app = render(<App cfg={{ ...cfgEn, feedback: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    emit(editEv(Date.now(), '/proj/a.ts', 'a', 'b'));
+    await until(() => (app.lastFrame() ?? '').includes('a.ts'));
+    await sleep(50);
+    app.stdin.write('n');
+    await sleep(40);
+    app.stdin.write('wrong approach');
+    await sleep(40);
+    app.stdin.write('\r');
+    await until(() => loadState().totals.flagged === 1);
+    expect(loadState().review[0]).toMatchObject({ status: 'flag', note: 'wrong approach' });
+    expect(pendingNotes()).toEqual([]);
+    await until(() => (app.lastFrame() ?? '').includes('Flagged'));
+    const f = app.lastFrame()!;
+    expect(f).not.toContain('Claude sees it');
+    expect(f).toContain('not sent');
+    expect(f).not.toContain('✎1');
     app.unmount();
   });
 
@@ -550,6 +726,17 @@ describe('reviewing', () => {
     app.stdin.write('\t');
     await until(() => (app.lastFrame() ?? '').includes('Q:'));
     expect(app.lastFrame()).toContain('Q:');
+    app.unmount();
+  });
+
+  it('a turn that changed one file says "1 file", not "1 files"', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'One file' });
+    emit(editEv(t + 1, '/proj/a.ts', 'a', 'b'));
+    await until(() => (app.lastFrame() ?? '').includes('in progress'));
+    expect(app.lastFrame()).toContain('in progress · 1 file');
+    expect(app.lastFrame()).not.toContain('1 files');
     app.unmount();
   });
 
@@ -703,6 +890,32 @@ describe('settings', () => {
     expect(loadConfig().bell).toBe(true);
     app.unmount();
   });
+
+  const LABELS = ['set_lang', 'set_bell', 'set_auto', 'set_feedback', 'set_titles', 'set_motion', 'set_mouse', 'set_update'] as const;
+  const openSettings = async (lang: 'en' | 'zh', cols: number, rows: number) => {
+    const app = renderSized(<App cfg={{ ...cfgEn, lang, autoMode: false }} lang={lang} initial={ready()} daily={0} pollMs={30} />, cols, rows);
+    await sleep(60);
+    for (const shows of lang === 'en' ? ['Stack Puzzle', 'Q:', 'Which phone', "Today's quests"] : ['栈机谜题', '问：', '你的手机', '今日任务']) await press(app, '\t', shows);
+    await press(app, 's', t(lang, 'set_title'));
+    return app;
+  };
+  for (const lang of ['en', 'zh'] as const)
+    it(`every setting's whole label fits beside its value in a 60-column pane (${lang})`, async () => {
+      const app = await openSettings(lang, 60, 26);
+      const f = app.lastFrame();
+      const value = lang === 'en' ? '(on|off|English)' : '(开|关|中文)';
+      for (const k of LABELS) expect(f, `${k}:\n${f}`).toMatch(new RegExp(`${t(lang, k).replace(/[()]/g, '\\$&')} +${value}\\s*$`, 'm'));
+      expect(widest(f)).toBeLessThanOrEqual(60);
+      app.unmount();
+    });
+
+  it('at 40 columns no label runs into its value', async () => {
+    const app = await openSettings('en', 40, 20);
+    const f = app.lastFrame();
+    expect(f).not.toMatch(/\S(on|off)$/m);
+    expect(widest(f)).toBeLessThanOrEqual(40);
+    app.unmount();
+  });
 });
 
 describe('auto mode and restarts', () => {
@@ -740,6 +953,31 @@ describe('auto mode and restarts', () => {
     await sleep(20);
     expect(loadState().review.map((c) => c.file)).toEqual(['/proj/a.ts']);
   });
+});
+
+describe('very narrow panes', () => {
+  for (const cols of [31, 36])
+    it(`below 40 columns asks for a wider pane instead of drawing lines that wrap (${cols})`, async () => {
+      const app = renderSized(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />, cols, 24);
+      await sleep(80);
+      const f = app.lastFrame();
+      expect(f).toContain('40');
+      expect(f).not.toContain('Review');
+      expect(widest(f)).toBeLessThanOrEqual(cols);
+      app.unmount();
+    });
+
+  for (const lang of ['en', 'zh'] as const)
+    it(`at 40 columns all five tabs are in the header, even with changes waiting (${lang})`, async () => {
+      const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={ready()} daily={0} pollMs={30} />, 40, 15);
+      const t0 = Date.now();
+      for (let i = 0; i < 12; i++) emit(editEv(t0 + i, `/proj/f${i}.ts`, 'a', 'b'));
+      await until(() => app.lastFrame().includes(lang === 'en' ? 'Review 12' : '审阅 12'));
+      const header = app.lastFrame().split('\n')[1];
+      for (const tab of lang === 'en' ? ['Review 12', 'Play', 'Learn', 'Phone', 'Me'] : ['审阅 12', '游戏', '学习', '手机', '我']) expect(header).toContain(` ${tab} `);
+      expect(widest(app.lastFrame())).toBeLessThanOrEqual(40);
+      app.unmount();
+    });
 });
 
 describe('narrow side panel (60 columns)', () => {

@@ -23,8 +23,12 @@ export interface ModeProps {
   now: number;
   busy: boolean;
   setTyping: (v: boolean) => void;
-  /** No hook has ever written an event and none is installed: explain how to connect. */
-  setupHint: boolean;
+  /**
+   * No hook has ever written an event and none is installed: explain how to connect ('hook'), or,
+   * in the home folder where "this project" means nothing, where to run Cowait instead ('home').
+   * Hooked up but nothing heard from Claude Code yet: say what to do until it arrives ('wait').
+   */
+  setup: 'hook' | 'home' | 'wait' | null;
   /** One line at the bottom of the panel for a moment (rewards, confirmations). */
   toast: (text: string, color?: string) => void;
   /** The key hint the footer shows for this mode right now. */

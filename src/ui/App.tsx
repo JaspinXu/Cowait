@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import stringWidth from 'string-width';
+import os from 'node:os';
 import path from 'node:path';
 import { Box, Text, useApp, useInput, useStdout } from 'ink';
 import type { Config } from '../config.js';
@@ -12,7 +13,7 @@ import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js'
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
 import { addNote } from '../feedback.js';
 import { install, type Scope } from '../install.js';
-import { normPath } from '../paths.js';
+import { normPath, within } from '../paths.js';
 import { PANEL_MIN_COLS } from '../runtime.js';
 import { t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
 import { Review } from './Review.js';
@@ -21,8 +22,8 @@ import { Game } from './Game.js';
 import { Me } from './Me.js';
 import { Phone } from './Phone.js';
 import { phone } from '../phone.js';
-import { InputLine, Para, fit, newNoteId, useLine, useRefState } from './common.js';
-import { wrapText } from '../text.js';
+import { InputLine, Para, fit, newNoteId, useLine, useRefState, type ModeProps } from './common.js';
+import { splitByWidth, wrapText } from '../text.js';
 import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
 
 type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string };
@@ -35,6 +36,41 @@ const FEEDBACK_MS = 2500;
 const REWARD_MS = 3500;
 /** Events older than this are history being caught up on (panel restarted): fold them in silently. */
 const STALE_MS = 15_000;
+/**
+ * A toast wraps instead of being cut: a cut explanation or command explains nothing. Texts are
+ * written to take two lines at most in a 60-column pane; a narrower one may need a third.
+ */
+const TOAST_LINES = 3;
+
+/**
+ * Can "hook up this project" work here? Claude Code reads a project's settings only for sessions
+ * started in that project, so hooks written in the home folder (where a new pane usually opens)
+ * or a drive root would reach no project at all.
+ */
+export function projectFolder(cwd: string, home = os.homedir()): boolean {
+  const dir = path.resolve(cwd);
+  return path.parse(dir).root !== dir && normPath(dir) !== normPath(path.resolve(home));
+}
+
+/** A folder for one line of `room` columns: the home folder as ~, and the end kept when it is too long. */
+function shortPath(p: string, room: number): string {
+  const home = os.homedir();
+  const s = home && within(p, home) ? '~' + p.slice(home.length) : p;
+  if (stringWidth(s) <= room) return s;
+  if (room < 8) return '';
+  const chars = Array.from(s);
+  let tail = '';
+  for (let i = chars.length - 1; i >= 0 && stringWidth(chars[i] + tail) <= room - 1; i--) tail = chars[i] + tail;
+  return '…' + tail;
+}
+
+export function toastLines(text: string, width: number): string[] {
+  const lines = wrapText(text, width);
+  if (lines.length <= TOAST_LINES) return lines;
+  const kept = lines.slice(0, TOAST_LINES);
+  kept[TOAST_LINES - 1] = splitByWidth(kept[TOAST_LINES - 1], width - 1)[0] + '…';
+  return kept;
+}
 
 export interface AppProps {
   cfg: Config;
@@ -112,55 +148,71 @@ function Help({ lang, width }: { lang: Lang; width: number }) {
   );
 }
 
-function Welcome({ lang, width, hooked, cwd }: { lang: Lang; width: number; hooked: boolean; cwd: string }) {
+function Welcome({ lang, width, height, hooked, cwd, inProject }: { lang: Lang; width: number; height: number; hooked: boolean; cwd: string; inProject: boolean }) {
   const stepsList: [string, string][] = [
     [t(lang, 'wl_s1'), t(lang, 'wl_s1_d')],
     [t(lang, 'wl_s2'), t(lang, 'wl_s2_d')],
     [t(lang, 'wl_s3'), t(lang, 'wl_s3_d')],
   ];
-  const labW = lang === 'zh' ? 7 : 11;
+  // Kept compact: every choice must be on screen in a 60×26 split and an 80×24 terminal.
+  const labW = lang === 'zh' ? 6 : 9;
   const keyW = 7;
-  // Each choice is a whole clickable row; the key it stands for is shown on the left.
-  const opt = (k: string, press: string, text: string, color?: string, strong = false) => (
-    <Click onClick={() => pressKey(press)}>
-      <Box width={keyW} flexShrink={0}>
-        <Text color="cyan" bold>
-          {k}
-        </Text>
-      </Box>
-      <Para text={text} width={width - keyW} color={color} bold={strong} />
-    </Click>
-  );
+  const here = t(lang, 'wl_here');
+  const folder = shortPath(cwd, width - keyW - stringWidth(here) - 2);
+  // [key shown, key pressed, text, colour, bold]
+  const opts: [string, string, string, string | undefined, boolean][] = hooked
+    ? [['Enter', KEY.enter, t(lang, 'wl_start'), undefined, true]]
+    : inProject
+      ? [
+          ['Enter', KEY.enter, folder ? `${here}  ${folder}` : here, undefined, true],
+          ['g', 'g', t(lang, 'wl_global'), 'gray', false],
+        ]
+      : // The home folder is no project: there is no "this project" to offer.
+        [['g', 'g', t(lang, 'wl_global'), undefined, true]];
+  opts.push(['d', 'd', t(lang, 'wl_demo'), 'gray', false]);
+  if (!hooked) opts.push(['Esc', KEY.esc, t(lang, 'wl_later'), 'gray', false]);
+  opts.push(['L', 'L', t(lang, 'wl_lang'), 'gray', false]);
+  const status = t(lang, hooked ? 'wl_ready' : inProject ? 'wl_connect' : 'wl_home');
+  // A pane too short for everything keeps the choices and drops the introduction.
+  const lines = (s: string, w: number) => wrapText(s, w).length;
+  const introH = lines(t(lang, 'wl_lead'), width) + 2 + stepsList.reduce((n, [, d]) => n + lines(d, width - labW), 0) + 1;
+  const choicesH = lines(status, width) + lines(t(lang, 'wl_mouse'), width) + opts.reduce((n, o) => n + lines(o[2], width - keyW), 0);
+  const intro = 1 + introH + choicesH <= height;
   return (
     <Box flexDirection="column" width={width}>
       <Text bold color="cyan">
         {t(lang, 'wl_title')}
       </Text>
-      <Para text={t(lang, 'wl_lead')} width={width} />
-      {stepsList.map(([k, d], i) => (
-        <Box key={k} marginTop={1}>
-          <Box width={labW} flexShrink={0}>
-            <Text bold color="cyan">
-              {`${i + 1} ${k}`}
+      {intro ? (
+        <>
+          <Para text={t(lang, 'wl_lead')} width={width} />
+          <Text> </Text>
+          {stepsList.map(([k, d], i) => (
+            <Box key={k}>
+              <Box width={labW} flexShrink={0}>
+                <Text bold color="cyan">
+                  {`${i + 1} ${k}`}
+                </Text>
+              </Box>
+              <Para text={d} width={width - labW} />
+            </Box>
+          ))}
+          <Text> </Text>
+        </>
+      ) : null}
+      <Para text={status} width={width} color={hooked ? 'green' : 'yellow'} bold={!hooked} />
+      <Para text={t(lang, 'wl_mouse')} width={width} color="gray" />
+      {/* Each choice is a whole clickable row; the key it stands for is shown on the left. */}
+      {opts.map(([k, press, text, color, strong]) => (
+        <Click key={k} onClick={() => pressKey(press)}>
+          <Box width={keyW} flexShrink={0}>
+            <Text color="cyan" bold>
+              {k}
             </Text>
           </Box>
-          <Para text={d} width={width - labW} />
-        </Box>
+          <Para text={text} width={width - keyW} color={color} bold={strong} />
+        </Click>
       ))}
-      <Text> </Text>
-      {hooked ? <Para text={t(lang, 'wl_ready')} width={width} color="green" /> : <Text bold color="yellow">{t(lang, 'wl_connect')}</Text>}
-      <Text color="gray">{t(lang, 'wl_mouse')}</Text>
-      {hooked ? (
-        opt('Enter', KEY.enter, t(lang, 'wl_start'), undefined, true)
-      ) : (
-        <>
-          {opt('Enter', KEY.enter, `${t(lang, 'wl_here')}  ${cwd}`, undefined, true)}
-          {opt('g', 'g', t(lang, 'wl_global'), 'gray')}
-        </>
-      )}
-      {opt('d', 'd', t(lang, 'wl_demo'), 'gray')}
-      {hooked ? null : opt('Esc', KEY.esc, t(lang, 'wl_later'), 'gray')}
-      {opt('L', 'L', t(lang, 'wl_lang'), 'gray')}
     </Box>
   );
 }
@@ -169,7 +221,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   const md = (d: string) => d.slice(5).replace('-', '/');
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, '0')}/${String(end.getDate()).padStart(2, '0')}`;
-  const verdict = r.files === 0 ? 'rc_none' : (r.coverage ?? 0) >= 0.8 ? 'rc_hi' : (r.coverage ?? 0) >= 0.5 ? 'rc_mid' : 'rc_lo';
+  const verdict = r.files === 0 ? (r.learned > 0 ? 'rc_none' : 'rc_quiet') : (r.coverage ?? 0) >= 0.8 ? 'rc_hi' : (r.coverage ?? 0) >= 0.5 ? 'rc_mid' : 'rc_lo';
   return (
     <Box flexDirection="column" width={width}>
       <Text bold color="cyan">
@@ -216,6 +268,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const dayRef = useRef(localDay(Date.now()));
   const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
   const [hooked, setHooked] = useState(!setupHint);
+  const [inProject] = useState(() => projectFolder(cwd));
   const [typing, setTyping] = useState(false);
   const typingRef = useRef(false);
   typingRef.current = typing;
@@ -394,7 +447,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate()
         .then((u) => {
-          if (u) pushToast({ text: t(lang, 'update_avail', { v: u.version, cmd: u.command }), color: 'magenta', kind: 'reward' });
+          if (!u) return;
+          // The installer one-liners and a clone's git command are too long for a toast:
+          // `cowait update` prints the right one (and can run it).
+          const cmd = stringWidth(u.command) <= 30 ? u.command : 'cowait update';
+          pushToast({ text: t(lang, 'update_avail', { v: u.version, cmd }), color: 'magenta', kind: 'reward' });
         })
         .catch(() => undefined);
     }
@@ -603,6 +660,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (overlay === 'welcome') {
       if (input === 'L') setCfg({ ...cfg, lang: lang === 'zh' ? 'en' : 'zh' });
       else if (key.return) {
+        // In the home folder there is no project to hook up: say where to run Cowait instead.
+        if (!hooked && !inProject) return showToast(t(lang, 'i_home'), 'yellow');
         if (!hooked) hookUp('project');
         finishWelcome();
       } else if (input === 'g' && !hooked) {
@@ -612,7 +671,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         // Not onboarded yet: after the demo the welcome screen comes back, to hook up for real.
         onDemo();
         exit();
-      } else if (key.escape) finishWelcome();
+      }
+      // q leaves the welcome screen as everywhere else, the same way as Esc (later).
+      else if (key.escape || input === 'q') finishWelcome();
       return;
     }
     if (overlay === 'recap') return closeRecap();
@@ -647,7 +708,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       setCfg({ ...cfg, autoMode: !cfg.autoMode });
       showToast(t(lang, cfg.autoMode ? 'auto_off' : 'auto_on'), 'gray');
     }
-    else if (input === 'i' && !hooked) hookUp('project');
+    else if (input === 'i' && !hooked) {
+      if (inProject) hookUp('project');
+      else showToast(t(lang, 'i_home'), 'yellow');
+    }
     else if (input === '?') setOverlay('help');
     else if (input === 'q') exit();
   });
@@ -704,7 +768,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const switchHint = fit([`${autoTag}Tab ⇄`, 'Tab ⇄', ''], width - 2 - tabText.reduce((a, s) => a + stringWidth(s), 0));
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
-  const footerLines = noteOpen ? 2 : 1;
+  const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
+  const footerLines = noteOpen ? 2 : Math.max(1, toastRows.length);
   // 3 header lines, the footer, and one spare row so the terminal never scrolls.
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
   const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : undefined;
@@ -712,8 +777,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const closeW = lang === 'zh' ? 10 : 9;
   const tipLines = tipText ? wrapText(tipText, width - 1 - closeW).length + 1 : 0;
   tipShown.current = tipText ? mode : null;
-  const showSetup = !hooked && st.offset === 0 && Object.keys(st.sessions).length === 0;
-  const modeProps = {
+  // Nothing has ever come from Claude Code: not hooked up yet, or hooked up and waiting for the
+  // first event (a running session picks new hooks up by itself; if it does not, a new one will).
+  const neverHeard = st.offset === 0 && Object.keys(st.sessions).length === 0 && st.totals.turns === 0 && st.totals.cards === 0;
+  const setup: ModeProps['setup'] = !neverHeard ? null : !hooked ? (inProject ? 'hook' : 'home') : demo ? null : 'wait';
+  const modeProps: ModeProps = {
     st,
     update,
     cfg,
@@ -725,7 +793,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
-    setupHint: showSetup,
+    setup,
     toast: showToast,
     setHint,
     setCfg,
@@ -820,7 +888,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         {/* flexShrink 0: content taller than the pane is clipped at the bottom, never squeezed line by line. */}
         <Box flexDirection="column" flexShrink={0}>
           {overlay === 'welcome' ? (
-            <Welcome lang={lang} width={width - 1} hooked={hooked} cwd={cwd} />
+            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} cwd={cwd} inProject={inProject} />
           ) : overlay === 'recap' && recap ? (
             <Click onClick={() => pressKey(KEY.esc)}>
               <RecapView r={recap} lang={lang} width={width - 1} />
@@ -862,9 +930,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
           <HintBar hint={t(lang, 'note_hint')} width={width - 1} />
         </>
       ) : toast ? (
-        <Text color={toast.color} wrap="truncate-end">
-          {toast.text}
-        </Text>
+        <Text color={toast.color}>{toastRows.join('\n')}</Text>
       ) : (
         <HintBar hint={footer || ' '} width={width - 1} />
       )}

@@ -152,14 +152,14 @@ Removed Cowait first? Then Claude Code shows a hook error on every event, becaus
 
 ## First run
 
-Run `cowait split` in your project folder and the panel opens in a pane to the right of Claude Code (in other terminals, and inside WSL, open a pane yourself and run `cowait`; the layout is designed for a narrow pane, 60 columns and up, and needs at least 40).
+Run `cowait split` in your project folder and the panel opens in a pane to the right of Claude Code (in other terminals, and inside WSL, open a pane in your project folder and run `cowait`; the layout is designed for a narrow pane, 60 columns and up, and needs at least 40).
 
 The first time, a welcome screen asks:
 
-- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`; in a git repository Cowait adds that file to `.git/info/exclude`, so it is never committed)
+- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`; in a git repository Cowait adds that file to `.git/info/exclude`, so it is never committed). In your home folder, where a new pane often opens, there is no project to hook up: the screen asks you to run `cowait` in your project folder, or press **g**
 - **g**: hook up every project (backs up `~/.claude/settings.json` first)
 - **d**: see the demo first (made-up data, changes nothing; `q` brings you back here)
-- **Esc**: later; `cowait install` works any time
+- **Esc** (or **q**): later; `cowait install` works any time
 
 Every line on it is also a button. Restart Claude Code, give it a task, and the panel comes alive. `cowait doctor` checks everything, including a real run of the hook.
 
@@ -298,7 +298,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 |---|---|---|
 | `lang` | `auto` | `zh` / `en` / `auto` (system language) |
 | `autoMode` | `true` | switch tabs automatically: changes first, short waits learn, long waits play |
-| `feedback` | `true` | relay your notes to Claude |
+| `feedback` | `true` | relay your notes to Claude (off: `n` still flags the file, nothing is sent) |
 | `bell` | `true` | ring when Claude finishes or needs you |
 | `promptTitles` | `true` | keep the first line of each message as the turn's title (local only) |
 | `updateCheck` | `true` | look for a newer version on npm at most once a day |
