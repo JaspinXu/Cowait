@@ -6,7 +6,6 @@ import {
   DAYS,
   ENDINGS,
   METERS,
-  METER_MAX,
   METER_NAME,
   STORY,
   WEEKDAY,
