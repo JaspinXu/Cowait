@@ -180,8 +180,8 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   info(`${zh ? '修改' : 'edit'} ${file}${fs.existsSync(file) ? '' : zh ? '（不存在，会新建）' : ' (does not exist yet, will be created)'}`);
   info(
     zh
-      ? '添加 5 条 hooks（UserPromptSubmit / PostToolUse / Stop / Notification / SessionEnd），' + (scope === 'user' ? '对这台电脑上所有项目的 Claude Code 生效' : '只对当前项目生效')
-      : 'add 5 hooks (UserPromptSubmit / PostToolUse / Stop / Notification / SessionEnd), ' + (scope === 'user' ? 'for every project on this machine' : 'for this project only'),
+      ? '添加 6 条 hooks（UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd），' + (scope === 'user' ? '对这台电脑上所有项目的 Claude Code 生效' : '只对当前项目生效')
+      : 'add 6 hooks (UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd), ' + (scope === 'user' ? 'for every project on this machine' : 'for this project only'),
   );
   if (statusline) info(zh ? '启用 Cowait 状态栏（已有自定义状态栏时不覆盖，除非 --force）' : 'enable the Cowait status line (an existing one is kept unless --force)');
   info(zh ? '其他配置一律不动；改之前先备份原文件；随时可以 cowait uninstall 撤销' : 'leave everything else untouched, back the file up first, and can be undone with cowait uninstall');
@@ -283,7 +283,13 @@ function cmdDoctor(lang: Lang): void {
     hook ??= ourHook(s);
     if (st.outdated) outdated ??= scope;
     if (st.missing.length) bad(`${file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')}`);
-    else ok(`${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/5): ${file}`);
+    else ok(`${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/${st.installed.length + st.later.length}): ${file}`);
+    if (st.later.length)
+      info(
+        zh
+          ? `还没加上新的 ${st.later.join(', ')}（Claude 出错停下时提醒你）—— 再运行一次 cowait install${scope === 'project' ? ' --project' : ''} 就有了`
+          : `Not added yet: ${st.later.join(', ')} (tells you when Claude stops on an error) — run cowait install${scope === 'project' ? ' --project' : ''} again to add it`,
+      );
   }
   if (outdated)
     bad(

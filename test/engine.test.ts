@@ -56,6 +56,22 @@ describe('reducer', () => {
     expect(s.sessions.s.status).toBe('busy');
   });
 
+  it('ends a turn that died on an API error: says why, pays nothing, keeps it out of the wait prediction', () => {
+    const s = newState();
+    const sig = applyEvents(s, [
+      { t: 0, k: 'prompt', sid: 's', cwd: '/p' },
+      edit(1000),
+      { t: 5000, k: 'stop', sid: 's', cwd: '/p', err: 'rate_limit', why: 'API Error: Rate limit reached' },
+    ]);
+    expect(s.sessions.s.status).toBe('idle');
+    expect(sig.find((x) => x.type === 'turn_done')).toMatchObject({ err: 'rate_limit', why: 'API Error: Rate limit reached', coins: 0, edits: 1 });
+    expect(s.coins).toBe(0);
+    expect(s.turns[0].end).toBe(5000);
+    expect(s.history).toEqual([]);
+    // What Claude Code sends while it waits out a usage limit is no new alert: the turn is over.
+    expect(applyEvents(s, [{ t: 65_000, k: 'notify', sid: 's', cwd: '/p', msg: 'Continuing your task', nt: 'quota_auto_resume_fired' }])).toEqual([]);
+  });
+
   it('only flags notifications that ask for you, not news like "your answer was sent"', () => {
     const notify = (t: number, type?: string) =>
       toEvent({ hook_event_name: 'Notification', session_id: 's', cwd: '/p', message: 'm' + t, ...(type ? { notification_type: type } : {}) }, t)!;

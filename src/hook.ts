@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Claude Code hook entry point. Claude Code runs this on UserPromptSubmit,
- * PostToolUse, Stop, Notification and SessionEnd, passing the payload on stdin.
+ * PostToolUse, Stop, StopFailure, Notification and SessionEnd, passing the payload on stdin.
+ * StopFailure (a turn ended on an API error) is logged like Stop; its output is ignored by
+ * Claude Code, so no note is handed over there.
  *
  * Rules: never block the agent, never fail loudly. Always exit 0, finish in
  * milliseconds, and only print when there is a review note to hand to Claude.

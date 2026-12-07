@@ -19,9 +19,14 @@ const HOOK_EVENTS: [string, boolean][] = [
   ['UserPromptSubmit', false],
   ['PostToolUse', true],
   ['Stop', false],
+  // Instead of Stop when a turn ends on an API error (a usage limit, an overloaded server).
+  ['StopFailure', false],
   ['Notification', false],
   ['SessionEnd', false],
 ];
+
+/** Hooked since after 1.1: hooks written before lack them until the next install or refresh, which is not an error. */
+const LATER = new Set(['StopFailure']);
 
 type Settings = Record<string, any>;
 
@@ -116,17 +121,19 @@ export function addHooks(settings: Settings, exec: HookExec): Settings {
   return s;
 }
 
-export function hookStatus(settings: Settings): { installed: string[]; missing: string[]; outdated: boolean } {
+/** `later`: events added since the hooks were written (see LATER), not yet there. */
+export function hookStatus(settings: Settings): { installed: string[]; missing: string[]; later: string[]; outdated: boolean } {
   const installed: string[] = [];
   const missing: string[] = [];
+  const later: string[] = [];
   let old = false;
   for (const [ev] of HOOK_EVENTS) {
     const arr = settings?.hooks?.[ev];
     const mine = Array.isArray(arr) ? arr.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).filter((h: any) => ours(h, HOOK_MARK)) : [];
     if (mine.some(outdated)) old = true;
-    (mine.length ? installed : missing).push(ev);
+    (mine.length ? installed : LATER.has(ev) ? later : missing).push(ev);
   }
-  return { installed, missing, outdated: old };
+  return { installed, missing, later, outdated: old };
 }
 
 /** The program and arguments our installed hooks run (a 1.1-style command line is taken apart). */

@@ -224,6 +224,39 @@ describe('panel', () => {
     app.unmount();
   });
 
+  it('tells you when a turn ended on an API error (a usage limit, say), once, with the reason', async () => {
+    const bells: string[] = [];
+    const write = process.stdout.write;
+    process.stdout.write = ((chunk: any, ...rest: any[]) => {
+      if (chunk === '\x07') {
+        bells.push(chunk);
+        return true;
+      }
+      return (write as any).call(process.stdout, chunk, ...rest);
+    }) as typeof process.stdout.write;
+    try {
+      const app = render(<App cfg={{ ...cfgEn, bell: true }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+      const t = Date.now();
+      emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'Refactor the parser' });
+      emit(editEv(t + 1, '/proj/a.ts', 'a', 'b'));
+      await until(() => (app.lastFrame() ?? '').includes('Claude is working'));
+      emit({ t: t + 2, k: 'stop', sid: 's', cwd: '/proj', err: 'rate_limit', why: 'Claude usage limit reached. Your limit will reset at 5pm' });
+      await until(() => (app.lastFrame() ?? '').includes('stopped on an error'));
+      const f = app.lastFrame()!;
+      expect(f).toContain('Claude stopped on an error: Claude usage limit reached');
+      expect(f).not.toContain('Claude finished');
+      expect(f).not.toContain('Claude is working');
+      // Claude Code then tells us it resumed by itself: no second alert, no second bell.
+      emit({ t: t + 3, k: 'notify', sid: 's', cwd: '/proj', msg: 'Continuing your task', nt: 'quota_auto_resume_fired' });
+      await sleep(150);
+      expect(bells).toHaveLength(1);
+      expect(loadState().coins).toBe(0);
+      app.unmount();
+    } finally {
+      process.stdout.write = write;
+    }
+  });
+
   it('says so when it brought the hooks up to date on start, after the daily bonus', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={5} pollMs={30} notice="Cowait’s hooks now use the new format" />);
     await sleep(60);

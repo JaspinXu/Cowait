@@ -153,6 +153,17 @@ describe('hook', () => {
     expect(JSON.parse(out!).hookSpecificOutput.additionalContext).toContain('"add a test"');
   });
 
+  it('ends a turn that died on an API error (StopFailure) with the error, and keeps notes for later', () => {
+    addNote({ id: 'n9', t: 5, text: 'still relevant' });
+    const payload = { ...base, hook_event_name: 'StopFailure', error: 'rate_limit', error_details: '429 Too Many Requests', last_assistant_message: 'API Error: Rate limit reached\nsecond line' };
+    // Claude Code ignores StopFailure's output: a note handed over here would be lost.
+    expect(handleHook(JSON.stringify(payload), 30)).toBeNull();
+    expect(readEvents(home)).toEqual([{ t: 30, k: 'stop', sid: 's1', cwd: '/proj', err: 'rate_limit', why: 'API Error: Rate limit reached' }]);
+    expect(pendingNotes()).toHaveLength(1);
+    handleHook(JSON.stringify({ ...base, hook_event_name: 'StopFailure' }), 31);
+    expect(readEvents(home).at(-1)).toEqual({ t: 31, k: 'stop', sid: 's1', cwd: '/proj', err: 'unknown' });
+  });
+
   it('respects feedback=false', () => {
     fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ feedback: false }));
     addNote({ id: 'n5', t: 5, text: 'x' });

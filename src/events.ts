@@ -38,7 +38,11 @@ export type IEvent =
   /** `p`: the first line of your message, shortened: the turn's title in the review tab. Stays local. */
   | { t: number; k: 'prompt'; sid: string; cwd: string; p?: string }
   | { t: number; k: 'tool'; sid: string; cwd: string; tool: string; edit?: EditInfo; bash?: BashInfo }
-  | { t: number; k: 'stop'; sid: string; cwd: string }
+  /**
+   * `err`: the turn ended on an API error (StopFailure): its type, e.g. rate_limit. `why`: the error
+   * line Claude Code showed, e.g. "API Error: Rate limit reached" (an error string, not Claude's words).
+   */
+  | { t: number; k: 'stop'; sid: string; cwd: string; err?: string; why?: string }
   /** `nt`: Claude Code's notification_type (missing from older versions). */
   | { t: number; k: 'notify'; sid: string; cwd: string; msg: string; nt?: string }
   | { t: number; k: 'end'; sid: string }
@@ -163,6 +167,17 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
     }
     case 'Stop':
       return { t: now, k: 'stop', sid, cwd };
+    case 'StopFailure': {
+      const err = str(p.error);
+      const ev: IEvent = { t: now, k: 'stop', sid, cwd, err: /^[a-z_]{1,40}$/.test(err) ? err : 'unknown' };
+      // For StopFailure this is the API error string itself, not Claude's words.
+      const why = str(p.last_assistant_message)
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .find(Boolean);
+      if (why) ev.why = Array.from(why).slice(0, 120).join('');
+      return ev;
+    }
     case 'Notification': {
       const ev: IEvent = { t: now, k: 'notify', sid, cwd, msg: clip(p.message, 200) };
       const nt = str(p.notification_type);

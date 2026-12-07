@@ -7,7 +7,8 @@ import { dayOf, MAX_TURNS, turnByKey, type Session, type State, type TurnMeta } 
 /** What the UI may react to. `t` is when it happened, so a panel catching up on old events can stay quiet. */
 export type Signal =
   | { type: 'turn_start'; t: number; sid: string; cwd: string }
-  | { type: 'turn_done'; t: number; sid: string; cwd: string; turn: string; ms: number; coins: number; pass: boolean; fail: boolean; edits: number }
+  /** `err`/`why`: the turn ended on an API error (see the stop event). */
+  | { type: 'turn_done'; t: number; sid: string; cwd: string; turn: string; ms: number; coins: number; pass: boolean; fail: boolean; edits: number; err?: string; why?: string }
   | { type: 'attention'; t: number; sid: string; cwd: string; msg: string }
   | { type: 'new_card'; t: number; count: number }
   | { type: 'delivered'; t: number; count: number };
@@ -108,18 +109,23 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
         const x = session(s, e.sid, e.cwd, e.t);
         if (x.turnStart !== undefined) {
           const ms = Math.max(0, e.t - x.turnStart);
-          const coins = turnCoins(x.tools, x.pass);
+          // A turn cut short by an API error is no outcome: no coins, and its length says nothing about the next wait.
+          const coins = e.err ? 0 : turnCoins(x.tools, x.pass);
           s.coins += coins;
           s.totals.turns++;
           if (x.pass) s.totals.testsPassed++;
           if (x.tools > 0) {
-            s.history.push({ cwd: x.cwd, ms, t: e.t });
-            if (s.history.length > 200) s.history = s.history.slice(-200);
+            if (!e.err) {
+              s.history.push({ cwd: x.cwd, ms, t: e.t });
+              if (s.history.length > 200) s.history = s.history.slice(-200);
+            }
             dayOf(s, e.t).turns++;
           }
           const m = turnOf(s, e.sid, x, e.t);
           Object.assign(m, { end: e.t, pass: x.pass || undefined, fail: x.fail || undefined });
-          out.push({ type: 'turn_done', t: e.t, sid: e.sid, cwd: x.cwd, turn: m.key, ms, coins, pass: x.pass, fail: x.fail, edits: x.edits });
+          const sig: Signal = { type: 'turn_done', t: e.t, sid: e.sid, cwd: x.cwd, turn: m.key, ms, coins, pass: x.pass, fail: x.fail, edits: x.edits };
+          if (e.err) Object.assign(sig, { err: e.err, why: e.why });
+          out.push(sig);
         }
         Object.assign(x, { status: 'idle', turnStart: undefined, lastAt: e.t });
         break;

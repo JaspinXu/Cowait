@@ -26,21 +26,23 @@ const userHooks = {
 };
 
 const exec = { command: 'node', args: ['hook.js', HOOK_MARK] };
-const ALL = ['UserPromptSubmit', 'PostToolUse', 'Stop', 'Notification', 'SessionEnd'];
+/** The events Cowait 1.1 and older hooked. */
+const FIVE = ['UserPromptSubmit', 'PostToolUse', 'Stop', 'Notification', 'SessionEnd'];
+const ALL = ['UserPromptSubmit', 'PostToolUse', 'Stop', 'StopFailure', 'Notification', 'SessionEnd'];
 
 /** What Cowait 1.1 and older wrote: one shell command line per hook. */
 function oldStyle(command: string) {
   const s: any = { hooks: {} };
-  for (const ev of ALL) s.hooks[ev] = [{ ...(ev === 'PostToolUse' ? { matcher: '*' } : {}), hooks: [{ type: 'command', command, timeout: 10 }] }];
+  for (const ev of FIVE) s.hooks[ev] = [{ ...(ev === 'PostToolUse' ? { matcher: '*' } : {}), hooks: [{ type: 'command', command, timeout: 10 }] }];
   return s;
 }
 
 describe('settings merge', () => {
-  it('adds all five hooks next to the user’s own, idempotently', () => {
+  it('adds all six hooks next to the user’s own, idempotently', () => {
     const once = addHooks(userHooks, exec);
     const twice = addHooks(once, exec);
     expect(twice).toEqual(once);
-    expect(hookStatus(once)).toEqual({ installed: ALL, missing: [], outdated: false });
+    expect(hookStatus(once)).toEqual({ installed: ALL, missing: [], later: [], outdated: false });
     expect(once.hooks.PostToolUse[0]).toEqual(userHooks.hooks.PostToolUse[0]);
     expect(once.hooks.PostToolUse[1]).toMatchObject({ matcher: '*' });
     expect(once.model).toBe('opus');
@@ -59,7 +61,11 @@ describe('settings merge', () => {
 
   it('spots hooks written by 1.1 and reads back what they ran', () => {
     const old = oldStyle(`"D:/nodejs/node.exe" "G:/a b/dist/hook.js" ${HOOK_MARK}`);
-    expect(hookStatus(old)).toEqual({ installed: ALL, missing: [], outdated: true });
+    // StopFailure came later: not there yet is not an error (install or the next refresh adds it).
+    expect(hookStatus(old)).toEqual({ installed: FIVE, missing: [], later: ['StopFailure'], outdated: true });
+    const noEnd = addHooks({}, exec);
+    delete noEnd.hooks.SessionEnd;
+    expect(hookStatus(noEnd).missing).toEqual(['SessionEnd']);
     expect(ourHook(old)).toEqual({ command: 'D:/nodejs/node.exe', args: ['G:/a b/dist/hook.js', HOOK_MARK] });
     expect(ourHook(addHooks(userHooks, exec))).toEqual(exec);
     expect(ourHook(userHooks)).toBeNull();
@@ -192,7 +198,7 @@ describe('hooks written by 1.1 or older are brought up to date', () => {
     expect(fs.readdirSync(cfgDir)).toEqual(['settings.json']);
     expect(JSON.parse(fs.readFileSync(r!.backup, 'utf8'))).toEqual(old);
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(hookStatus(s)).toEqual({ installed: ALL, missing: [], outdated: false });
+    expect(hookStatus(s)).toEqual({ installed: ALL, missing: [], later: [], outdated: false });
     expect(ourHook(s)).toEqual({ command: 'D:/nodejs/node.exe', args: ['G:/a b/dist/hook.js', HOOK_MARK] });
     expect(s.hooks.Stop[0]).toEqual({ hooks: [{ type: 'command', command: 'say done' }] });
     expect(s.model).toBe('opus');

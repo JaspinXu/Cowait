@@ -375,6 +375,7 @@ const S = {
     tip_learn: '抽认卡：先自己想答案，再按空格翻面，按记住了多少打分。',
     tip_me: '等级、连续天数、今日任务都在这；设置在下面，点一下就能改。',
     tip_close: '知道了 ✕',
+    stopped: '⚠ Claude 出错停下了：{msg}',
   },
   en: {
     brand: 'Cowait',
@@ -727,6 +728,7 @@ const S = {
     tip_learn: 'Flashcards: think of the answer, press Space to flip, then grade how well you knew it.',
     tip_me: 'Your level, streak and daily quests. Settings are below: click one to change it.',
     tip_close: 'Got it ✕',
+    stopped: '⚠ Claude stopped on an error: {msg}',
   },
 } as const;
 
