@@ -129,6 +129,22 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     }),
     { exitOnCtrlC: true },
   );
+  // Closing the window or pane (SIGHUP, on Windows too), kill / pkill (SIGTERM), kill -INT and Ctrl+Break
+  // never emit 'exit': Ink's signal-exit unmounts and re-raises the signal, so restore() never ran (lock left
+  // behind; a surviving shell stuck in the alternate screen with mouse reporting on). signal-exit stands
+  // aside when the signal has other listeners: unmount Ink, restore, then exit as the signal would have.
+  const signals: NodeJS.Signals[] = ['SIGHUP', 'SIGTERM', 'SIGINT', ...(process.platform === 'win32' ? (['SIGBREAK'] as const) : [])];
+  const onSignal = (sig: NodeJS.Signals) => {
+    try {
+      app.unmount();
+    } catch {
+      /* the terminal is already gone */
+    }
+    stopDemo?.();
+    restore();
+    process.exit(128 + (os.constants.signals[sig] ?? 1));
+  };
+  for (const sig of signals) process.on(sig, onSignal);
   try {
     await app.waitUntilExit();
   } catch (e) {
@@ -138,6 +154,8 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     restore();
     console.error(`${(e as Error)?.stack ?? e}\n\n${t(lang, 'crashed')}`);
     process.exit(1);
+  } finally {
+    for (const sig of signals) process.off(sig, onSignal);
   }
   stopDemo?.();
   restore();

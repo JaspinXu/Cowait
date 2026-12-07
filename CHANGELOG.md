@@ -37,6 +37,7 @@
 - Inside WSL, `cowait split` says how to open the pane instead of handing Windows Terminal Linux paths; from a VS Code or JetBrains terminal it no longer opens the panel in some other Windows Terminal window.
 - Running `cowait` where it has no terminal (Claude Code's `!cowait`, a pipe, ssh without -t, Git Bash's own window) says to run it in a terminal pane or use `cowait split`, instead of crashing with Ink's "Raw mode is not supported" after spending the day's +5⚡.
 - If the panel ever crashes, the error stays on screen with a link for reporting it; before, it was printed on the panel's own screen and wiped as the panel closed, so the panel just vanished.
+- Closing the panel's window or pane, or stopping it with `kill`, `pkill node` or Ctrl+Break, now gives the lock back and restores the terminal (main screen, mouse reporting off, cursor on); before, a shell that outlived it was left in the panel's screen typing mouse codes at every click.
 
 ## 1.1.0 · 2026-12-07
 

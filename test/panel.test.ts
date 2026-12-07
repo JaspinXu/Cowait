@@ -4,6 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -68,7 +69,7 @@ interface Panel {
   /** Everything written to stdout and stderr so far. */
   out: () => string;
   waitFor: (pred: () => boolean, ms?: number) => Promise<boolean>;
-  exited: Promise<number | null>;
+  exited: Promise<number | null | 'still running'>;
   signal: (sig: string) => void;
 }
 
@@ -79,7 +80,9 @@ function startPanel(opts: { env?: Record<string, string>; state?: object; args?:
   const trigger = path.join(root, 'signal');
   const child = spawn(process.execPath, [...nodeArgs, ...(opts.args ?? [])], { cwd: proj, env: env({ T_SIGNAL_FILE: trigger, ...opts.env }), stdio: ['pipe', fd, fd] });
   fs.closeSync(fd);
-  const exited = new Promise<number | null>((res) => child.on('exit', (code) => res(code)));
+  const done = new Promise<number | null>((res) => child.on('exit', (code) => res(code)));
+  // Its exit code, or 'still running' after 15 s (a red run must fail, not hang the test).
+  const exited = Promise.race([done, sleep(15000).then(() => 'still running' as const)]);
   const out = () => fs.readFileSync(outFile, 'utf8');
   const waitFor = async (pred: () => boolean, ms = 15000) => {
     const end = Date.now() + ms;
@@ -136,6 +139,46 @@ describe('panel crash', () => {
       expect(after).toContain('github.com/JaspinXu/Cowait/issues');
       expect(after).not.toContain('\x1b[?1000h');
       expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(false);
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+});
+
+describe('panel killed by a signal', () => {
+  /** After the signal: mouse reporting off, main screen back, cursor on, lock released. */
+  const expectRestored = (p: Panel) => {
+    const out = p.out();
+    const on = out.lastIndexOf(MOUSE_ON);
+    expect(out.lastIndexOf('\x1b[?1000l'), out).toBeGreaterThan(on);
+    expect(out.lastIndexOf('\x1b[?1049l')).toBeGreaterThan(on);
+    expect(out.lastIndexOf('\x1b[?25h')).toBeGreaterThan(on);
+    expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(false);
+  };
+
+  // SIGHUP: its window or pane was closed (on Windows too: Node turns the console's close event into SIGHUP).
+  // SIGTERM: kill / pkill. SIGINT: kill -INT. SIGBREAK: Ctrl+Break on Windows.
+  const signals = ['SIGHUP', 'SIGTERM', 'SIGINT', ...(process.platform === 'win32' ? ['SIGBREAK'] : [])];
+  it.each(signals)('%s restores the terminal and releases the lock', async (sig) => {
+    const p = startPanel();
+    try {
+      expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
+      expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(true);
+      p.signal(sig);
+      expect(await p.exited).toBe(128 + (os.constants.signals as Record<string, number>)[sig]);
+      expectRestored(p);
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+
+  it.skipIf(process.platform === 'win32')('a real SIGTERM from the system does the same', async () => {
+    const p = startPanel();
+    try {
+      expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
+      p.child.kill('SIGTERM');
+      expect(await p.exited).toBe(143);
+      expectRestored(p);
     } finally {
       stop(p);
     }
