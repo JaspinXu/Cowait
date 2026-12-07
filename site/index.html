@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="byNBwNOHkV8MMrtGnlXgkOYgme-PBO9kOPEEpE0LF-w">
 <title>Cowait for Claude Code: review what Claude changed while you wait</title>
-<meta name="description" content="Cowait for Claude Code is a free, open-source terminal side panel: it lists the files each Claude Code turn changed, relays one-line notes to Claude without interrupting it, and fills the wait with a daily puzzle, a card game or flashcards. Cowait 是 Claude Code 旁边的开源小面板：按轮看改动、一句话让 Claude 改，等待时玩一局或刷卡。">
+<meta name="description" content="Cowait for Claude Code is a free, open-source terminal side panel: it lists the files each Claude Code turn changed, relays one-line notes to Claude without interrupting it, and fills the wait with a pixel-art visual novel, a daily puzzle, a card game or flashcards. Cowait 是 Claude Code 旁边的开源小面板：按轮看改动、一句话让 Claude 改，等待时玩一段像素视觉小说、一局游戏或刷卡。">
 <link rel="canonical" href="https://jaspinxu.github.io/Cowait/">
 <link rel="alternate" type="text/plain" title="llms.txt" href="https://jaspinxu.github.io/Cowait/llms.txt">
 <meta property="og:type" content="website">
@@ -24,7 +24,7 @@
   "@type": "SoftwareApplication",
   "name": "Cowait",
   "alternateName": ["Cowait for Claude Code", "cowait-cli"],
-  "description": "A free, open-source terminal side panel for Claude Code. It groups the files each Claude Code turn changed, counts a file as reviewed only after it has been on screen long enough, relays one-line notes to Claude through hooks without interrupting the turn, and offers a daily stack-machine puzzle, a card roguelike, a typing game and flashcards between turns.",
+  "description": "A free, open-source terminal side panel for Claude Code. It groups the files each Claude Code turn changed, counts a file as reviewed only after it has been on screen long enough, relays one-line notes to Claude through hooks without interrupting the turn, and offers a pixel-art visual novel about a week with an AI coding agent, a daily stack-machine puzzle, a card roguelike, a typing game and flashcards between turns.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "url": "https://jaspinxu.github.io/Cowait/",
@@ -210,8 +210,8 @@ footer .grow { flex: 1; }
     <div>
       <h1 lang="zh-CN"><span class="line">等 Claude 的时候，</span><span class="line">看看它在写什么<span class="cursor" aria-hidden="true"></span></span></h1>
       <h1 lang="en">While Claude works, read what it writes<span class="cursor" aria-hidden="true"></span></h1>
-      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>每一轮改了哪些文件一目了然，有问题写一句话，Claude 下一步就看到</strong>，不用打断它。看完了，玩一局、解一道每日谜题，或者刷几张卡。</p>
-      <p class="lede" lang="en">Cowait is a small panel next to Claude Code. <strong>Every turn's files at a glance, and one line from you reaches Claude on its next step</strong>, no interruption. Done reading? Play a round, solve the daily puzzle or study a few cards.</p>
+      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>每一轮改了哪些文件一目了然，有问题写一句话，Claude 下一步就看到</strong>，不用打断它。看完了，上一班像素风的「周五上线」、解一道每日谜题，或者刷几张卡。</p>
+      <p class="lede" lang="en">Cowait is a small panel next to Claude Code. <strong>Every turn's files at a glance, and one line from you reaches Claude on its next step</strong>, no interruption. Done reading? Work a shift of the pixel-art Friday Ship, solve the daily puzzle or study a few cards.</p>
 
       <div class="install">
         <div role="tablist" aria-label="Install">
@@ -226,8 +226,8 @@ footer .grow { flex: 1; }
       <p class="after"><span lang="zh-CN">然后在项目里运行</span><span lang="en">Then, in your project, run</span> <code>cowait split</code><span lang="zh-CN">，按一下 Enter 就接入好了。</span><span lang="en"> and press Enter once to hook it up.</span></p>
     </div>
     <div class="screen">
-      <img lang="zh-CN" src="media/demo-zh.gif" width="814" height="681" alt="Cowait 面板的演示：一轮改动按文件列出，给 Claude 的留言在它下一步送达，完成提醒，整轮通过，解出今日栈机谜题">
-      <img lang="en" src="media/demo-en.gif" width="814" height="681" alt="Cowait panel demo: a turn's files, a note Claude receives on its next step, the finished alert, approving the turn, solving today's Stack Puzzle">
+      <img lang="zh-CN" src="media/demo-zh.gif" width="814" height="681" alt="Cowait 面板的演示：一轮改动按文件列出，给 Claude 的留言在它下一步送达，完成提醒，整轮通过，「周五上线」一周的第一场戏">
+      <img lang="en" src="media/demo-en.gif" width="814" height="681" alt="Cowait panel demo: a turn's files, a note Claude receives on its next step, the finished alert, approving the turn, the first scene of a Friday Ship week">
     </div>
   </header>
 </div>
@@ -251,8 +251,8 @@ footer .grow { flex: 1; }
         <p lang="zh-CN">Claude 干完了，<b>面板响铃</b>：改了 3 个文件、测试通过。按 Enter 看剩下的。</p>
         <p lang="en">Claude is done and <b>the panel rings</b>: 3 files, tests passed. Enter shows the rest.</p></li>
       <li class="tick"><time>2:10</time>
-        <p lang="zh-CN">都看过了。<b>解一道今天的栈机谜题</b>，顺便想想下一句话。</p>
-        <p lang="en">All read. <b>Solve today's Stack Puzzle</b> while you think of the next message.</p></li>
+        <p lang="zh-CN">都看过了。<b>上一班「周五上线」</b>：AI 搭档 Pip 想自己合并 PR，你答应吗？顺便想想下一句话。</p>
+        <p lang="en">All read. <b>Work a Friday Ship shift</b>: Pip, the AI coding agent, wants to merge its own pull requests. Do you let it? Meanwhile, think of your next message.</p></li>
     </ol>
   </div>
 </section>
@@ -263,7 +263,7 @@ footer .grow { flex: 1; }
       <h2><span lang="zh-CN">四个页面</span><span lang="en">Four tabs</span></h2>
       <div class="tabbar" role="tablist" aria-label="Tabs">
         <button role="tab" aria-selected="true" data-tab="review"><span lang="zh-CN">审阅</span><span lang="en">Review</span></button>
-        <button role="tab" aria-selected="false" data-tab="battle"><span lang="zh-CN">游戏</span><span lang="en">Play</span></button>
+        <button role="tab" aria-selected="false" data-tab="friday"><span lang="zh-CN">游戏</span><span lang="en">Play</span></button>
         <button role="tab" aria-selected="false" data-tab="learn"><span lang="zh-CN">学习</span><span lang="en">Learn</span></button>
         <button role="tab" aria-selected="false" data-tab="me"><span lang="zh-CN">我</span><span lang="en">Me</span></button>
       </div>
@@ -278,9 +278,11 @@ footer .grow { flex: 1; }
           <li><kbd>Y</kbd><span lang="zh-CN">整轮通过</span><span lang="en">approve the whole turn</span></li>
         </ul>
       </div>
-      <div class="tabtext" data-panel="battle" hidden>
-        <h3 lang="zh-CN">三个为等待设计的游戏</h3>
-        <h3 lang="en">Three games built for waiting</h3>
+      <div class="tabtext" data-panel="friday" hidden>
+        <h3 lang="zh-CN">四个为等待设计的游戏</h3>
+        <h3 lang="en">Four games built for waiting</h3>
+        <p lang="zh-CN"><b>周五上线</b>：像素风视觉小说。你是创业公司新来的工程师，周五要上线，一周里同事和 AI 搭档 Pip 带着事来找你，选择会过几天才回来找你，10 个结局。每天第一班免费。</p>
+        <p lang="en"><b>Friday Ship</b>: a pixel-art visual novel. You're the new engineer at a startup that goes live on Friday; all week your colleagues and Pip, the AI coding agent, bring you decisions that come back days later. Ten endings, and the first shift each day is free.</p>
         <p lang="zh-CN"><b>捉虫地牢</b>：回合制卡牌闯关，海森堡虫、内存泄漏团、栈溢出。<b>栈机谜题</b>：每天一道，所有人同一题，解完能分享。<b>代码速打</b>：照着打 Claude 刚写的代码。</p>
         <p lang="en"><b>Debug Dungeon</b>: a turn-based card roguelike against Heisenbugs and memory leaks. <b>Stack Puzzle</b>: one a day, the same for everyone, made to share. <b>Code Sprint</b>: type the code Claude just wrote.</p>
         <p lang="zh-CN">一个键一步，随时能停。开游戏的能量，靠认真审代码来赚。</p>
@@ -295,8 +297,8 @@ footer .grow { flex: 1; }
       <div class="tabtext" data-panel="me" hidden>
         <h3 lang="zh-CN">等级、连续天数、今日任务</h3>
         <h3 lang="en">Level, streak, today's quests</h3>
-        <p lang="zh-CN">经验只来自有用的事：审过的文件、标出的问题、刷过的卡、解出的谜题。设置也都在这里，不用记命令。</p>
-        <p lang="en">XP only comes from useful things: files read, problems flagged, cards studied, puzzles solved. Settings live here too, no commands to remember.</p>
+        <p lang="zh-CN">经验只来自有用的事：审过的文件、标出的问题、刷过的卡、解出的谜题、上完的班。设置也都在这里，不用记命令。</p>
+        <p lang="en">XP only comes from useful things: files read, problems flagged, cards studied, puzzles solved, shifts worked. Settings live here too, no commands to remember.</p>
       </div>
     </div>
     <div class="screen" id="tabshot">

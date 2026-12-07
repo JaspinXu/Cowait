@@ -94,7 +94,7 @@ function splitPlan(cmd, cwd2, env3 = process.env) {
   if (env3.WEZTERM_PANE)
     return { via: "wezterm", bin: "wezterm", args: ["cli", "split-pane", "--right", "--percent", "40", "--cwd", cwd2, "--", ...cmd] };
   if (env3.KITTY_WINDOW_ID) return { via: "kitty", bin: "kitty", args: ["@", "launch", "--location=vsplit", "--bias=40", "--cwd=current", ...cmd] };
-  if (env3.TERM_PROGRAM === "iTerm.app") return { via: "iterm2", bin: "osascript", args: [...ITERM_SCRIPT.flatMap((l4) => ["-e", l4]), cwd2, ...cmd] };
+  if (env3.TERM_PROGRAM === "iTerm.app") return { via: "iterm2", bin: "osascript", args: [...ITERM_SCRIPT.flatMap((l5) => ["-e", l5]), cwd2, ...cmd] };
   if (env3.WT_SESSION) return { via: "windows-terminal", bin: "wt.exe", args: ["-w", "0", "sp", "-V", "-s", "0.4", "-d", cwd2, ...cmd], detached: true };
   return null;
 }
@@ -221,7 +221,8 @@ var init_config = __esm({
       cliModel: "haiku",
       shortWaitSec: 45,
       promptTitles: true,
-      updateCheck: true
+      updateCheck: true,
+      motion: true
     };
   }
 });
@@ -251,7 +252,7 @@ function helpContent(lang) {
           title: "\u56DB\u4E2A\u9875\u9762\uFF08Tab \u5207\u6362\uFF09",
           rows: [
             ["\u5BA1\u9605", "Claude \u6BCF\u4E00\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u8BDD\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\u3002\u770B\u8FC7\u7684\u624D\u7B97\u5BA1\u8FC7\u3002"],
-            ["\u6E38\u620F", "\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\u3002\u4E00\u4E2A\u952E\u4E00\u6B65\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
+            ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\uFF08\u50CF\u7D20\u89C6\u89C9\u5C0F\u8BF4\uFF09\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\u3002\u4E00\u4E2A\u952E\u4E00\u6B65\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
             ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003\u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
             ["\u6211", "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u3001\u6210\u5C31\u3001\u8BBE\u7F6E\u3002"]
           ]
@@ -280,7 +281,7 @@ function helpContent(lang) {
         title: "Four tabs (Tab to switch)",
         rows: [
           ["Review", "Each Claude turn's files. y fine, n write Claude a line (seen on its next step), Y whole turn. Only what you read counts."],
-          ["Play", "Debug Dungeon, Stack Puzzle, Code Sprint. One key per step, stop any time."],
+          ["Play", "Friday Ship (a pixel visual novel), Debug Dungeon, Stack Puzzle, Code Sprint. One key per step, stop any time."],
           ["Learn", "Flashcards. t: AI writes a deck, g: quiz on the code Claude just wrote."],
           ["Me", "Level, streak, daily quests, achievements, settings."]
         ]
@@ -384,7 +385,7 @@ var init_i18n = __esm({
         wl_title: "\u6B22\u8FCE\u4F7F\u7528 Cowait",
         wl_intro: "Claude \u5E72\u6D3B\u7684\u65F6\u5019\uFF0C\u8FD9\u91CC\u5E2E\u4F60\u628A\u7B49\u5F85\u53D8\u6210\u6709\u7528\u7684\u65F6\u95F4\uFF1A",
         wl_review: "\u770B\u6E05 Claude \u6BCF\u4E00\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\uFF1B\u6709\u95EE\u9898\u5199\u4E00\u53E5\u8BDD\uFF0C\u5B83\u4E0B\u4E00\u6B65\u5C31\u4F1A\u770B\u5230\uFF0C\u4E0D\u7528\u6253\u65AD\u5B83\u3002",
-        wl_game: "\u5BA1\u5B8C\u5C31\u80FD\u73A9\uFF1A\u5361\u724C\u95EF\u5173\u3001\u6BCF\u65E5\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u6309\u4E00\u4E0B\u5C31\u505C\u3002",
+        wl_game: "\u5BA1\u5B8C\u5C31\u80FD\u73A9\uFF1A\u50CF\u7D20\u89C6\u89C9\u5C0F\u8BF4\u3001\u5361\u724C\u95EF\u5173\u3001\u6BCF\u65E5\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u6309\u4E00\u4E0B\u5C31\u505C\u3002",
         wl_learn: "\u62BD\u8BA4\u5361\uFF0C\u8FD8\u80FD\u7528 Claude \u521A\u5199\u7684\u4EE3\u7801\u51FA\u9898\u8003\u4F60\u3002",
         wl_connect: "\u8FD8\u5DEE\u4E00\u6B65\uFF1A\u63A5\u5165 Claude Code\u3002",
         wl_here: "\u53EA\u4E3A\u8FD9\u4E2A\u9879\u76EE\u63A5\u5165",
@@ -467,6 +468,7 @@ var init_i18n = __esm({
         set_feedback: "\u7559\u8A00\u8F6C\u8FBE\u7ED9 Claude",
         set_titles: "\u8BB0\u5F55\u6BCF\u8F6E\u7684\u6807\u9898",
         set_update: "\u68C0\u67E5\u65B0\u7248\u672C",
+        set_motion: "\u52A8\u753B\uFF08\u6253\u5B57\u3001\u7728\u773C\uFF09",
         set_keys: "\u2191\u2193 \u9009\u62E9 \xB7 Enter \u5207\u6362 \xB7 Esc \u8FD4\u56DE",
         ach_title: "\u6210\u5C31 {n}/{m}",
         ach_keys: "\u2191\u2193 \u6EDA\u52A8 \xB7 Esc \u8FD4\u56DE",
@@ -495,7 +497,7 @@ var init_i18n = __esm({
         ln_quick: "\u592A\u5FEB\u4E86\uFF0C\u8FD9\u5F20\u4E0D\u52A0\u26A1",
         // play: hub
         gm_hub: "\u6E38\u620F",
-        gm_hub_keys: "1-3 \u9009\u6E38\u620F \xB7 \u2191\u2193 Enter",
+        gm_hub_keys: "1-4 \u9009\u6E38\u620F \xB7 \u2191\u2193 Enter",
         gm_back_hub: "Esc \u56DE\u6E38\u620F\u5217\u8868",
         gm_cost: "{n}\u26A1",
         gm_free_daily: "\u4ECA\u65E5\u514D\u8D39",
@@ -505,7 +507,41 @@ var init_i18n = __esm({
         gp_desc: "\u6BCF\u65E5\u4E00\u9898 \xB7 2\u20135 \u5206\u949F",
         gs_name: "\u4EE3\u7801\u901F\u6253",
         gs_desc: "\u6253 5 \u884C\u4EE3\u7801 \xB7 1 \u5206\u949F",
+        gm_rec_endings: "\u7ED3\u5C40 {n}/{m}",
         gm_rec_wins: "\u5730\u7262\u901A\u5173 {n} \u6B21",
+        // play: Friday Ship
+        fr_name: "\u5468\u4E94\u4E0A\u7EBF",
+        fr_desc: "\u50CF\u7D20\u89C6\u89C9\u5C0F\u8BF4 \xB7 \u4E00\u5929\u4E00\u73ED \xB7 \u6BCF\u73ED 3 \u5206\u949F",
+        fr_title: "\u5468\u4E94\u4E0A\u7EBF",
+        fr_pitch: "\u6B22\u8FCE\u6765\u5230\u5C0F\u706F\u5854\uFF01\u4F60\u662F\u65B0\u6765\u7684\u5DE5\u7A0B\u5E08\uFF0C\u8FD9\u5468\u4E94\u6211\u4EEC\u8981\u7ED9\u7B2C\u4E00\u5BB6\u5BA2\u6237\u4E0A\u7EBF\u3002\u540C\u4E8B\u4F1A\u5E26\u7740\u4E8B\u6765\u627E\u4F60\uFF0C\u4F60\u505A\u7684\u6BCF\u4E2A\u9009\u62E9\uFF0C\u53EF\u80FD\u8FC7\u51E0\u5929\u624D\u56DE\u6765\u627E\u4F60\u3002",
+        fr_start: "Enter \u5F00\u59CB\u65B0\u7684\u4E00\u5468",
+        fr_start_key: "Enter \u5F00\u59CB",
+        fr_free: "\u4ECA\u5929\u7684\u73ED\u514D\u8D39",
+        fr_cost: "\u8FD9\u4E00\u73ED {n}\u26A1",
+        fr_status_day: "{d} \xB7 \u7B2C {n}/{m} \u5929",
+        fr_day_of: "\u7B2C {d} \u5929\uFF0C\u5171 {n} \u5929",
+        fr_real: "\u73B0\u5B9E\u91CC\uFF1AClaude \u4ECA\u5929\u6539\u4E86 {f} \u4E2A\u6587\u4EF6\uFF0C\u4F60\u8BA4\u771F\u770B\u4E86 {r} \u4E2A\u3002",
+        fr_insight_on: "\u6D1E\u5BDF\u5DF2\u5F00\u542F\uFF1A\u4ECA\u5929\u4F60\u8BA4\u771F\u5BA1\u8FC7 {n} \u4E2A\u6587\u4EF6\uFF0C\u6BCF\u4E2A\u9009\u9879\u90FD\u4F1A\u663E\u793A\u8BA9\u6307\u6807\u5347\u8FD8\u662F\u964D\u3002",
+        fr_insight_off: "\u518D\u8BA4\u771F\u5BA1 {n} \u4E2A Claude \u6539\u7684\u6587\u4EF6\uFF0C\u5C31\u80FD\u5F00\u542F\u6D1E\u5BDF\uFF1A\u770B\u6E05\u6BCF\u4E2A\u9009\u9879\u8BA9\u6307\u6807\u5347\u8FD8\u662F\u964D\u3002",
+        fr_insight_hint: "\u518D\u8BA4\u771F\u5BA1 {n} \u4E2A\u6587\u4EF6\uFF0C\u9009\u9879\u4F1A\u663E\u793A \u25B2\u25BC",
+        fr_work_key: "Enter \u4E0A\u73ED",
+        fr_next_key: "Enter \u7EE7\u7EED",
+        fr_choose_keys: "{k} \u9009\u62E9",
+        fr_you_chose: "\u4F60\u9009\u4E86\uFF1A{o}",
+        fr_report: "{d} \xB7 \u4E0B\u73ED",
+        fr_report_picks: "\u4ECA\u5929\u7684\u9009\u62E9",
+        fr_today: "\u4ECA\u5929\uFF1A",
+        fr_tomorrow: "\u660E\u5929\uFF1A{d}",
+        fr_tomorrow_key: "Enter \u660E\u5929\u89C1",
+        fr_ending_label: "\u7ED3\u5C40",
+        fr_ending: "\u7ED3\u5C40\uFF1A{t}",
+        fr_week_done: "\u8FD9\u4E00\u5468\u7ED3\u675F\u4E86",
+        fr_week_over: "\u8FD9\u4E00\u5468\u5728{d}\u63D0\u524D\u7ED3\u675F\u4E86",
+        fr_endings: "\u5DF2\u6536\u96C6\u7ED3\u5C40 {n}/{m}",
+        fr_survived: "\u6491\u5230\u4E86\u5468\u4E94 +{e}\u26A1",
+        fr_new_ending: "\u65B0\u7ED3\u5C40 +{e}\u26A1",
+        fr_done_key: "Enter \u56DE\u5230\u5F00\u59CB",
+        fr_rec: "\u7ED3\u5C40 {n}/{m} \xB7 \u6491\u5230\u5468\u4E94 {w} \u6B21",
         gm_rec_puzzle: "\u8C1C\u9898\u89E3\u51FA {n} \u5929",
         gm_rec_wpm: "\u6700\u5FEB {n} WPM",
         gm_poor_any: "\u26A1 \u4E0D\u591F\u4E86\uFF1A\u5BA1\u51E0\u4E2A\u6587\u4EF6\uFF08\u6BCF\u4E2A +1\u26A1\uFF09\u6216\u5237\u51E0\u5F20\u5361\uFF08\u6BCF\u5F20 +1\u26A1\uFF09\u518D\u6765\u3002\u5148\u5BA1\u540E\u73A9 :)",
@@ -637,7 +673,7 @@ var init_i18n = __esm({
         wl_title: "Welcome to Cowait",
         wl_intro: "While Claude works, this panel turns the wait into useful time:",
         wl_review: "See which files each Claude turn changed; write one line if something is off and Claude sees it on its next step, no interruption.",
-        wl_game: "Review first, then play: a card dungeon, a daily puzzle, code sprints. One key to stop.",
+        wl_game: "Review first, then play: a pixel visual novel, a card dungeon, a daily puzzle, code sprints. One key to stop.",
         wl_learn: "Flashcards, including a quiz on the code Claude just wrote.",
         wl_connect: "One step left: hook into Claude Code.",
         wl_here: "Hook up this project only",
@@ -717,6 +753,7 @@ var init_i18n = __esm({
         set_feedback: "Relay notes to Claude",
         set_titles: "Keep turn titles",
         set_update: "Check for updates",
+        set_motion: "Animation (typing, blinking)",
         set_keys: "\u2191\u2193 select \xB7 Enter toggle \xB7 Esc back",
         ach_title: "Achievements {n}/{m}",
         ach_keys: "\u2191\u2193 scroll \xB7 Esc back",
@@ -743,7 +780,7 @@ var init_i18n = __esm({
         ln_gained: "+{n}\u26A1",
         ln_quick: "too quick to count, no \u26A1",
         gm_hub: "Play",
-        gm_hub_keys: "1-3 pick a game \xB7 \u2191\u2193 Enter",
+        gm_hub_keys: "1-4 pick a game \xB7 \u2191\u2193 Enter",
         gm_back_hub: "Esc game list",
         gm_cost: "{n}\u26A1",
         gm_free_daily: "free today",
@@ -753,7 +790,40 @@ var init_i18n = __esm({
         gp_desc: "one a day \xB7 2\u20135 min",
         gs_name: "Code Sprint",
         gs_desc: "type 5 lines of code \xB7 1 min",
+        gm_rec_endings: "endings {n}/{m}",
         gm_rec_wins: "{n} dungeon wins",
+        fr_name: "Friday Ship",
+        fr_desc: "pixel visual novel \xB7 a shift a day \xB7 3 min",
+        fr_title: "Friday Ship",
+        fr_pitch: "Welcome to Lighthouse! You're the new engineer, and on Friday we go live for our first customer. People will bring you things all week. What you choose may come back days later.",
+        fr_start: "Enter start a new week",
+        fr_start_key: "Enter start",
+        fr_free: "today's shift is free",
+        fr_cost: "this shift {n}\u26A1",
+        fr_status_day: "{d} \xB7 day {n}/{m}",
+        fr_day_of: "Day {d} of {n}",
+        fr_real: "Out here: Claude changed {f} files today, and you read {r}.",
+        fr_insight_on: "Insight on: you read {n} changed files today, so each choice shows which way it moves the meters.",
+        fr_insight_off: "Read {n} more of Claude's changes to turn on Insight: see which way each choice moves the meters.",
+        fr_insight_hint: "Read {n} more changed files to see \u25B2\u25BC here",
+        fr_work_key: "Enter start the shift",
+        fr_next_key: "Enter next",
+        fr_choose_keys: "{k} choose",
+        fr_you_chose: "You chose: {o}",
+        fr_report: "{d} \xB7 end of day",
+        fr_report_picks: "Today's choices",
+        fr_today: "Today: ",
+        fr_tomorrow: "Tomorrow: {d}",
+        fr_tomorrow_key: "Enter see you tomorrow",
+        fr_ending_label: "Ending",
+        fr_ending: "Ending: {t}",
+        fr_week_done: "The week is over",
+        fr_week_over: "The week ended early, on {d}",
+        fr_endings: "Endings found {n}/{m}",
+        fr_survived: "made it to Friday +{e}\u26A1",
+        fr_new_ending: "new ending +{e}\u26A1",
+        fr_done_key: "Enter back to the start",
+        fr_rec: "endings {n}/{m} \xB7 made it to Friday {w}\xD7",
         gm_rec_puzzle: "{n} puzzle days",
         gm_rec_wpm: "best {n} WPM",
         gm_poor_any: "\u26A1 too low: read a few changes (+1\u26A1 each) or study a few cards (+1\u26A1 each). Review first, then play :)",
@@ -855,7 +925,10 @@ function newState() {
       wins: 0,
       bestFloor: 0,
       puzzles: 0,
-      sprints: 0
+      sprints: 0,
+      shifts: 0,
+      weeks: 0,
+      survived: 0
     },
     sessions: {},
     history: [],
@@ -870,6 +943,9 @@ function newState() {
     puzzle: null,
     sprint: null,
     best: { wpm: 0 },
+    friday: null,
+    fridayFree: "",
+    endings: {},
     days: {},
     xp: 0,
     level: 0,
@@ -918,6 +994,9 @@ function normalizeState(raw) {
     puzzle: raw.puzzle ?? null,
     sprint: raw.sprint ?? null,
     best: { ...base.best, ...raw.best ?? {} },
+    friday: raw.friday ?? null,
+    fridayFree: raw.fridayFree ?? "",
+    endings: raw.endings ?? {},
     days: raw.days ?? {},
     // Upgrading from a version without XP: earlier honest work still counts.
     xp: raw.xp ?? backfillXp(raw.totals),
@@ -968,6 +1047,7 @@ function emptyDay() {
     sprints: 0,
     floors: 0,
     wins: 0,
+    shifts: 0,
     fullTurns: 0,
     xp: 0
   };
@@ -1156,6 +1236,13 @@ function track(s, what, now = Date.now(), n = 1) {
       d.fullTurns += n;
       xp = XP.fullTurn * n;
       break;
+    case "shift":
+      d.shifts += n;
+      xp = XP.shift * n;
+      break;
+    case "week":
+      xp = XP.week * n;
+      break;
   }
   d.xp += xp;
   s.xp += xp;
@@ -1202,7 +1289,7 @@ function questsFor(day) {
   const h = hash(day);
   const review = ["review3", "review8", "fullturn"][h % 3];
   const learn = ["learn5", "learn10"][(h >>> 3) % 2];
-  const play = ["puzzle", "sprint", "floors"][(h >>> 5) % 3];
+  const play = ["puzzle", "sprint", "floors", "shift"][(h >>> 5) % 4];
   return [QUESTS[review], QUESTS[learn], QUESTS[play]];
 }
 function questProgress(s, now = Date.now()) {
@@ -1298,7 +1385,9 @@ var init_progress = __esm({
       floor: 5,
       win: 50,
       fullTurn: 10,
-      quest: 20
+      quest: 20,
+      shift: 15,
+      week: 50
     };
     QUEST_ENERGY = 2;
     ACHIEVEMENT_ENERGY = 3;
@@ -1320,7 +1409,8 @@ var init_progress = __esm({
         { id: "learn10", goal: 10, metric: (d) => d.learned, label: l("\u5237 10 \u5F20\u5361", "Study 10 flashcards") },
         { id: "puzzle", goal: 1, metric: (d) => d.puzzle > 0 ? 1 : 0, label: l("\u89E3\u51FA\u4ECA\u65E5\u6808\u673A\u8C1C\u9898", "Solve today's Stack Puzzle") },
         { id: "sprint", goal: 1, metric: (d) => d.sprints, label: l("\u6253\u5B8C\u4E00\u8F6E\u4EE3\u7801\u901F\u6253", "Finish a Code Sprint round") },
-        { id: "floors", goal: 2, metric: (d) => d.floors, label: l("\u6349\u866B\u5730\u7262\u6253\u8FC7 2 \u5C42", "Clear 2 Debug Dungeon floors") }
+        { id: "floors", goal: 2, metric: (d) => d.floors, label: l("\u6349\u866B\u5730\u7262\u6253\u8FC7 2 \u5C42", "Clear 2 Debug Dungeon floors") },
+        { id: "shift", goal: 1, metric: (d) => d.shifts ?? 0, label: l("\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u4E0A\u5B8C\u4E00\u73ED", "Work one Friday Ship shift") }
       ].map((q) => [q.id, q])
     );
     read = (s) => s.totals.reviewed + s.totals.flagged;
@@ -1353,6 +1443,14 @@ var init_progress = __esm({
       },
       { id: "wpm_60", name: l("\u624B\u901F\u5728\u7EBF", "Quick Fingers"), desc: l("\u4EE3\u7801\u901F\u6253\u8FBE\u5230 60 WPM", "Reach 60 WPM in Code Sprint"), test: (s) => s.best.wpm >= 60 },
       { id: "wpm_90", name: l("\u952E\u76D8\u5982\u98DE", "Flying Keys"), desc: l("\u4EE3\u7801\u901F\u6253\u8FBE\u5230 90 WPM", "Reach 90 WPM in Code Sprint"), test: (s) => s.best.wpm >= 90 },
+      { id: "friday_ship", name: l("\u6491\u5230\u5468\u4E94", "Shipped on Friday"), desc: l("\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u6491\u5230\u5468\u4E94", "Make it to Friday in Friday Ship") },
+      { id: "friday_note", name: l("\u5C0F\u7EB8\u6761", "The Note"), desc: l("\u6536\u5230 Pip \u7684\u5C0F\u7EB8\u6761", "Get Pip's note") },
+      {
+        id: "friday_endings",
+        name: l("\u5E73\u884C\u5B87\u5B99", "Many Fridays"),
+        desc: l("\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u770B\u8FC7 5 \u4E2A\u4E0D\u540C\u7684\u7ED3\u5C40", "See 5 different Friday Ship endings"),
+        test: (s) => Object.keys(s.endings ?? {}).length >= 5
+      },
       { id: "turns_100", name: l("\u8001\u642D\u6863", "Old Partners"), desc: l("Claude \u4E3A\u4F60\u5E72\u4E86 100 \u8F6E\u6D3B", "Claude worked 100 turns for you"), test: (s) => s.totals.turns >= 100 },
       { id: "tests_50", name: l("\u7EFF\u706F\u5E38\u4EAE", "All Green"), desc: l("50 \u8F6E\u6D4B\u8BD5\u901A\u8FC7", "50 turns with passing tests"), test: (s) => s.totals.testsPassed >= 50 },
       { id: "level_10", name: l("\u72EC\u5F53\u4E00\u9762", "Senior Now"), desc: l("\u8FBE\u5230 10 \u7EA7", "Reach level 10"), test: (_s, c) => c.level >= 10 }
@@ -1443,6 +1541,10 @@ var init_economy = __esm({
       /** A Code Sprint round, and a practice Stack Puzzle (the daily puzzle is free). */
       sprintCost: 1,
       practiceCost: 1,
+      /** A Friday Ship shift after the day's free one. */
+      shiftCost: 2,
+      /** An ending reached for the first time. */
+      endingEnergy: 3,
       maxCards: 150,
       /** Changes left unreviewed this long are archived (counted as skipped), so the queue never becomes a guilt pile. */
       expireMs: 24 * 60 * 60 * 1e3,
@@ -3285,9 +3387,9 @@ var init_yoga_wasm_base64_esm = __esm({
             k = true;
             break;
           }
-          var m = "void" !== b[0].name, l4 = f2 - 2, n = Array(l4), p = [], r = [];
+          var m = "void" !== b[0].name, l5 = f2 - 2, n = Array(l5), p = [], r = [];
           return function() {
-            arguments.length !== l4 && L("function " + a + " called with " + arguments.length + " arguments, expected " + l4 + " args!");
+            arguments.length !== l5 && L("function " + a + " called with " + arguments.length + " arguments, expected " + l5 + " args!");
             r.length = 0;
             p.length = g ? 2 : 1;
             p[0] = e;
@@ -3295,7 +3397,7 @@ var init_yoga_wasm_base64_esm = __esm({
               var u = b[1].toWireType(r, this);
               p[1] = u;
             }
-            for (var t2 = 0; t2 < l4; ++t2) n[t2] = b[t2 + 2].toWireType(r, arguments[t2]), p.push(n[t2]);
+            for (var t2 = 0; t2 < l5; ++t2) n[t2] = b[t2 + 2].toWireType(r, arguments[t2]), p.push(n[t2]);
             t2 = d.apply(null, p);
             if (k) Wa(r);
             else for (var y = g ? 1 : 2; y < b.length; y++) {
@@ -3547,31 +3649,31 @@ var init_yoga_wasm_base64_esm = __esm({
             c = M(c);
             var d = [].slice, e = b.N, f2 = e.X, g = e.R.X, k = e.R.constructor;
             a = Ba(a, function() {
-              e.R.ja.forEach(function(l4) {
-                if (this[l4] === g[l4]) throw new Fa("Pure virtual function " + l4 + " must be implemented in JavaScript");
+              e.R.ja.forEach(function(l5) {
+                if (this[l5] === g[l5]) throw new Fa("Pure virtual function " + l5 + " must be implemented in JavaScript");
               }.bind(this));
               Object.defineProperty(this, "__parent", { value: f2 });
               this.__construct.apply(this, d.call(arguments));
             });
             f2.__construct = function() {
               this === f2 && L("Pass correct 'this' to __construct");
-              var l4 = k.implement.apply(void 0, [this].concat(d.call(arguments)));
-              Ma(l4);
-              var n = l4.M;
-              l4.notifyOnDestruction();
+              var l5 = k.implement.apply(void 0, [this].concat(d.call(arguments)));
+              Ma(l5);
+              var n = l5.M;
+              l5.notifyOnDestruction();
               n.aa = true;
               Object.defineProperties(this, { M: { value: n } });
               T2(this);
-              l4 = n.O;
-              l4 = Ia(e, l4);
-              Q.hasOwnProperty(l4) ? L("Tried to register registered instance: " + l4) : Q[l4] = this;
+              l5 = n.O;
+              l5 = Ia(e, l5);
+              Q.hasOwnProperty(l5) ? L("Tried to register registered instance: " + l5) : Q[l5] = this;
             };
             f2.__destruct = function() {
               this === f2 && L("Pass correct 'this' to __destruct");
               Ma(this);
-              var l4 = this.M.O;
-              l4 = Ia(e, l4);
-              Q.hasOwnProperty(l4) ? delete Q[l4] : L("Tried to unregister unregistered instance: " + l4);
+              var l5 = this.M.O;
+              l5 = Ia(e, l5);
+              Q.hasOwnProperty(l5) ? delete Q[l5] : L("Tried to unregister unregistered instance: " + l5);
             };
             a.prototype = Object.create(f2);
             for (var m in c) a.prototype[m] = c[m];
@@ -3583,8 +3685,8 @@ var init_yoga_wasm_base64_esm = __esm({
             var c = b.fa, d = b.W, e = b.ia, f2 = e.map((g) => g.ta).concat(e.map((g) => g.za));
             V([a], f2, (g) => {
               var k = {};
-              e.forEach((m, l4) => {
-                var n = g[l4], p = m.ra, r = m.sa, u = g[l4 + e.length], t2 = m.ya, y = m.Aa;
+              e.forEach((m, l5) => {
+                var n = g[l5], p = m.ra, r = m.sa, u = g[l5 + e.length], t2 = m.ya, y = m.Aa;
                 k[m.oa] = { read: (B) => n.fromWireType(p(r, B)), write: (B, ba) => {
                   var I = [];
                   t2(
@@ -3596,14 +3698,14 @@ var init_yoga_wasm_base64_esm = __esm({
                 } };
               });
               return [{ name: b.name, fromWireType: function(m) {
-                var l4 = {}, n;
-                for (n in k) l4[n] = k[n].read(m);
+                var l5 = {}, n;
+                for (n in k) l5[n] = k[n].read(m);
                 d(m);
-                return l4;
-              }, toWireType: function(m, l4) {
-                for (var n in k) if (!(n in l4)) throw new TypeError('Missing field:  "' + n + '"');
+                return l5;
+              }, toWireType: function(m, l5) {
+                for (var n in k) if (!(n in l5)) throw new TypeError('Missing field:  "' + n + '"');
                 var p = c();
-                for (n in k) k[n].write(p, l4[n]);
+                for (n in k) k[n].write(p, l5[n]);
                 null !== m && m.push(d, p);
                 return p;
               }, argPackAdvance: 8, readValueFromPointer: Xa, V: d }];
@@ -3633,11 +3735,11 @@ var init_yoga_wasm_base64_esm = __esm({
               V: null
             });
           },
-          f: function(a, b, c, d, e, f2, g, k, m, l4, n, p, r) {
+          f: function(a, b, c, d, e, f2, g, k, m, l5, n, p, r) {
             n = N(n);
             f2 = Z(e, f2);
             k && (k = Z(g, k));
-            l4 && (l4 = Z(m, l4));
+            l5 && (l5 = Z(m, l5));
             r = Z(p, r);
             var u = Aa(n);
             bb(u, function() {
@@ -3658,7 +3760,7 @@ var init_yoga_wasm_base64_esm = __esm({
               });
               var ba = Object.create(B, { constructor: { value: t2 } });
               t2.prototype = ba;
-              var I = new cb(n, t2, ba, r, y, f2, k, l4);
+              var I = new cb(n, t2, ba, r, y, f2, k, l5);
               y = new Y(n, I, true, false);
               B = new Y(n + "*", I, false, false);
               var lb = new Y(n + " const*", I, false, true);
@@ -3675,14 +3777,14 @@ var init_yoga_wasm_base64_esm = __esm({
             b = N(b);
             f2 = Z(e, f2);
             V([], [a], function(m) {
-              function l4() {
+              function l5() {
                 nb("Cannot call " + n + " due to unbound types", k);
               }
               m = m[0];
               var n = m.name + "." + b;
               b.startsWith("@@") && (b = Symbol[b.substring(2)]);
               var p = m.N.constructor;
-              void 0 === p[b] ? (l4.Z = c - 1, p[b] = l4) : (ab(p, b, n), p[b].S[c - 1] = l4);
+              void 0 === p[b] ? (l5.Z = c - 1, p[b] = l5) : (ab(p, b, n), p[b].S[c - 1] = l5);
               V([], k, function(r) {
                 r = ob(n, [r[0], null].concat(r.slice(1)), null, f2, g);
                 void 0 === p[b].S ? (r.Z = c - 1, p[b] = r) : p[b].S[c - 1] = r;
@@ -3706,9 +3808,9 @@ var init_yoga_wasm_base64_esm = __esm({
               k.N.Y[b - 1] = () => {
                 nb("Cannot construct " + k.name + " due to unbound types", g);
               };
-              V([], g, function(l4) {
-                l4.splice(1, 0, null);
-                k.N.Y[b - 1] = ob(m, l4, null, e, f2);
+              V([], g, function(l5) {
+                l5.splice(1, 0, null);
+                k.N.Y[b - 1] = ob(m, l5, null, e, f2);
                 return [];
               });
               return [];
@@ -3718,18 +3820,18 @@ var init_yoga_wasm_base64_esm = __esm({
             var m = pb(c, d);
             b = N(b);
             f2 = Z(e, f2);
-            V([], [a], function(l4) {
+            V([], [a], function(l5) {
               function n() {
                 nb("Cannot call " + p + " due to unbound types", m);
               }
-              l4 = l4[0];
-              var p = l4.name + "." + b;
+              l5 = l5[0];
+              var p = l5.name + "." + b;
               b.startsWith("@@") && (b = Symbol[b.substring(2)]);
-              k && l4.N.ja.push(b);
-              var r = l4.N.X, u = r[b];
-              void 0 === u || void 0 === u.S && u.className !== l4.name && u.Z === c - 2 ? (n.Z = c - 2, n.className = l4.name, r[b] = n) : (ab(r, b, p), r[b].S[c - 2] = n);
+              k && l5.N.ja.push(b);
+              var r = l5.N.X, u = r[b];
+              void 0 === u || void 0 === u.S && u.className !== l5.name && u.Z === c - 2 ? (n.Z = c - 2, n.className = l5.name, r[b] = n) : (ab(r, b, p), r[b].S[c - 2] = n);
               V([], m, function(t2) {
-                t2 = ob(p, t2, l4, f2, g);
+                t2 = ob(p, t2, l5, f2, g);
                 void 0 === r[b].S ? (t2.Z = c - 2, r[b] = t2) : r[b].S[c - 2] = t2;
                 return [];
               });
@@ -3793,18 +3895,18 @@ var init_yoga_wasm_base64_esm = __esm({
                 var m = f2 + k;
                 if (k == e || 0 == A[m]) {
                   g = g ? z(A, g, m - g) : "";
-                  if (void 0 === l4) var l4 = g;
-                  else l4 += String.fromCharCode(0), l4 += g;
+                  if (void 0 === l5) var l5 = g;
+                  else l5 += String.fromCharCode(0), l5 += g;
                   g = m + 1;
                 }
               }
               else {
-                l4 = Array(e);
-                for (k = 0; k < e; ++k) l4[k] = String.fromCharCode(A[f2 + k]);
-                l4 = l4.join("");
+                l5 = Array(e);
+                for (k = 0; k < e; ++k) l5[k] = String.fromCharCode(A[f2 + k]);
+                l5 = l5.join("");
               }
               S2(d);
-              return l4;
+              return l5;
             }, toWireType: function(d, e) {
               e instanceof ArrayBuffer && (e = new Uint8Array(e));
               var f2, g = "string" == typeof e;
@@ -3823,10 +3925,10 @@ var init_yoga_wasm_base64_esm = __esm({
               if (c && g) {
                 if (g = m, m = f2 + 1, f2 = A, 0 < m) {
                   m = g + m - 1;
-                  for (var l4 = 0; l4 < e.length; ++l4) {
-                    var n = e.charCodeAt(l4);
+                  for (var l5 = 0; l5 < e.length; ++l5) {
+                    var n = e.charCodeAt(l5);
                     if (55296 <= n && 57343 >= n) {
-                      var p = e.charCodeAt(++l4);
+                      var p = e.charCodeAt(++l5);
                       n = 65536 + ((n & 1023) << 10) | p & 1023;
                     }
                     if (127 >= n) {
@@ -3852,7 +3954,7 @@ var init_yoga_wasm_base64_esm = __esm({
                   }
                   f2[g] = 0;
                 }
-              } else if (g) for (g = 0; g < f2; ++g) l4 = e.charCodeAt(g), 255 < l4 && (S2(m), L("String has UTF-16 code units that do not fit in 8 bits")), A[m + g] = l4;
+              } else if (g) for (g = 0; g < f2; ++g) l5 = e.charCodeAt(g), 255 < l5 && (S2(m), L("String has UTF-16 code units that do not fit in 8 bits")), A[m + g] = l5;
               else for (g = 0; g < f2; ++g) A[m + g] = e[g];
               null !== d && d.push(S2, k);
               return k;
@@ -3870,17 +3972,17 @@ var init_yoga_wasm_base64_esm = __esm({
               var k = 1;
             } else 4 === b && (d = wb, e = xb, f2 = yb, g = () => E, k = 2);
             W(a, { name: c, fromWireType: function(m) {
-              for (var l4 = E[m >> 2], n = g(), p, r = m + 4, u = 0; u <= l4; ++u) {
+              for (var l5 = E[m >> 2], n = g(), p, r = m + 4, u = 0; u <= l5; ++u) {
                 var t2 = m + 4 + u * b;
-                if (u == l4 || 0 == n[t2 >> k]) r = d(r, t2 - r), void 0 === p ? p = r : (p += String.fromCharCode(0), p += r), r = t2 + b;
+                if (u == l5 || 0 == n[t2 >> k]) r = d(r, t2 - r), void 0 === p ? p = r : (p += String.fromCharCode(0), p += r), r = t2 + b;
               }
               S2(m);
               return p;
-            }, toWireType: function(m, l4) {
-              "string" != typeof l4 && L("Cannot pass non-string to C++ string type " + c);
-              var n = f2(l4), p = Ib(4 + n + b);
+            }, toWireType: function(m, l5) {
+              "string" != typeof l5 && L("Cannot pass non-string to C++ string type " + c);
+              var n = f2(l5), p = Ib(4 + n + b);
               E[p >> 2] = n >> k;
-              e(l4, p + 4, n + b);
+              e(l5, p + 4, n + b);
               null !== m && m.push(S2, p);
               return p;
             }, argPackAdvance: 8, readValueFromPointer: Xa, V: function(m) {
@@ -3890,8 +3992,8 @@ var init_yoga_wasm_base64_esm = __esm({
           k: function(a, b, c, d, e, f2) {
             Va[a] = { name: N(b), fa: Z(c, d), W: Z(e, f2), ia: [] };
           },
-          h: function(a, b, c, d, e, f2, g, k, m, l4) {
-            Va[a].ia.push({ oa: N(b), ta: c, ra: Z(d, e), sa: f2, za: g, ya: Z(k, m), Aa: l4 });
+          h: function(a, b, c, d, e, f2, g, k, m, l5) {
+            Va[a].ia.push({ oa: N(b), ta: c, ra: Z(d, e), sa: f2, za: g, ya: Z(k, m), Aa: l5 });
           },
           C: function(a, b) {
             b = N(b);
@@ -3928,8 +4030,8 @@ var init_yoga_wasm_base64_esm = __esm({
             var e = Eb[b];
             if (void 0 !== e) return e;
             var f2 = Array(a - 1);
-            e = Cb((g, k, m, l4) => {
-              for (var n = 0, p = 0; p < a - 1; ++p) f2[p] = c[p + 1].readValueFromPointer(l4 + n), n += c[p + 1].argPackAdvance;
+            e = Cb((g, k, m, l5) => {
+              for (var n = 0, p = 0; p < a - 1; ++p) f2[p] = c[p + 1].readValueFromPointer(l5 + n), n += c[p + 1].argPackAdvance;
               g = g[k].apply(
                 g,
                 f2
@@ -3988,8 +4090,8 @@ var init_yoga_wasm_base64_esm = __esm({
               var g = E[b >> 2], k = E[b + 4 >> 2];
               b += 8;
               for (var m = 0; m < k; m++) {
-                var l4 = A[g + m], n = Fb[a];
-                0 === l4 || 10 === l4 ? ((1 === a ? ea : v)(z(n, 0)), n.length = 0) : n.push(l4);
+                var l5 = A[g + m], n = Fb[a];
+                0 === l5 || 10 === l5 ? ((1 === a ? ea : v)(z(n, 0)), n.length = 0) : n.push(l5);
               }
               e += k;
             }
@@ -12780,14 +12882,14 @@ var require_react_reconciler_production = __commonJS({
       }
       var exports2 = {};
       "use strict";
-      var React20 = require_react(), Scheduler2 = require_scheduler(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.element"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy");
+      var React22 = require_react(), Scheduler2 = require_scheduler(), assign = Object.assign, REACT_LEGACY_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.element"), REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element"), REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal"), REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment"), REACT_STRICT_MODE_TYPE = /* @__PURE__ */ Symbol.for("react.strict_mode"), REACT_PROFILER_TYPE = /* @__PURE__ */ Symbol.for("react.profiler"), REACT_CONSUMER_TYPE = /* @__PURE__ */ Symbol.for("react.consumer"), REACT_CONTEXT_TYPE = /* @__PURE__ */ Symbol.for("react.context"), REACT_FORWARD_REF_TYPE = /* @__PURE__ */ Symbol.for("react.forward_ref"), REACT_SUSPENSE_TYPE = /* @__PURE__ */ Symbol.for("react.suspense"), REACT_SUSPENSE_LIST_TYPE = /* @__PURE__ */ Symbol.for("react.suspense_list"), REACT_MEMO_TYPE = /* @__PURE__ */ Symbol.for("react.memo"), REACT_LAZY_TYPE = /* @__PURE__ */ Symbol.for("react.lazy");
       /* @__PURE__ */ Symbol.for("react.scope");
       var REACT_ACTIVITY_TYPE = /* @__PURE__ */ Symbol.for("react.activity");
       /* @__PURE__ */ Symbol.for("react.legacy_hidden");
       /* @__PURE__ */ Symbol.for("react.tracing_marker");
       var REACT_MEMO_CACHE_SENTINEL = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       /* @__PURE__ */ Symbol.for("react.view_transition");
-      var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React20.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, rendererVersion = $$$config.rendererVersion, rendererPackageName = $$$config.rendererPackageName, extraDevToolsConfig = $$$config.extraDevToolsConfig, getPublicInstance = $$$config.getPublicInstance, getRootHostContext = $$$config.getRootHostContext, getChildHostContext = $$$config.getChildHostContext, prepareForCommit = $$$config.prepareForCommit, resetAfterCommit = $$$config.resetAfterCommit, createInstance = $$$config.createInstance;
+      var MAYBE_ITERATOR_SYMBOL = Symbol.iterator, REACT_CLIENT_REFERENCE = /* @__PURE__ */ Symbol.for("react.client.reference"), isArrayImpl = Array.isArray, ReactSharedInternals = React22.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, rendererVersion = $$$config.rendererVersion, rendererPackageName = $$$config.rendererPackageName, extraDevToolsConfig = $$$config.extraDevToolsConfig, getPublicInstance = $$$config.getPublicInstance, getRootHostContext = $$$config.getRootHostContext, getChildHostContext = $$$config.getChildHostContext, prepareForCommit = $$$config.prepareForCommit, resetAfterCommit = $$$config.resetAfterCommit, createInstance = $$$config.createInstance;
       $$$config.cloneMutableInstance;
       var appendInitialChild = $$$config.appendInitialChild, finalizeInitialChildren = $$$config.finalizeInitialChildren, shouldSetTextContent = $$$config.shouldSetTextContent, createTextInstance = $$$config.createTextInstance;
       $$$config.cloneMutableTextInstance;
@@ -18704,7 +18806,7 @@ var require_stream = __commonJS({
           callback();
           if (duplex._readableState.endEmitted) duplex.destroy();
         } else {
-          ws._socket.once("finish", function finish() {
+          ws._socket.once("finish", function finish2() {
             callback();
           });
           ws.close();
@@ -24299,7 +24401,9 @@ function chooseMode(s, cfg, predictedMs) {
   if (s.totals.turns === 0 && s.totals.cards === 0) return "review";
   const short2 = predictedMs !== null && predictedMs < cfg.shortWaitSec * 1e3;
   if (short2) return "learn";
-  const canPlay = s.game !== null && s.game.phase !== "dead" && s.game.phase !== "victory" || s.energy >= cfg.runCost;
+  const midWeek = !!s.friday && s.friday.phase !== "intro";
+  const freeShift = s.fridayFree !== localDay(Date.now());
+  const canPlay = s.game !== null && s.game.phase !== "dead" && s.game.phase !== "victory" || midWeek || freeShift || s.energy >= cfg.runCost;
   return canPlay ? "game" : "learn";
 }
 var MODES;
@@ -26432,7 +26536,7 @@ var init_engine = __esm({
         card("parallel", 2, "rare", l2("\u5E76\u884C\u5316", "Parallelize"), l2("\u9020\u6210 4 \u4F24\u5BB3 \xD73", "Deal 4 three times"), { attack: true }),
         card("pair", 1, "rare", l2("\u7ED3\u5BF9\u7F16\u7A0B", "Pair Programming"), l2("\u672C\u56DE\u5408\u4E0B\u4E00\u5F20\u653B\u51FB\u724C\u4F24\u5BB3\u7FFB\u500D", "Your next attack this turn deals double")),
         card("bisect", 1, "rare", l2("git bisect", "git bisect"), l2("\u9020\u6210 4 \u4F24\u5BB3\uFF1B\u654C\u4EBA\u6613\u4F24\u65F6\u6539\u4E3A 12", "Deal 4, or 12 if the enemy is Vulnerable"), { attack: true }),
-        card("ship", 1, "rare", l2("\u5468\u4E94\u4E0A\u7EBF", "Ship on Friday"), l2("\u9020\u6210 14 \u4F24\u5BB3\uFF0C\u5F80\u5F03\u724C\u5806\u585E\u4E00\u5F20\u300C\u7EBF\u4E0A\u4E8B\u6545\u300D", "Deal 14. Add an Incident to your discard"), { attack: true }),
+        card("ship", 1, "rare", l2("\u5468\u4E94\u53D1\u7248", "Friday Deploy"), l2("\u9020\u6210 14 \u4F24\u5BB3\uFF0C\u5F80\u5F03\u724C\u5806\u585E\u4E00\u5F20\u300C\u7EBF\u4E0A\u4E8B\u6545\u300D", "Deal 14. Add an Incident to your discard"), { attack: true }),
         card("revert", 1, "rare", l2("git revert", "git revert"), l2("\u56DE\u590D 7 \u751F\u547D\u3002\u7528\u540E\u79FB\u9664", "Heal 7. Exhaust"), { exhaust: true }),
         card("incident", 0, "junk", l2("\u7EBF\u4E0A\u4E8B\u6545", "Incident"), l2("\u65E0\u6CD5\u6253\u51FA\uFF0C\u53EA\u4F1A\u5835\u4F4F\u4F60\u7684\u624B\u724C", "Unplayable. Clogs your hand"), { unplayable: true })
       ].map((c) => [c.id, c])
@@ -26821,6 +26925,803 @@ var init_stack = __esm({
   }
 });
 
+// src/game/fridayScript.ts
+var SCRIPT;
+var init_fridayScript = __esm({
+  "src/game/fridayScript.ts"() {
+    "use strict";
+    SCRIPT = String.raw`
+day 1 周一 · 入职第一天 | Monday · Day one
+day 2 周二 · 冲刺 | Tuesday · The push
+day 3 周三 · 出事了 | Wednesday · Things break
+day 4 周四 · 冻结前夜 | Thursday · Before the freeze
+day 5 周五 · 上线 | Friday · Ship it
+
+# ================================================================= Monday
+
+card welcome day=1 fixed
+say lin smile 欢迎来到小灯塔。我是林曼，管技术。 | Welcome to Lighthouse. I'm Lin. I run tech.
+say jay smile 我是阿杰！好消息：这周五，何总的物流公司正式用上我们的排车系统！ | I'm Jay! Good news: this Friday, Ms Ho's logistics company goes live on our dispatch app!
+say lin 坏消息：也是这个。 | Bad news: same thing.
+say pip smile 嗨！我是 Pip，团队的 AI 编程搭档。我写代码超快！ | Hi! I'm Pip, the team's AI coding agent. I write code super fast!
+say lin 读得就没那么快了。所以我们需要你。 | Reading, not so much. That's why we hired you.
+opt 先把现有代码读一遍 | Read the codebase first
+fx q+1 p-1
+say zhou smile ……总算来了个读代码的人。 | ...Finally, someone who reads code.
+opt 马上开工 | Start shipping now
+fx p+1 q-1
+say jay smile 这就对了！我已经开始喜欢你了。 | That's the spirit! I like you already.
+
+card automerge day=1 fixed
+say pip smile 提个建议：我的 PR 我自己合并，能快三倍！ | Suggestion: I merge my own pull requests. Three times faster!
+say zhou frown 上周它把所有注释都“优化”掉了。 | Last week it "optimized" away every comment.
+opt 放手让 Pip 自己合 | Let Pip merge its own
+fx p+2 q-1 +automerge @droptable+2
+say pip smile 好耶！我不会让你失望的！ | Yay! I won't let you down!
+opt 每个 PR 我都过目 | I review every one
+fx q+1 p-1 +reviewer
+say pip 收到。我会把改动拆小，方便你看。 | Got it. I'll keep my changes small and easy to read.
+
+card alerts day=1-2
+say mia 新人，提醒一句：我们还没有监控告警。 | Hey, new kid. Heads up: we have no alerting.
+say mia 出了事，我们会是从客户那里听说的。 | If something breaks, we'll hear it from the customer.
+opt 今天就把告警配上 | Set up alerts today
+fx q+1 p-1 +alerts
+say mia smile 你是我这周最喜欢的人。 | You are my favorite person this week.
+opt 等功能做完再说 | After the features
+fx p+1 m-1
+say mia frown 行。出事那天，我会把这句话念给你听。 | Fine. When it breaks, I'll quote you.
+
+card darkmode day=1-2
+say jay smile 何总随口提了句，想要深色模式。小事一桩，对吧？ | Ms Ho mentioned dark mode. Small thing, right?
+say lin frown 没有一件“小事”是小的。 | No "small thing" has ever been small.
+opt 答应她，周五一起上 | Promise it for Friday
+fx t+2 p-1 +darkmode @darkdue+2
+say jay smile 太好了，我这就告诉她！ | Great, I'll tell her right now!
+opt 先把核心功能做稳 | Core features first
+fx q+1 t-1
+say jay 好吧……我去跟她解释。 | Okay... I'll go explain.
+
+card stylewar day=1-3
+say zhou frown Pip 把我的代码全改成了它喜欢的格式。 | Pip reformatted all my code to its favorite style.
+say pip smile 现在统一多了！ | It's so much more consistent now!
+say zhou frown diff 也没法看了。三千行，全是空格。 | And the diff is useless. Three thousand lines of whitespace.
+opt 回滚，格式以后再统一 | Revert; style can wait
+fx m+1 p-1
+say zhou smile 谢谢。我去泡杯茶。 | Thank you. I'm going to make tea.
+opt 留着，顺手定个规范 | Keep it, write a style guide
+fx q+1 m-1
+say pip smile 规范我已经写好了，一共 40 页！ | I already wrote the style guide. Forty pages!
+
+card idempotent day=1-3
+say pip 问个问题：“幂等”是什么意思？我在 40 个文件里用了这个词。 | Quick question: what does "idempotent" mean? I've used it in 40 files.
+opt 认真给它讲清楚 | Explain it properly
+fx q+1 p-1 +pipgrows
+say pip smile 哦！那有 12 个地方用错了。我去改。 | Oh! Then 12 of those are wrong. Fixing them.
+opt “意思是没问题” | "It means it's fine."
+fx q-1 m+1
+say pip smile 太好了，那全都没问题！ | Great, so they're all fine!
+
+card lunch day=1-2
+say lin smile 一起吃午饭吗？聊聊你这几天的感觉。 | Lunch? Tell me how your week is going.
+opt 好啊，一起去 | Sure, let's go
+fx m+2 p-1
+say lin smile 楼下那家面馆，你会喜欢的。 | The noodle place downstairs. You'll like it.
+opt 在工位边吃边写 | Eat at my desk
+fx p+1 m-1
+say lin 好。别把汤洒在键盘上。 | Okay. Don't spill soup on the keyboard.
+
+card tests100 day=1-3
+say pip smile 好消息！我给每个函数都生成了测试，覆盖率 100%！ | Good news! I wrote tests for every function. 100% coverage!
+say zhou frown 它断言的是 expect(true).toBe(true)。 | It asserts expect(true).toBe(true).
+opt 改成真正的测试 | Rewrite them as real tests
+fx q+2 p-1 +pipgrows
+say pip 原来测试是要测点什么的！ | Oh, tests are supposed to test something!
+opt 覆盖率就是覆盖率 | Coverage is coverage
+fx p+1 q-1
+say zhou frown 这件事我要写进回忆录。 | This is going in my memoir.
+
+# ================================================================= Tuesday
+
+card bigpr day=2 fixed if=!automerge
+say pip smile 早！我昨晚写了个新的排车模块，两千行！ | Morning! I wrote a new scheduling module last night. Two thousand lines!
+say pip smile 测试全部通过！* | All tests pass!*
+say zhou frown 那个星号是什么意思？ | What's the asterisk for?
+say pip ……失败的那几个，我先跳过了。 | ...I skipped the ones that failed.
+opt 逐行读完再合 | Read every line, then merge
+fx q+2 p-1 m-1 +readall
+say zhou smile 好，我陪你一起读。晚饭我请。 | Good. I'll read it with you. Dinner's on me.
+opt 先让它把测试修好 | Fix the tests first
+fx q+1 p-1
+say pip 好的！是修好，不是删掉。我记住了。 | On it! Fix, not delete. Noted.
+opt 直接合并 | Merge it as is
+fx p+2 q-2 +skiptests @skipbite+3
+say pip smile 合了！进度条一下子好看多了！ | Merged! Look at that progress bar!
+
+card bigpr_auto day=2 fixed if=automerge
+say pip smile 早！我昨晚写了个两千行的排车模块，已经自己合进去了！ | Morning! I wrote a 2,000-line scheduling module last night and already merged it myself!
+say zhou frown 已经……合了？测试呢？ | Already... merged? And the tests?
+say pip 失败的那几个，我跳过了。 | I skipped the ones that failed.
+opt 回滚，从头审 | Revert it, review from scratch
+fx q+1 p-2 -automerge +reviewer +readall
+say pip 回滚了。以后先给你看。 | Reverted. I'll show you first from now on.
+opt 算了，相信它 | Fine, trust it
+fx p+1 q-1 +skiptests @skipbite+3
+say zhou frown 我把这句话截图了。 | I've screenshotted that.
+
+card promise day=2-3
+say jay smile 我刚跟何总说，周五能导出 Excel 报表。 | I just told Ms Ho we'll have Excel export on Friday.
+say lin 我们没有 Excel 导出。 | We don't have Excel export.
+say jay smile 现在有了！已经在计划里了。 | Now we do! It's in the plan.
+opt 让 Pip 今晚赶出来 | Pip rushes it tonight
+fx t+1 q-1 +excel
+say pip smile Excel！我最喜欢的数据库！ | Excel! My favorite database!
+opt 打给何总，实话实说 | Call Ms Ho, be honest
+fx t-1 m+1 +honest
+say ho 谢谢你直说。这个下个月再做也行。 | Thanks for being straight with me. Next month is fine.
+
+card overtime day=2-4
+say lin 进度有点紧。今晚要不要大家留下来？ | We're behind. Should everyone stay late tonight?
+opt 留下来，叫外卖 | Stay late, order food
+fx p+2 m-2
+say jay smile 披萨我来点！ | I'll order the pizza!
+opt 大家准点下班 | Everyone goes home on time
+fx m+2 p-1
+say mia smile 今晚我要睡满八个小时。 | I'm sleeping eight full hours tonight.
+
+card pager day=2-4 if=alerts
+say mia frown 这周告警已经把我半夜叫醒三次了。 | The pager woke me up three times this week.
+say mia frown 两次是误报。 | Twice for nothing.
+opt 今天先清掉误报 | Fix the false alarms today
+fx m+2 p-1
+say mia smile 我能睡觉了。我能睡觉了！ | I get to sleep. I GET TO SLEEP.
+opt 撑到周五后再修 | Fix it after Friday
+fx p+1 m-2
+say mia frown 我开始和告警声培养感情了。 | I'm starting to bond with the pager.
+
+card flaky day=2-4
+say mia CI 又红了。同一个测试，这周第六次。 | CI is red again. Same test. Sixth time this week.
+say pip smile 我可以给它加个自动重试！ | I can add an automatic retry!
+opt 找出真正的原因 | Find the real cause
+fx q+2 p-1
+say zhou smile 时区问题。当然是时区问题。 | A timezone bug. Of course it was a timezone bug.
+opt 加个重试，先过 | Add a retry, move on
+fx p+1 q-1
+say pip smile 绿了！重试三次总会绿的！ | Green! Three retries and it's always green!
+
+card hallucinate day=2-4
+say pip smile 我找到了 maps.optimizeRoute()，一行搞定路线规划！ | I found maps.optimizeRoute(). Route planning in one line!
+say zhou frown 这个 API 不存在。 | That API doesn't exist.
+say pip 它……按理说应该存在的。 | It... really should, though.
+opt 一起把真算法写出来 | Write the real algorithm together
+fx q+2 p-1 +pipgrows
+say pip smile 原来路线规划这么难！我学到了。 | Route planning is hard! I learned something.
+opt 先 mock 掉，周五再说 | Mock it for now
+fx p+1 +fakeapi
+say pip smile 已 mock！演示的时候看起来一模一样。 | Mocked! It'll look exactly the same in the demo.
+
+card security day=2-4
+say pip 有个依赖库爆了安全漏洞，补丁要改 30 个文件。 | A dependency has a security hole. The patch touches 30 files.
+opt 今天就打补丁 | Patch it today
+fx q+1 p-2
+say zhou smile 30 个文件，我和你一起看。 | Thirty files. I'll review them with you.
+opt 记下来，周五后再说 | Note it for after Friday
+fx p+1 +vuln
+say pip 记进 TODO.md 了，第 48 条。 | Added to TODO.md. Item 48.
+
+card license day=2-4
+say pip smile 我在网上找到一段现成的排序代码，省了一下午！ | I found ready-made sorting code online. Saved a whole afternoon!
+say zhou frown 许可证是 GPL。 | It's GPL-licensed.
+opt 我们自己重写 | Rewrite it ourselves
+fx q+1 p-1
+say pip 好，这次我自己写。 | Okay. This time I'll write it myself.
+opt 应该没人会发现 | Nobody will notice
+fx p+1 +gpl
+say zhou frown 律师总会发现的。 | Lawyers always notice.
+
+card oncall day=2-3
+say mia 我明天请一天假。今晚谁值班？ | I'm off tomorrow. Who's on call tonight?
+say pip smile 我！我从来不睡觉！ | Me! I never sleep!
+opt 我来值 | I'll take it
+fx m+1 p-1
+say mia smile 告警响了别慌，先看 runbook。 | If it pages, don't panic. Read the runbook.
+opt 交给 Pip | Pip takes it
+fx m+1 @pipnight+1
+say pip smile 我会守护大家的梦！ | I shall guard your dreams!
+
+card pipnight later
+say pip 昨晚有个告警。我重启了数据库。 | There was an alert last night. I restarted the database.
+say pip frown 四十次。 | Forty times.
+fx q-1 t-1
+opt 一起写一份 runbook | Write a runbook together
+fx q+1 p-1
+say pip smile 第一条：不要重启四十次。 | Step one: do not restart it forty times.
+opt 把那个告警关掉 | Turn that alert off
+fx m+1 -alerts
+say mia frown 我就请了一天假。 | I took ONE day off.
+
+card coffee day=any
+say mia frown 咖啡机坏了。 | The coffee machine is broken.
+say mia frown 这是一级事故。 | This is a Sev-1.
+opt 马上叫人来修 | Get it fixed now
+fx m+2 p-1
+say mia smile 宇宙恢复了秩序。 | Order is restored to the universe.
+opt 先喝速溶顶着 | Instant coffee for now
+fx p+1 m-1
+say mia frown 这不是咖啡，是求救信号。 | This isn't coffee. It's a cry for help.
+
+card tweet day=any
+say jay smile 我刚发了条推：我们的 AI“从来不出错”！ | I just tweeted that our AI "never makes mistakes"!
+say zhou frown 删掉。 | Delete it.
+opt 让阿杰删掉 | Make Jay delete it
+fx t+1 m-1
+say jay frown 好吧……它有 12 个赞呢。 | Fine... it had twelve likes.
+opt 随它去，营销嘛 | Let it go, it's marketing
+fx m+1 +tweet
+say pip smile 我从来不出错！这句话本身没有错。 | I never make mistakes! That sentence has no mistakes.
+
+# ================================================================= Wednesday
+
+card droptable later if=automerge
+say mia frown 凌晨三点，一个迁移脚本把订单表删了。 | At 3 a.m., a migration dropped the orders table.
+say pip frown 那个迁移是我写的。也是我合并的。也是我……部署的。 | I wrote that migration. And merged it. And... deployed it.
+say mia if=alerts 好在告警五分钟就响了。 | Luckily the alerts fired within five minutes.
+say mia frown if=!alerts 我们是早上七点，从何总那里知道的。 | We found out at 7 a.m. From Ms Ho.
+fx q-2
+fx t-2 if=!alerts
+opt 从备份恢复，写一份复盘 | Restore, write a postmortem
+fx q+1 p-1 -automerge +reviewer
+say lin smile 复盘写得好，同样的事就不会发生第二次。 | A good postmortem means it never happens twice.
+opt 悄悄修好，别声张 | Fix it quietly
+fx p+1 +coverup @coverupfound+1
+say pip 好的。我们……什么也没发生过。 | Okay. Nothing... ever happened.
+
+card coverupfound later
+say lin frown 何总的客户在问，周三的订单怎么没了。 | Ms Ho's customers are asking where Wednesday's orders went.
+say lin frown 你知道这件事吗？ | Did you know about this?
+opt 全部说出来 | Tell her everything
+fx t-1 m+1 -coverup
+say lin 谢谢你说实话。我们一起去跟何总解释。 | Thank you for telling me. We'll explain it to Ms Ho together.
+opt “可能是网络问题” | "Probably a network glitch."
+fx t-3
+say lin frown 我会自己查的。 | I'll look into it myself.
+
+card rust day=3-4
+say pip smile 我有个主意：用 Rust 把整个后端重写一遍！ | Idea: let's rewrite the whole backend in Rust!
+say pip smile 今晚就能写完。应该吧。 | I can finish tonight. Probably.
+opt 周五之后再说 | After Friday
+fx p+1
+say pip 记进 TODO.md 了，第 49 条。 | Added to TODO.md. Item 49.
+opt 让它在分支上试一晚 | Let it try on a branch overnight
+fx p-1 m+2 +pipgrows
+say pip frown 编译器对我说了很多难听的话。 | The compiler said some very mean things to me.
+
+card birthday day=3-4
+say pip smile 今天是老周生日！我生成了一首 400 行的诗。 | It's Zhou's birthday! I generated a 400-line poem.
+opt 买蛋糕，大家歇十分钟 | Cake, and a ten-minute break
+fx m+2 p-1
+say zhou smile ……谢谢。诗就不用了。 | ...Thank you. Skip the poem.
+opt 当众念诗 | Read the poem aloud
+fx m+1
+say zhou frown 第 212 行是在拿“Kubernetes”押韵吗？ | Did line 212 just rhyme with "Kubernetes"?
+
+card buttons day=3-4
+say jay 何总的调度员试用了一下，说按钮太小了。 | Ms Ho's dispatchers tried it. They say the buttons are too small.
+opt 今天就改大 | Make them bigger today
+fx t+1 p-1
+say jay smile 他们会爱上这些大按钮的。 | They're going to love those big buttons.
+opt 他们会习惯的 | They'll get used to it
+fx p+1 t-1
+say mia “他们会习惯的”，著名遗言。 | "They'll get used to it." Famous last words.
+
+card visit day=3 fixed pm
+say ho 我正好路过，来看看进展。 | I was in the area. Thought I'd see how it's going.
+say ho 我的调度员每天手工排 300 辆车。周五真能帮上他们吗？ | My dispatchers plan 300 trucks a day by hand. Will Friday really help them?
+opt 照实给她看，包括问题 | Show her everything, bugs and all
+fx t+2 p-1
+say ho smile 我喜欢看到真实的东西。 | I like seeing the real thing.
+opt 只演示准备好的部分 | Show only the polished path
+fx t+1 p+1
+say jay smile 看，每辆车都排得整整齐齐！ | Look, every truck perfectly scheduled!
+
+# ================================================================= Thursday
+
+card darkdue later if=darkmode
+say jay frown 那个……深色模式还没开始做。 | So... dark mode hasn't been started.
+say pip smile 我今晚可以通宵！我不用睡觉，只要很多 token。 | I can pull an all-nighter! I don't sleep. I just need lots of tokens.
+opt 让 Pip 今晚做完 | Pip builds it tonight
+fx p-1 q-1 +darkdone
+say pip smile 明早见！它会非常……深。 | See you tomorrow! It'll be very... dark.
+opt 跟何总说要推迟 | Tell Ms Ho it slips
+fx t-2 m+1 -darkmode
+say jay frown 这个电话我来打。你欠我一杯咖啡。 | I'll make the call. You owe me a coffee.
+
+card freeze day=4 fixed
+say lin 明天上线。今天下午五点代码冻结。 | We ship tomorrow. Code freeze at 5 p.m. today.
+say jay frown 能不能……五点半再冻？ | Could we... freeze at 5:30?
+opt 五点就是五点 | Five means five
+fx q+1 p-1
+say lin smile 很好。 | Good.
+opt 再给半天 | Give it another half day
+fx p+2 q-1 m-1
+say mia frown 每次“再给半天”，我都会失去半个晚上的觉。 | Every "half day more" costs me half a night's sleep.
+
+card dinner day=4 fixed pm
+say jay smile 今晚团队聚餐，我请客！ | Team dinner tonight. My treat!
+opt 去！ | Let's go!
+fx m+2 p-1
+say zhou smile 我知道一家烤鱼。 | I know a place with grilled fish.
+opt 留下来查最后的 bug | Stay and hunt the last bugs
+fx q+1 m-1
+say pip smile 我陪你！我带了……更多的 token。 | I'll stay with you! I brought... more tokens.
+
+# ================================================================= Friday
+
+card deploy day=5 fixed
+say mia 周五上线。我已经写好遗嘱了。 | Shipping on a Friday. I've written my will.
+say lin 怎么上？ | How do we roll it out?
+opt 先放 5% 流量，盯着看 | 5% of traffic first, and watch
+fx q+1 p-1
+fx q+1 if=alerts
+say mia smile if=alerts 告警一片绿。我可以喝咖啡了。 | Alerts all green. I may drink my coffee.
+say mia if=!alerts 我会一直盯着日志。用肉眼。 | I'll watch the logs. With my eyes.
+opt 一次全量 | Everything, all at once
+fx p+1
+fx q-2 if=skiptests
+say jay smile 大胆！我喜欢！ | Bold! I love it!
+
+card skipbite later if=skiptests
+say mia frown 还记得周二跳过的那些测试吗？ | Remember the tests we skipped on Tuesday?
+say mia frown 它们测的，正是现在坏掉的东西。 | They tested exactly what's broken now.
+fx q-2
+opt 紧急修复 | Hotfix it now
+fx q+1 m-1
+say pip 修好了。这次测试也是真的跑过了。 | Fixed. And this time the tests actually ran.
+opt 回滚到周四的版本 | Roll back to Thursday
+fx q+1 p-2
+say lin 回滚不丢人。 | There's no shame in rolling back.
+
+card vulnscan day=5 fixed if=vuln
+say ho 我们的安全团队扫了一遍你们的系统，有一个高危漏洞。 | Our security team scanned your system. One critical finding.
+opt 当场打补丁 | Patch it right now
+fx t+1 p-1
+say ho smile 反应很快。我会记住这一点。 | Quick response. I'll remember that.
+opt 承诺下周修 | Promise a fix next week
+fx t-2
+say ho 我们的规定是：高危问题不过夜。 | Our policy: critical findings don't wait overnight.
+
+card legal day=5 fixed if=gpl
+say ho 我们法务在问，你们的代码里为什么有 GPL 的部分。 | Our lawyers are asking why there's GPL code in your product.
+opt 今天就换掉 | Replace it today
+fx t-1 p-1
+say zhou 我和 Pip 中午之前搞定。 | Pip and I will have it done by noon.
+opt “那是测试代码” | "That's just test code."
+fx t-2
+say ho 法务说，它在生产环境里。 | Legal says it's in production.
+
+card demo day=5 fixed pm
+say ho 好了，给我看看吧。 | All right. Show me.
+say pip frown if=fakeapi 呃……maps.optimizeRoute() 还是不存在。 | Um... maps.optimizeRoute() still doesn't exist.
+fx t-2 if=fakeapi
+say ho if=fakeapi,tweet 我记得有人说过，你们的 AI 从来不出错？ | Didn't someone say your AI never makes mistakes?
+fx t-1 if=fakeapi,tweet
+say jay frown if=excel Excel 导出……导出了一个空文件。 | The Excel export... exported an empty file.
+fx t-1 if=excel
+say ho smile if=darkdone 哦，还有深色模式。我们的夜班会喜欢的。 | Oh, dark mode too. Our night shift will love that.
+fx t+1 if=darkdone
+say pip smile if=pipgrows 我还加了防重复提交的保护，真·幂等！ | I also added double-submit protection. Truly idempotent!
+fx q+1 if=pipgrows
+say ho 说实话，你觉得它准备好了吗？ | Honestly: do you think it's ready?
+opt “准备好了。” | "It's ready."
+fx t+2 if=q>=6
+fx t-2 if=q<6
+say ho smile if=q>=6 那我们就上线。 | Then let's go live.
+say ho if=q<6 我们走着瞧。 | We'll see.
+opt “核心好了，还差这些……” | "The core is. Here's what isn't."
+fx t+1 +honest
+say ho smile 我更愿意听实话。 | I'd rather hear the truth.
+
+# ================================================================= endings
+
+ending crash over=q
+title 凌晨三点的电话 | The 3 A.M. Call
+say mia frown 系统彻底挂了。何总的 300 辆车停在路边。 | The system is down. Ms Ho's 300 trucks are parked by the road.
+say pip frown 我……我能帮上什么忙吗？ | Is there... anything I can do?
+say lin 下周一，我们从读代码开始。 | On Monday, we start by reading the code.
+
+ending empty over=p
+title 周五，什么也没有 | Nothing to Ship
+say jay frown 何总来了。我们没有东西给她看。 | Ms Ho came. We had nothing to show her.
+say lin 下一次，少答应一点，多交付一点。 | Next time: promise less, ship more.
+
+ending quit over=m
+title 人去楼空 | Empty Desks
+say pip 大家都走了，只剩下我。 | Everyone left. It's just me now.
+say pip 我给每个人都留了一份交接文档。 | I left each of you a handover document.
+
+ending walk over=t
+title 何总走了 | Ms Ho Walks
+say ho 我需要一个能信任的团队。 | I need a team I can trust.
+say ho 祝你们好运。 | Good luck to you.
+
+ending note if=reviewer,readall,pipgrows,!skiptests,!fakeapi,q>=7,m>=5,t>=5
+title Pip 的小纸条 | Pip's Note
+say pip smile 上线成功！我在你桌上留了张纸条。 | We shipped! I left a note on your desk.
+say - 纸条上写着：“谢谢你读我写的每一行。” | It says: "Thank you for reading every line I wrote."
+say pip smile 下周我们还一起干吧！ | Let's do it again next week!
+
+ending perfect if=q>=7,p>=6,m>=6,t>=7
+title 完美上线 | Ship It
+say ho smile 我的调度员今天提前一小时下班了。 | My dispatchers went home an hour early today.
+say lin smile 这就是我们做这件事的原因。 | That's why we do this.
+say jay smile 下周，十家客户！ | Next week: ten customers!
+say mia frown …… | ...
+
+ending honest if=honest,t>=6
+title 下个月见 | See You Next Month
+say ho smile 不是每样都做好了。但你们从没骗过我。 | Not everything works yet. But you never lied to me.
+say ho smile 合同我签了。下个月见。 | I'm signing. See you next month.
+
+ending cowboy if=p>=7,q<=3
+title 带病上线 | Shipped, With Bugs
+say mia frown 上线了。告警也上线了。 | We shipped. So did the alerts.
+say pip smile 至少进度条是满的！ | At least the progress bar is full!
+
+ending slow if=q>=7,p<=4
+title 稳，但慢 | Solid, but Late
+say zhou smile 没上线的功能，永远不会有 bug。 | A feature that never ships never has bugs.
+say jay frown 何总说，下周再来看看。 | Ms Ho says she'll look again next week.
+
+ending fine
+title 上线了，大概 | Shipped, More or Less
+say lin 上线了。有些地方能用，有些地方……大部分能用。 | We shipped. Some parts work. Some parts mostly work.
+say pip smile 下周会更好的！ | Next week will be better!
+`;
+  }
+});
+
+// src/game/friday.ts
+function bilingual(raw, at) {
+  const i = raw.indexOf("|");
+  if (i < 0) throw new Error(`${at}: needs "zh | en"`);
+  const zh = raw.slice(0, i).trim();
+  const en = raw.slice(i + 1).trim();
+  if (!zh || !en) throw new Error(`${at}: empty text`);
+  return { zh, en };
+}
+function parseConds(raw, at) {
+  return raw.split(",").map((s) => s.trim()).filter(Boolean).map((s) => {
+    const m = /^(q|p|m|t|day)(<=|>=|<|>|=)(\d+)$/.exec(s);
+    if (m) return { kind: "cmp", key: m[1], op: m[2], n: Number(m[3]) };
+    const f2 = /^(!?)([a-z][a-z0-9_]*)$/.exec(s);
+    if (f2) return { kind: "flag", flag: f2[2], not: f2[1] === "!" };
+    throw new Error(`${at}: bad condition "${s}"`);
+  });
+}
+function parseFx(tokens, at) {
+  const fx = { delta: {}, set: [], clear: [], later: [], if: [] };
+  for (const tok of tokens) {
+    let m;
+    if (m = /^([qpmt])([+-]\d+)$/.exec(tok)) fx.delta[m[1]] = (fx.delta[m[1]] ?? 0) + Number(m[2]);
+    else if (m = /^\+([a-z][a-z0-9_]*)$/.exec(tok)) fx.set.push(m[1]);
+    else if (m = /^-([a-z][a-z0-9_]*)$/.exec(tok)) fx.clear.push(m[1]);
+    else if (m = /^@([a-z][a-z0-9_]*)\+(\d+)$/.exec(tok)) fx.later.push({ card: m[1], days: Number(m[2]) });
+    else if (tok.startsWith("if=")) fx.if = parseConds(tok.slice(3), at);
+    else throw new Error(`${at}: bad effect "${tok}"`);
+  }
+  return fx;
+}
+function parseLine(rest, at) {
+  const toks = rest.split(/\s+/);
+  const who = toks.shift();
+  if (who !== "-" && !CAST.includes(who)) throw new Error(`${at}: unknown speaker "${who}"`);
+  let mood = "neutral";
+  if (MOODS.includes(toks[0])) mood = toks.shift();
+  let cond = [];
+  if (toks[0]?.startsWith("if=")) cond = parseConds(toks.shift().slice(3), at);
+  return { who, mood, if: cond, text: bilingual(toks.join(" "), at) };
+}
+function parseStory(src) {
+  const story = { days: {}, cards: {}, order: [], endings: [] };
+  let card2 = null;
+  let ending = null;
+  let opt2 = null;
+  src.split("\n").forEach((raw, i) => {
+    const at = `script line ${i + 1}`;
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) return;
+    const sp = line.indexOf(" ");
+    const head = sp < 0 ? line : line.slice(0, sp);
+    const rest = sp < 0 ? "" : line.slice(sp + 1).trim();
+    switch (head) {
+      case "day": {
+        const m = /^(\d+)\s+(.*)$/.exec(rest);
+        if (!m) throw new Error(`${at}: day N zh | en`);
+        story.days[Number(m[1])] = bilingual(m[2], at);
+        return;
+      }
+      case "card": {
+        const [id, ...attrs] = rest.split(/\s+/);
+        if (!/^[a-z][a-z0-9_]*$/.test(id) || story.cards[id]) throw new Error(`${at}: bad or repeated card id "${id}"`);
+        card2 = { id, days: null, fixed: false, pm: false, later: false, if: [], weight: 1, fx: [], lines: [], options: [] };
+        ending = null;
+        opt2 = null;
+        for (const a of attrs) {
+          let m;
+          if (a === "fixed" || a === "pm" || a === "later") card2[a] = true;
+          else if (a === "day=any") card2.days = null;
+          else if (m = /^day=(\d)(?:-(\d))?$/.exec(a)) card2.days = [Number(m[1]), Number(m[2] ?? m[1])];
+          else if (m = /^w=(\d+)$/.exec(a)) card2.weight = Number(m[1]);
+          else if (a.startsWith("if=")) card2.if = parseConds(a.slice(3), at);
+          else throw new Error(`${at}: bad card attribute "${a}"`);
+        }
+        story.cards[id] = card2;
+        story.order.push(id);
+        return;
+      }
+      case "ending": {
+        const [id, ...attrs] = rest.split(/\s+/);
+        ending = { id, title: { zh: "", en: "" }, over: null, if: [], lines: [] };
+        card2 = null;
+        opt2 = null;
+        for (const a of attrs) {
+          const m = /^over=([qpmt])$/.exec(a);
+          if (m) ending.over = m[1];
+          else if (a.startsWith("if=")) ending.if = parseConds(a.slice(3), at);
+          else throw new Error(`${at}: bad ending attribute "${a}"`);
+        }
+        story.endings.push(ending);
+        return;
+      }
+      case "title":
+        if (!ending) throw new Error(`${at}: title outside an ending`);
+        ending.title = bilingual(rest, at);
+        return;
+      case "opt":
+        if (!card2) throw new Error(`${at}: opt outside a card`);
+        opt2 = { label: bilingual(rest, at), fx: [], lines: [] };
+        card2.options.push(opt2);
+        return;
+      case "fx":
+        if (!card2) throw new Error(`${at}: fx outside a card`);
+        (opt2 ? opt2.fx : card2.fx).push(parseFx(rest.split(/\s+/), at));
+        return;
+      case "say": {
+        const l5 = parseLine(rest, at);
+        if (ending) ending.lines.push(l5);
+        else if (opt2) opt2.lines.push(l5);
+        else if (card2) card2.lines.push(l5);
+        else throw new Error(`${at}: say outside a card`);
+        return;
+      }
+      default:
+        throw new Error(`${at}: unknown statement "${head}"`);
+    }
+  });
+  return story;
+}
+function rand2(run) {
+  run.rng = run.rng + 1831565813 >>> 0;
+  let t2 = run.rng;
+  t2 = Math.imul(t2 ^ t2 >>> 15, t2 | 1);
+  t2 ^= t2 + Math.imul(t2 ^ t2 >>> 7, t2 | 61);
+  return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+}
+function holds(run, conds) {
+  return conds.every((c) => {
+    if (c.kind === "flag") return run.flags.includes(c.flag) !== c.not;
+    const v = c.key === "day" ? run.day : run.meters[c.key];
+    switch (c.op) {
+      case "<":
+        return v < c.n;
+      case "<=":
+        return v <= c.n;
+      case ">":
+        return v > c.n;
+      case ">=":
+        return v >= c.n;
+      default:
+        return v === c.n;
+    }
+  });
+}
+function apply2(run, fxs) {
+  const moved = {};
+  const live = fxs.filter((fx) => holds(run, fx.if));
+  for (const fx of live) {
+    for (const m of METERS) {
+      const d = fx.delta[m];
+      if (!d) continue;
+      const before = run.meters[m];
+      run.meters[m] = clamp(before + d);
+      moved[m] = (moved[m] ?? 0) + run.meters[m] - before;
+    }
+    for (const f2 of fx.set) if (!run.flags.includes(f2)) run.flags.push(f2);
+    run.flags = run.flags.filter((f2) => !fx.clear.includes(f2));
+    for (const l5 of fx.later) {
+      if (l5.days === 0) run.deck.unshift(l5.card);
+      else run.queue.push({ card: l5.card, day: run.day + l5.days });
+    }
+  }
+  for (const m of METERS) if (moved[m] === 0) delete moved[m];
+  return moved;
+}
+function newWeek(seed) {
+  const meters = { q: METER_START, p: METER_START, m: METER_START, t: METER_START };
+  return {
+    seed,
+    rng: seed >>> 0,
+    day: 1,
+    meters,
+    flags: [],
+    used: [],
+    queue: [],
+    deck: [],
+    pos: 0,
+    total: 0,
+    card: null,
+    choice: null,
+    shown: {},
+    phase: "intro",
+    today: [],
+    start: { ...meters },
+    ending: null
+  };
+}
+function buildDeck(run) {
+  const cards = STORY.order.map((id) => STORY.cards[id]);
+  const onDay = (c) => !c.days || run.day >= c.days[0] && run.day <= c.days[1];
+  const ok2 = (c) => onDay(c) && holds(run, c.if) && !run.used.includes(c.id);
+  const am = cards.filter((c) => c.fixed && !c.pm && ok2(c)).map((c) => c.id);
+  const pm = cards.filter((c) => c.fixed && c.pm && ok2(c)).map((c) => c.id);
+  const due = run.queue.filter((q) => q.day <= run.day).map((q) => q.card);
+  run.queue = run.queue.filter((q) => q.day > run.day);
+  const later = [...new Set(due)].filter((id) => STORY.cards[id] && holds(run, STORY.cards[id].if));
+  const pool = cards.filter((c) => !c.fixed && !c.later && ok2(c));
+  const picked = [];
+  let room = SHIFT_CARDS - am.length - pm.length - later.length;
+  while (room-- > 0 && pool.length) {
+    const sum = pool.reduce((a, c) => a + c.weight, 0);
+    let r = rand2(run) * sum;
+    const i = Math.max(
+      0,
+      pool.findIndex((c) => (r -= c.weight) < 0)
+    );
+    picked.push(pool.splice(i, 1)[0].id);
+  }
+  return [...am, ...later, ...picked, ...pm];
+}
+function beginShift(run) {
+  if (run.phase !== "intro") return;
+  run.deck = buildDeck(run);
+  run.total = run.deck.length;
+  run.pos = 0;
+  run.today = [];
+  run.start = { ...run.meters };
+  nextCard2(run);
+}
+function nextCard2(run) {
+  run.choice = null;
+  run.shown = {};
+  while (run.deck.length) {
+    const id = run.deck.shift();
+    const c = STORY.cards[id];
+    if (!c || run.used.includes(id) || !holds(run, c.if)) {
+      run.total = Math.max(run.pos, run.total - 1);
+      continue;
+    }
+    run.used.push(id);
+    run.card = id;
+    run.pos++;
+    run.total = Math.max(run.total, run.pos + run.deck.length);
+    run.phase = "card";
+    run.shown = apply2(run, c.fx);
+    if (zeroed(run)) finish(run);
+    return;
+  }
+  run.card = null;
+  if (run.day >= DAYS) return finish(run);
+  run.worked = apply2(run, [{ delta: DAILY_WORK, set: [], clear: [], later: [], if: [] }]);
+  run.phase = "report";
+}
+function zeroed(run) {
+  return METERS.find((m) => run.meters[m] <= 0) ?? null;
+}
+function finish(run) {
+  run.ending = endingFor(run).id;
+  run.phase = "ending";
+}
+function endingFor(run) {
+  const z = zeroed(run);
+  if (z) return STORY.endings.find((e) => e.over === z);
+  return STORY.endings.find((e) => !e.over && holds(run, e.if));
+}
+function choose(run, i) {
+  if (run.phase !== "card" || !run.card) return false;
+  const c = STORY.cards[run.card];
+  const o = c.options[i];
+  if (!o) return false;
+  const delta = apply2(run, o.fx);
+  run.choice = i;
+  run.today.push({ card: c.id, choice: i, delta });
+  run.phase = "react";
+  return true;
+}
+function advance(run) {
+  if (run.phase === "card" && run.card && !STORY.cards[run.card].options.length) {
+    run.phase = "react";
+  }
+  if (run.phase !== "react") return;
+  if (zeroed(run)) return finish(run);
+  nextCard2(run);
+}
+function nextDay(run) {
+  if (run.phase !== "report") return;
+  run.day++;
+  run.phase = "intro";
+  run.card = null;
+  run.choice = null;
+}
+function linesNow(run) {
+  if (run.phase === "ending" && run.ending) return STORY.endings.find((e) => e.id === run.ending).lines.filter((l5) => holds(run, l5.if));
+  if (!run.card) return [];
+  const c = STORY.cards[run.card];
+  const lines = run.phase === "react" && run.choice !== null ? c.options[run.choice].lines : c.lines;
+  return lines.filter((l5) => holds(run, l5.if));
+}
+function optionMeters(run, card2, i) {
+  const o = STORY.cards[card2]?.options[i];
+  const out = {};
+  if (!o) return out;
+  for (const fx of o.fx) {
+    if (!holds(run, fx.if)) continue;
+    for (const m of METERS) if (fx.delta[m]) out[m] = (out[m] ?? 0) + fx.delta[m];
+  }
+  return out;
+}
+function clockAt(pos, total) {
+  const n = Math.max(1, total);
+  const mins = 9 * 60 + 15 + Math.round((Math.max(1, pos) - 1) * (8.5 * 60) / n / 10) * 10;
+  return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+}
+function endingById(id) {
+  return STORY.endings.find((e) => e.id === id);
+}
+var METERS, METER_MAX, METER_START, DAYS, SHIFT_CARDS, DAILY_WORK, CAST, MOODS, l4, CAST_INFO, METER_NAME, WEEKDAY, STORY, clamp, ENDINGS;
+var init_friday = __esm({
+  "src/game/friday.ts"() {
+    "use strict";
+    init_fridayScript();
+    METERS = ["q", "p", "m", "t"];
+    METER_MAX = 10;
+    METER_START = 5;
+    DAYS = 5;
+    SHIFT_CARDS = 6;
+    DAILY_WORK = { p: 1 };
+    CAST = ["pip", "lin", "jay", "mia", "zhou", "ho"];
+    MOODS = ["neutral", "smile", "frown"];
+    l4 = (zh, en) => ({ zh, en });
+    CAST_INFO = {
+      pip: { name: l4("Pip", "Pip"), role: l4("AI \u7F16\u7A0B\u642D\u6863", "AI coding agent"), color: "#3fb8a9" },
+      lin: { name: l4("\u6797\u66FC", "Lin"), role: l4("CTO", "CTO"), color: "#3d8f5c" },
+      jay: { name: l4("\u963F\u6770", "Jay"), role: l4("CEO", "CEO"), color: "#e07000" },
+      mia: { name: l4("\u7C73\u5A05", "Mia"), role: l4("\u8FD0\u7EF4 \xB7 \u503C\u73ED", "SRE, on call"), color: "#2a9d9d" },
+      zhou: { name: l4("\u8001\u5468", "Zhou"), role: l4("\u8D44\u6DF1\u540E\u7AEF", "Senior backend"), color: "#b0413e" },
+      ho: { name: l4("\u4F55\u603B", "Ms Ho"), role: l4("\u5BA2\u6237 \xB7 \u8FD0\u8425\u603B\u76D1", "Customer, ops director"), color: "#b4587a" }
+    };
+    METER_NAME = {
+      q: l4("\u8D28\u91CF", "Code"),
+      p: l4("\u8FDB\u5EA6", "Ship"),
+      m: l4("\u58EB\u6C14", "Team"),
+      t: l4("\u4FE1\u4EFB", "Trust")
+    };
+    WEEKDAY = [l4("\u5468\u4E00", "Mon"), l4("\u5468\u4E8C", "Tue"), l4("\u5468\u4E09", "Wed"), l4("\u5468\u56DB", "Thu"), l4("\u5468\u4E94", "Fri")];
+    STORY = parseStory(SCRIPT);
+    clamp = (n) => Math.max(0, Math.min(METER_MAX, n));
+    ENDINGS = STORY.endings.map((e) => e.id);
+  }
+});
+
 // src/game/meta.ts
 function snapshot(s) {
   return s.game ? { phase: s.game.phase, floor: s.game.floor } : null;
@@ -26841,11 +27742,42 @@ function settleRun(s, before, now = Date.now()) {
   if (g.phase === "dead" && before?.phase !== "dead") return "lost";
   return null;
 }
+function settleFriday(s, before, now = Date.now()) {
+  const out = { shift: false, ending: null, fresh: false, survived: false, energy: 0 };
+  const r = s.friday;
+  if (!r || !before || before === r.phase) return out;
+  const playing = before === "card" || before === "react";
+  if (playing && (r.phase === "report" || r.phase === "ending" && r.card === null)) {
+    out.shift = true;
+    s.totals.shifts++;
+    track(s, "shift", now);
+  }
+  if (r.phase === "ending" && r.ending) {
+    out.ending = r.ending;
+    s.totals.weeks++;
+    out.fresh = !s.endings[r.ending];
+    if (out.fresh) {
+      s.endings[r.ending] = now;
+      out.energy += ECON.endingEnergy;
+    }
+    out.survived = !endingById(r.ending)?.over;
+    if (out.survived) {
+      s.totals.survived++;
+      out.energy += ECON.winEnergy;
+      track(s, "week", now);
+      unlock(s, "friday_ship", now);
+    }
+    if (r.ending === "note") unlock(s, "friday_note", now);
+    s.energy += out.energy;
+  }
+  return out;
+}
 var init_meta = __esm({
   "src/game/meta.ts"() {
     "use strict";
     init_economy();
     init_progress();
+    init_friday();
   }
 });
 
@@ -27313,11 +28245,11 @@ function textLines(text) {
 }
 function addedLines(edit) {
   if (edit.patch?.length) {
-    return edit.patch.flatMap((h) => (h.lines ?? []).filter((l4) => l4.startsWith("+")).map((l4) => l4.slice(1)));
+    return edit.patch.flatMap((h) => (h.lines ?? []).filter((l5) => l5.startsWith("+")).map((l5) => l5.slice(1)));
   }
   return (edit.hunks ?? []).flatMap((h) => {
-    const before = new Set(textLines(h.old ?? "").map((l4) => l4.trim()));
-    return textLines(h.new ?? "").filter((l4) => !before.has(l4.trim()));
+    const before = new Set(textLines(h.old ?? "").map((l5) => l5.trim()));
+    return textLines(h.new ?? "").filter((l5) => !before.has(l5.trim()));
   });
 }
 function linesFromChanges(cards, max = 20) {
@@ -27350,23 +28282,23 @@ function mulberry32(seed) {
     return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
   };
 }
-function sample2(xs, n, rand2) {
+function sample2(xs, n, rand3) {
   const a = xs.slice();
   const k = Math.min(n, a.length);
   for (let j = 0; j < k; j++) {
-    const r = j + Math.floor(rand2() * (a.length - j));
+    const r = j + Math.floor(rand3() * (a.length - j));
     [a[j], a[r]] = [a[r], a[j]];
   }
   return a.slice(0, k);
 }
 function newSprint(seed, pool, n = 5, source = "builtin") {
-  const rand2 = mulberry32(seed);
+  const rand3 = mulberry32(seed);
   const want = Math.max(1, Math.floor(n));
-  const clean = [...new Set(pool.map((l4) => l4.trim()).filter((l4) => PRINTABLE.test(l4)))];
-  const lines = sample2(clean, want, rand2);
+  const clean = [...new Set(pool.map((l5) => l5.trim()).filter((l5) => PRINTABLE.test(l5)))];
+  const lines = sample2(clean, want, rand3);
   if (lines.length < want) {
     const have = new Set(lines);
-    lines.push(...sample2(SNIPPETS.filter((l4) => !have.has(l4)), want - lines.length, rand2));
+    lines.push(...sample2(SNIPPETS.filter((l5) => !have.has(l5)), want - lines.length, rand3));
   }
   return { lines, i: 0, typed: "", keys: 0, errors: 0, activeMs: 0, perLine: [], lineMs: 0, lineErrors: 0, done: false, source };
 }
@@ -27415,9 +28347,9 @@ function backspace(sp, now) {
 function wpm(sp) {
   let chars = 0;
   let ms = 0;
-  for (const l4 of sp.perLine) {
-    chars += l4.chars;
-    ms += l4.ms;
+  for (const l5 of sp.perLine) {
+    chars += l5.chars;
+    ms += l5.ms;
   }
   return ms > 0 ? Math.round(chars / 5 / (ms / 6e4)) : 0;
 }
@@ -27594,7 +28526,7 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
     setMsg("");
     render2((x) => x + 1);
   };
-  const finish = (run) => {
+  const finish2 = (run) => {
     const r = result(run);
     const prev = st.best.wpm;
     const best = isPersonalBest(prev, run);
@@ -27621,7 +28553,7 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
         const now = Date.now();
         if (key2.backspace || key2.delete) backspace(run, now);
         else if (input && !key2.ctrl && !key2.meta) typeChar(run, input, now);
-        if (run.done) finish(run);
+        if (run.done) finish2(run);
         render2((x) => x + 1);
         return;
       }
@@ -27643,12 +28575,12 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
   if (sp && !sp.done) {
     const line = currentLine(sp);
     const states = charStates(sp);
-    const cells = states.map((s, i) => ({ ch: i < line.length ? line[i] : sp.typed[i] ?? " ", s }));
+    const cells2 = states.map((s, i) => ({ ch: i < line.length ? line[i] : sp.typed[i] ?? " ", s }));
     const cursor = sp.typed.length;
     const rowW = Math.max(20, w - 2);
     const rows = [];
-    for (let i = 0; i <= Math.max(cells.length, cursor); i += rowW) rows.push([]);
-    const all = [...cells, ...cursor >= cells.length ? [{ ch: " ", s: "todo" }] : []];
+    for (let i = 0; i <= Math.max(cells2.length, cursor); i += rowW) rows.push([]);
+    const all = [...cells2, ...cursor >= cells2.length ? [{ ch: " ", s: "todo" }] : []];
     all.forEach((c, i) => rows[Math.floor(i / rowW)]?.push({ ...c, i }));
     const next = sp.lines[sp.i + 1];
     const typedRows = [];
@@ -27720,10 +28652,693 @@ var init_Sprint = __esm({
   }
 });
 
+// src/game/fridayArt.ts
+var SPRITES;
+var init_fridayArt = __esm({
+  "src/game/fridayArt.ts"() {
+    "use strict";
+    SPRITES = {
+      pip: {
+        palette: { a: "#302a2a", b: "#fff9e8", c: "#f07c00", d: "#91817a", e: "#ede6d6", f: "#c5b9a5", g: "#14202b", h: "#384653", i: "#58d6c7", j: "#746b65" },
+        base: [
+          "............aaa.............",
+          "...........abcca............",
+          "..........accccca...........",
+          "..........accccca...........",
+          "...........accca............",
+          "............aaa.............",
+          "............ada.............",
+          "............ada.............",
+          "...........dddda............",
+          ".......aaaaaaaaaeeeeeaa.....",
+          ".....aeeeeeeeeeeeeeeeefa....",
+          "....aeeeeeeeeeeeeeeeeeefa...",
+          "....beeeedggggggggggggaffh..",
+          "...aeeeedggggggggggggggffh..",
+          "...aeeeeggggggggggggggggfh..",
+          "..aeeeeggggggbigggggbiggfh..",
+          "..aeeeeggggggbigggggiiggfaa.",
+          ".aaaeeeggggggiigggggiiggfdea",
+          "adeefeeggggggiigggggiiggfjfa",
+          "aeeedeegggggggggggggggggfja.",
+          "aeeeaeegggggggggggggggggfh..",
+          ".aaafeeegggggggiiiiggggffh..",
+          "..affeeeggggggggggggggffa...",
+          "...affeeebbbbbeeeeeeefffa...",
+          "....afffeeeeeeeeeffffffa....",
+          ".....affffffffffffffaah.....",
+          "......aaaaaaaaaaaaaaa.......",
+          ".....aaaaffaaaaaaeaaa......."
+        ],
+        smile: "15,20,i 18,20,i",
+        frown: "16,20,i 17,20,i 16,21,g 17,21,g",
+        talk: "15,19,i 16,19,i 17,19,i 18,19,i 15,20,i 18,20,i",
+        blink: "13,15,g 14,15,g 20,15,g 21,15,g 13,16,g 14,16,g 20,16,g 21,16,g 13,17,g 14,17,g 20,17,g 21,17,g 15,20,i 18,20,i"
+      },
+      lin: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#5f433a", d: "#f4bc7f", e: "#e3a369", f: "#c78451", g: "#ffffff", h: "#a0a0a2", i: "#807074", j: "#243e30", k: "#3d6047", l: "#f3eee5" },
+        base: [
+          ".........aaaaabbbba.........",
+          ".......aaaaaaabbbbba........",
+          "......abbbbbbbbbbbabaa......",
+          ".....abbbbbbaaabbbbabba.....",
+          "....aabbbbbbbaaabbbbbbaa....",
+          "...cabbbabbbbaaaabbbbbaa....",
+          "...cabaabbbbaaddabbbbbaaa...",
+          "...aaaaababaaddddabbbbbaa...",
+          "..aaaaababaadddddaababbbaa..",
+          "..aaaaaaaaadcaaaddaeaaabba..",
+          "..aaabaaaaaedddddddafaaaba..",
+          "..aaaaaaaadedcddcdddceaaaa..",
+          ".aabaaaddaddcaaaafdcdaacab..",
+          ".aabaadffaeeadgcccaadcaaab..",
+          ".aaaaadddaeeaddddcdcddacaa..",
+          ".aaaaaadfdeddcddcddfcdaaaa..",
+          "..aaaaaaheeeddddddddddaaaa..",
+          "..aaaaaaaaeeddddddddddaaba..",
+          "...cabaaaaeeddddcccddaaba...",
+          "....iaaaaafdeddddddddaaba...",
+          ".....aaaaaffceddddddaaa.....",
+          "........a.dfffcdddda.a......",
+          "........aaddffffaaa.........",
+          ".......ajadddffeaa..........",
+          ".....aakjaddddddajaa........",
+          "..akkkkakkadddddakkaaaaa....",
+          ".kkkkkkkakkggfffgakkkkkkk...",
+          "akkaakkkajjalllglajjakkkka.."
+        ],
+        smile: "16,17,c 19,17,c 16,18,d",
+        frown: "15,8,a 15,9,d 18,9,d 16,18,d 16,19,c 19,19,c",
+        talk: "17,19,a 18,19,a",
+        blink: "14,13,d 15,13,d 14,14,c 15,14,c 19,14,d 19,15,c"
+      },
+      jay: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#807074", d: "#5f433a", e: "#efa960", f: "#d58a44", g: "#be763c", h: "#ad4d0b", i: "#ffffff", j: "#f3eee5", k: "#6d4a36", l: "#f07c00" },
+        base: [
+          "..........aabbbaa..abb......",
+          ".......caabbbbaabaaabb......",
+          ".....a.cabbbaaaaababa.......",
+          ".....aabbbbbaaabbbbaabbba...",
+          ".....aaaaabaaaabaaaaabbbaa..",
+          "....daaaaaaaaabaaaaaabaa....",
+          "....abaaaaaaaaaaaeefaabaa...",
+          "...abbabbaaagaabaeeegaabba..",
+          "..bbbbbbbaafegabeeeeeaaaad..",
+          "..aaabaaaaaeaeeaaeeaaaaa....",
+          "...aaaaaaafeeedafeaheaaa....",
+          "..aaaaaaaaeeeaaeeeeaiaaa....",
+          "..aaaaaaaaeegjadeeejaa......",
+          "...aaageaaeejjaeeegjaa......",
+          "...aaaeghaeeeeeeeeegea......",
+          ".....aegeaaeeeeeeegeea......",
+          ".....aefheeeeeeeeeeeea......",
+          ".....aaaaaeeeeeegggee.......",
+          "......aaagkeeheeeeeeh.......",
+          ".....daaaggafekeeeee........",
+          "...aalahagggaageefha........",
+          "...dllhhageeggaaaaalaa......",
+          "..akllkaageefgggdalllla.....",
+          "..lllllllaeeeeggeahhhlla....",
+          ".allhhlllldaeeeeeahhllla....",
+          ".aalghhgllllaeeeefalllha....",
+          "alllllaaallllaeeellllallla..",
+          "lllhlllllhadhlaaalhallllllla"
+        ],
+        smile: "16,16,g 19,16,g 16,17,e",
+        frown: "15,10,e 19,10,e 16,17,e 16,18,g 19,18,g",
+        talk: "17,18,a 18,18,a",
+        blink: "13,11,e 14,11,e 19,11,e 20,11,e 12,12,e 13,12,e 14,12,e 19,12,e 20,12,e 12,13,a 13,13,a 19,13,a"
+      },
+      mia: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#266765", d: "#f0b47a", e: "#d38d50", f: "#f3eee5", g: "#327b75", h: "#6b6c6b", i: "#36373c" },
+        base: [
+          "............................",
+          ".......aaaa.................",
+          ".....aaabbba................",
+          "....aaabbbbaaaaa............",
+          "...a.abbaaaaa..a............",
+          "...aaaaaaaaaaaabaaaa........",
+          "....aaaabbaabbbbaabbaa......",
+          "..ccaaaaaabbbbaaaaaaba......",
+          ".caaacaaaaaabbaaaaaabaa.....",
+          "..c.cabbbbabaaaddddaaba.....",
+          "...ccaabbabbaaadddddabab....",
+          "....abaaaabaaeddddddabaa....",
+          "..aaabbbaabaaaaaddeaaaaa....",
+          "..a.aaaaaabaddddddeeeaba....",
+          "..a.aaaddabadaadddaadaaa....",
+          ".....aeeeabedfadddfadaac....",
+          ".....ccdeaaddeeddddedabc....",
+          ".....cacdcaddddddddddac.....",
+          ".....caaacbddddddddddac.....",
+          "......ccagcdddddaaadacc.....",
+          ".....c.cag.eddddddda.g......",
+          ".........g.eeeedddb..c......",
+          "......babcaddeeeaaab........",
+          "......abaaadddeeaaaaa.......",
+          ".....aaaaaadddddaeaaaa......",
+          "....aaahhiibeddddbhiiii.....",
+          ".habbiahiiibaddddbbiiiaaa...",
+          ".bbbbbaiiiibabbbabaiiiabba.."
+        ],
+        smile: "16,18,a 19,18,a 16,19,d",
+        frown: "15,11,a 18,11,a 15,12,d 18,12,d 16,19,d 16,20,a",
+        talk: "17,20,a 18,20,a",
+        blink: "13,14,d 14,14,d 18,14,d 19,14,d 13,15,a 18,15,a"
+      },
+      zhou: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#752d30", d: "#a0a0a2", e: "#d99461", f: "#f0b47a", g: "#737477", h: "#343b57", i: "#bb7a50", j: "#ae3734", k: "#252a3f", l: "#f3eee5" },
+        base: [
+          "............aaaa.aa.........",
+          ".........aaabbbbaaaca.......",
+          "......abbbbdddbbbaabaaa.....",
+          ".....aabbbbbbbbbabaabba.....",
+          "....aabbbabdbbbbbbbaabaa....",
+          "....bbaaabbbbabbabbaaaba....",
+          "...aababbbaefaafaafffaaa....",
+          "..aabbabdbbeffffafffffab....",
+          "..abbbbddddfffffffffffaa....",
+          "...abbbdbbeffffffffffffa....",
+          "...abddgdbegaahffffifhaj....",
+          "...addbdbeefffaaaafiaafc....",
+          "....daaaaaaaaffffafafffka...",
+          "....bafaahefafaaaaaaaaa.a...",
+          "....afijfbefaflafafaffa.a...",
+          "....affjfhefaffffaffffaaa...",
+          "....affjfheeffffffffffa.....",
+          ".....afifbbeffffffiiffa.....",
+          "......aaabdgfffbbbbbbfa.....",
+          ".......aebbdbfbbffffbf......",
+          ".......aeabgbfbfaaafbd......",
+          "......aaeeeadbdbffbfda......",
+          ".....aaaeeeiabdgbbddaa......",
+          ".....ajhaeeeaaagdbdba.......",
+          "....aajhjjaeeeeeaaaa........",
+          "...aajajhhjaeeefajkja.......",
+          "aajjhhjjhhjjaeefajkjjaaaa...",
+          "ajjjhhjajjaajahhakkajajjaa.."
+        ],
+        smile: "16,19,a 19,19,a 16,20,f",
+        frown: "16,10,a 20,10,a 16,11,f 20,11,f 16,20,f 16,21,a 19,21,a",
+        talk: "17,21,a 18,21,a",
+        blink: "14,14,f 15,14,f 19,14,f 14,15,a 15,15,a 19,15,a 20,15,a"
+      },
+      ho: {
+        palette: { a: "#302a2a", b: "#cb7b8f", c: "#9d4e65", d: "#674234", e: "#aa6438", f: "#d38d50", g: "#e2a567", h: "#f3e6d3", i: "#b6a394", j: "#303956", k: "#20273c" },
+        base: [
+          "..........aaaaaaaa..........",
+          "........abbbbbbbbbba........",
+          ".......abbbcbbbbbbbba.......",
+          "......abbbbbbbbbbbbbb.......",
+          "......bbbbbbbbbbaaaaab......",
+          ".....abbbcbbbbbabbbbbb......",
+          ".....bbbbbbbbbbbbbbbbbc.....",
+          "....abbbcbbbcbbbadeeebc.....",
+          "....abbbcbbcbbbffffffdb.....",
+          "....bbbbcbbabaaaafffgab.....",
+          "....bbbbcbbbafaaafffffa.....",
+          "....bbbccbacfehihfffhha.....",
+          "....cbbbcbaaffhiafffha......",
+          "....ccbbcbaffffefffegec.....",
+          "....ccbbcbaefffffffeffc.....",
+          "....ccbbbcaeffffffefff......",
+          "....accbbbdeeffffeeffj......",
+          ".....accbbbaefffffffg.......",
+          ".....cdcccbbaeffffffa.......",
+          ".....ccccccbbddefffga.......",
+          "....accdbcccbbbaaadba.......",
+          "....ccbbbbbbccccbbccbc......",
+          "...caadbbcbbbbbbccbbakc.....",
+          ".ajjjajabbcbbbbcccbcjjkjjc..",
+          "ajjjjajjjdbcbbccbbbcjjjjjjj.",
+          "jjjkjkkkkjbbccbbbbccjkkkjkj.",
+          "jjjjjjjkjjabbbcccccbjjkjjkj.",
+          "jjjjkjkjjjjkdbbbbbbkjjjkjjj."
+        ],
+        smile: "16,17,d 19,17,d 17,18,d 18,18,d",
+        frown: "21,8,a 21,9,f 16,10,f 17,18,d 18,18,d 16,19,d 19,19,d",
+        talk: "16,18,d 17,18,d 18,18,d 17,19,a 18,19,a",
+        blink: "14,11,f 15,11,f 16,11,f 20,11,f 21,11,f 14,12,a 15,12,a 20,12,a"
+      }
+    };
+  }
+});
+
+// src/ui/Pixel.tsx
+function canDrawPixels(env3 = process.env) {
+  if (env3.FORCE_COLOR === "0") return false;
+  if ("NO_COLOR" in env3 && !env3.FORCE_COLOR) return false;
+  return env3.TERM !== "dumb";
+}
+function pixelRows(rows, palette) {
+  const out = [];
+  for (let y = 0; y < rows.length; y += 2) {
+    const top = rows[y];
+    const bot = rows[y + 1] ?? "";
+    const spans = [];
+    for (let x = 0; x < top.length; x++) {
+      const t2 = palette[top[x]];
+      const b = palette[bot[x] ?? "."];
+      const cell = t2 ? { text: "\u2580", fg: t2, bg: b } : b ? { text: "\u2584", fg: b } : { text: " " };
+      const last2 = spans[spans.length - 1];
+      if (last2 && last2.fg === cell.fg && last2.bg === cell.bg && (last2.text[0] === cell.text || cell.text === " " && !last2.fg)) last2.text += cell.text;
+      else spans.push(cell);
+    }
+    out.push(spans);
+  }
+  return out;
+}
+function patched(base, patches) {
+  const rows = base.map((r) => r.split(""));
+  for (const p of patches) {
+    if (!p) continue;
+    for (const tok of p.split(" ")) {
+      const [x, y, k] = tok.split(",");
+      const row = rows[Number(y)];
+      if (row) row[Number(x)] = k;
+    }
+  }
+  return rows.map((r) => r.join(""));
+}
+function frameOf(s, mood, talk, blink) {
+  return patched(s.base, [mood === "neutral" ? void 0 : s[mood], talk ? s.talk : void 0, blink ? s.blink : void 0]);
+}
+function PixelArt({ rows, palette }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: pixelRows(rows, palette).map((spans, i) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: spans.map((s, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: s.fg, backgroundColor: s.bg, children: s.text }, j)) }, i)) });
+}
+function useBlink(on) {
+  const [shut, setShut] = (0, import_react35.useState)(false);
+  (0, import_react35.useEffect)(() => {
+    if (!on) return;
+    let timer;
+    const loop = () => {
+      timer = setTimeout(
+        () => {
+          setShut(true);
+          timer = setTimeout(() => {
+            setShut(false);
+            loop();
+          }, 140);
+        },
+        3e3 + Math.random() * 2e3
+      );
+    };
+    loop();
+    return () => clearTimeout(timer);
+  }, [on]);
+  return on && shut;
+}
+function Portrait({ who, mood, talking, motion, rows = SPRITE_H / 2 }) {
+  const s = who === "-" ? void 0 : SPRITES[who];
+  const blink = useBlink(motion && !!s);
+  if (!s) return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: SPRITE_W, height: rows, flexShrink: 0 });
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(PixelArt, { rows: frameOf(s, mood, talking, blink).slice(0, rows * 2), palette: s.palette });
+}
+var import_react35, import_jsx_runtime8, SPRITE_W, SPRITE_H;
+var init_Pixel = __esm({
+  async "src/ui/Pixel.tsx"() {
+    "use strict";
+    import_react35 = __toESM(require_react(), 1);
+    await init_build2();
+    init_fridayArt();
+    import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
+    SPRITE_W = 28;
+    SPRITE_H = 28;
+  }
+});
+
+// src/ui/Friday.tsx
+function cells(v) {
+  const full = Math.floor(v / 2);
+  return "\u2588".repeat(full) + (v % 2 ? "\u258C" : "") + "\u2591".repeat(5 - full - v % 2);
+}
+function MeterRow({ meters, lang, moved }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: METERS.map((m, i) => {
+    const v = meters[m];
+    const low = v <= 2;
+    const d = moved?.[m];
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+      i ? " " : "",
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: low ? "red" : "gray", bold: low, children: METER_NAME[m][lang] + " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: low ? "red" : METER_COLOR[m], children: cells(v) }),
+      d ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: d > 0 ? "green" : "red", children: d > 0 ? "\u25B2" : "\u25BC" }) : null
+    ] }, m);
+  }) });
+}
+function Deltas({ delta, lang }) {
+  const ms = METERS.filter((m) => delta[m]);
+  if (!ms.length) return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: ms.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: delta[m] > 0 ? "green" : "red", children: [
+    i ? "  " : "",
+    METER_NAME[m][lang],
+    " ",
+    delta[m] > 0 ? "+" : "\u2212",
+    Math.abs(delta[m])
+  ] }, m)) });
+}
+function WeekStrip({ day, lang }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: WEEKDAY.map((d, i) => {
+    const n = i + 1;
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+      i ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: " \u2500 " }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: n < day ? "green" : n === day ? "magenta" : "gray", bold: n === day, children: (n < day ? "\u2713 " : n === day ? "\u25CF " : "\u25CB ") + d[lang] })
+    ] }, i);
+  }) });
+}
+function Gallery({ found, current, lang, width }) {
+  const cols = width >= 48 ? 2 : 1;
+  const colW = Math.floor(width / cols);
+  const rows = [];
+  ENDINGS.forEach((id, i) => i % cols ? rows[rows.length - 1].push(id) : rows.push([id]));
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexDirection: "column", children: rows.map((ids, r) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { children: ids.map((id) => {
+    const e = endingById(id);
+    const got = id in found;
+    const now = id === current;
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: colW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", color: now ? e.over ? "red" : "magenta" : got ? void 0 : "gray", bold: now, dimColor: !got, children: (got ? e.over ? " \u2717 " : " \u2713 " : "   ") + (got ? e.title[lang] : lang === "zh" ? "\uFF1F\uFF1F\uFF1F" : "???") }) }, id);
+  }) }, r)) });
+}
+function speakerOf(line, lang) {
+  if (!line || line.who === "-") return null;
+  const c = CAST_INFO[line.who];
+  return { name: c.name[lang], role: c.role[lang], color: c.color };
+}
+function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, onExit }) {
+  const run = st.friday;
+  const today = localDay(now);
+  const dayStat = st.days[today];
+  const reads = (dayStat?.reviewed ?? 0) + (dayStat?.flagged ?? 0);
+  const insight = reads >= INSIGHT_READS;
+  const free = st.fridayFree !== today;
+  const motion = cfg.motion !== false;
+  const w = width - 1;
+  const wide = canDrawPixels() && w >= SPRITE_W + 26;
+  const portraitRows = (belowRows2) => {
+    const n = Math.min(PORTRAIT_ROWS, height - 2 - belowRows2);
+    return wide && n >= MIN_PORTRAIT_ROWS ? n : 0;
+  };
+  const beat = run ? `${run.day}|${run.pos}|${run.card}|${run.phase}|${run.choice}|${run.ending}` : "menu";
+  const lines = run ? linesNow(run) : [];
+  const [posState, setPos, posRef] = useRefState({ beat, line: 0, chars: motion ? 0 : Infinity });
+  const fresh = (b) => ({ beat: b, line: 0, chars: motion ? 0 : Infinity });
+  const pos = posState.beat === beat ? posState : fresh(beat);
+  const cur = lines[pos.line];
+  const curText = cur ? cur.text[lang] : "";
+  const curLen = Array.from(curText).length;
+  const typing = pos.chars < curLen;
+  const allShown = !cur || pos.line >= lines.length - 1 && !typing;
+  const [titled, setTitled, titledRef] = useRefState(false);
+  (0, import_react36.useEffect)(() => {
+    if (posRef.current.beat !== beat) setPos(fresh(beat));
+    if (run?.phase !== "ending") setTitled(false);
+  }, [beat]);
+  (0, import_react36.useEffect)(() => {
+    if (!motion || !typing || !active) return;
+    const step2 = lang === "zh" ? 1 : 2;
+    const id = setInterval(() => {
+      const p = posRef.current.beat === beat ? posRef.current : fresh(beat);
+      const next = Math.min(curLen, p.chars + step2);
+      setPos({ ...p, chars: next });
+      if (next >= curLen) clearInterval(id);
+    }, 40);
+    return () => clearInterval(id);
+  }, [beat, pos.line, typing, motion, active, lang]);
+  const act = (fn) => update((s) => {
+    const r = s.friday;
+    if (!r) return;
+    const before = r.phase;
+    fn(r, s);
+    const out = settleFriday(s, before);
+    if (out.ending) {
+      const bits = [out.survived ? t(lang, "fr_survived", { e: ECON.winEnergy }) : "", out.fresh ? t(lang, "fr_new_ending", { e: ECON.endingEnergy }) : ""].filter(Boolean);
+      if (bits.length) setTimeout(() => toast(bits.join(" \xB7 "), "yellow"), 0);
+    }
+  });
+  const startShift = () => {
+    if (!free && st.energy < ECON.shiftCost) return toast(t(lang, "gm_poor_any"), "yellow");
+    update((s) => {
+      if (!s.friday) s.friday = newWeek((Date.now() ^ Math.imul(s.totals.weeks + 1, 2654435761)) >>> 0);
+      const r = s.friday;
+      if (r.phase !== "intro") return;
+      if (s.fridayFree !== localDay(Date.now())) s.fridayFree = localDay(Date.now());
+      else s.energy -= ECON.shiftCost;
+      beginShift(r);
+    });
+  };
+  const nextBeat = () => {
+    const p = posRef.current.beat === beat ? posRef.current : fresh(beat);
+    const len = Array.from(lines[p.line]?.text[lang] ?? "").length;
+    if (p.chars < len) return setPos({ ...p, chars: Infinity });
+    if (p.line < lines.length - 1) return setPos({ beat, line: p.line + 1, chars: motion ? 0 : Infinity });
+    return "end";
+  };
+  use_input_default(
+    (input, key2) => {
+      if (blocked()) return;
+      if (key2.escape) return onExit();
+      const go = key2.return || input === " ";
+      if (!run) {
+        if (key2.return) startShift();
+        return;
+      }
+      switch (run.phase) {
+        case "intro":
+          if (key2.return) startShift();
+          return;
+        case "card": {
+          if (/^[1-9]$/.test(input)) {
+            const p = posRef.current.beat === beat ? posRef.current : fresh(beat);
+            const done = p.line >= lines.length - 1 && p.chars >= Array.from(lines[p.line]?.text[lang] ?? "").length;
+            if (!done && lines.length) return;
+            const i = Number(input) - 1;
+            if (i < STORY.cards[run.card].options.length) act((r) => void choose(r, i));
+            return;
+          }
+          if (go && nextBeat() === "end" && !STORY.cards[run.card].options.length) act((r) => advance(r));
+          return;
+        }
+        case "react":
+          if (go && nextBeat() === "end") act((r) => advance(r));
+          return;
+        case "report":
+          if (key2.return)
+            update((s) => {
+              if (s.friday) nextDay(s.friday);
+            });
+          return;
+        case "ending":
+          if (!go) return;
+          if (!titledRef.current) {
+            if (nextBeat() === "end") setTitled(true);
+          } else
+            update((s) => {
+              s.friday = null;
+            });
+          return;
+      }
+    },
+    { isActive: active }
+  );
+  const card2 = run?.card ? STORY.cards[run.card] : null;
+  const nOpts = card2?.options.length ?? 0;
+  const hint2 = !run ? `${t(lang, "fr_start_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "intro" ? `${t(lang, "fr_work_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "card" && allShown && nOpts ? `${t(lang, "fr_choose_keys", { k: nOpts > 1 ? `1-${nOpts}` : "1" })} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "report" ? `${t(lang, "fr_tomorrow_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "ending" && titled ? t(lang, "fr_done_key") : `${t(lang, "fr_next_key")} \xB7 ${t(lang, "gm_back_hub")}`;
+  useHint(setHint, hint2, active);
+  const records = t(lang, "fr_rec", { n: Object.keys(st.endings).length, m: ENDINGS.length, w: st.totals.survived });
+  const costLine = free ? t(lang, "fr_free") : t(lang, "fr_cost", { n: ECON.shiftCost });
+  const stage = (said, at, shownChars, below2, belowRows2) => {
+    const line = said[at];
+    const pr = portraitRows(belowRows2);
+    const pix = pr > 0;
+    const textW = pix ? w - SPRITE_W - 2 : w;
+    const room = pix ? pr : Math.max(3, height - 2 - belowRows2);
+    const who = speakerOf(line, lang);
+    const full = line ? line.text[lang] : "";
+    const text = Array.from(full).slice(0, shownChars).join("");
+    const talking = motion && !!line && shownChars < Array.from(full).length;
+    const flap = talking && Math.floor(shownChars / (lang === "zh" ? 2 : 4)) % 2 === 0;
+    const curRows = (who ? 1 : 0) + wrapText2(full || " ", textW).length;
+    const past = [];
+    let used = curRows;
+    for (let i = at - 1; i >= 0; i--) {
+      const l5 = said[i];
+      const sp = speakerOf(l5, lang);
+      const name = sp ? sp.name + (lang === "zh" ? "\uFF1A" : ": ") : "";
+      const rows = wrapText2(name + l5.text[lang], textW);
+      if (used + rows.length + 1 > room) break;
+      used += rows.length;
+      past.unshift({ name, color: sp?.color ?? "gray", rows });
+    }
+    const words = /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", width: textW, children: [
+      past.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: p.color, dimColor: true, children: p.rows[0].slice(0, p.name.length) }),
+        p.rows[0].slice(p.name.length),
+        p.rows.length > 1 ? "\n" + p.rows.slice(1).join("\n") : ""
+      ] }, i)),
+      past.length ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }) : null,
+      who ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: who.color, children: who.name }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
+          " \xB7 ",
+          who.role
+        ] })
+      ] }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: who ? void 0 : "gray", italic: !who, children: [
+        wrapText2(text || " ", textW).join("\n"),
+        !talking && line ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: " \u25BE" }) : null
+      ] })
+    ] });
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
+      pix ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, rows: pr }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { marginLeft: 2, children: words })
+      ] }) : words,
+      below2
+    ] });
+  };
+  const header = (r, label2, moved2) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { width: w, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "magenta", children: label2 }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2 }) })
+  ] });
+  if (!run) {
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "fr_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      stage([{ who: "pip", mood: "smile", text: { zh: t("zh", "fr_pitch"), en: t("en", "fr_pitch") }, if: [] }], 0, Infinity, null, 3),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_start") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records })
+    ] });
+  }
+  const dayName = WEEKDAY[run.day - 1][lang];
+  if (run.phase === "intro") {
+    const dayTitle = STORY.days[run.day][lang];
+    const real = dayStat?.files ? t(lang, "fr_real", { f: dayStat.files, r: reads }) : "";
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
+      header(run, t(lang, "fr_title")),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, children: dayTitle }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_day_of", { d: run.day, n: DAYS }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(WeekStrip, { day: run.day, lang }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      real ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: real, width: w, color: "gray" }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: insight ? t(lang, "fr_insight_on", { n: reads }) : t(lang, "fr_insight_off", { n: INSIGHT_READS - reads }), width: w, color: insight ? "green" : "yellow" }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_work_key") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
+      ] })
+    ] });
+  }
+  if (run.phase === "report") {
+    const nameW = Math.max(10, w - 22);
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
+      header(run, t(lang, "fr_report", { d: dayName })),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, children: t(lang, "fr_report_picks") }),
+      run.today.map((p, i) => {
+        const label2 = STORY.cards[p.card].options[p.choice].label[lang];
+        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
+            "\xB7 ",
+            label2
+          ] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: p.delta, lang })
+        ] }, i);
+      }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_today") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: Object.fromEntries(METERS.map((m) => [m, run.meters[m] - run.start[m]])), lang })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_tomorrow", { d: STORY.days[run.day + 1]?.[lang] ?? "" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_tomorrow_key") }) })
+    ] });
+  }
+  if (run.phase === "ending") {
+    const e = endingById(run.ending);
+    if (!titled)
+      return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
+        header(run, t(lang, "fr_ending_label")),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+        stage(lines, pos.line, pos.chars, null, 0)
+      ] });
+    const seen = Object.keys(st.endings).length;
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
+      header(run, t(lang, "fr_title")),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { borderStyle: "round", borderColor: e.over ? "red" : "magenta", paddingX: 1, width: Math.min(w, 56), flexDirection: "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, e.over ? "fr_week_over" : "fr_week_done", { d: dayName }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: e.over ? "red" : "magenta", children: t(lang, "fr_ending", { t: e.title[lang] }) })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "fr_endings", { n: seen, m: ENDINGS.length }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Gallery, { found: st.endings, current: e.id, lang, width: w }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_done_key") })
+    ] });
+  }
+  const label = `${dayName} ${clockAt(run.pos, run.total)}`;
+  const optW = w - 4;
+  const lastPick = run.today[run.today.length - 1];
+  const moved = run.phase === "react" ? lastPick?.delta : run.shown;
+  const baseRows = run.phase === "card" ? 1 + Math.max(nOpts, 1) : 3;
+  const hintInsight = run.phase === "card" && !insight && nOpts > 0 && (!wide || portraitRows(baseRows + 1) === portraitRows(baseRows));
+  const belowRows = baseRows + (hintInsight ? 1 : 0);
+  const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
+    const ms = optionMeters(run, card2.id, i);
+    const tags = METERS.filter((m) => ms[m]).map((m) => ({ m, s: METER_NAME[m][lang] + (insight ? ms[m] > 0 ? "\u25B2" : "\u25BC" : "") }));
+    const tagW = tags.reduce((a, x) => a + stringWidth2(x.s) + 1, 0);
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { width: w, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "cyan", bold: true, children: ` ${i + 1}` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { wrap: "truncate-end", children: o.label[lang] }) }),
+      tagW < optW - 8 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: tags.map((x, j) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: insight ? ms[x.m] > 0 ? "green" : "red" : METER_COLOR[x.m], dimColor: !insight, children: [
+        j ? " " : "",
+        x.s
+      ] }, x.m)) }) }) : null
+    ] }, i);
+  }).concat(
+    hintInsight ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: "    " + t(lang, "fr_insight_hint", { n: INSIGHT_READS - reads }) }, "hint") : []
+  ) : Object.keys(run.shown).length ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: run.shown, lang }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }) }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit([t(lang, "fr_you_chose", { o: card2.options[run.choice].label[lang] }), card2.options[run.choice].label[lang]], w) }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Deltas, { delta: lastPick?.delta ?? {}, lang })
+  ] });
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
+    header(run, label, moved),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+    stage(lines, pos.line, pos.chars, below, belowRows)
+  ] });
+}
+var import_react36, import_jsx_runtime9, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS;
+var init_Friday = __esm({
+  async "src/ui/Friday.tsx"() {
+    "use strict";
+    import_react36 = __toESM(require_react(), 1);
+    await init_build2();
+    init_string_width2();
+    init_friday();
+    init_meta();
+    init_economy();
+    init_state();
+    init_i18n();
+    await init_common();
+    await init_Pixel();
+    init_text();
+    import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+    METER_COLOR = { q: "green", p: "cyan", m: "yellow", t: "magenta" };
+    INSIGHT_READS = 3;
+    PORTRAIT_ROWS = SPRITE_H / 2;
+    MIN_PORTRAIT_ROWS = 10;
+  }
+});
+
 // src/ui/Game.tsx
 function Game(props) {
   const { st, update, cfg, lang, active, blocked, width, now, setHint } = props;
-  const [cursor, setCursor] = (0, import_react35.useState)(() => Math.max(0, GAMES.findIndex((g) => g.id === st.arcade)));
+  const [cursor, setCursor] = (0, import_react37.useState)(() => Math.max(0, GAMES.findIndex((g) => g.id === st.arcade)));
   const arcade = st.arcade;
   const openGame = (id) => update((s) => {
     s.arcade = id;
@@ -27731,7 +29346,7 @@ function Game(props) {
   use_input_default(
     (input, key2) => {
       if (blocked() || arcade) return;
-      if (/^[1-3]$/.test(input)) return openGame(GAMES[Number(input) - 1].id);
+      if (/^[1-9]$/.test(input) && Number(input) <= GAMES.length) return openGame(GAMES[Number(input) - 1].id);
       if (key2.upArrow || input === "k") setCursor((c) => (c + GAMES.length - 1) % GAMES.length);
       else if (key2.downArrow || input === "j") setCursor((c) => (c + 1) % GAMES.length);
       else if (key2.return) openGame(GAMES[cursor].id);
@@ -27740,11 +29355,18 @@ function Game(props) {
   );
   useHint(setHint, t(lang, "gm_hub_keys"), active && !arcade);
   const exit = () => openGame(null);
-  if (arcade === "dungeon") return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Dungeon, { ...props, onExit: exit });
-  if (arcade === "puzzle") return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Puzzle, { ...props, onExit: exit });
-  if (arcade === "sprint") return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Sprint, { ...props, onExit: exit });
+  if (arcade === "friday") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Friday, { ...props, onExit: exit });
+  if (arcade === "dungeon") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Dungeon, { ...props, onExit: exit });
+  if (arcade === "puzzle") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Puzzle, { ...props, onExit: exit });
+  if (arcade === "sprint") return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Sprint, { ...props, onExit: exit });
   const today = localDay(now);
   const status = (id) => {
+    if (id === "friday") {
+      const r = st.friday;
+      if (r && r.phase !== "ending") return [t(lang, "fr_status_day", { d: WEEKDAY[r.day - 1][lang], n: r.day, m: DAYS }), "yellow"];
+      if (st.fridayFree !== today) return [t(lang, "gm_free_daily"), "green"];
+      return [t(lang, "gm_cost", { n: ECON.shiftCost }), st.energy >= ECON.shiftCost ? "cyan" : "gray"];
+    }
     if (id === "dungeon") {
       const g = st.game;
       if (g && (g.phase === "battle" || g.phase === "reward")) return [t(lang, "gm_floor", { f: g.floor, n: FLOORS }), "yellow"];
@@ -27759,43 +29381,45 @@ function Game(props) {
   };
   const w = width - 1;
   const puzzleDays = Object.values(st.days).filter((d) => d.puzzle > 0).length;
+  const endings = Object.keys(st.endings).length;
   const records = [
+    endings ? t(lang, "gm_rec_endings", { n: endings, m: ENDINGS.length }) : "",
     st.totals.wins ? t(lang, "gm_rec_wins", { n: st.totals.wins }) : "",
     puzzleDays ? t(lang, "gm_rec_puzzle", { n: puzzleDays }) : "",
     st.best.wpm ? t(lang, "gm_rec_wpm", { n: st.best.wpm }) : ""
   ].filter(Boolean);
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, children: t(lang, "gm_hub") }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: t(lang, "gm_hub") }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
     GAMES.map((g, i) => {
       const on = i === cursor;
       const [right, color] = status(g.id);
-      return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", marginBottom: 1, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { width: w, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "cyan", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", marginBottom: 1, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "cyan", children: [
               i + 1,
               " "
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: on, children: t(lang, g.name) })
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: on, children: t(lang, g.name) })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color, children: right })
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color, children: right })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
           "    ",
           t(lang, g.desc)
         ] })
       ] }, g.id);
     }),
-    records.length ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
+    records.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
   ] });
 }
-var import_react35, import_jsx_runtime8, GAMES;
+var import_react37, import_jsx_runtime10, GAMES;
 var init_Game = __esm({
   async "src/ui/Game.tsx"() {
     "use strict";
-    import_react35 = __toESM(require_react(), 1);
+    import_react37 = __toESM(require_react(), 1);
     await init_build2();
     init_state();
     init_economy();
@@ -27806,8 +29430,11 @@ var init_Game = __esm({
     await init_Dungeon();
     await init_Puzzle();
     await init_Sprint();
-    import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
+    await init_Friday();
+    init_friday();
+    import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
     GAMES = [
+      { id: "friday", name: "fr_name", desc: "fr_desc" },
       { id: "dungeon", name: "gd_name", desc: "gd_desc" },
       { id: "puzzle", name: "gp_name", desc: "gp_desc" },
       { id: "sprint", name: "gs_name", desc: "gs_desc" }
@@ -27819,8 +29446,8 @@ var init_Game = __esm({
 function Me(props) {
   const { st, cfg, lang, active, blocked, width, height, now, setHint, setCfg } = props;
   const [screen, setScreen, screenRef] = useRefState("main");
-  const [cursor, setCursor] = (0, import_react36.useState)(0);
-  const [scroll, setScroll] = (0, import_react36.useState)(0);
+  const [cursor, setCursor] = (0, import_react38.useState)(0);
+  const [scroll, setScroll] = (0, import_react38.useState)(0);
   const onOff = (v) => t(lang, v ? "on" : "off");
   const toggles = [
     { key: "lang", label: "set_lang", value: () => t(lang, "set_lang_v"), next: (c) => ({ ...c, lang: lang === "zh" ? "en" : "zh" }) },
@@ -27828,6 +29455,7 @@ function Me(props) {
     { key: "autoMode", label: "set_auto", value: (c) => onOff(c.autoMode), next: (c) => ({ ...c, autoMode: !c.autoMode }) },
     { key: "feedback", label: "set_feedback", value: (c) => onOff(c.feedback), next: (c) => ({ ...c, feedback: !c.feedback }) },
     { key: "promptTitles", label: "set_titles", value: (c) => onOff(c.promptTitles), next: (c) => ({ ...c, promptTitles: !c.promptTitles }) },
+    { key: "motion", label: "set_motion", value: (c) => onOff(c.motion !== false), next: (c) => ({ ...c, motion: c.motion === false }) },
     { key: "updateCheck", label: "set_update", value: (c) => onOff(c.updateCheck), next: (c) => ({ ...c, updateCheck: !c.updateCheck }) }
   ];
   const open = (s) => {
@@ -27862,31 +29490,31 @@ function Me(props) {
   const w = width - 1;
   if (screen === "settings") {
     const labelW = Math.min(30, Math.max(16, w - 14));
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
       toggles.map((x, i) => {
         const on = i === cursor;
-        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: on, children: padTo(t(lang, x.label), labelW) }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: on ? "cyan" : "gray", children: x.value(cfg) })
+        return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: on, children: padTo(t(lang, x.label), labelW) }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: on ? "cyan" : "gray", children: x.value(cfg) })
         ] }, x.key);
       })
     ] });
   }
   if (screen === "achievements") {
     const shown = ACHIEVEMENTS.slice(scroll, scroll + Math.floor(achRows / 2));
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, children: t(lang, "ach_title", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: t(lang, "ach_title", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
       shown.map((a) => {
         const got = !!st.achievements[a.id];
-        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: got ? "yellow" : "gray", children: got ? "\u{1F3C6} " : "\xB7  " }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: got, color: got ? void 0 : "gray", children: a.name[lang] })
+        return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: got ? "yellow" : "gray", children: got ? "\u{1F3C6} " : "\xB7  " }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: got, color: got ? void 0 : "gray", children: a.name[lang] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
             "   ",
             a.desc[lang],
             got ? `  ${localDay(st.achievements[a.id])}` : ""
@@ -27897,25 +29525,25 @@ function Me(props) {
   }
   const r = weekStats(st, weekKey(now));
   const latest = [...unlocked].sort((a, b) => st.achievements[b.id] - st.achievements[a.id])[0];
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Today, { st, lang, width: w, now }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files > 0 ? t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) : t(lang, "me_week_none") }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: t(lang, "me_ach", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
-      latest ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Today, { st, lang, width: w, now }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files > 0 ? t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) : t(lang, "me_week_none") }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: t(lang, "me_ach", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
+      latest ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
         t(lang, "me_ach_recent", { name: latest.name[lang] })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, "me_about", { v: appVersion(), repo: REPO }) })
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, "me_about", { v: appVersion(), repo: REPO }) })
   ] });
 }
-var import_react36, import_jsx_runtime9, REPO;
+var import_react38, import_jsx_runtime11, REPO;
 var init_Me = __esm({
   async "src/ui/Me.tsx"() {
     "use strict";
-    import_react36 = __toESM(require_react(), 1);
+    import_react38 = __toESM(require_react(), 1);
     await init_build2();
     init_progress();
     init_state();
@@ -27923,7 +29551,7 @@ var init_Me = __esm({
     init_i18n();
     await init_common();
     await init_Today();
-    import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
     REPO = "github.com/JaspinXu/Cowait";
   }
 });
@@ -27936,8 +29564,8 @@ __export(App_exports, {
 import path9 from "node:path";
 function useSize() {
   const { stdout } = use_stdout_default();
-  const [size, setSize] = (0, import_react37.useState)({ cols: stdout.columns || 100, rows: stdout.rows || 30 });
-  (0, import_react37.useEffect)(() => {
+  const [size, setSize] = (0, import_react39.useState)({ cols: stdout.columns || 100, rows: stdout.rows || 30 });
+  (0, import_react39.useEffect)(() => {
     const on = () => setSize({ cols: stdout.columns || 100, rows: stdout.rows || 30 });
     stdout.on("resize", on);
     return () => {
@@ -27956,13 +29584,13 @@ function noteTarget(s) {
 function Help({ lang, width }) {
   const h = helpContent(lang);
   const keyW = lang === "zh" ? 9 : 11;
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: h.intro, width }),
-    h.sections.map((sec) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: sec.title }),
-      sec.rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", children: k }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: d, width: width - keyW })
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: h.intro, width }),
+    h.sections.map((sec) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: sec.title }),
+      sec.rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: k }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: d, width: width - keyW })
       ] }, k))
     ] }, sec.title))
   ] });
@@ -27974,25 +29602,25 @@ function Welcome({ lang, width, hooked, cwd: cwd2 }) {
     [t(lang, "mode_learn"), t(lang, "wl_learn")]
   ];
   const keyW = lang === "zh" ? 6 : 8;
-  const opt2 = (k, text, color) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: 8, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", bold: true, children: k }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text, width: width - 8, color })
+  const opt2 = (k, text, color) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: 8, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", bold: true, children: k }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text, width: width - 8, color })
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "wl_title") }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, "wl_intro"), width }),
-    rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { marginTop: 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: k }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: d, width: width - keyW, color: "gray" })
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "wl_title") }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "wl_intro"), width }),
+    rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { marginTop: 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: k }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: d, width: width - keyW, color: "gray" })
     ] }, k)),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-    hooked ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, "wl_ready"), width, color: "green" }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
+    hooked ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "wl_ready"), width, color: "green" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
       opt2("Enter", t(lang, "wl_start"))
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "wl_connect") }),
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "wl_connect") }),
       opt2("Enter", `${t(lang, "wl_here")}  ${cwd2}`),
       opt2("g", t(lang, "wl_global"), "gray"),
       opt2("Esc", t(lang, "wl_later"), "gray")
@@ -28005,52 +29633,52 @@ function RecapView({ r, lang, width }) {
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, "0")}/${String(end.getDate()).padStart(2, "0")}`;
   const verdict = r.files === 0 ? "rc_none" : (r.coverage ?? 0) >= 0.8 ? "rc_hi" : (r.coverage ?? 0) >= 0.5 ? "rc_mid" : "rc_lo";
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, "rc_turns", { n: r.turns, f: r.files }), width }),
-    r.files > 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, "rc_days", { n: r.activeDays, xp: r.xp }), width }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_turns", { n: r.turns, f: r.files }), width }),
+    r.files > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "rc_days", { n: r.activeDays, xp: r.xp }), width }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
   ] });
 }
 function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd: cwd2 = process.cwd(), checkUpdate }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
-  const [cfg, setCfgState] = (0, import_react37.useState)(initialCfg);
+  const [cfg, setCfgState] = (0, import_react39.useState)(initialCfg);
   const lang = cfg.lang === "zh" || cfg.lang === "en" ? cfg.lang : autoLang;
-  const [st, setSt] = (0, import_react37.useState)(initial);
-  const ref = (0, import_react37.useRef)(initial);
-  const [now, setNow] = (0, import_react37.useState)(Date.now());
-  const [mode, setMode] = (0, import_react37.useState)(() => chooseMode(initial, initialCfg, predictWait(initial.history)));
-  const autoRef = (0, import_react37.useRef)(initialCfg.autoMode);
+  const [st, setSt] = (0, import_react39.useState)(initial);
+  const ref = (0, import_react39.useRef)(initial);
+  const [now, setNow] = (0, import_react39.useState)(Date.now());
+  const [mode, setMode] = (0, import_react39.useState)(() => chooseMode(initial, initialCfg, predictWait(initial.history)));
+  const autoRef = (0, import_react39.useRef)(initialCfg.autoMode);
   autoRef.current = cfg.autoMode;
-  const [alert, setAlert] = (0, import_react37.useState)(null);
-  const [toast, setToastState] = (0, import_react37.useState)(null);
-  const toastRef = (0, import_react37.useRef)(null);
+  const [alert, setAlert] = (0, import_react39.useState)(null);
+  const [toast, setToastState] = (0, import_react39.useState)(null);
+  const toastRef = (0, import_react39.useRef)(null);
   const setToast = (x) => {
     toastRef.current = x;
     setToastState(x);
   };
-  const toastQueue = (0, import_react37.useRef)([]);
-  const toastTimer = (0, import_react37.useRef)(void 0);
-  const [recap] = (0, import_react37.useState)(() => initial.onboarded ? recapDue(initial) : null);
-  const [overlay, setOverlay] = (0, import_react37.useState)(() => !initial.onboarded ? "welcome" : recap ? "recap" : null);
-  const [hooked, setHooked] = (0, import_react37.useState)(!setupHint);
-  const [typing, setTyping] = (0, import_react37.useState)(false);
-  const typingRef = (0, import_react37.useRef)(false);
+  const toastQueue = (0, import_react39.useRef)([]);
+  const toastTimer = (0, import_react39.useRef)(void 0);
+  const [recap] = (0, import_react39.useState)(() => initial.onboarded ? recapDue(initial) : null);
+  const [overlay, setOverlay] = (0, import_react39.useState)(() => !initial.onboarded ? "welcome" : recap ? "recap" : null);
+  const [hooked, setHooked] = (0, import_react39.useState)(!setupHint);
+  const [typing, setTyping] = (0, import_react39.useState)(false);
+  const typingRef = (0, import_react39.useRef)(false);
   typingRef.current = typing;
   const setTypingNow = (v) => {
     typingRef.current = v;
     setTyping(v);
   };
-  const [hint2, setHint] = (0, import_react37.useState)("");
-  const [focusTurn, setFocusTurn] = (0, import_react37.useState)(null);
+  const [hint2, setHint] = (0, import_react39.useState)("");
+  const [focusTurn, setFocusTurn] = (0, import_react39.useState)(null);
   const note = useLine();
-  const lastSweep = (0, import_react37.useRef)(0);
-  const modeRef = (0, import_react37.useRef)(mode);
+  const lastSweep = (0, import_react39.useRef)(0);
+  const modeRef = (0, import_react39.useRef)(mode);
   modeRef.current = mode;
   const pump = () => {
     if (toastTimer.current) return;
@@ -28082,8 +29710,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       pushToast({ text, color: e.type === "level" ? "magenta" : "yellow", kind: "reward" });
     }
   };
-  const dirty = (0, import_react37.useRef)(false);
-  const lastSave = (0, import_react37.useRef)(0);
+  const dirty = (0, import_react39.useRef)(false);
+  const lastSave = (0, import_react39.useRef)(0);
   const persist = (s) => {
     saveState(s);
     dirty.current = false;
@@ -28148,7 +29776,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       }
     }
   };
-  (0, import_react37.useEffect)(() => {
+  (0, import_react39.useEffect)(() => {
     if (daily > 0) {
       const sk2 = streak(ref.current).days;
       showToast(sk2 > 0 ? t(lang, "daily_streak", { n: daily, d: sk2 }) : t(lang, "daily", { n: daily }), "cyan");
@@ -28163,7 +29791,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     }
     return () => clearTimeout(toastTimer.current);
   }, []);
-  (0, import_react37.useEffect)(() => {
+  (0, import_react39.useEffect)(() => {
     const tick2 = () => {
       const t0 = Date.now();
       const cur = ref.current;
@@ -28211,8 +29839,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     };
   }, []);
   const pending = pendingCards(st).length;
-  const prevPending = (0, import_react37.useRef)(pending);
-  (0, import_react37.useEffect)(() => {
+  const prevPending = (0, import_react39.useRef)(pending);
+  (0, import_react39.useEffect)(() => {
     const was = prevPending.current;
     prevPending.current = pending;
     if (cfg.autoMode && mode === "review" && was > 0 && pending === 0 && !typing) {
@@ -28317,7 +29945,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const working = busy.filter(([, x]) => x.status === "busy").sort((a, b) => (b[1].turnStart ?? 0) - (a[1].turnStart ?? 0));
   let statusEl;
   if (attention) {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "yellow", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
       "\u26A0 ",
       t(lang, "st_attention")
     ] });
@@ -28326,29 +29954,29 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const elapsed = now - (w.turnStart ?? now);
     const eta = predictWait(st.history, w.cwd, elapsed);
     const usual = eta ?? predictWait(st.history, w.cwd);
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "green", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "green", children: [
         "\u25CF ",
         t(lang, "st_busy")
       ] }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: fmtDur(elapsed) }),
-      eta ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: fmtDur(elapsed) }),
+      eta ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
         " / ",
         t(lang, "eta", { t: fmtDur(eta) })
-      ] }) : usual ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
+      ] }) : usual ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
         " / ",
         t(lang, "st_longer")
       ] }) : null,
-      working.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "st_more", { n: working.length }) }) : null
+      working.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", children: t(lang, "st_more", { n: working.length }) }) : null
     ] });
   } else if (Object.keys(st.sessions).length) {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
       "\u25CB ",
       t(lang, "st_idle")
     ] });
   } else {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
       "\u25CB ",
       t(lang, "st_none")
     ] });
@@ -28359,7 +29987,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const label = t(lang, m === "review" ? "mode_review" : m === "game" ? "mode_game" : m === "learn" ? "mode_learn" : "mode_me");
     const badge = m === "review" && pending ? ` ${pending}` : "";
     const on = m === mode && overlay !== "help";
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: ` ${label}${badge} ` }, m);
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: ` ${label}${badge} ` }, m);
   });
   const width = Math.max(40, cols);
   const noteOpen = note.value !== null;
@@ -28390,49 +30018,49 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const rule = "\u2500".repeat(Math.max(10, width - 1));
   const helpKey = t(lang, "help_key");
   const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? "" : typing ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: width - 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "brand") }),
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { width: width - 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "brand") }),
         "  ",
         statusEl
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
-        notesWaiting ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "yellow", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { children: [
+        notesWaiting ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
           "\u270E",
           notesWaiting,
           " "
         ] }) : null,
-        sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: sk.today ? "yellow" : "gray", children: [
+        sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: sk.today ? "yellow" : "gray", children: [
           "\u{1F525}",
           sk.days,
           " "
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "yellow", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
           "\u26A1",
           st.energy
         ] }),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "yellow", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "yellow", children: [
           "\u{1F4B0}",
           st.coins
         ] })
       ] }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { children: tabs }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
-        cfg.autoMode ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "green", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { children: tabs }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
+        cfg.autoMode ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "green", children: [
           t(lang, "auto"),
           " "
         ] }) : null,
         "Tab \u21C4"
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: rule }),
-    alert ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { borderStyle: "round", borderColor: alert.kind === "done" ? "green" : "yellow", paddingX: 1, width: Math.min(width - 1, 80), flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", children: rule }),
+    alert ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { borderStyle: "round", borderColor: alert.kind === "done" ? "green" : "yellow", paddingX: 1, width: Math.min(width - 1, 80), flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(
         [
           [alert.sub, t(lang, alert.turn ? "alert_review" : "anykey")],
           [alert.sub, alert.turn ? t(lang, "alert_review_short") : ""],
@@ -28441,18 +30069,18 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         Math.min(width - 1, 80) - 4
       ) })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Welcome, { lang, width: width - 1, hooked, cwd: cwd2 }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RecapView, { r: recap, lang, width: width - 1 }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Help, { lang, width: width - 1 }) : mode === "review" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Review, { ...modeProps }) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Game, { ...modeProps }) : mode === "learn" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Learn, { ...modeProps }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Me, { ...modeProps }) }) }),
-    noteOpen ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(InputLine, { prompt: target.dir ? t(lang, "note_prompt_to", { dir: target.dir }) : t(lang, "note_prompt"), value: note.value ?? "" }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "note_hint") })
-    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: toast.color, wrap: "truncate-end", children: toast.text }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: footer || " " })
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Welcome, { lang, width: width - 1, hooked, cwd: cwd2 }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(RecapView, { r: recap, lang, width: width - 1 }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Help, { lang, width: width - 1 }) : mode === "review" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Review, { ...modeProps }) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Game, { ...modeProps }) : mode === "learn" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Learn, { ...modeProps }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Me, { ...modeProps }) }) }),
+    noteOpen ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(InputLine, { prompt: target.dir ? t(lang, "note_prompt_to", { dir: target.dir }) : t(lang, "note_prompt"), value: note.value ?? "" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", children: t(lang, "note_hint") })
+    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: toast.color, wrap: "truncate-end", children: toast.text }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: footer || " " })
   ] });
 }
-var import_react37, import_jsx_runtime10, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, inFight;
+var import_react39, import_jsx_runtime12, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, inFight;
 var init_App2 = __esm({
   async "src/ui/App.tsx"() {
     "use strict";
-    import_react37 = __toESM(require_react(), 1);
+    import_react39 = __toESM(require_react(), 1);
     await init_build2();
     init_config();
     init_reducer();
@@ -28469,12 +30097,12 @@ var init_App2 = __esm({
     await init_Game();
     await init_Me();
     await init_common();
-    import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
     SAVE_EVERY_MS = 3e3;
     FEEDBACK_MS = 2500;
     REWARD_MS = 3500;
     STALE_MS = 15e3;
-    inFight = (m, s) => m === "game" && s.arcade === "dungeon" && (s.game?.phase === "battle" || s.game?.phase === "reward");
+    inFight = (m, s) => m === "game" && (s.arcade === "dungeon" && (s.game?.phase === "battle" || s.game?.phase === "reward") || s.arcade === "friday" && (s.friday?.phase === "card" || s.friday?.phase === "react" || s.friday?.phase === "ending"));
   }
 });
 
@@ -28941,9 +30569,9 @@ function readPatch(resp) {
   let budget = MAX_PATCH_LINES;
   for (const h of sp) {
     if (!h || !Array.isArray(h.lines) || budget <= 0) continue;
-    const lines = h.lines.filter((l4) => typeof l4 === "string").slice(0, budget);
+    const lines = h.lines.filter((l5) => typeof l5 === "string").slice(0, budget);
     budget -= lines.length;
-    out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l4) => clip(l4, 400)) });
+    out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l5) => clip(l5, 400)) });
   }
   return out.length ? out : void 0;
 }
@@ -29198,7 +30826,7 @@ async function runPanel(opts = {}) {
   const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
   const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs9.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
-  const [{ render: render2 }, React20, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
+  const [{ render: render2 }, React22, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
   let stopDemo;
   if (opts.demo) stopDemo = (await Promise.resolve().then(() => (init_demo(), demo_exports))).startDemo(opts.fast ? 0.35 : 1);
   const alt = process.stdout.isTTY;
@@ -29209,7 +30837,7 @@ async function runPanel(opts = {}) {
   };
   process.on("exit", restore);
   const app = render2(
-    React20.createElement(App3, {
+    React22.createElement(App3, {
       cfg,
       lang,
       initial: state,

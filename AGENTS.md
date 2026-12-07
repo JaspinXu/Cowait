@@ -4,7 +4,8 @@
 > 来龙去脉在 `docs/history/`：
 > [创立会话](docs/history/2026-11-01-founding-session.md)（市场调研、每个决定为什么这么做）、
 > [第一轮整体优化](docs/history/2026-11-01-optimization-pass.md)（0.2.0）、
-> [1.0.0 与开源](docs/history/2026-11-01-launch-pass.md)（按轮审阅、留存系统、三个游戏、打包分发；最后决定开源、不做付费）。
+> [1.0.0 与开源](docs/history/2026-11-01-launch-pass.md)（按轮审阅、留存系统、三个游戏、打包分发；最后决定开源、不做付费）、
+> [周五上线](docs/history/2026-12-07-friday-ship.md)（借鉴之前做过的网页视觉小说，做成终端里的像素视觉小说）。
 > 和用户沟通用**中文**。
 
 ---
@@ -13,7 +14,7 @@
 
 Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干活的时间变成有用的时间。四个页面：
 **审阅**（按 Claude 的“轮”列出改了哪些文件，`y`/`n`/`Y`，写一句话 Claude 下一步就看到）、
-**游戏**（捉虫地牢、栈机谜题、代码速打）、**学习**（抽认卡，含“用 Claude 刚写的代码出题”）、**我**（等级、连续天数、今日任务、成就、设置）。
+**游戏**（周五上线：像素视觉小说；捉虫地牢、栈机谜题、代码速打）、**学习**（抽认卡，含“用 Claude 刚写的代码出题”）、**我**（等级、连续天数、今日任务、成就、设置）。
 经济：⚡ 能量靠你认真审代码/刷卡/任务赚、用来玩游戏（先审后玩；没看就过不算）；💰 金币只看 Claude 的成果（干活 +3、测试通过 +10）。
 产品主线：审阅是核心，游戏和学习是奖励；激励必须对齐；审阅覆盖率必须可信；留存靠“每天都有理由回来”（连续天数、每日谜题、任务、周回顾），而不是挂机奖励。
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定）：不要再加付费墙、许可证或“Pro”之类的东西，除非用户主动提出。
@@ -22,10 +23,10 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.0.0**（见 `CHANGELOG.md`） |
+| 版本 | **1.0.0** 已发布；main 上还有没发版的「周五上线」（`CHANGELOG.md` 的 Unreleased，发版要用户点头） |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.0.0 已于 2026-11-01 发布**（npm 页面上的 README 是发布时那一版，之后 README 的改动要等下次发版才会同步过去），从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 207 个，全部通过（`npm test`） |
+| 测试 | 219 个，全部通过（`npm test`） |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release `v1.0.0`（5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。以后的发布标签要用户自己推（Claude Code 自动模式不允许 Claude 推发布标签） |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。推广材料和教程在 `data/launch/`（不进 Git）：awesome-claude-code 最早 **2026-11-15** 能提交（要满 14 天且第一天之后有提交），Product Hunt、Google/Bing 收录由用户本人做 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -84,7 +85,8 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 - **进度**（`engine/progress.ts`）：调用方用 `track(s, 活动)` 记今天的 `DayStat`（`state.days`，留 120 天）和 XP；App 的 `update()` 之后调用 `settleProgress` 发放任务/成就/升级并返回事件（第一次 settle 时 `level === 0`，已经满足的成就静默发放，不刷屏）。连续天数只认“有用的一天”：审过 ≥1 个文件、刷 ≥5 张卡、或解出每日谜题。今日任务按日期哈希挑：审阅/学习/游戏各一个。周回顾：每周第一次打开时显示上周（`lastRecap` 记已显示的周）。
 - **留言**：每条带 `cwd` 和 `sid`；`claimNotes(cwd, sid)`：自己会话的一定拿；否则只拿当前目录等于或在留言项目之内的，**不拿父目录的**。解析失败改名 `*.unreadable`，绝不静默删除。送达：`PostToolUse`/`UserPromptSubmit` 用 `additionalContext`；`Stop` 时 `stop_hook_active` 为假就 block 一次。
 - **面板外壳**（`ui/App.tsx`）：四个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。
-- **游戏页**：`Game.tsx` 是列表，`state.arcade` 记当前打开的游戏；`Dungeon.tsx`（原来的捉虫地牢，Esc 回列表，进度保留）、`Puzzle.tsx`（每日谜题按本地日期做种子，免费；练习 1⚡，不限次数）、`Sprint.tsx`（一轮 1⚡；**进行中占住整个键盘**：`setTyping(true)`，所以 `q`/`?`/Tab 都是普通字符；回合在 ref 里，暂停或结束时才写回 state，避免每个键都整份存盘）。游戏引擎都是纯函数、带种子、可序列化（`game/engine.ts`、`game/stack.ts`、`game/sprint.ts`）。
+- **周五上线**（`game/friday*.ts`、`ui/Friday.tsx`、`ui/Pixel.tsx`）：剧本是 `fridayScript.ts` 里的双语 DSL（`day`/`card`/`say`/`fx`/`opt`/`ending`，格式写在文件头注释），加载时由 `parseStory` 解析，出错报行号；`test/friday.test.ts` 检查 flag 有读必有写、`@card+N` 排的卡都标了 `later`、文案长度、平衡（蒙特卡洛：随机玩家约一半撑到周五，看洞察的玩家 >85%，1500×2 局里每个结局都出现过）。引擎是纯函数、带种子：一周 5 天、每班约 6 张卡（固定卡 + 到期的后果卡 + 加权抽卡 + 下午固定卡），每班结束 `DAILY_WORK` 进度 +1，任一指标归零立刻进对应结局。立绘是 28×28 像素（Codex image_gen 画、Pillow 缩成调色板数据，`fridayArt.ts`），用半块字符 `▀` 画（前景是上像素、背景是下像素），嘴型/眨眼是补丁坐标；没颜色（`NO_COLOR`、哑终端）就不画立绘。打字机用 `useRefState`（同坑 1），`cfg.motion=false` 时整行直接出来。界面：立绘在左、右边是这一拍说过的话（旧的变灰，放不下先丢最早的），选项在下面；面板矮时立绘从下往上裁（少于 10 行就不画）。每天第一班免费（`fridayFree`），再上一班 2⚡；当天认真审过 3 个文件开启洞察（选项显示 ▲▼）。结算在 `meta.ts` 的 `settleFriday`。
+- **游戏页**：`Game.tsx` 是列表（周五上线排第一），`state.arcade` 记当前打开的游戏；`Dungeon.tsx`（原来的捉虫地牢，Esc 回列表，进度保留）、`Puzzle.tsx`（每日谜题按本地日期做种子，免费；练习 1⚡，不限次数）、`Sprint.tsx`（一轮 1⚡；**进行中占住整个键盘**：`setTyping(true)`，所以 `q`/`?`/Tab 都是普通字符；回合在 ref 里，暂停或结束时才写回 state，避免每个键都整份存盘）。游戏引擎都是纯函数、带种子、可序列化（`game/engine.ts`、`game/stack.ts`、`game/sprint.ts`）。
 - **其他**：事件日志 2 MB 滚动；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
 - **界面布局**：按 60 列窄分屏设计，测试里中英文各有一次 60×26 全界面溢出检查；预览脚本还查过 46 列。大段文字用 `Para`/`Labeled`（`text.ts` 的 `wrapText`）。
 
@@ -104,9 +106,10 @@ src/
   config.ts / paths.ts / fsutil.ts / text.ts / i18n.ts（所有中英文案 + 帮助）
   engine/            state（类型、DayStat、TurnMeta、旧卡片迁移）、reducer（按轮分组）、economy（isSkim、applyVerdict、expireOld）、
                      progress（XP/等级/连续天数/任务/成就/周回顾）、predict（等待预测、自动选页面）、diff、store
-  game/              engine（捉虫地牢，含加班模式）、meta（结算）、stack（栈机谜题）、sprint（代码速打）
+  game/              friday（周五上线引擎）、fridayScript（剧本）、fridayArt（立绘数据，生成的）、engine（捉虫地牢，含加班模式）、
+                     meta（结算）、stack（栈机谜题）、sprint（代码速打）
   learn/             srs、decks、llm（Haiku）、generate
-  ui/                App、Review、Game（列表）、Dungeon、Puzzle、Sprint、Learn、Me、Today（等级/连续/任务块）、common
+  ui/                App、Review、Game（列表）、Friday、Pixel（半块像素画、立绘）、Dungeon、Puzzle、Sprint、Learn、Me、Today、common
   demo.ts            `cowait demo`（每轮带标题）；导出 CWD/EDITS/TITLES 给录图用
   cli.ts             所有子命令
 scripts/
@@ -114,17 +117,18 @@ scripts/
   compile.mjs        Bun 编五个平台的独立可执行文件到 release/（gitignore）
   install.sh / install.ps1   独立可执行文件安装脚本（校验 SHA256、装到用户目录、重复运行即升级）
   site.mjs           把 site/ 和 docs/media 拼成可发布的官网目录（默认 data/site）
-  media/             record.mjs + scenes.tsx：用真实面板录 README 配图
+  media/             record.mjs + scenes.tsx：用真实面板录 README 配图（▀▄▌█ 等画成 CSS 形状，像素画才没有缝）
 site/index.html      产品官网（中英双语、浅色、单文件）
 .github/workflows/   ci.yml（三平台 × Node 20/24）、release.yml（打 v* 标签：测试→编译→签名→Release→可选 npm publish）、pages.yml（官网，私有仓库时跳过）
 test/                vitest（vitest.config.ts 只收 test/，否则会把 .claude/worktrees 里的副本也跑一遍）
-docs/media/          README 配图：demo-*.gif、review/battle/learn/me-*.png
+docs/media/          README 配图：demo-*.gif、review/friday/learn/me-*.png
 ```
 
 ### 关键数字
 
-- 经济：认真审过 +1⚡，针对文件留言 +2⚡，刷卡 +1⚡，今日任务 +2⚡，成就 +3⚡，每日首次打开 +5⚡，通关 +5⚡（加班模式 ×2）。地牢 3⚡、速打 1⚡、练习谜题 1⚡，每日谜题免费。干活的一轮 +3💰，测试通过再 +10💰。
-- XP：审过 10、标出问题 15、留言 5、刷卡 3、每日谜题 20 + 每星 5、练习 8、速打 10、地牢每层 5、通关 50、整轮看完 10、任务 20。升级所需 `100 + 40 × (等级 - 1)`。称号：实习生 1 / 初级 3 / 工程师 6 / 高级 10 / 资深 15 / 首席 20 / 传奇 30。成就 21 个。
+- 经济：认真审过 +1⚡，针对文件留言 +2⚡，刷卡 +1⚡，今日任务 +2⚡，成就 +3⚡，每日首次打开 +5⚡，通关 / 撑到周五 +5⚡（加班模式 ×2），新结局 +3⚡。地牢 3⚡、速打 1⚡、练习谜题 1⚡、当天第二班起 2⚡；每日谜题和每天第一班免费。干活的一轮 +3💰，测试通过再 +10💰。
+- XP：审过 10、标出问题 15、留言 5、刷卡 3、每日谜题 20 + 每星 5、练习 8、速打 10、地牢每层 5、通关 50、整轮看完 10、任务 20、上完一班 15、撑到周五 50。升级所需 `100 + 40 × (等级 - 1)`。称号：实习生 1 / 初级 3 / 工程师 6 / 高级 10 / 资深 15 / 首席 20 / 传奇 30。成就 24 个。
+- 周五上线：指标 0–10、开局各 5，四个指标质量/进度/士气/信任；10 个结局（4 个归零坏结局 + 6 个周五结局，按剧本里的顺序取第一个满足的）。平衡（各 3000 周）：随机玩家撑到周五约 47%，看洞察的玩家约 98%。
 - 扫一眼：`min(4000, 600 + 80 × 改动行数)` ms 的**显示时长**；刷卡最短 1500 ms。
 - 卡片：每卡最多 20 处、队列上限 150 张、24 小时归档。轮次元数据留 60 个，每日统计留 120 天。
 - 栈机谜题：难度 1/2/3 = 4/5/6 个按钮、标准步数 3–4/4–5/5–7；周一二难度 1、周三四 2、周五到周日 3；编号从 2026-11-01 = #1 开始。用了提示最多两星。
@@ -161,6 +165,8 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 14. **这个 harness 里 bash heredoc 偶尔解析失败**（内容里有反引号或某些引号组合时）：大段替换先用 Write 写成文件再跑，或者直接用 Edit。
 15. **vitest 会扫到 `.claude/worktrees/` 里 agent 的副本**：`vitest.config.ts` 只收 `test/`。
 16. **无头 Chrome 偶尔不写截图就退出**：`record.mjs` 的截图会重试 3 次。
+17. **刚切过去的页面，`useInput` 要等一拍才挂上**：屏幕上已经出现新页面，紧接着按的键可能还是旧页面收到的。测试里的 `press` 在等到画面后再 `sleep(20)`。
+18. **改了剧本先跑 `test/friday.test.ts`**：它会抓出拼错的 flag、没标 `later` 的后果卡、超长文案；结局太容易或太难也会在平衡测试里失败。看界面用真实面板截图（`record.mjs` 的画法），别只看纯文本帧，半块字符和颜色在纯文本里看不出问题。
 
 ## 8. 路线图 / 还没做的
 

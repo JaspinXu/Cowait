@@ -2,11 +2,11 @@
 
 # Cowait
 
-**Cowait for Claude Code.** Half of working with Claude Code is waiting. Cowait is a small panel in the pane next to it that spends that time on the thing most worth doing: seeing what each Claude turn actually changed. The reward for reading is a quick game, a daily puzzle or a few flashcards.
+**Cowait for Claude Code.** Half of working with Claude Code is waiting. Cowait is a small panel in the pane next to it that spends that time on the thing most worth doing: seeing what each Claude turn actually changed. The reward for reading is a pixel-art visual novel, a quick game, a daily puzzle or a few flashcards.
 
 **English** · [简体中文](README.zh-CN.md)
 
-<img src="docs/media/demo-en.gif" alt="The Cowait panel while Claude works: a turn's files as they come in, two edits to one file folded together, a note Claude receives on its next step, Enter on the 'finished' alert jumps to that turn, approving the turn, solving today's Stack Puzzle, the Me tab with level and streak" width="100%">
+<img src="docs/media/demo-en.gif" alt="The Cowait panel while Claude works: a turn's files as they come in, two edits to one file folded together, a note Claude receives on its next step, Enter on the 'finished' alert jumps to that turn, approving the turn, the first scene of a Friday Ship week with pixel-art characters talking, the Me tab with level and streak" width="100%">
 
 <p>
 <a href="https://www.npmjs.com/package/cowait-cli"><img src="https://img.shields.io/npm/v/cowait-cli?logo=npm&color=CB3837" alt="npm"></a>
@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-207%20passing-2ea44f" alt="207 tests passing">
+<img src="https://img.shields.io/badge/tests-219%20passing-2ea44f" alt="219 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -45,8 +45,9 @@ Cowait starts from the other end. The most valuable thing you can do while Claud
 what it is doing**: AI-written code nobody reads is the real cost of agentic coding. So after every
 Claude turn, the side panel lists that turn's files, titled with what you asked for. Approve with one
 key, or type one line ("keep the 200, the frontend depends on it") and **Claude sees it on its very
-next step, without being interrupted**. Once you are through, the same panel has three games built
-for waiting and flashcards, and the energy to play is earned by actually reviewing.
+next step, without being interrupted**. Once you are through, the same panel has four games built
+for waiting (one of them a pixel-art visual novel about a week with an AI coding agent) and
+flashcards, and the energy to play is earned by actually reviewing.
 
 How it compares with Claude Code's built-in `/diff`, claudemon, sidequest, session monitors and others: [docs/compare.md](docs/compare.md).
 
@@ -86,8 +87,8 @@ How it compares with Claude Code's built-in `/diff`, claudemon, sidequest, sessi
 <td width="33%" valign="top"><b>Only what you read counts</b><br>A change counts as reviewed only if it stayed on screen long enough. An approval in the blink of an eye still approves, but earns nothing and does not count toward coverage, so the number a team lead sees means something.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><b>Three games built for waiting</b><br>Debug Dungeon (card roguelike), Stack Puzzle (one a day, the same for everyone) and Code Sprint (type real code, often what Claude just wrote). One key per step; stop any time, pauses don't count.</td>
-<td width="33%" valign="top"><b>A reason to come back every day</b><br>A daily streak, three daily quests, levels and 21 achievements, a weekly recap. All earned by real reviewing and studying, never by idling.</td>
+<td width="33%" valign="top"><b>Four games built for waiting</b><br>Friday Ship (a pixel-art visual novel, one shift a day), Debug Dungeon (card roguelike), Stack Puzzle (one a day, the same for everyone) and Code Sprint (type real code, often what Claude just wrote). One key per step; stop any time.</td>
+<td width="33%" valign="top"><b>A reason to come back every day</b><br>A daily streak, three daily quests, a free Friday Ship shift, levels and 24 achievements, a weekly recap. All earned by real reviewing and studying, never by idling.</td>
 <td width="33%" valign="top"><b>Understand what Claude just wrote</b><br>Five built-in decks, AI decks on any topic, or a quiz on the code Claude just changed.</td>
 </tr>
 <tr>
@@ -167,11 +168,12 @@ Changes nobody looked at for over a day are archived (counted as skipped), so th
 
 ### Play
 
-<img src="docs/media/battle-en.png" alt="Debug Dungeon: a fight on floor 3 with some gear" width="80%">
+<img src="docs/media/friday-en.png" alt="Friday Ship: Wednesday morning, Pip the AI coding agent admits the API it found doesn't exist; two choices, each showing which way it moves the four meters" width="80%">
 
-Three games, one key per step, drop them the moment Claude is done:
+Four games, one key per step, drop them the moment Claude is done:
 
-- **Debug Dungeon** (10–20 min a run): a turn-based card roguelike. Fight down 6 floors of bugs and fix the Stack Overflow. The **Heisenbug** dodges your first hit unless you `console.log` it first, the **Memory Leak Blob** grows every turn; your hand is **Rubber Duck**, **git bisect**, **Pair Programming**, **Ship on Friday**… A greedy bot wins about 44% bare, 94% fully geared. Beat it and there is a harder overtime mode (press `o`).
+- **Friday Ship** (3 min a shift, one shift a day): a pixel-art visual novel. You're the new engineer at a five-person startup, and on Friday the first customer goes live. All week the CTO, the CEO, the on-call engineer, a senior who has seen it all, the customer and **Pip, the team's eager AI coding agent** bring you decisions, and you keep four meters (Code, Ship, Team, Trust) above zero. Choices come back days later: let Pip merge its own pull requests on Monday, and on Wednesday you find out what it did to the database. Ten endings to collect. The first shift each day is free, and **Insight** (each choice shows which way it moves the meters) turns on once you have read 3 of Claude's real changes that day.
+- **Debug Dungeon** (10–20 min a run): a turn-based card roguelike. Fight down 6 floors of bugs and fix the Stack Overflow. The **Heisenbug** dodges your first hit unless you `console.log` it first, the **Memory Leak Blob** grows every turn; your hand is **Rubber Duck**, **git bisect**, **Pair Programming**, **Friday Deploy**… A greedy bot wins about 44% bare, 94% fully geared. Beat it and there is a harder overtime mode (press `o`).
 - **Stack Puzzle** (2–5 min): an old machine with only a stack; press buttons until the stack is exactly the goal. **One puzzle a day, the same for everyone**, with a spoiler-free result line to share; `h` gives a hint. Practice puzzles too.
 - **Code Sprint** (1 min): type 5 real lines of code. When there is material, the lines are **the code Claude just wrote**, one more look at it. Pauses don't count against your speed.
 
@@ -196,14 +198,14 @@ Level and XP, your streak, today's quests, how much Claude did this week and how
 
 - **Streak 🔥**: a day counts when you read one changed file, study 5 cards or solve the daily puzzle. Playing alone does not count. The 🔥 in the header turns grey while today is still open.
 - **Daily quests**: three a day, one each for reviewing, learning and playing, +2⚡ each.
-- **Levels and achievements**: XP only comes from useful things (files read, problems flagged, cards studied, puzzles solved), from Intern to Legendary Engineer; 21 achievements from "First Look" to "Second Nature".
+- **Levels and achievements**: XP only comes from useful things (files read, problems flagged, cards studied, puzzles solved, shifts worked), from Intern to Legendary Engineer; 24 achievements from "First Look" to "Second Nature".
 - **Weekly recap**: the first time you open the panel in a new week, it tells you how many turns Claude worked last week, how much of it you actually read and how many problems you caught.
 
 ## Two currencies
 
 | | Earned by | Spent on |
 |---|---|---|
-| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon. Unread approvals and instant ratings earn nothing | A Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The daily puzzle is free |
+| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon or making it to Friday, +3 for a new ending. Unread approvals and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
 | 💰 **Coins** | **Claude's results only**: +3 for a turn that used tools, +10 more when its tests pass. A chat-only turn earns 0 however long it takes | Permanent Debug Dungeon gear: ergonomic chair, noise-cancelling headphones, espresso machine, second monitor, mechanical keyboard |
 
 ## Open source
@@ -251,8 +253,6 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 | `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read |
 | `cowait learn "topic" [-n 12]` | have AI write a deck from the command line |
 | `cowait update [--yes]` | check for a newer version and print the update command for your install |
->>>>
-
 | `cowait config [key value]` | show or change settings |
 
 ## Configuration
@@ -291,7 +291,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 207 tests: hook protocol, note routing, turn-based review, progress, the three games, the 60-column UI
+npm test          # build, then 219 tests: hook protocol, note routing, turn-based review, progress, the four games, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)
@@ -305,11 +305,9 @@ src/
   hook.ts / events.ts   the hook Claude Code runs (no dependencies, fast path) and the event format
   feedback.ts           note queue: atomic claims, routed by project and session
   engine/               reducer (turn grouping), economy, progress (streak/quests/achievements/recap), wait prediction, storage
-  game/                 Debug Dungeon, Stack Puzzle, Code Sprint (pure, seeded, serialisable)
+  game/                 Friday Ship (story script, engine, pixel art), Debug Dungeon, Stack Puzzle, Code Sprint (pure, seeded, serialisable)
   learn/                spaced repetition, built-in decks, AI decks
-  ui/                   Ink components: App, Review, Game (list), Dungeon, Puzzle, Sprint, Learn, Me
->>>>
-
+  ui/                   Ink components: App, Review, Game (list), Friday, Pixel, Dungeon, Puzzle, Sprint, Learn, Me
   report.ts             review report (HTML / Markdown)
   install.ts / update.ts / runtime.ts   hooking into Claude Code, updates, standalone binaries
 scripts/                build, compile, install scripts, media recording

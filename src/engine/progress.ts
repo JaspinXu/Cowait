@@ -24,6 +24,8 @@ export const XP = {
   win: 50,
   fullTurn: 10,
   quest: 20,
+  shift: 15,
+  week: 50,
 };
 
 export const QUEST_ENERGY = 2;
@@ -31,7 +33,21 @@ export const ACHIEVEMENT_ENERGY = 3;
 
 // ---------------------------------------------------------------- recording
 
-export type Activity = 'reviewed' | 'flagged' | 'skimmed' | 'skipped' | 'note' | 'learned' | 'puzzle' | 'practice' | 'sprint' | 'floor' | 'win' | 'fullTurn';
+export type Activity =
+  | 'reviewed'
+  | 'flagged'
+  | 'skimmed'
+  | 'skipped'
+  | 'note'
+  | 'learned'
+  | 'puzzle'
+  | 'practice'
+  | 'sprint'
+  | 'floor'
+  | 'win'
+  | 'fullTurn'
+  | 'shift'
+  | 'week';
 
 /** Record one thing the user did today. For 'puzzle', `n` is the stars earned on the daily puzzle. */
 export function track(s: State, what: Activity, now = Date.now(), n = 1): void {
@@ -86,6 +102,13 @@ export function track(s: State, what: Activity, now = Date.now(), n = 1): void {
     case 'fullTurn':
       d.fullTurns += n;
       xp = XP.fullTurn * n;
+      break;
+    case 'shift':
+      d.shifts += n;
+      xp = XP.shift * n;
+      break;
+    case 'week':
+      xp = XP.week * n;
       break;
   }
   d.xp += xp;
@@ -170,6 +193,7 @@ const QUESTS: Record<string, QuestDef> = Object.fromEntries(
     { id: 'puzzle', goal: 1, metric: (d: DayStat) => (d.puzzle > 0 ? 1 : 0), label: l('解出今日栈机谜题', "Solve today's Stack Puzzle") },
     { id: 'sprint', goal: 1, metric: (d: DayStat) => d.sprints, label: l('打完一轮代码速打', 'Finish a Code Sprint round') },
     { id: 'floors', goal: 2, metric: (d: DayStat) => d.floors, label: l('捉虫地牢打过 2 层', 'Clear 2 Debug Dungeon floors') },
+    { id: 'shift', goal: 1, metric: (d: DayStat) => d.shifts ?? 0, label: l('「周五上线」上完一班', 'Work one Friday Ship shift') },
   ].map((q) => [q.id, q]),
 );
 
@@ -184,7 +208,7 @@ export function questsFor(day: string): QuestDef[] {
   const h = hash(day);
   const review = ['review3', 'review8', 'fullturn'][h % 3];
   const learn = ['learn5', 'learn10'][(h >>> 3) % 2];
-  const play = ['puzzle', 'sprint', 'floors'][(h >>> 5) % 3];
+  const play = ['puzzle', 'sprint', 'floors', 'shift'][(h >>> 5) % 4];
   return [QUESTS[review], QUESTS[learn], QUESTS[play]];
 }
 
@@ -236,6 +260,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   { id: 'wpm_60', name: l('手速在线', 'Quick Fingers'), desc: l('代码速打达到 60 WPM', 'Reach 60 WPM in Code Sprint'), test: (s) => s.best.wpm >= 60 },
   { id: 'wpm_90', name: l('键盘如飞', 'Flying Keys'), desc: l('代码速打达到 90 WPM', 'Reach 90 WPM in Code Sprint'), test: (s) => s.best.wpm >= 90 },
+  { id: 'friday_ship', name: l('撑到周五', 'Shipped on Friday'), desc: l('「周五上线」撑到周五', 'Make it to Friday in Friday Ship') },
+  { id: 'friday_note', name: l('小纸条', 'The Note'), desc: l('收到 Pip 的小纸条', "Get Pip's note") },
+  {
+    id: 'friday_endings',
+    name: l('平行宇宙', 'Many Fridays'),
+    desc: l('「周五上线」看过 5 个不同的结局', 'See 5 different Friday Ship endings'),
+    test: (s) => Object.keys(s.endings ?? {}).length >= 5,
+  },
   { id: 'turns_100', name: l('老搭档', 'Old Partners'), desc: l('Claude 为你干了 100 轮活', 'Claude worked 100 turns for you'), test: (s) => s.totals.turns >= 100 },
   { id: 'tests_50', name: l('绿灯常亮', 'All Green'), desc: l('50 轮测试通过', '50 turns with passing tests'), test: (s) => s.totals.testsPassed >= 50 },
   { id: 'level_10', name: l('独当一面', 'Senior Now'), desc: l('达到 10 级', 'Reach level 10'), test: (_s, c) => c.level >= 10 },

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Friday Ship, a pixel-art visual novel** (the first game on the Play list)
+- A week at a five-person startup: you're the new engineer, and on Friday the first customer goes live. Six characters with pixel portraits that talk (the mouth moves while a line types out) and blink; one shift of about six scenes a day.
+- Four meters (Code, Ship, Team, Trust). Choices come back days later (let Pip merge its own pull requests on Monday, meet the dropped table on Wednesday); ten endings to collect, shown in a gallery.
+- The first shift each day is free, more cost 2⚡. **Insight**: after reading 3 of Claude's real changes in a day, each choice shows which way it moves the meters.
+- The story is a bilingual script (`src/game/fridayScript.ts`) checked by tests: every flag that is read is set somewhere, every ending is reachable, and a simulated careful player makes it to Friday almost every time while a random one does about half the time.
+- A new daily quest (work one shift) and three achievements (24 in all). Settings: **Animation** (typing, talking, blinking) can be turned off.
+
+**Fixes**
+- The README's command table and source tree had stray `>>>>` lines; the dungeon card "Ship on Friday" is now "Friday Deploy" (周五发版), so the name only means the game.
+
 ## 1.0.0 · 2026-11-01
 
 The first version meant for other people, released as open source (MIT): every feature free, no account.

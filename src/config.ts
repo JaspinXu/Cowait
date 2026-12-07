@@ -24,6 +24,8 @@ export interface Config {
   promptTitles: boolean;
   /** Look for a newer Cowait once a day (one small request to the npm registry). */
   updateCheck: boolean;
+  /** Small animations: text typed out, portraits that blink and talk. Off = everything appears at once. */
+  motion: boolean;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -38,6 +40,7 @@ export const DEFAULT_CONFIG: Config = {
   shortWaitSec: 45,
   promptTitles: true,
   updateCheck: true,
+  motion: true,
 };
 
 export function loadConfig(): Config {

@@ -9,12 +9,11 @@ import React from 'react';
 import { App } from '../../src/ui/App.js';
 import { emptyDay, localDay, newState, type State } from '../../src/engine/state.js';
 import { weekKey } from '../../src/engine/progress.js';
-import { DEFAULT_CONFIG } from '../../src/config.js';
+import { DEFAULT_CONFIG, type Config } from '../../src/config.js';
 import { CWD, EDITS, TITLES } from '../../src/demo.js';
-import { dailyPuzzle, solve } from '../../src/game/stack.js';
 import { claimNotes } from '../../src/feedback.js';
 import { saveDeck } from '../../src/learn/decks.js';
-import { chooseReward, endTurn, newRun, playCard, type Run } from '../../src/game/engine.js';
+import { beginShift, newWeek } from '../../src/game/friday.js';
 import type { IEvent } from '../../src/events.js';
 import type { Lang } from '../../src/i18n.js';
 import { renderSized } from '../../test/render.js';
@@ -74,12 +73,12 @@ function busy(s: State, sinceMs: number): State {
 }
 
 /** A fresh data folder, `prepare` run inside it, then the panel. */
-function open(home: string, lang: Lang, cols: number, rows: number, initial: State, prepare = () => {}) {
+function open(home: string, lang: Lang, cols: number, rows: number, initial: State, prepare = () => {}, cfg: Partial<Config> = {}) {
   fs.rmSync(home, { recursive: true, force: true });
   fs.mkdirSync(home, { recursive: true });
   process.env.COWAIT_HOME = home;
   prepare();
-  return { home, app: renderSized(<App cfg={{ ...DEFAULT_CONFIG, lang, bell: false }} lang={lang} initial={initial} daily={0} pollMs={50} />, cols, rows) };
+  return { home, app: renderSized(<App cfg={{ ...DEFAULT_CONFIG, lang, bell: false, ...cfg }} lang={lang} initial={initial} daily={0} pollMs={50} />, cols, rows) };
 }
 
 function claude(home: string) {
@@ -137,7 +136,7 @@ function recorder(app: { lastFrame: () => string }) {
 
 /**
  * The README GIF: a turn's files as they come in (two edits to one file folded together), a note
- * Claude receives on its next step, the "finished" alert, approving the turn, today's puzzle, the Me tab.
+ * Claude receives on its next step, the "finished" alert, approving the turn, a Friday Ship shift, the Me tab.
  */
 export async function demoGif(home: string, lang: Lang, cols = 80, rows = 28): Promise<Frame[]> {
   const T = TEXT[lang];
@@ -171,11 +170,14 @@ export async function demoGif(home: string, lang: Lang, cols = 80, rows = 28): P
   await keys('\r', 2200); // Enter: straight to what is left of that turn
   await keys('Y', 2600); // approve the rest of the turn
   await sleep(1200); // queue empty: auto mode moves on to the game list
-  await keys('2', 1200);
-  await keys('\r', 1500);
-  const p = dailyPuzzle(localDay(Date.now()));
-  for (const i of solve(p.start, p.target, p.buttons) ?? []) await keys(String(i + 1), 650);
-  await sleep(2600);
+  await keys('1', 1500); // Friday Ship: Pip's pitch
+  await keys('\r', 1700); // today's shift is free: Monday morning, Lin types out her first line
+  await keys(' ', 900); // Jay: a long line, skipped ahead halfway
+  await keys(' ', 1100);
+  await keys(' ', 1300); // Lin
+  await keys(' ', 1800); // Pip
+  await keys(' ', 1500); // Lin, then the choices
+  await keys('1', 2600); // read the codebase first: Zhou approves
   await keys('\x1b', 600);
   await keys('\t', 600);
   await keys('\t', 2800); // Me: level, streak, today's quests
@@ -203,29 +205,29 @@ export async function reviewShot(home: string, lang: Lang, cols = 76, rows = 24)
   return f;
 }
 
-/** Play the first floors with a simple strategy, to show a fight further down the dungeon. */
-function runTo(floor: number, relics: string[]): Run {
-  for (let seed = 1; seed < 200; seed++) {
-    const run = newRun(seed, relics);
-    for (let guard = 0; guard < 400 && run.phase !== 'dead' && run.floor < floor; guard++) {
-      if (run.phase === 'reward') chooseReward(run, 0, relics);
-      else if (run.phase === 'battle' && !run.battle!.hand.some((_, i) => playCard(run, i, relics).ok)) endTurn(run, relics);
-    }
-    if (run.phase === 'battle' && run.floor === floor && run.battle!.enemy.id !== 'race') return run;
-  }
-  throw new Error('no seed reached the floor');
-}
-
-/** Play: a fight on floor 3 with some gear, while Claude works. */
-export async function battleShot(home: string, lang: Lang, cols = 76, rows = 24): Promise<string> {
+/**
+ * Play: Friday Ship on a Wednesday morning, Pip owning up to an API it made up, the choices on
+ * screen with Insight on (four files really read today), so each shows which way it moves the meters.
+ */
+export async function fridayShot(home: string, lang: Lang, cols = 76, rows = 24): Promise<string> {
   const s = busy(seasoned([62_000, 75_000, 88_000]), 41_000);
-  s.relics = ['chair', 'headphones'];
-  s.game = runTo(3, s.relics);
-  s.arcade = 'dungeon';
-  const { app } = open(home, lang, cols, rows, s);
+  s.days[localDay(Date.now())] = { ...emptyDay(), turns: 2, files: 5, reviewed: 4, xp: 40 };
+  const run = newWeek(7);
+  run.day = 3;
+  run.flags = ['reviewer', 'alerts'];
+  run.used = ['welcome', 'automerge', 'alerts', 'lunch', 'tests100', 'bigpr', 'flaky', 'coffee', 'pager'];
+  beginShift(run);
+  Object.assign(run, { card: 'hallucinate', pos: 2, shown: {}, meters: { q: 7, p: 4, m: 6, t: 5 } });
+  s.friday = run;
+  s.fridayFree = localDay(Date.now());
+  s.arcade = 'friday';
+  const { app } = open(home, lang, cols, rows, s, undefined, { motion: false });
   const { keys } = keyboard(app);
   await sleep(300);
-  await keys('1', 300);
+  // Through the lines until the choices are up.
+  const ready = /1-2 (choose|选择)/;
+  for (let i = 0; i < 6 && !ready.test(app.lastFrame()); i++) await keys(' ', 150);
+  await sleep(200);
   const f = app.lastFrame();
   app.unmount();
   return f;

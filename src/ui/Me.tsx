@@ -27,6 +27,7 @@ export function Me(props: ModeProps) {
     { key: 'autoMode', label: 'set_auto', value: (c) => onOff(c.autoMode), next: (c) => ({ ...c, autoMode: !c.autoMode }) },
     { key: 'feedback', label: 'set_feedback', value: (c) => onOff(c.feedback), next: (c) => ({ ...c, feedback: !c.feedback }) },
     { key: 'promptTitles', label: 'set_titles', value: (c) => onOff(c.promptTitles), next: (c) => ({ ...c, promptTitles: !c.promptTitles }) },
+    { key: 'motion', label: 'set_motion', value: (c) => onOff(c.motion !== false), next: (c) => ({ ...c, motion: c.motion === false }) },
     { key: 'updateCheck', label: 'set_update', value: (c) => onOff(c.updateCheck), next: (c) => ({ ...c, updateCheck: !c.updateCheck }) },
   ];
 

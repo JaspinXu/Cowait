@@ -89,7 +89,7 @@ describe('daily quests', () => {
       expect(ids).toHaveLength(3);
       expect(['review3', 'review8', 'fullturn']).toContain(ids[0]);
       expect(['learn5', 'learn10']).toContain(ids[1]);
-      expect(['puzzle', 'sprint', 'floors']).toContain(ids[2]);
+      expect(['puzzle', 'sprint', 'floors', 'shift']).toContain(ids[2]);
     }
   });
 

@@ -56,7 +56,7 @@ export const CARDS: Record<string, CardDef> = Object.fromEntries(
     card('parallel', 2, 'rare', l('并行化', 'Parallelize'), l('造成 4 伤害 ×3', 'Deal 4 three times'), { attack: true }),
     card('pair', 1, 'rare', l('结对编程', 'Pair Programming'), l('本回合下一张攻击牌伤害翻倍', 'Your next attack this turn deals double')),
     card('bisect', 1, 'rare', l('git bisect', 'git bisect'), l('造成 4 伤害；敌人易伤时改为 12', 'Deal 4, or 12 if the enemy is Vulnerable'), { attack: true }),
-    card('ship', 1, 'rare', l('周五上线', 'Ship on Friday'), l('造成 14 伤害，往弃牌堆塞一张「线上事故」', 'Deal 14. Add an Incident to your discard'), { attack: true }),
+    card('ship', 1, 'rare', l('周五发版', 'Friday Deploy'), l('造成 14 伤害，往弃牌堆塞一张「线上事故」', 'Deal 14. Add an Incident to your discard'), { attack: true }),
     card('revert', 1, 'rare', l('git revert', 'git revert'), l('回复 7 生命。用后移除', 'Heal 7. Exhaust'), { exhaust: true }),
     card('incident', 0, 'junk', l('线上事故', 'Incident'), l('无法打出，只会堵住你的手牌', 'Unplayable. Clogs your hand'), { unplayable: true }),
   ].map((c) => [c.id, c]),

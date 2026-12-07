@@ -1,6 +1,6 @@
 # Cowait
 
-> Cowait for Claude Code is a free, open-source (MIT) terminal side panel that sits next to Claude Code. Through Claude Code hooks it groups the files each Claude turn changed, shows their diffs, counts a file as reviewed only after it has been on screen long enough, and relays one-line notes from the user to Claude on its next tool call without interrupting the turn. Between turns it offers a daily stack-machine puzzle, a turn-based card roguelike (Debug Dungeon), a typing game that uses the code Claude just wrote, and spaced-repetition flashcards.
+> Cowait for Claude Code is a free, open-source (MIT) terminal side panel that sits next to Claude Code. Through Claude Code hooks it groups the files each Claude turn changed, shows their diffs, counts a file as reviewed only after it has been on screen long enough, and relays one-line notes from the user to Claude on its next tool call without interrupting the turn. Between turns it offers Friday Ship (a pixel-art visual novel: a week at a startup with an eager AI coding agent, choices with delayed consequences, ten endings, one free shift a day), a daily stack-machine puzzle, a turn-based card roguelike (Debug Dungeon), a typing game that uses the code Claude just wrote, and spaced-repetition flashcards.
 
 Key facts:
 

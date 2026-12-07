@@ -42,7 +42,7 @@ These are the closest to what Cowait does first. The differences: Cowait reviews
 
 [claudemon](https://www.producthunt.com/posts/claudemon) is a Pokémon-style game that advances while Claude works, with battles in a second terminal tab. [Claude Code Arcade](https://www.everydev.ai/tools/claude-code-arcade) turns the status line into an arcade game driven by Claude's activity. ClaudeLab shows an isometric pixel office.
 
-Cowait has games too: Debug Dungeon (a card roguelike), Stack Puzzle (one puzzle a day, the same for everyone) and Code Sprint (typing real code). The difference is the loop around them. Starting a game costs energy that you earn by actually reading Claude's changes, and the coins that buy gear come only from Claude's results (a turn that did work, tests that passed). A twenty-minute turn that goes nowhere pays nothing extra.
+Cowait has games too: Friday Ship (a pixel-art visual novel about a week with an AI coding agent), Debug Dungeon (a card roguelike), Stack Puzzle (one puzzle a day, the same for everyone) and Code Sprint (typing real code). The difference is the loop around them; in Friday Ship, reading three of Claude's real changes in a day is what lets you see where each choice leads. Starting a game costs energy that you earn by actually reading Claude's changes, and the coins that buy gear come only from Claude's results (a turn that did work, tests that passed). A twenty-minute turn that goes nowhere pays nothing extra.
 
 ## Learning while waiting
 

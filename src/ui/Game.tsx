@@ -10,8 +10,11 @@ import { useHint, type ModeProps } from './common.js';
 import { Dungeon } from './Dungeon.js';
 import { Puzzle } from './Puzzle.js';
 import { Sprint } from './Sprint.js';
+import { Friday } from './Friday.js';
+import { DAYS, ENDINGS, WEEKDAY } from '../game/friday.js';
 
 const GAMES: { id: Arcade; name: Key; desc: Key }[] = [
+  { id: 'friday', name: 'fr_name', desc: 'fr_desc' },
   { id: 'dungeon', name: 'gd_name', desc: 'gd_desc' },
   { id: 'puzzle', name: 'gp_name', desc: 'gp_desc' },
   { id: 'sprint', name: 'gs_name', desc: 'gs_desc' },
@@ -31,7 +34,7 @@ export function Game(props: ModeProps) {
   useInput(
     (input, key) => {
       if (blocked() || arcade) return;
-      if (/^[1-3]$/.test(input)) return openGame(GAMES[Number(input) - 1].id);
+      if (/^[1-9]$/.test(input) && Number(input) <= GAMES.length) return openGame(GAMES[Number(input) - 1].id);
       if (key.upArrow || input === 'k') setCursor((c) => (c + GAMES.length - 1) % GAMES.length);
       else if (key.downArrow || input === 'j') setCursor((c) => (c + 1) % GAMES.length);
       else if (key.return) openGame(GAMES[cursor].id);
@@ -42,6 +45,7 @@ export function Game(props: ModeProps) {
   useHint(setHint, t(lang, 'gm_hub_keys'), active && !arcade);
 
   const exit = () => openGame(null);
+  if (arcade === 'friday') return <Friday {...props} onExit={exit} />;
   if (arcade === 'dungeon') return <Dungeon {...props} onExit={exit} />;
   if (arcade === 'puzzle') return <Puzzle {...props} onExit={exit} />;
   if (arcade === 'sprint') return <Sprint {...props} onExit={exit} />;
@@ -49,6 +53,12 @@ export function Game(props: ModeProps) {
   // What each game is up to right now: the line that makes you want to go back in.
   const today = localDay(now);
   const status = (id: Arcade): [string, string] => {
+    if (id === 'friday') {
+      const r = st.friday;
+      if (r && r.phase !== 'ending') return [t(lang, 'fr_status_day', { d: WEEKDAY[r.day - 1][lang], n: r.day, m: DAYS }), 'yellow'];
+      if (st.fridayFree !== today) return [t(lang, 'gm_free_daily'), 'green'];
+      return [t(lang, 'gm_cost', { n: ECON.shiftCost }), st.energy >= ECON.shiftCost ? 'cyan' : 'gray'];
+    }
     if (id === 'dungeon') {
       const g = st.game;
       if (g && (g.phase === 'battle' || g.phase === 'reward')) return [t(lang, 'gm_floor', { f: g.floor, n: FLOORS }), 'yellow'];
@@ -64,7 +74,9 @@ export function Game(props: ModeProps) {
 
   const w = width - 1;
   const puzzleDays = Object.values(st.days).filter((d) => d.puzzle > 0).length;
+  const endings = Object.keys(st.endings).length;
   const records = [
+    endings ? t(lang, 'gm_rec_endings', { n: endings, m: ENDINGS.length }) : '',
     st.totals.wins ? t(lang, 'gm_rec_wins', { n: st.totals.wins }) : '',
     puzzleDays ? t(lang, 'gm_rec_puzzle', { n: puzzleDays }) : '',
     st.best.wpm ? t(lang, 'gm_rec_wpm', { n: st.best.wpm }) : '',

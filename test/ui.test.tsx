@@ -47,6 +47,8 @@ const press = async (app: Term, key: string, shows: string) => {
   app.stdin.write(key);
   await until(() => (app.lastFrame() ?? '').includes(shows));
   expect(app.lastFrame()).toContain(shows);
+  // The new screen is drawn before its key handler is attached: let it attach.
+  await sleep(20);
 };
 
 beforeEach(() => {
@@ -115,7 +117,8 @@ describe('panel', () => {
     app.stdin.write('\t');
     await sleep(60);
     expect(app.lastFrame()).toContain('Stack Puzzle');
-    app.stdin.write('1');
+    expect(app.lastFrame()).toContain('Friday Ship');
+    app.stdin.write('2');
     await sleep(60);
     expect(app.lastFrame()).toContain('Debug Dungeon');
     const before = loadState().energy;
@@ -479,11 +482,46 @@ describe('reviewing', () => {
 });
 
 describe('games', () => {
+  it("plays Friday Ship: a free shift a day, lines one at a time, a choice that moves the meters", async () => {
+    const cfg = { ...cfgEn, motion: false };
+    const app = render(<App cfg={cfg} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await sleep(60);
+    await press(app, '\t', 'Friday Ship');
+    await press(app, '1', 'Enter start a new week');
+    expect(app.lastFrame()).toContain("today's shift is free");
+    await press(app, '\r', 'Welcome to Lighthouse');
+    expect(app.lastFrame()).toContain('Lin');
+    // The first shift of the day is free.
+    expect(loadState().energy).toBe(10);
+    expect(loadState().fridayFree).toBe(localDay(Date.now()));
+    // No choosing before the scene has been read.
+    app.stdin.write('1');
+    await sleep(40);
+    expect(loadState().friday!.today).toHaveLength(0);
+    for (let i = 0; i < 4; i++) {
+      app.stdin.write('\r');
+      await sleep(30);
+    }
+    await until(() => (app.lastFrame() ?? '').includes('Read the codebase first'));
+    expect(app.lastFrame()).toContain('Start shipping now');
+    await press(app, '1', 'You chose: Read the codebase first');
+    expect(app.lastFrame()).toContain('Code +1');
+    expect(loadState().friday!.meters).toMatchObject({ q: 6, p: 4 });
+    // Claude starting a new turn does not pull you out of a conversation.
+    emit({ t: Date.now(), k: 'prompt', sid: 's', cwd: '/proj' });
+    await sleep(120);
+    expect(app.lastFrame()).toContain('You chose');
+    // Esc goes back to the list with the week kept; the list says where you are.
+    await press(app, '\x1b', 'Mon · day 1/5');
+    expect(loadState().friday!.phase).toBe('react');
+    app.unmount();
+  });
+
   it("solves today's Stack Puzzle and offers a spoiler-free share line", async () => {
     const app = render(<App cfg={{ ...cfgEn, autoMode: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
     await sleep(60);
     await press(app, '\t', 'Stack Puzzle');
-    await press(app, '2', "Enter start today's puzzle");
+    await press(app, '3', "Enter start today's puzzle");
     await press(app, '\r', 'Goal');
     const run = loadState().puzzle as PuzzleRun;
     const path0 = solve(run.puzzle.start, run.puzzle.target, run.puzzle.buttons)!;
@@ -503,7 +541,7 @@ describe('games', () => {
     const app = render(<App cfg={{ ...cfgEn, autoMode: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
     await sleep(60);
     await press(app, '\t', 'Stack Puzzle');
-    await press(app, '3', 'Enter start a round');
+    await press(app, '4', 'Enter start a round');
     app.stdin.write('\r');
     await until(() => !!loadState().sprint);
     const lines: string[] = loadState().sprint.lines;
@@ -549,7 +587,7 @@ describe('auto mode and restarts', () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     await sleep(60);
     await press(app, '\t', 'Stack Puzzle');
-    await press(app, '1', 'gear shop');
+    await press(app, '2', 'gear shop');
     await press(app, 'n', 'Hand');
     emit({ t: Date.now(), k: 'prompt', sid: 's', cwd: '/proj' });
     await sleep(120);
@@ -616,11 +654,17 @@ describe('narrow side panel (60 columns)', () => {
       await snap('free note', 'm');
       await snap('free note closed', '\x1b');
       await snap('game list', '\t');
-      await snap('dungeon', '1');
+      await snap('friday menu', '1');
+      await snap('friday morning', '\r');
+      await snap('friday card', '\r', 150);
+      for (let i = 0; i < 8; i++) await snap(`friday line ${i}`, '\r\r', 20);
+      await snap('friday choice', '1', 80);
+      await snap('friday reaction', '\r', 80);
+      await snap('dungeon', '\x1b2');
       await snap('shop', 's');
       await snap('battle', 'bn');
-      await snap('puzzle', '\x1b2\r');
-      await snap('sprint', '\x1b3\r');
+      await snap('puzzle', '\x1b3\r');
+      await snap('sprint', '\x1b4\r');
       await snap('sprint typed', 'abc');
       await snap('learn', '\x1b\x1b\t');
       await snap('learn flipped', ' ');

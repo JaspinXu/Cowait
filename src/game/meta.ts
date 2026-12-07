@@ -3,6 +3,7 @@ import { ECON } from '../engine/economy.js';
 import { track, unlock } from '../engine/progress.js';
 import type { State } from '../engine/state.js';
 import type { Phase } from './engine.js';
+import { endingById, type Phase as FridayPhase } from './friday.js';
 
 export type Before = { phase: Phase; floor: number } | null;
 
@@ -26,4 +27,43 @@ export function settleRun(s: State, before: Before, now = Date.now()): 'won' | '
   }
   if (g.phase === 'dead' && before?.phase !== 'dead') return 'lost';
   return null;
+}
+
+// ---------------------------------------------------------------- Friday Ship
+
+export type FridayOutcome = { shift: boolean; ending: string | null; fresh: boolean; survived: boolean; energy: number };
+
+/**
+ * After a Friday Ship step: a shift played to its end counts (XP, the daily quest); an ending
+ * reached pays once per week, more for making it to Friday and for an ending never seen before.
+ */
+export function settleFriday(s: State, before: FridayPhase | null, now = Date.now()): FridayOutcome {
+  const out: FridayOutcome = { shift: false, ending: null, fresh: false, survived: false, energy: 0 };
+  const r = s.friday;
+  if (!r || !before || before === r.phase) return out;
+  const playing = before === 'card' || before === 'react';
+  if (playing && (r.phase === 'report' || (r.phase === 'ending' && r.card === null))) {
+    out.shift = true;
+    s.totals.shifts++;
+    track(s, 'shift', now);
+  }
+  if (r.phase === 'ending' && r.ending) {
+    out.ending = r.ending;
+    s.totals.weeks++;
+    out.fresh = !s.endings[r.ending];
+    if (out.fresh) {
+      s.endings[r.ending] = now;
+      out.energy += ECON.endingEnergy;
+    }
+    out.survived = !endingById(r.ending)?.over;
+    if (out.survived) {
+      s.totals.survived++;
+      out.energy += ECON.winEnergy;
+      track(s, 'week', now);
+      unlock(s, 'friday_ship', now);
+    }
+    if (r.ending === 'note') unlock(s, 'friday_note', now);
+    s.energy += out.energy;
+  }
+  return out;
 }

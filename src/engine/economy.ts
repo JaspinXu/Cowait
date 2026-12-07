@@ -22,6 +22,10 @@ export const ECON = {
   /** A Code Sprint round, and a practice Stack Puzzle (the daily puzzle is free). */
   sprintCost: 1,
   practiceCost: 1,
+  /** A Friday Ship shift after the day's free one. */
+  shiftCost: 2,
+  /** An ending reached for the first time. */
+  endingEnergy: 3,
   maxCards: 150,
   /** Changes left unreviewed this long are archived (counted as skipped), so the queue never becomes a guilt pile. */
   expireMs: 24 * 60 * 60 * 1000,

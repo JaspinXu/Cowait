@@ -67,7 +67,11 @@ function noteTarget(s: State): { sid?: string; cwd?: string; dir?: string } {
   return { sid, cwd: pick.cwd || undefined, dir: many && pick.cwd ? path.basename(pick.cwd) : undefined };
 }
 
-const inFight = (m: Mode, s: State) => m === 'game' && s.arcade === 'dungeon' && (s.game?.phase === 'battle' || s.game?.phase === 'reward');
+/** In the middle of something on the Play tab that a tab switch would interrupt (a fight, a conversation). */
+const inFight = (m: Mode, s: State) =>
+  m === 'game' &&
+  ((s.arcade === 'dungeon' && (s.game?.phase === 'battle' || s.game?.phase === 'reward')) ||
+    (s.arcade === 'friday' && (s.friday?.phase === 'card' || s.friday?.phase === 'react' || s.friday?.phase === 'ending')));
 
 function Help({ lang, width }: { lang: Lang; width: number }) {
   const h = helpContent(lang);

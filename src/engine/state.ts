@@ -1,5 +1,6 @@
 import type { EditInfo } from '../events.js';
 import type { Run } from '../game/engine.js';
+import type { FridayRun } from '../game/friday.js';
 
 export type SessionStatus = 'busy' | 'idle' | 'attention';
 
@@ -75,6 +76,10 @@ export interface Totals {
   bestFloor: number;
   puzzles: number;
   sprints: number;
+  /** Friday Ship: shifts played to their end, weeks finished (an ending reached), weeks that made it to Friday. */
+  shifts: number;
+  weeks: number;
+  survived: number;
 }
 
 /** What happened on one local calendar day: drives streaks, quests, the weekly recap and reports. */
@@ -96,6 +101,8 @@ export interface DayStat {
   sprints: number;
   floors: number;
   wins: number;
+  /** Friday Ship shifts played to their end. */
+  shifts: number;
   /** Turns whose every file you actually read. */
   fullTurns: number;
   xp: number;
@@ -123,7 +130,7 @@ export interface NoteRecord {
   delivered?: boolean;
 }
 
-export type Arcade = 'dungeon' | 'puzzle' | 'sprint';
+export type Arcade = 'friday' | 'dungeon' | 'puzzle' | 'sprint';
 
 const MAX_NOTES = 30;
 export const MAX_TURNS = 60;
@@ -155,6 +162,12 @@ export interface State {
   /** Code Sprint round in progress (see game/sprint.ts). */
   sprint: any | null;
   best: { wpm: number };
+  /** Friday Ship week in progress (or just ended, until its ending is dismissed). */
+  friday: FridayRun | null;
+  /** The local day whose free Friday Ship shift has been used. */
+  fridayFree: string;
+  /** Friday Ship ending id → when it was first reached. */
+  endings: Record<string, number>;
   days: Record<string, DayStat>;
   xp: number;
   /** Highest level already announced (0 = not known yet: the next settle sets it quietly). */
@@ -194,6 +207,9 @@ export function newState(): State {
       bestFloor: 0,
       puzzles: 0,
       sprints: 0,
+      shifts: 0,
+      weeks: 0,
+      survived: 0,
     },
     sessions: {},
     history: [],
@@ -208,6 +224,9 @@ export function newState(): State {
     puzzle: null,
     sprint: null,
     best: { wpm: 0 },
+    friday: null,
+    fridayFree: '',
+    endings: {},
     days: {},
     xp: 0,
     level: 0,
@@ -263,6 +282,9 @@ export function normalizeState(raw: Partial<State> | null | undefined): State {
     puzzle: raw.puzzle ?? null,
     sprint: raw.sprint ?? null,
     best: { ...base.best, ...(raw.best ?? {}) },
+    friday: raw.friday ?? null,
+    fridayFree: raw.fridayFree ?? '',
+    endings: raw.endings ?? {},
     days: raw.days ?? {},
     // Upgrading from a version without XP: earlier honest work still counts.
     xp: raw.xp ?? backfillXp(raw.totals),
@@ -323,6 +345,7 @@ export function emptyDay(): DayStat {
     sprints: 0,
     floors: 0,
     wins: 0,
+    shifts: 0,
     fullTurns: 0,
     xp: 0,
   };

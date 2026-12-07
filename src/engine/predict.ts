@@ -1,5 +1,5 @@
 import type { Config } from '../config.js';
-import { pendingCards, type State, type TurnRecord } from './state.js';
+import { localDay, pendingCards, type State, type TurnRecord } from './state.js';
 
 export type Mode = 'review' | 'game' | 'learn' | 'me';
 export const MODES: Mode[] = ['review', 'game', 'learn', 'me'];
@@ -46,6 +46,8 @@ export function chooseMode(s: State, cfg: Config, predictedMs: number | null): M
   if (s.totals.turns === 0 && s.totals.cards === 0) return 'review';
   const short = predictedMs !== null && predictedMs < cfg.shortWaitSec * 1000;
   if (short) return 'learn';
-  const canPlay = (s.game !== null && s.game.phase !== 'dead' && s.game.phase !== 'victory') || s.energy >= cfg.runCost;
+  const midWeek = !!s.friday && s.friday.phase !== 'intro';
+  const freeShift = s.fridayFree !== localDay(Date.now());
+  const canPlay = (s.game !== null && s.game.phase !== 'dead' && s.game.phase !== 'victory') || midWeek || freeShift || s.energy >= cfg.runCost;
   return canPlay ? 'game' : 'learn';
 }

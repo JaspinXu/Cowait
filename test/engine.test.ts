@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { applyEvents, sweep } from '../src/engine/reducer.js';
-import { newState, pendingCards, coverage } from '../src/engine/state.js';
+import { localDay, newState, pendingCards, coverage } from '../src/engine/state.js';
 import { applyVerdict, grantDaily, ECON } from '../src/engine/economy.js';
 import { chooseMode, predictWait } from '../src/engine/predict.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
@@ -130,7 +130,11 @@ describe('auto mode', () => {
     applyVerdict(s, s.review[0].id, 'ok');
     expect(chooseMode(s, cfg, 20_000)).toBe('learn');
     expect(chooseMode(s, cfg, 120_000)).toBe('game');
+    // Friday Ship's first shift of the day is free, so a long wait still gets a game…
     s.energy = 0;
+    expect(chooseMode(s, cfg, 120_000)).toBe('game');
+    // …until it has been played and there is no energy left.
+    s.fridayFree = localDay(Date.now());
     expect(chooseMode(s, cfg, 120_000)).toBe('learn');
   });
 });

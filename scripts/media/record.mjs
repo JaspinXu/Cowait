@@ -2,7 +2,7 @@
 /**
  * Records the README pictures from the real panel, on a light background:
  *   docs/media/demo-{en,zh}.gif           the walkthrough at the top of the README
- *   docs/media/{review,battle,learn,me}-{en,zh}.png
+ *   docs/media/{review,friday,learn,me}-{en,zh}.png
  *
  * Works on Windows, macOS and Linux. Needs Chrome, Chromium or Edge (to draw the terminal) and
  * ffmpeg (to make the GIF); set CHROME=… or FFMPEG=… if they are not found.
@@ -57,8 +57,9 @@ const PALETTE = {
 };
 const CELL_W = 9;
 const CELL_H = 20;
-// Box drawing and bar characters are drawn as shapes, so borders join up and bars look solid.
-const SHAPES = { '─': 'h', '│': 'v', '╭': 'tl', '╮': 'tr', '╰': 'bl', '╯': 'br', '█': 'blk', '░': 'shd' };
+// Box drawing, bar and half-block characters are drawn as shapes, so borders join up, bars look
+// solid and pixel art (▀ = upper pixel in the foreground, lower one in the background) has no seams.
+const SHAPES = { '─': 'h', '│': 'v', '╭': 'tl', '╮': 'tr', '╰': 'bl', '╯': 'br', '█': 'blk', '░': 'shd', '▌': 'lh', '▀': 'ut', '▄': 'lb' };
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 function parseAnsi(text) {
@@ -149,6 +150,9 @@ i::before{content:"";position:absolute;border:0 solid currentColor}
 .br::before{left:0;top:0;right:3.75px;bottom:9.25px;border-right-width:1.5px;border-bottom-width:1.5px;border-bottom-right-radius:6px}
 .blk::before{left:0;right:0;top:6px;bottom:6px;background:currentColor}
 .shd::before{left:0;right:0;top:6px;bottom:6px;background:currentColor;opacity:.18}
+.lh::before{left:0;width:50%;top:6px;bottom:6px;background:currentColor}
+.ut::before{left:0;right:0;top:0;height:50%;background:currentColor}
+.lb::before{left:0;right:0;bottom:0;height:50%;background:currentColor}
 `;
 
 function windowHtml(ansi, cols, rows) {
@@ -268,7 +272,7 @@ const scenes = await import(pathToFileURL(path.join(tmp, 'scenes.mjs')).href);
 for (const lang of ['en', 'zh']) {
   for (const [name, shot] of [
     ['review', scenes.reviewShot],
-    ['battle', scenes.battleShot],
+    ['friday', scenes.fridayShot],
     ['learn', scenes.learnShot],
     ['me', scenes.meShot],
   ]) {
