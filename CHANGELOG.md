@@ -95,6 +95,16 @@
 - The daily Stack Puzzle no longer vanishes at midnight: a puzzle you are playing stays on screen and counts for the day you started it, and the next day the menu offers to finish it (**y**).
 - A "quiz on recent changes" deck is titled with your local time, not UTC (in Singapore it showed the previous day before 8 am).
 - Flashcards pay ⚡ once per card per day: rating a card "again" over and over (it comes back after a minute) no longer earns endless ⚡ and XP. The 1.5-second moment to think now starts when the answer shows, not the question.
+- A phone window you minimized yourself no longer pops back over the panel when you give Claude its next task.
+- Linux: a minimized phone window now counts as hidden, so the Phone tab no longer flips back to "open" a few seconds after hiding it, and Follow Claude brings it back on the next task.
+- When Cowait can't move windows (Linux without xdotool or X11, macOS without permission to control System Events and Finder, PowerShell blocked on Windows), the Phone tab says so and what to do, instead of waiting 25 seconds and asking whether the phone is plugged in. Linux has a checklist step for xdotool.
+- Pressing Enter again no longer starts a second copy of the phone app while the first one still runs; an app that won't start or quits at once is reported right away.
+- Switching to the other phone while one is still opening stops that one: its window is no longer put on top beside the panel and kept following Claude.
+- Android: with an emulator running, or the phone connected over Wi-Fi as well as the cable, scrcpy is told to show the phone on the cable (it used to quit every time). When Cowait can't tell which device is your phone, the checklist names the devices in the way.
+- macOS + Android: the checklist now checks adb on its own and offers `brew install --cask android-platform-tools` (Homebrew's scrcpy doesn't include it), and finds Android Studio's adb in `~/Library/Android/sdk` even when it isn't on PATH.
+- The Pane path prompt (**p**) takes the folder Pane.exe is in and uses the Pane.exe inside; a folder without one, or a file that isn't an .exe, is refused with the reason instead of "✓ Found Pane.exe" and a 25-second wait.
+- Windows: Pane.exe is found on a Desktop that OneDrive backs up, and in a Downloads folder moved to another drive, as the checklist promises.
+- Windows with screens at different scaling (say a laptop at 150% and a monitor at 100%): a phone window moved onto the terminal's screen is placed a second time, so it no longer lands at the wrong size. Not yet tried on such a setup.
 
 ## 1.1.0 · 2026-12-07
 

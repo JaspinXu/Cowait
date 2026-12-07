@@ -13,8 +13,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile, spawn } from 'node:child_process';
-import { winCtl, type Rect, type Screen, type WinCtl, type WinTarget } from './winctl.js';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { runCmd, winCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinTarget } from './winctl.js';
 
 export type PhoneKind = 'iphone' | 'android';
 export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
@@ -52,6 +52,9 @@ export function installCommand(platform: NodeJS.Platform = process.platform): st
   return platform === 'win32' ? 'winget install Genymobile.scrcpy' : platform === 'darwin' ? 'brew install scrcpy' : 'sudo apt install scrcpy';
 }
 
+/** macOS: Homebrew's scrcpy does not bring adb along (a formula cannot depend on a cask). */
+export const ADB_COMMAND = 'brew install --cask android-platform-tools';
+
 // ------------------------------------------------------------------ what is there
 
 export interface PhoneEnv {
@@ -64,9 +67,21 @@ export interface PhoneEnv {
   mirroring?: boolean;
   /** Where scrcpy is. */
   scrcpy?: string;
+  /** Where adb is (scrcpy talks to the phone through it). */
+  adb?: string;
   /** States of the Android phones adb sees: "device" is ready, "unauthorized" waits for the prompt on the phone. */
   devices?: string[];
+  /** The phone scrcpy should show, when adb sees more than one device. */
+  serial?: string;
+  /** Every device adb sees, when there are several and none is clearly the phone on the cable. */
+  many?: string[];
+  /** Linux: where xdotool is (Cowait moves windows with it). */
+  xdotool?: string;
+  /** Linux: false when there is no X11 display to move windows on (Wayland without XWayland). */
+  x11?: boolean;
 }
+
+export const XDOTOOL_COMMAND = 'sudo apt install xdotool';
 
 const exists = (p: string) => {
   try {
@@ -84,12 +99,48 @@ const PANE_NAME = /^pane(?:[ _-]?v?\d+(?:\.\d+)*)?(?: ?\(\d+\))?\.exe$/i;
 
 /**
  * Pane.exe: the path you gave (or the one you opened before), else the newest Pane.exe in
- * Downloads or on the Desktop. A chosen file that is gone is not swapped for another one: you
- * choose again.
+ * Downloads or on the Desktop (`folders`: where Windows really keeps them, see shellFolders). A
+ * chosen file that is gone is not swapped for another one: you choose again.
  */
-export function findPane(given?: string, home = os.homedir()): string | undefined {
-  if (given) return exists(given) ? given : undefined;
-  const dirs = [path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane')];
+export function findPane(given?: string, home = os.homedir(), folders: string[] = []): string | undefined {
+  if (given) return paneAt(given).path;
+  return newestPane([
+    ...folders,
+    path.join(home, 'Downloads'),
+    path.join(home, 'Desktop'),
+    path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane'),
+  ]);
+}
+
+/**
+ * Where Windows really keeps the Desktop and Downloads: OneDrive's folder backup moves the Desktop
+ * to %USERPROFILE%\OneDrive\Desktop, and Downloads can be moved to another drive. They are listed
+ * under User Shell Folders. Read through PowerShell, which prints them as UTF-8 (reg.exe would
+ * print a Chinese or accented folder name in the console's code page).
+ */
+const FOLDERS_PS = [
+  '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+  "$k = Get-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders' -ErrorAction SilentlyContinue",
+  "foreach ($n in 'Desktop', '{374DE290-123F-4565-9164-39C4925E467B}') { if ($k -and $k.$n) { [Environment]::ExpandEnvironmentVariables($k.$n) } }",
+].join('\n');
+
+let folders: Promise<string[]> | undefined;
+
+/** The Desktop and Downloads folders Windows reports (asked once); none if it cannot be asked. */
+export function shellFolders(run?: Run): Promise<string[]> {
+  if (!run) return (folders ??= shellFolders(runCmd));
+  const encoded = Buffer.from(FOLDERS_PS, 'utf16le').toString('base64');
+  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], 10_000).then((r) =>
+    r.ok
+      ? r.out
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => path.win32.isAbsolute(l))
+      : [],
+  );
+}
+
+function newestPane(dirs: string[]): string | undefined {
   let best: { p: string; t: number } | undefined;
   for (const dir of dirs) {
     let names: string[] = [];
@@ -102,14 +153,35 @@ export function findPane(given?: string, home = os.homedir()): string | undefine
       if (!PANE_NAME.test(n)) continue;
       const p = path.join(dir, n);
       try {
-        const t = fs.statSync(p).mtimeMs;
-        if (!best || t > best.t) best = { p, t };
+        const st = fs.statSync(p);
+        if (st.isFile() && (!best || st.mtimeMs > best.t)) best = { p, t: st.mtimeMs };
       } catch {
         /* gone */
       }
     }
   }
   return best?.p;
+}
+
+/** Why a path you gave is not a Pane.exe: nothing there, not an .exe file, a folder without Pane.exe in it. */
+export type PaneMiss = 'none' | 'notexe' | 'nopane';
+
+/**
+ * The Pane.exe at a path you gave: the file itself, or the newest Pane.exe in a folder (Explorer's
+ * address bar gives you the folder). Anything else could not be started, so it is refused, with why.
+ */
+export function paneAt(p: string): { path?: string; why?: PaneMiss } {
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(p);
+  } catch {
+    return { why: 'none' };
+  }
+  if (st.isDirectory()) {
+    const found = newestPane([p]);
+    return found ? { path: found } : { why: 'nopane' };
+  }
+  return st.isFile() && /\.exe$/i.test(p) ? { path: p } : { why: 'notexe' };
 }
 
 /** A program on PATH (or where winget and Homebrew put programs, in case PATH has not caught up yet). */
@@ -148,29 +220,56 @@ function appleService(): Promise<boolean> {
   });
 }
 
-/** `adb devices` output → each phone's state. The daemon may print "* daemon started" lines first. */
-export function parseAdb(out: string): string[] {
+/** `adb devices` output → each device's serial and state. The daemon may print "* daemon started" lines first. */
+function adbList(out: string): { serial: string; state: string }[] {
   const lines = out.split(/\r?\n/);
   const head = lines.findIndex((l) => l.startsWith('List of devices'));
   return lines
     .slice(head + 1)
     .map((l) => l.trim().split(/\s+/))
     .filter((p) => p.length >= 2 && p[0] && !p[0].startsWith('*'))
-    .map((p) => p[1]);
+    .map((p) => ({ serial: p[0], state: p[1] }));
 }
 
-function adbDevices(scrcpy: string): Promise<string[]> {
-  // scrcpy's Windows download ships adb next to it; elsewhere adb is a separate install.
-  let adb = findBin('adb');
+/** `adb devices` output → each phone's state. */
+export function parseAdb(out: string): string[] {
+  return adbList(out).map((d) => d.state);
+}
+
+/**
+ * What adb sees, and which phone scrcpy should show. With more than one device listed (an
+ * emulator running, or the phone over Wi-Fi as well as the cable) scrcpy refuses to guess, so
+ * Cowait picks the one on the cable: not an emulator, not an address, not a Wi-Fi pairing name.
+ * If that is not exactly one device, `many` lists them all and you choose by unplugging.
+ */
+export function readAdb(out: string): Pick<PhoneEnv, 'devices' | 'serial' | 'many'> {
+  const list = adbList(out);
+  if (list.length <= 1) return { devices: list.map((d) => d.state) };
+  const cable = list.filter((d) => !d.serial.startsWith('emulator-') && !d.serial.includes(':') && !d.serial.includes('._adb-tls-'));
+  if (cable.length === 1) return { devices: [cable[0].state], serial: cable[0].serial };
+  return { devices: list.map((d) => d.state), many: list.map((d) => d.serial) };
+}
+
+/**
+ * adb: next to scrcpy (its Windows download ships one), else Android Studio's SDK on a Mac (not
+ * on PATH unless you put it there), else PATH.
+ */
+export function findAdb(scrcpy?: string, platform: NodeJS.Platform = process.platform, home = os.homedir()): string | undefined {
+  const name = platform === 'win32' ? 'adb.exe' : 'adb';
   try {
-    const sibling = path.join(path.dirname(fs.realpathSync(scrcpy)), process.platform === 'win32' ? 'adb.exe' : 'adb');
-    if (exists(sibling)) adb = sibling;
+    const sibling = scrcpy && path.join(path.dirname(fs.realpathSync(scrcpy)), name);
+    if (sibling && exists(sibling)) return sibling;
   } catch {
-    /* keep PATH's */
+    /* look elsewhere */
   }
-  if (!adb) return Promise.resolve([]);
+  const sdk = path.join(home, 'Library', 'Android', 'sdk', 'platform-tools', name);
+  if (platform === 'darwin' && exists(sdk)) return sdk;
+  return findBin('adb');
+}
+
+function adbDevices(adb: string): Promise<Pick<PhoneEnv, 'devices' | 'serial' | 'many'>> {
   return new Promise((resolve) => {
-    execFile(adb, ['devices'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? [] : parseAdb(String(stdout))));
+    execFile(adb, ['devices'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? { devices: [] } : readAdb(String(stdout))));
   });
 }
 
@@ -178,26 +277,34 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
   const platform = process.platform;
   const env: PhoneEnv = { platform };
   if (kind === 'iphone' && platform === 'win32') {
-    env.pane = findPane(panePath);
-    env.apple = await appleService();
+    const [folders, apple] = await Promise.all([panePath ? [] : shellFolders(), appleService()]);
+    env.pane = findPane(panePath, os.homedir(), folders);
+    env.apple = apple;
   } else if (kind === 'iphone' && platform === 'darwin') {
     env.mirroring = exists(MIRRORING_APP);
   } else if (kind === 'android') {
     env.scrcpy = findBin('scrcpy');
-    env.devices = env.scrcpy ? await adbDevices(env.scrcpy) : [];
+    env.adb = findAdb(env.scrcpy);
+    Object.assign(env, env.scrcpy && env.adb ? await adbDevices(env.adb) : { devices: [] });
+    if (platform === 'linux') {
+      env.xdotool = findBin('xdotool');
+      env.x11 = !!process.env.DISPLAY;
+    }
   }
   return env;
 }
 
 // ------------------------------------------------------------------ setup steps
 
-export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'usbdebug' | 'allow';
+export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'adb' | 'xdotool' | 'x11' | 'usbdebug' | 'allow' | 'many';
 export type StepAction = { kind: 'url'; url: string } | { kind: 'copy'; text: string };
 /** ok: checked and done · todo: checked and missing · manual: Cowait cannot check it, you do. */
 export interface Step {
   id: StepId;
   state: 'ok' | 'todo' | 'manual';
   action?: StepAction;
+  /** What the step's hint names: the devices adb sees, for `many`. */
+  detail?: string;
 }
 
 export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
@@ -219,8 +326,19 @@ export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
     const d = env.devices ?? [];
     return [
       { id: 'scrcpy', state: env.scrcpy ? 'ok' : 'todo', action: { kind: 'copy', text: installCommand(env.platform) } },
+      // macOS: adb is a separate install there (elsewhere it comes with scrcpy).
+      ...(env.platform === 'darwin' ? [{ id: 'adb', state: env.adb ? 'ok' : 'todo', action: { kind: 'copy', text: ADB_COMMAND } } as Step] : []),
+      // Linux: Cowait moves the window with xdotool, which works on X11 only.
+      ...(env.platform !== 'linux'
+        ? []
+        : env.x11 === false
+          ? [{ id: 'x11', state: 'todo' } as Step]
+          : [{ id: 'xdotool', state: env.xdotool ? 'ok' : 'todo', action: { kind: 'copy', text: XDOTOOL_COMMAND } } as Step]),
       { id: 'usbdebug', state: d.length ? 'ok' : 'manual' },
-      { id: 'allow', state: d.includes('device') ? 'ok' : d.includes('unauthorized') ? 'todo' : 'manual' },
+      // Several devices and none clearly on the cable: scrcpy would not know which to show.
+      env.many
+        ? { id: 'many', state: 'todo', detail: env.many.join(', ') }
+        : { id: 'allow', state: d.includes('device') ? 'ok' : d.includes('unauthorized') ? 'todo' : 'manual' },
     ];
   }
   return [];
@@ -231,7 +349,8 @@ export function ready(kind: PhoneKind, env: PhoneEnv): boolean {
   const tool = toolFor(kind, env.platform);
   if (tool === 'pane') return !!env.pane;
   if (tool === 'mirroring') return !!env.mirroring;
-  if (tool === 'scrcpy') return !!env.scrcpy;
+  if (tool === 'scrcpy')
+    return !!env.scrcpy && !env.many && (env.platform !== 'darwin' || !!env.adb) && (env.platform !== 'linux' || (!!env.xdotool && env.x11 !== false));
   return false;
 }
 
@@ -261,8 +380,9 @@ export function dock(s: Screen, tool: PhoneTool): Rect {
   return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
 }
 
-export function scrcpyArgs(r: Rect | null): string[] {
+export function scrcpyArgs(r: Rect | null, serial?: string): string[] {
   const args = ['--window-title=Cowait Phone', '--always-on-top', '--stay-awake'];
+  if (serial) args.push(`--serial=${serial}`);
   if (r) args.push(`--window-x=${r.x}`, `--window-y=${r.y}`, `--window-width=${r.w}`, `--window-height=${r.h}`);
   return args;
 }
@@ -296,7 +416,24 @@ export function copyText(text: string): Promise<boolean> {
 // ------------------------------------------------------------------ the phone window, while the panel runs
 
 export type PhoneStatus = 'off' | 'starting' | 'on' | 'hidden';
-export type PhoneError = 'missing' | 'nowindow' | 'spawn';
+/**
+ * missing: not installed · spawn: would not start · exited: quit before showing a window ·
+ * running: started, but no window Cowait can find · nowindow: no window after the wait ·
+ * many: adb sees several devices and none is clearly your phone ·
+ * the rest: Cowait cannot move windows on this computer (see WinProblem).
+ */
+export type PhoneError = 'missing' | 'nowindow' | 'spawn' | 'exited' | 'running' | 'many' | WinProblem;
+
+/** Starts a phone app on its own, with extra environment variables; tests pass a stand-in. */
+export type Starter = (bin: string, args: string[], env?: NodeJS.ProcessEnv) => ChildProcess;
+
+/** Detached: the phone app keeps running on its own, without a console window, if the panel quits. */
+function startApp(bin: string, args: string[], env?: NodeJS.ProcessEnv): ChildProcess {
+  const p = spawn(bin, args, { detached: true, stdio: 'ignore', env: env && { ...process.env, ...env } });
+  p.unref();
+  return p;
+}
+
 export interface PhoneView {
   status: PhoneStatus;
   tool?: PhoneTool;
@@ -314,6 +451,11 @@ export class PhoneSession {
   waitMs = 25_000;
   /** What is installed and plugged in; tests and the screenshots swap in a fixed answer. */
   detect: (kind: PhoneKind, panePath?: string) => Promise<PhoneEnv> = detect;
+  start: Starter = startApp;
+  /** The phone app Cowait started last: while it runs, Enter does not start a second copy. */
+  private app?: { tool: PhoneTool; running: boolean; failed?: PhoneError };
+  /** Counts opens and releases: an open whose number is no longer current was cancelled. */
+  private gen = 0;
 
   constructor(private ctl: () => WinCtl = winCtl) {}
 
@@ -330,22 +472,48 @@ export class PhoneSession {
   /** Open the phone (or take over its window if it is already open), place it and bring it to the front. */
   async open(tool: PhoneTool, env: PhoneEnv): Promise<void> {
     if (this.view.status === 'starting') return;
+    const gen = ++this.gen;
+    // You switched to the other phone (release) while this one was opening: it stops at its next step.
+    const stale = () => gen !== this.gen;
+    const end = (error: PhoneError) => {
+      if (!stale()) this.set({ status: 'off', error });
+    };
     this.set({ status: 'starting', tool, error: undefined });
     const ctl = this.ctl();
+    const target = TARGETS[tool];
+    // A window Cowait started or moved for a phone you switched away from goes to the taskbar,
+    // unless you opened that phone again meanwhile.
+    const letGo = async () => {
+      if (this.view.tool !== tool) await ctl.hide(target);
+    };
+    // A window tool that cannot work here would look like a phone window that never appears.
+    const problem = await ctl.check();
+    if (problem) return end(problem);
     // Asked now, while the terminal is still the window in front.
     const screen = await ctl.screen();
     const rect = screen ? dock(screen, tool) : null;
-    const target = TARGETS[tool];
+    if (stale()) return;
     let st = await ctl.state(target);
+    if (stale()) return;
     if (st === 'none') {
-      const err = launch(tool, env, rect);
-      if (err) return this.set({ status: 'off', error: err });
+      // The copy started last time is still on its way (or its window is out of sight): wait for it.
+      if (!this.running(tool)) {
+        const err = this.launch(tool, env, rect);
+        if (err) return end(err);
+      }
       const until = Date.now() + this.waitMs;
-      while ((st = await ctl.state(target)) === 'none' && Date.now() < until) await sleep(400);
-      if (st === 'none') return this.set({ status: 'off', error: 'nowindow' });
+      while ((st = await ctl.state(target)) === 'none' && Date.now() < until) {
+        const failed = this.app?.tool === tool ? this.app.failed : undefined;
+        if (failed) return end(failed);
+        await sleep(400);
+      }
+      if (st === 'none') return end(this.running(tool) ? 'running' : 'nowindow');
+      // Started for a phone you switched away from, and it showed up anyway.
+      if (stale()) return letGo();
     }
     if (rect) await ctl.place(target, rect, true);
     else await ctl.show(target, true);
+    if (stale()) return letGo();
     this.byUs = false;
     this.set({ status: 'on' });
   }
@@ -373,9 +541,12 @@ export class PhoneSession {
   private async doHide(byUs: boolean): Promise<void> {
     const tool = this.view.tool;
     if (!tool || this.view.status !== 'on') return;
-    // False: the window is gone (you closed the phone while on another tab).
-    if (!(await this.ctl().hide(TARGETS[tool]))) return this.set({ status: 'off' });
-    this.byUs = byUs;
+    const ctl = this.ctl();
+    const was = await ctl.state(TARGETS[tool]);
+    // Gone: you closed the phone while on another tab. False from hide: the same.
+    if (was === 'none' || (was === 'shown' && !(await ctl.hide(TARGETS[tool])))) return this.set({ status: 'off' });
+    // Only a window Cowait itself put away comes back; one you minimized stays where you put it.
+    this.byUs = byUs && was === 'shown';
     this.set({ status: 'hidden' });
   }
 
@@ -416,13 +587,17 @@ export class PhoneSession {
     });
   }
 
-  /** You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it be. */
+  /**
+   * You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it
+   * be. One still opening stops where it is (see open).
+   */
   release(): Promise<void> {
+    this.gen++;
     return this.serial(async () => {
       const tool = this.view.tool;
       if (tool && this.view.status === 'on') await this.ctl().hide(TARGETS[tool]);
       this.byUs = false;
-      if (this.view.status !== 'starting') this.set({ status: 'off', tool: undefined, error: undefined });
+      this.set({ status: 'off', tool: undefined, error: undefined });
     });
   }
 
@@ -440,28 +615,56 @@ export class PhoneSession {
   }
 
   reset(): void {
+    this.gen++;
     this.chain = Promise.resolve();
     this.view = { status: 'off' };
     this.byUs = false;
+    this.app = undefined;
   }
-}
 
-/** Start the tool. Returns why it could not, or nothing. */
-function launch(tool: PhoneTool, env: PhoneEnv, rect: Rect | null): PhoneError | undefined {
-  // Detached: the phone app keeps running on its own, without a console window, if the panel quits.
-  const start = (bin: string, args: string[]) => {
+  private running(tool: PhoneTool): boolean {
+    return this.app?.tool === tool && this.app.running;
+  }
+
+  /** Start the tool. Returns why it could not, or nothing; a failure after that shows up in `app.failed`. */
+  private launch(tool: PhoneTool, env: PhoneEnv, rect: Rect | null): PhoneError | undefined {
+    const how: [string, string[]] | null =
+      tool === 'pane'
+        ? env.pane
+          ? [env.pane, []]
+          : null
+        : tool === 'mirroring'
+          ? env.mirroring
+            ? ['open', ['-a', 'iPhone Mirroring']]
+            : null
+          : env.scrcpy
+            ? [env.scrcpy, scrcpyArgs(rect, env.serial)]
+            : null;
+    if (!how) return 'missing';
+    if (tool === 'scrcpy' && env.many) return 'many';
+    let p: ChildProcess;
     try {
-      const p = spawn(bin, args, { detached: true, stdio: 'ignore' });
-      p.on('error', () => undefined);
-      p.unref();
-      return undefined;
+      // scrcpy uses the adb named in ADB, else the one on PATH: tell it about the one Cowait found.
+      p = this.start(...how, tool === 'scrcpy' && env.adb ? { ADB: env.adb } : undefined);
     } catch {
-      return 'spawn' as const;
+      return 'spawn';
     }
-  };
-  if (tool === 'pane') return env.pane ? start(env.pane, []) : 'missing';
-  if (tool === 'mirroring') return env.mirroring ? start('open', ['-a', 'iPhone Mirroring']) : 'missing';
-  return env.scrcpy ? start(env.scrcpy, scrcpyArgs(rect)) : 'missing';
+    const app: { tool: PhoneTool; running: boolean; failed?: PhoneError } = { tool, running: true };
+    this.app = app;
+    // Not there, not a program (a folder, say): the error comes a moment later.
+    p.on('error', () => {
+      app.running = false;
+      app.failed ??= 'spawn';
+    });
+    // Pane and scrcpy are the app itself: quitting before a window shows is a failure. macOS's
+    // `open` only hands over to iPhone Mirroring and quits; for it only an error code is.
+    p.on('exit', (code) => {
+      app.running = false;
+      if (tool !== 'mirroring') app.failed ??= 'exited';
+      else if (code) app.failed ??= 'spawn';
+    });
+    return undefined;
+  }
 }
 
 export const phone = new PhoneSession();

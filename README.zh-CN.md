@@ -210,7 +210,7 @@ AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API�
 |---|---|---|---|
 | iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（开源，GPL-3.0；`Pane.exe` 自己下载） | iOS 27 或更高并打开开发者模式、Apple Devices 应用、第一次用数据线连 |
 | iPhone | macOS | iPhone 镜像（macOS 15+ 自带） | iOS 18+、同一个 Apple 账户；给终端开辅助功能权限，Cowait 才能摆放窗口 |
-| 安卓 | 都行 | [scrcpy](https://github.com/Genymobile/scrcpy)（开源） | 打开 USB 调试 |
+| 安卓 | 都行 | [scrcpy](https://github.com/Genymobile/scrcpy)（开源） | 打开 USB 调试；Mac 上还要装 adb（`brew install --cask android-platform-tools`）；Linux 上要 X11 会话和 `xdotool` |
 
 Cowait 自己不投屏，也碰不到画面：它只负责启动投屏软件、找到窗口、摆放、收起和弹出。摆放、收起、弹回在 Windows 上实测过；macOS 和安卓按工具文档实现，还没在真机上试过。
 
@@ -304,7 +304,7 @@ flowchart LR
 | `motion` | `true` | 小动画：文字逐字打出、立绘眨眼和说话 |
 | `mouse` | `true` | 鼠标点击和滚轮；关掉后直接拖动就能选中文字 |
 | `phone` | （未设） | 「手机」页用哪种手机：`iphone` / `android`（`none` 清空） |
-| `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要） |
+| `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要；在「手机」页按 **p** 填它所在的文件夹也行） |
 | `phoneFollow` | `true` | Claude 干完时收起手机，派下一个活时弹回来 |
 
 ## 隐私
@@ -358,7 +358,7 @@ scripts/                打包、编译、安装脚本、录制配图
 - **“看过”是启发式判断。** 只看改动在屏幕上停留了多久，不知道你的眼睛在看哪。
 - **测试识别是启发式的。** 不认识的测试工具会被当成普通命令（不加奖励，也不扣）。
 - **同一时间只能开一个面板。** 用锁文件防止第二个面板重复结算奖励。
-- **「手机」页要挪动别的程序的窗口。** macOS 上要给终端开辅助功能权限；Linux 上要 X11 和 `xdotool`。投屏本身由 Pane、iPhone 镜像或 scrcpy 负责。
+- **「手机」页要挪动别的程序的窗口。** macOS 上要给终端开辅助功能权限，并允许它控制 System Events 和访达（第一次会弹窗问）；Linux 上要 X11 会话和 `xdotool`。移动不了窗口时，这一页会说明原因，而不是照样启动投屏程序。投屏本身由 Pane、iPhone 镜像或 scrcpy 负责。
 
 ## License
 

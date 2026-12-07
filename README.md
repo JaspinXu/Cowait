@@ -215,7 +215,7 @@ Plenty of people pick up their phone while Claude works. The Phone tab brings it
 |---|---|---|---|
 | iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) (open source, GPL-3.0; download `Pane.exe` yourself) | iOS 27 or newer with Developer Mode on, the Apple Devices app, a cable the first time |
 | iPhone | macOS | iPhone Mirroring (built into macOS 15+) | iOS 18+, the same Apple Account; Accessibility permission for your terminal so Cowait can move the window |
-| Android | any | [scrcpy](https://github.com/Genymobile/scrcpy) (open source) | USB debugging on |
+| Android | any | [scrcpy](https://github.com/Genymobile/scrcpy) (open source) | USB debugging on; on a Mac also adb (`brew install --cask android-platform-tools`); on Linux an X11 session and `xdotool` |
 
 Cowait mirrors nothing itself and never sees the picture: it starts the app, finds its window, and moves, hides and shows it. Placing, hiding and bringing back the window is tried on Windows; macOS and Android follow the tools' documentation and have not been tried on a device yet.
 
@@ -309,7 +309,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | `motion` | `true` | small animations: text typed out, portraits that blink and talk |
 | `mouse` | `true` | clicks and the wheel; off lets a plain drag select text |
 | `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` (`none` unsets it) |
-| `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop |
+| `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop (**p** on the Phone tab also takes the folder it is in) |
 | `phoneFollow` | `true` | hide the phone when Claude finishes, bring it back on the next task |
 
 ## Privacy
@@ -363,7 +363,7 @@ scripts/                build, compile, install scripts, media recording
 - **"Read" is a heuristic.** It knows how long a change was on screen, not where your eyes were.
 - **Test detection is a heuristic.** Unknown test runners count as ordinary commands (no bonus, no penalty).
 - **One panel at a time.** A lock file keeps a second panel from settling rewards twice.
-- **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal; on Linux it needs X11 and `xdotool`. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.
+- **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal, and its permission to control System Events and Finder (macOS asks the first time); on Linux it needs an X11 session and `xdotool`. When it can't move windows, the tab says why instead of starting the app. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.
 
 ## License
 
