@@ -185,6 +185,21 @@ describe('panel killed by a signal', () => {
   }, 30000);
 });
 
+describe('panel in a shell that exports CI', () => {
+  // Some dev containers and build boxes set CI everywhere; Ink's CI mode draws nothing until it exits.
+  it.each([['NOT_CI', 'control'], ['CI', '1'], ['CI', 'true'], ['CONTINUOUS_INTEGRATION', 'true']])('%s=%s still draws the panel', async (name, value) => {
+    const p = startPanel({ env: { [name]: value } });
+    try {
+      expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
+      // The welcome screen, drawn while the panel runs (not only as it exits).
+      expect(await p.waitFor(() => p.out().includes('Cowait gives you something to do', p.out().indexOf('\x1b[?1049h')), 5000), JSON.stringify(p.out())).toBe(true);
+      expect(p.child.exitCode).toBeNull();
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+});
+
 describe('panel lock heartbeat', () => {
   it('a running panel keeps its lock fresh, so a long session is never mistaken for a dead one', async () => {
     const p = startPanel();
