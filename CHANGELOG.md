@@ -16,6 +16,7 @@
 - The help screen is shorter and fits a 60×26 pane.
 
 **Fixes**
+- **Windows: the hooks now run when Claude Code uses PowerShell for them** (it does when Git Bash isn't installed, and on some machines even when it is). The old hook was one command line starting with a quoted path, which PowerShell reads as a string: no hook ran, the panel never saw a change and notes were never delivered. Hooks are now written as a program and its arguments, which Claude Code (2.1.139 or newer) starts without any shell. Opening the panel updates hooks written by older versions in place (a backup goes to Cowait's `backups` folder); `cowait doctor` flags old hooks and a Claude Code that is too old. The optional status line is written so PowerShell and Git Bash both run it.
 - A key pressed right after closing an alert or the help screen (Tab, say) is no longer swallowed.
 - The footer no longer shows the previous tab's keys for a moment after switching; a new Claude turn no longer pulls you off the Phone tab in auto mode.
 - Website: the language switch, install tabs, copy button and tab switcher work again (the page script stopped at its first line since 1.0.0).

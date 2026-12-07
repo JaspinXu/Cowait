@@ -51,6 +51,8 @@ export interface AppProps {
   demo?: 'quit' | 'back';
   /** The welcome screen asked to see the demo first: called just before the panel exits. */
   onDemo?: () => void;
+  /** Something the panel did on start that the user should hear about (hooks brought up to date). */
+  notice?: string;
 }
 
 function useSize() {
@@ -181,7 +183,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   );
 }
 
-export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd = process.cwd(), checkUpdate, demo, onDemo }: AppProps) {
+export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd = process.cwd(), checkUpdate, demo, onDemo, notice }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
   const [cfg, setCfgState] = useState(initialCfg);
@@ -359,6 +361,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const s = structuredClone(ref.current);
     celebrate(settleProgress(s));
     commit(s);
+    if (notice) pushToast({ text: notice, color: 'yellow', kind: 'reward' });
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate()
         .then((u) => {

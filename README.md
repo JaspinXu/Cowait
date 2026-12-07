@@ -105,7 +105,7 @@ How it compares with Claude Code's built-in `/diff`, claudemon, sidequest, sessi
 
 ## Install
 
-Needs Node.js 20 or newer:
+Works with Claude Code 2.1.139 or newer (`claude update` brings it up to date). Needs Node.js 20 or newer:
 
 ```bash
 npm install -g cowait-cli     # the command is cowait

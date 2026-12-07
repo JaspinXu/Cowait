@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { appVersion, isBunfsPath, isCompiled, packageRoot, selfCommand, setCompiledForTests, shQuote, splitPlan } from '../src/runtime.js';
 import { dataDir } from '../src/paths.js';
-import { hookCommand, hookStatus, install, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
+import { hookExec, hookStatus, install, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
 import { addNote } from '../src/feedback.js';
 import { readEvents, tempDir, tempHome } from './helpers.js';
 
@@ -67,16 +67,19 @@ describe('data folder of a standalone binary', () => {
 });
 
 describe('commands written into Claude Code settings', () => {
+  const win = process.platform === 'win32';
   it('uses Node + dist files normally', () => {
-    expect(hookCommand()).toBe(`"${fwd(process.execPath)}" "${fwd(path.join(packageRoot(), 'dist', 'hook.js'))}" ${HOOK_MARK}`);
-    expect(statuslineCommand()).toBe(`"${fwd(process.execPath)}" "${fwd(path.join(packageRoot(), 'dist', 'cli.js'))}" statusline ${STATUS_MARK}`);
+    expect(hookExec()).toEqual({ command: process.execPath, args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] });
+    const cli = fwd(path.join(packageRoot(), 'dist', 'cli.js'));
+    if (win) expect(statuslineCommand()).toBe(`${/\s/.test(process.execPath) ? 'node' : fwd(process.execPath)} ${/\s/.test(cli) ? `'${cli}'` : cli} statusline ${STATUS_MARK}`);
+    else expect(statuslineCommand()).toContain(`statusline ${STATUS_MARK}`);
   });
 
   it('runs the binary’s own subcommands when compiled', () => {
     setCompiledForTests(true);
-    expect(hookCommand()).toBe(`"${fwd(process.execPath)}" hook ${HOOK_MARK}`);
-    expect(statuslineCommand()).toBe(`"${fwd(process.execPath)}" statusline ${STATUS_MARK}`);
-    expect(hookCommand()).not.toContain('\\');
+    expect(hookExec()).toEqual({ command: process.execPath, args: ['hook', HOOK_MARK] });
+    expect(statuslineCommand()).toContain(`statusline ${STATUS_MARK}`);
+    if (win) expect(statuslineCommand()).not.toContain('\\');
   });
 
   it('installs the compiled command, and re-installing replaces the old Node one', () => {
@@ -89,9 +92,25 @@ describe('commands written into Claude Code settings', () => {
     const s = JSON.parse(fs.readFileSync(path.join(cfg, 'settings.json'), 'utf8'));
     expect(hookStatus(s).missing).toEqual([]);
     expect(s.hooks.Stop).toHaveLength(1);
-    expect(s.hooks.Stop[0].hooks[0].command).toBe(hookCommand());
+    expect(s.hooks.Stop[0].hooks[0]).toMatchObject({ type: 'command', ...hookExec() });
     expect(s.statusLine.command).toBe(statuslineCommand());
   });
+
+  it('the hook as written runs with no shell, and the status line runs in this platform’s shells', () => {
+    const home = tempHome();
+    const e = hookExec();
+    const payload = JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'exec', cwd: home, prompt: 'hi' });
+    const r = spawnSync(e.command, e.args, { input: payload, env: { ...process.env, COWAIT_HOME: home }, encoding: 'utf8', timeout: 20000 });
+    expect(r.status).toBe(0);
+    expect(readEvents(home).some((ev) => ev.sid === 'exec')).toBe(true);
+    // PowerShell is what Claude Code uses on Windows without Git Bash: a quoted program path was a parse error there.
+    const shells: [string, string[]][] = win ? [['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command']]] : [['sh', ['-c']]];
+    for (const [sh, pre] of shells) {
+      const out = spawnSync(sh, [...pre, statuslineCommand()], { input: '{}', env: { ...process.env, COWAIT_HOME: home }, encoding: 'utf8', timeout: 30000 });
+      expect(out.status, `${sh}: ${out.stderr}`).toBe(0);
+      expect(out.stdout).toMatch(/⚡/);
+    }
+  }, 60000);
 });
 
 describe('cowait hook (subcommand of the CLI bundle)', () => {

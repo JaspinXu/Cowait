@@ -80,7 +80,7 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
          一次性拦 Stop
 ```
 
-- **Hook 事件**：`UserPromptSubmit`、`PostToolUse`（matcher `*`）、`Stop`、`Notification`、`SessionEnd`。故意**不**挂 `PreToolUse`。命令带标记 `--cowait-hook`，安装/卸载靠它识别。clone/npm 安装用 `"<node>" "<root>/dist/hook.js" --cowait-hook`；独立可执行文件用 `"<exe>" hook --cowait-hook`（`runtime.isCompiled()` 判断）。
+- **Hook 事件**：`UserPromptSubmit`、`PostToolUse`（matcher `*`）、`Stop`、`Notification`、`SessionEnd`。故意**不**挂 `PreToolUse`。参数里带标记 `--cowait-hook`，安装/卸载靠它识别。**写成 exec form**：`{"type":"command","command":"<node>","args":["<root>/dist/hook.js","--cowait-hook"]}`（独立可执行文件是 `"<exe>"` + `["hook","--cowait-hook"]`），Claude Code ≥ 2.1.139 不经 shell 直接启动。1.1 及以前写的是一行命令 `"<node>" "<hook.js>" --cowait-hook`：Claude Code 用 PowerShell 跑 hook 时（没装 Git Bash，本机装了也是）PowerShell 把带引号的第一个词当字符串，**一个 hook 都不跑**。面板启动时 `refreshHooks` 把旧写法原地升级（只在 Windows、Claude Code 够新时；备份进 `<数据目录>/backups`），`doctor` 会标出旧写法和太旧的 Claude Code。状态栏没有 exec form，用 `portableCommand`（Windows 上程序路径不加引号，有空格就用 PATH 里的名字），PowerShell 和 Git Bash 都能跑。所有 settings 备份都放 `<数据目录>/backups`，不放项目的 `.claude/` 里（git 不忽略，可能被提交）。
 - **hook 的铁律**：无第三方依赖、永远 exit 0、4 秒硬超时、只在有留言要转达时才输出。`COWAIT_INTERNAL=1` 时什么都不做。Windows 上退出前要等 `stdout.write` 回调。`hook.ts` 的入口判断靠 esbuild define `__COWAIT_HOOK_ENTRY__`（否则 cli 包里也带着 hook 代码，每条命令都会触发一次 hook）。延迟：Windows 独立可执行文件约 32 ms，`node dist/hook.js` 约 50 ms。
 - **按轮审阅**（`engine/reducer.ts`、`ui/Review.tsx`）：`prompt` 事件开一个 `TurnMeta`（`key = sid@turnStart`，`title` 来自事件的 `p`），同一轮里同一个文件的修改合到一张卡的 `more` 里（每卡最多 20 处）。面板按轮分组、**最新的一轮在前**，选中项按卡片 id 记（不按下标，新改动进来光标不会跳）。旧版本存下的没有 `turn` 的卡片，`normalizeState` 按会话和 10 分钟静默切成轮。
 - **诚实审阅**：`Review.tsx` 的模块级 `dwell` 累计每张卡当前内容（`id:处数`）**真正显示在屏幕上的时长**（切走、看帮助时暂停）。`y` 和 `Y` 都用 `isSkim(改动行数, 显示时长)` 判断：不够就算“没看就过”（通过但不加能量、不计覆盖率）。整轮每个文件都真看过 → `fullTurn`（每轮只奖励一次，`TurnMeta.full`）。放了 24 小时没人看的卡由 `sweep` 归档成跳过（`totals.expired`）。
@@ -178,6 +178,7 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 19. **在用户桌面上实测窗口/输入**：别用 SendKeys 发字母（中文输入法会吃掉），要往面板发键用 `AttachConsole` + `WriteConsoleInput`；后台程序抢不到前台（前台锁），点击可能落到用户自己的窗口里，看被挡住的窗口用 `PrintWindow(h, hdc, 2)` 截图；关 `cmd` 不会关它下面的 node，残留进程会占着 `panel.lock`，按 PID 关。
 20. **Windows 上 spawn 的助手拿不到面板的终端**：所有 stdio 都是管道又 `windowsHide` 时 libuv 用 `CREATE_NO_WINDOW`，助手有自己的隐藏控制台，`GetConsoleWindow` 拿到的不是终端；要先 `FreeConsole` 再 `AttachConsole(面板 pid)`。调试窗口控制：设 `COWAIT_WINLOG=<文件>`，每条命令和回复都会记下来。
 21. **定时器里读设置要走 ref**：按键改了设置（`setCfg`）之后，React 的重新渲染可能排在下一次轮询定时器后面，定时器拿到的还是旧 `cfg`。App 的轮询通过 `tickRef` 调最新一次渲染的 `tick`；要立刻生效的开关（跟着 Claude、响铃）从 `cfgRef` 读（`setCfg` 里同步更新）。统计测试是否稳定时，要数“每轮 N 个全部通过”，别只 grep 失败标记：文件加载失败时没有 ×。
+22. **hook 能不能跑，要用真的 `claude -p` 验证**：单元测试直接 spawn `node hook.js` 测不出 shell 的问题。2026-12-07 实测：这台电脑装了 Git Bash，Claude Code 2.1.337 仍用 PowerShell 跑 hook，1.1 写的 `"<node>" "<hook.js>"` 一个都不跑（PowerShell 报“意外的标记”）。验证方法：临时项目 + `COWAIT_HOME=<临时目录>` + 一条留言，`claude -p` 之后看 `events.jsonl` 有没有 prompt/tool/stop，回答里有没有留言要求的词。测完把 `~/.claude/projects/` 里对应的会话目录移进回收站。
 
 ## 8. 路线图 / 还没做的
 

@@ -100,7 +100,7 @@ Cowait 反过来想。等 Claude 干活时，最有价值的事是**看看它在
 
 ## 安装
 
-需要 Node.js 20 或更新版本：
+配合 Claude Code 2.1.139 或更新版本使用（`claude update` 可以升级）。需要 Node.js 20 或更新版本：
 
 ```bash
 npm install -g cowait-cli     # 装好后命令是 cowait

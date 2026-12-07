@@ -223,6 +223,14 @@ describe('panel', () => {
     expect(app.lastFrame()).toContain('Claude 在等你确认');
     app.unmount();
   });
+
+  it('says so when it brought the hooks up to date on start, after the daily bonus', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={5} pollMs={30} notice="Cowait’s hooks now use the new format" />);
+    await sleep(60);
+    expect(app.lastFrame()).toContain('+5⚡');
+    await until(() => (app.lastFrame() ?? '').includes('hooks now use the new format'), 4000);
+    app.unmount();
+  });
 });
 
 describe('first run', () => {

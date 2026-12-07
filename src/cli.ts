@@ -11,7 +11,7 @@ import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, loadState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
-import { claudeSettingsPath, hookCommand, hookStatus, install, ourHookCommand, readClaudeSettings, uninstall, type Scope } from './install.js';
+import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
 import { statusLine } from './statusline.js';
 import { detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
@@ -69,6 +69,9 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   saveState(state);
   // Never heard from Claude Code and no hooks here or globally: the panel explains how to connect.
   // (Any past turn or card proves the hooks work somewhere, e.g. in another project folder.)
+  // Hooks written by 1.1 or older are a shell command line that PowerShell cannot run: update them
+  // in place (backup first), so an upgrade fixes Windows machines without a second install.
+  const refreshed = opts.demo ? [] : (['user', 'project'] as Scope[]).map((sc) => refreshHooks(sc)).filter((r) => r !== null);
   const hooked = (['user', 'project'] as Scope[]).some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
   const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
@@ -96,6 +99,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
       initial: state,
       daily,
       setupHint,
+      notice: refreshed.length ? t(lang, 'hooks_refreshed') : undefined,
       cwd: process.cwd(),
       demo: opts.demo ? (opts.back ? 'back' : 'quit') : undefined,
       onDemo: opts.demo ? undefined : () => (result = 'demo'),
@@ -201,12 +205,19 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
   ok(`${zh ? '数据目录' : 'data folder'}: ${dataDir()}`);
   if (r.statusline === 'set') ok(zh ? '已启用 Cowait 状态栏' : 'Cowait status line enabled');
+  const cv = claudeVersion();
+  if (cv && olderThan(cv, MIN_CLAUDE))
+    bad(
+      zh
+        ? `你的 Claude Code 是 ${cv.join('.')}，Cowait 的 hooks 需要 ${MIN_CLAUDE.join('.')} 或更新 —— 先运行 claude update`
+        : `Your Claude Code is ${cv.join('.')}; Cowait's hooks need ${MIN_CLAUDE.join('.')} or newer — run claude update first`,
+    );
   if (r.statusline === 'kept-existing')
     info(zh ? '你已经有自定义状态栏，没有覆盖（加 --force 可替换，卸载时会还原）' : 'You already have a custom status line; kept it (use --force to replace; uninstall restores it)');
   console.log(
     zh
-      ? '\n下一步：\n  1. 重启正在运行的 Claude Code 会话，让新 hooks 生效\n  2. 在旁边开一个终端分屏运行 `cowait`（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里可以直接 `cowait split`）\n  3. 不放心可以先跑 `cowait doctor` 自检，或 `cowait demo` 试玩\n'
-      : '\nNext:\n  1. Restart running Claude Code sessions so the hooks load\n  2. Run `cowait` in a pane next to Claude Code (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2)\n  3. `cowait doctor` checks the setup, `cowait demo` lets you try it\n',
+      ? '\n下一步：\n  1. 正在运行的 Claude Code 一般会自动加载新 hooks；没有反应就重开一个会话\n  2. 在旁边开一个终端分屏运行 `cowait`（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里可以直接 `cowait split`）\n  3. 不放心可以先跑 `cowait doctor` 自检，或 `cowait demo` 试玩\n'
+      : '\nNext:\n  1. Running Claude Code sessions normally pick up new hooks by themselves; if one does not, open a new session\n  2. Run `cowait` in a pane next to Claude Code (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2)\n  3. `cowait doctor` checks the setup, `cowait demo` lets you try it\n',
   );
 }
 
@@ -215,15 +226,17 @@ function cmdUninstall(args: string[], lang: Lang): void {
   const r = uninstall({ scope });
   const zh = lang === 'zh';
   if (r.changed) ok(zh ? `已从 ${r.file} 移除 Cowait 的 hooks（其他配置原样保留）` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
-  else info(zh ? `${r.file} 里没有 Cowait 的配置` : `No Cowait entries in ${r.file}`);
+  if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
+  if (!r.changed) info(zh ? `${r.file} 里没有 Cowait 的配置` : `No Cowait entries in ${r.file}`);
   info(zh ? `你的数据还在 ${dataDir()}，不需要可以直接删除` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 
-function smokeTest(command: string): { ok: boolean; ms: number; detail: string } {
+/** Run the installed hook the way Claude Code does (the program and its arguments, no shell). */
+function smokeTest(exec: HookExec): { ok: boolean; ms: number; detail: string } {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cowait-doctor-'));
   const payload = JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'doctor', cwd: process.cwd(), prompt: 'doctor' });
   const t0 = Date.now();
-  const r = spawnSync(command, { shell: true, input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: 'utf8', timeout: 15000, windowsHide: true });
+  const r = spawnSync(exec.command, exec.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: 'utf8', timeout: 15000, windowsHide: true });
   const ms = Date.now() - t0;
   let logged = false;
   try {
@@ -235,6 +248,10 @@ function smokeTest(command: string): { ok: boolean; ms: number; detail: string }
   if (r.status === 0 && logged) return { ok: true, ms, detail: '' };
   return { ok: false, ms, detail: (r.stderr || r.error?.message || `exit ${r.status}`).toString().trim().slice(0, 300) };
 }
+
+/** Paths compare without case or slash direction on Windows. */
+const normPath = (x: string) => (process.platform === 'win32' ? x.replace(/\\/g, '/').toLowerCase() : x);
+const samePath = (a: string, b: string) => normPath(a) === normPath(b);
 
 function cmdDoctor(lang: Lang): void {
   const zh = lang === 'zh';
@@ -249,7 +266,8 @@ function cmdDoctor(lang: Lang): void {
     (fs.existsSync(hookJs) ? ok : bad)(`${zh ? 'hook 脚本' : 'hook script'}: ${hookJs}`);
   }
 
-  let command: string | null = null;
+  let hook: HookExec | null = null;
+  let outdated: Scope | null = null;
   const inProject = hookStatus(readClaudeSettings('project')).installed.length > 0;
   for (const scope of ['user', 'project'] as Scope[]) {
     const s = readClaudeSettings(scope);
@@ -262,12 +280,30 @@ function cmdDoctor(lang: Lang): void {
       else bad(zh ? `${file} 里还没有 Cowait 的 hooks —— 运行 cowait install（或 cowait install --project 只装当前项目）` : `No Cowait hooks in ${file} — run cowait install (or cowait install --project)`);
       continue;
     }
-    command ??= ourHookCommand(s);
+    hook ??= ourHook(s);
+    if (st.outdated) outdated ??= scope;
     if (st.missing.length) bad(`${file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')}`);
     else ok(`${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/5): ${file}`);
   }
-  if (command && command !== hookCommand()) info(zh ? `已配置的 hook 命令指向别处：${command}` : `Configured hook command points elsewhere: ${command}`);
-  const smoke = smokeTest(command ?? hookCommand());
+  if (outdated)
+    bad(
+      zh
+        ? `这些 hooks 是旧版写法（一行命令），Claude Code 用 PowerShell 跑 hook 时会失败 —— 打开一次面板会自动更新，或运行 cowait install${outdated === 'project' ? ' --project' : ''}`
+        : `These hooks use the old one-line command, which fails when Claude Code runs hooks in PowerShell — open the panel once (it updates them) or run cowait install${outdated === 'project' ? ' --project' : ''}`,
+    );
+  const mine = hookExec();
+  if (hook && !(samePath(hook.command, mine.command) && hook.args.length === mine.args.length && hook.args.every((a, i) => samePath(a, mine.args[i]))))
+    info(zh ? `已配置的 hook 指向别处：${showExec(hook)}` : `Configured hook points elsewhere: ${showExec(hook)}`);
+  const cv = claudeVersion();
+  if (!cv) info(zh ? '没找到 claude 命令，没法检查 Claude Code 的版本' : 'claude is not on PATH; could not check the Claude Code version');
+  else if (olderThan(cv, MIN_CLAUDE))
+    bad(
+      zh
+        ? `Claude Code ${cv.join('.')} 太旧，Cowait 的 hooks 需要 ${MIN_CLAUDE.join('.')} 或更新 —— 运行 claude update`
+        : `Claude Code ${cv.join('.')} is too old: Cowait's hooks need ${MIN_CLAUDE.join('.')} or newer — run claude update`,
+    );
+  else ok(`Claude Code ${cv.join('.')}`);
+  const smoke = smokeTest(hook ?? mine);
   if (smoke.ok) ok(zh ? `hook 实测通过（${smoke.ms}ms）` : `hook smoke test passed (${smoke.ms}ms)`);
   else bad(`${zh ? 'hook 实测失败' : 'hook smoke test failed'}: ${smoke.detail}`);
 

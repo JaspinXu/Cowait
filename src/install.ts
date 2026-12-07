@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { dataDir, packageRoot } from './paths.js';
 import { isCompiled } from './runtime.js';
+import { spawnSync } from 'node:child_process';
 import { ensureDir, parseJson, readJson, writeJsonAtomic } from './fsutil.js';
 
 export const HOOK_MARK = '--cowait-hook';
@@ -32,21 +33,61 @@ export function claudeSettingsPath(scope: Scope, cwd = process.cwd()): string {
   return path.join(dir, 'settings.json');
 }
 
-/** Forward slashes work in both Git Bash and cmd on Windows and need no escaping. */
+/** Forward slashes work in Git Bash and PowerShell on Windows and need no escaping. */
 const fwd = (p: string) => p.replace(/\\/g, '/');
 
-/** Node + the tiny dist/hook.js bundle; a standalone binary runs itself with the `hook` subcommand. */
-export function hookCommand(): string {
-  if (isCompiled()) return `"${fwd(process.execPath)}" hook ${HOOK_MARK}`;
-  return `"${fwd(process.execPath)}" "${fwd(path.join(packageRoot(), 'dist', 'hook.js'))}" ${HOOK_MARK}`;
+/**
+ * How Claude Code starts the hook: a program and its arguments, run without a shell ("exec form",
+ * Claude Code 2.1.139 and later). A shell command line broke on Windows whenever Claude Code ran
+ * hooks in PowerShell (no Git Bash installed, for one): PowerShell takes a quoted first word for a
+ * string, so `"C:/…/node.exe" "…/hook.js"` was a parse error and no hook ever ran.
+ * Node + the tiny dist/hook.js bundle; a standalone binary runs itself with the `hook` subcommand.
+ */
+export interface HookExec {
+  command: string;
+  args: string[];
+}
+
+export function hookExec(): HookExec {
+  if (isCompiled()) return { command: process.execPath, args: ['hook', HOOK_MARK] };
+  return { command: process.execPath, args: [path.join(packageRoot(), 'dist', 'hook.js'), HOOK_MARK] };
+}
+
+/** One line for people to read (doctor): the program, then its arguments. */
+export function showExec(e: HookExec): string {
+  return [e.command, ...e.args].map((a) => (/[\s"]/.test(a) ? `"${a}"` : a)).join(' ');
+}
+
+/**
+ * A command line that sh, Git Bash and PowerShell all run the same way (the status line has no
+ * exec form). On Windows the program goes first without quotes: its path as is when it has no
+ * spaces, else its name from PATH. Arguments are single-quoted, which both shells take literally.
+ */
+export function portableCommand(program: string, args: string[], byName: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'win32') return [program, ...args].map((a) => (/^[\w.:/+=-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' ');
+  const p = fwd(program);
+  const first = /^[\w.:/+-]+$/.test(p) ? p : byName;
+  return [first, ...args.map((a) => (/^[\w.:/+=-]+$/.test(fwd(a)) ? fwd(a) : `'${fwd(a).replace(/'/g, "''")}'`))].join(' ');
 }
 
 export function statuslineCommand(): string {
-  if (isCompiled()) return `"${fwd(process.execPath)}" statusline ${STATUS_MARK}`;
-  return `"${fwd(process.execPath)}" "${fwd(path.join(packageRoot(), 'dist', 'cli.js'))}" statusline ${STATUS_MARK}`;
+  if (isCompiled()) return portableCommand(process.execPath, ['statusline', STATUS_MARK], 'cowait');
+  return portableCommand(process.execPath, [path.join(packageRoot(), 'dist', 'cli.js'), 'statusline', STATUS_MARK], 'node');
 }
 
-const ours = (cmd: unknown, mark: string) => typeof cmd === 'string' && cmd.includes(mark);
+/** One of ours: the marker is in its arguments (exec form) or in its command line (1.1 and older). */
+const ours = (h: any, mark: string) =>
+  !!h && ((typeof h.command === 'string' && h.command.includes(mark)) || (Array.isArray(h.args) && h.args.includes(mark)));
+
+/** Written by Cowait 1.1 or older: a shell command line, which PowerShell cannot run. */
+const outdated = (h: any) => ours(h, HOOK_MARK) && !Array.isArray(h.args);
+
+/** `"a b" "c" --x` → ['a b', 'c', '--x'] (the command lines older versions wrote). */
+export function splitCommandLine(line: string): string[] {
+  const out: string[] = [];
+  for (const m of line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
 
 export function removeHooks(settings: Settings): Settings {
   const s = structuredClone(settings);
@@ -55,7 +96,7 @@ export function removeHooks(settings: Settings): Settings {
     const arr = s.hooks[ev];
     if (!Array.isArray(arr)) continue;
     const kept = arr
-      .map((entry: any) => ({ ...entry, hooks: (entry?.hooks ?? []).filter((h: any) => !ours(h?.command, HOOK_MARK)) }))
+      .map((entry: any) => ({ ...entry, hooks: (entry?.hooks ?? []).filter((h: any) => !ours(h, HOOK_MARK)) }))
       .filter((entry: any) => entry.hooks.length > 0);
     if (kept.length) s.hooks[ev] = kept;
     else delete s.hooks[ev];
@@ -64,32 +105,41 @@ export function removeHooks(settings: Settings): Settings {
   return s;
 }
 
-export function addHooks(settings: Settings, command: string): Settings {
+export function addHooks(settings: Settings, exec: HookExec): Settings {
   const s = removeHooks(settings);
   s.hooks ??= {};
   for (const [ev, matcher] of HOOK_EVENTS) {
-    const entry: any = { hooks: [{ type: 'command', command, timeout: 10 }] };
+    const entry: any = { hooks: [{ type: 'command', command: exec.command, args: exec.args, timeout: 10 }] };
     if (matcher) entry.matcher = '*';
     s.hooks[ev] = [...(Array.isArray(s.hooks[ev]) ? s.hooks[ev] : []), entry];
   }
   return s;
 }
 
-export function hookStatus(settings: Settings): { installed: string[]; missing: string[] } {
+export function hookStatus(settings: Settings): { installed: string[]; missing: string[]; outdated: boolean } {
   const installed: string[] = [];
   const missing: string[] = [];
+  let old = false;
   for (const [ev] of HOOK_EVENTS) {
     const arr = settings?.hooks?.[ev];
-    const found = Array.isArray(arr) && arr.some((e: any) => (e?.hooks ?? []).some((h: any) => ours(h?.command, HOOK_MARK)));
-    (found ? installed : missing).push(ev);
+    const mine = Array.isArray(arr) ? arr.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [])).filter((h: any) => ours(h, HOOK_MARK)) : [];
+    if (mine.some(outdated)) old = true;
+    (mine.length ? installed : missing).push(ev);
   }
-  return { installed, missing };
+  return { installed, missing, outdated: old };
 }
 
-export function ourHookCommand(settings: Settings): string | null {
+/** The program and arguments our installed hooks run (a 1.1-style command line is taken apart). */
+export function ourHook(settings: Settings): HookExec | null {
   for (const arr of Object.values(settings?.hooks ?? {})) {
     if (!Array.isArray(arr)) continue;
-    for (const e of arr) for (const h of e?.hooks ?? []) if (ours(h?.command, HOOK_MARK)) return h.command;
+    for (const e of arr)
+      for (const h of Array.isArray(e?.hooks) ? e.hooks : []) {
+        if (!ours(h, HOOK_MARK)) continue;
+        if (Array.isArray(h.args)) return { command: String(h.command), args: h.args.map(String) };
+        const [command, ...args] = splitCommandLine(String(h.command));
+        return { command, args };
+      }
   }
   return null;
 }
@@ -105,13 +155,46 @@ function readSettings(file: string): { settings: Settings; existed: boolean } {
   }
 }
 
+/**
+ * Written through a temp file and a rename, so a crash or a full disk never leaves Claude Code a
+ * half-written settings file. A settings.json that is a symlink (dotfiles) keeps its link: the
+ * file it points to is the one replaced.
+ */
 function writeSettings(file: string, s: Settings): void {
-  ensureDir(path.dirname(file));
-  fs.writeFileSync(file, JSON.stringify(s, null, 2) + '\n');
+  let real = file;
+  try {
+    real = fs.realpathSync(file);
+  } catch {
+    /* not there yet */
+  }
+  writeJsonAtomic(real, s, true);
 }
 
-function stamp(): string {
-  return new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+function stamp(d = new Date()): string {
+  const n = (x: number) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}`;
+}
+
+/**
+ * Copy a settings file into Cowait's `backups` folder before changing it. Not next to the file:
+ * in a project that would be `.claude/settings.local.json.<something>`, which git does not ignore,
+ * so the user's local settings (an `env` block with keys, say) could end up committed. A backup
+ * never replaces an earlier one (the first, pre-Cowait copy matters most).
+ */
+function backupSettings(file: string, scope: Scope, cwd?: string): string {
+  const dir = path.join(dataDir(), 'backups');
+  ensureDir(dir);
+  const project = scope === 'project' ? `${path.basename(path.resolve(cwd ?? process.cwd())).replace(/[^\w.-]+/g, '_')}-` : '';
+  const base = path.join(dir, `${scope}-${project}${path.basename(file)}-${stamp()}`);
+  for (let i = 1; ; i++) {
+    const target = i === 1 ? base : `${base}-${i}`;
+    try {
+      fs.copyFileSync(file, target, fs.constants.COPYFILE_EXCL);
+      return target;
+    } catch (e: any) {
+      if (e?.code !== 'EEXIST' || i > 50) throw e;
+    }
+  }
 }
 
 const prevStatusFile = () => path.join(dataDir(), 'statusline.prev.json');
@@ -126,18 +209,15 @@ export function install(opts: { scope: Scope; statusline?: boolean; force?: bool
   const file = claudeSettingsPath(opts.scope, opts.cwd);
   const { settings, existed } = readSettings(file);
   let backup: string | undefined;
-  if (existed) {
-    backup = `${file}.cowait-backup-${stamp()}`;
-    fs.copyFileSync(file, backup);
-  }
-  let next = addHooks(settings, hookCommand());
+  if (existed) backup = backupSettings(file, opts.scope, opts.cwd);
+  let next = addHooks(settings, hookExec());
   let status: InstallResult['statusline'] = 'not-requested';
   if (opts.statusline) {
     const cur = next.statusLine;
-    if (cur && !ours(cur.command, STATUS_MARK) && !opts.force) {
+    if (cur && !ours(cur, STATUS_MARK) && !opts.force) {
       status = 'kept-existing';
     } else {
-      if (cur && !ours(cur.command, STATUS_MARK)) writeJsonAtomic(prevStatusFile(), cur, true);
+      if (cur && !ours(cur, STATUS_MARK)) writeJsonAtomic(prevStatusFile(), cur, true);
       next = { ...next, statusLine: { type: 'command', command: statuslineCommand(), padding: 0 } };
       status = 'set';
     }
@@ -146,12 +226,12 @@ export function install(opts: { scope: Scope; statusline?: boolean; force?: bool
   return { file, backup, statusline: status };
 }
 
-export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string; changed: boolean } {
+export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string; changed: boolean; backup?: string } {
   const file = claudeSettingsPath(opts.scope, opts.cwd);
   const { settings, existed } = readSettings(file);
   if (!existed) return { file, changed: false };
   let next = removeHooks(settings);
-  if (next.statusLine && ours(next.statusLine.command, STATUS_MARK)) {
+  if (next.statusLine && ours(next.statusLine, STATUS_MARK)) {
     const prev = readJson<Settings | null>(prevStatusFile(), null);
     if (prev) next = { ...next, statusLine: prev };
     else {
@@ -160,11 +240,70 @@ export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string;
     }
   }
   const changed = JSON.stringify(next) !== JSON.stringify(settings);
+  let backup: string | undefined;
   if (changed) {
-    fs.copyFileSync(file, `${file}.cowait-backup-${stamp()}`);
+    backup = backupSettings(file, opts.scope, opts.cwd);
     writeSettings(file, next);
   }
-  return { file, changed };
+  return { file, changed, backup };
+}
+
+/**
+ * Bring hooks written by Cowait 1.1 or older (a shell command line) up to the exec form, in
+ * place: the same program and script, a backup first, nothing else touched. The panel runs this
+ * on start, so upgrading fixes a Windows machine whose Claude Code runs hooks in PowerShell
+ * without anyone having to install again. A status line of ours gets the portable form too.
+ */
+/** Exec-form hooks (a program and its arguments, no shell) arrived in Claude Code 2.1.139. */
+export const MIN_CLAUDE: [number, number, number] = [2, 1, 139];
+
+export function olderThan(v: number[], min: number[]): boolean {
+  for (let i = 0; i < 3; i++) if (v[i] !== min[i]) return v[i] < min[i];
+  return false;
+}
+
+/** Claude Code's version from `claude --version`, or null when it is not on PATH. */
+export function claudeVersion(): [number, number, number] | null {
+  const r = spawnSync('claude --version', { shell: true, encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(r.stdout ?? '');
+  return r.status === 0 && m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+export function refreshHooks(
+  scope: Scope,
+  cwd?: string,
+  opts: { platform?: NodeJS.Platform; version?: () => [number, number, number] | null } = {},
+): { file: string; backup: string } | null {
+  // Only Windows needs it: sh runs the old command line fine, and an old Claude Code there
+  // (before exec form) would be broken by the change.
+  if ((opts.platform ?? process.platform) !== 'win32') return null;
+  const file = claudeSettingsPath(scope, cwd);
+  let read: { settings: Settings; existed: boolean };
+  try {
+    read = readSettings(file);
+  } catch {
+    return null;
+  }
+  const { settings, existed } = read;
+  const exec = ourHook(settings);
+  const hooksOld = !!exec && hookStatus(settings).outdated;
+  const line = settings.statusLine;
+  let statusCmd: string | null = null;
+  if (line && ours(line, STATUS_MARK) && typeof line.command === 'string') {
+    const [program, ...args] = splitCommandLine(line.command);
+    const cmd = portableCommand(program, args, /node(\.exe)?$/i.test(program) ? 'node' : 'cowait', 'win32');
+    if (cmd !== line.command) statusCmd = cmd;
+  }
+  if (!existed || (!hooksOld && !statusCmd)) return null;
+  // A Claude Code too old for exec form would ignore the arguments: leave its hooks alone (doctor says why).
+  const v = hooksOld ? (opts.version ?? claudeVersion)() : null;
+  const convert = hooksOld && !!exec && !(v && olderThan(v, MIN_CLAUDE));
+  if (!convert && !statusCmd) return null;
+  let next = convert && exec ? addHooks(settings, exec) : settings;
+  if (statusCmd) next = { ...next, statusLine: { ...line, command: statusCmd } };
+  const backup = backupSettings(file, scope, cwd);
+  writeSettings(file, next);
+  return { file, backup };
 }
 
 export function readClaudeSettings(scope: Scope, cwd?: string): Settings {
