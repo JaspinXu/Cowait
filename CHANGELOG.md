@@ -30,6 +30,7 @@
 - If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
+- After a panel was closed with its window (not with q), Cowait no longer refuses to start with "another panel is already running" when Windows has given that PID to some other program: a running panel refreshes its lock every 10 s, and a lock older than 30 s is ignored.
 
 ## 1.1.0 · 2026-12-07
 

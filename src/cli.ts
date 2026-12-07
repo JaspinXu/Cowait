@@ -8,7 +8,7 @@ import { loadConfig, saveConfig, DEFAULT_CONFIG, type Config } from './config.js
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
-import { acquireLock, loadState, releaseLock, saveState } from './engine/store.js';
+import { acquireLock, LOCK_BEAT_MS, loadState, releaseLock, saveState, touchLock } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
@@ -85,7 +85,11 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   // Clicks and the wheel: reports are cut out of stdin before Ink reads keys (see ui/mouse.tsx).
   const { installMouse } = await import('./ui/mouse.js');
   const stopMouse = alt && process.stdin.isTTY ? installMouse(process.stdin, process.stdout) : () => undefined;
+  // Keep the lock fresh: a lock nobody touches for 30 s is treated as left behind by a killed panel.
+  const beat = setInterval(touchLock, LOCK_BEAT_MS);
+  beat.unref();
   const restore = () => {
+    clearInterval(beat);
     stopMouse();
     if (alt) process.stdout.write('\x1b[?1049l');
     releaseLock();

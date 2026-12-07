@@ -95,14 +95,47 @@ function pidAlive(pid: number): boolean {
   }
 }
 
+/** A running panel touches its lock this often (touchLock)... */
+export const LOCK_BEAT_MS = 10_000;
+/** ...so a lock untouched for longer was left by a panel that was killed (its pane closed). */
+const LOCK_STALE_MS = 30_000;
+
+/**
+ * PID of another panel that holds the lock for this data folder, or null. Freshness comes first:
+ * a killed panel's PID can soon belong to an unrelated program (Windows reuses PIDs quickly).
+ */
+export function lockHolder(): number | null {
+  const file = paths.lock();
+  let age: number;
+  try {
+    age = Date.now() - fs.statSync(file).mtimeMs;
+  } catch {
+    return null;
+  }
+  const cur = readJson<{ pid?: number }>(file, {});
+  if (!cur.pid || cur.pid === process.pid || age > LOCK_STALE_MS) return null;
+  return pidAlive(cur.pid) ? cur.pid : null;
+}
+
 /** Only one panel may consume events at a time, otherwise rewards would be counted twice. */
 export function acquireLock(): { ok: true } | { ok: false; pid: number } {
   ensureDir(dataDir());
-  const file = paths.lock();
-  const cur = readJson<{ pid?: number }>(file, {});
-  if (cur.pid && cur.pid !== process.pid && pidAlive(cur.pid)) return { ok: false, pid: cur.pid };
-  writeJsonAtomic(file, { pid: process.pid, t: Date.now() });
+  const holder = lockHolder();
+  if (holder) return { ok: false, pid: holder };
+  writeJsonAtomic(paths.lock(), { pid: process.pid, t: Date.now() });
   return { ok: true };
+}
+
+/** The heartbeat that keeps our lock fresh (see lockHolder). Leaves another panel's lock alone. */
+export function touchLock(): void {
+  const file = paths.lock();
+  if (readJson<{ pid?: number }>(file, {}).pid !== process.pid) return;
+  try {
+    const now = new Date();
+    fs.utimesSync(file, now, now);
+  } catch {
+    /* removed meanwhile, or a read-only folder */
+  }
 }
 
 export function releaseLock(): void {
