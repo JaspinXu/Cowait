@@ -202,7 +202,7 @@ Plenty of people pick up their phone while Claude works. The Phone tab brings it
 |---|---|---|---|
 | iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) (open source, GPL-3.0; download `Pane.exe` yourself) | iOS 27 or newer with Developer Mode on, the Apple Devices app, a cable the first time |
 | iPhone | macOS | iPhone Mirroring (built into macOS 15+) | iOS 18+, the same Apple Account; Accessibility permission for your terminal so Cowait can move the window |
-| Android | any | [scrcpy](https://github.com/Genymobile/scrcpy) (open source) | USB debugging on |
+| Android | any | [scrcpy](https://github.com/Genymobile/scrcpy) (open source) | USB debugging on; on a Mac also adb (`brew install --cask android-platform-tools`); on Linux an X11 session and `xdotool` |
 
 Cowait mirrors nothing itself and never sees the picture: it starts the app, finds its window, and moves, hides and shows it. Placing, hiding and bringing back the window is tried on Windows; macOS and Android follow the tools' documentation and have not been tried on a device yet.
 

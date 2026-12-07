@@ -197,7 +197,7 @@ AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API�
 |---|---|---|---|
 | iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（开源，GPL-3.0；`Pane.exe` 自己下载） | iOS 27 或更高并打开开发者模式、Apple Devices 应用、第一次用数据线连 |
 | iPhone | macOS | iPhone 镜像（macOS 15+ 自带） | iOS 18+、同一个 Apple 账户；给终端开辅助功能权限，Cowait 才能摆放窗口 |
-| 安卓 | 都行 | [scrcpy](https://github.com/Genymobile/scrcpy)（开源） | 打开 USB 调试 |
+| 安卓 | 都行 | [scrcpy](https://github.com/Genymobile/scrcpy)（开源） | 打开 USB 调试；Mac 上还要装 adb（`brew install --cask android-platform-tools`）；Linux 上要 X11 会话和 `xdotool` |
 
 Cowait 自己不投屏，也碰不到画面：它只负责启动投屏软件、找到窗口、摆放、收起和弹出。摆放、收起、弹回在 Windows 上实测过；macOS 和安卓按工具文档实现，还没在真机上试过。
 

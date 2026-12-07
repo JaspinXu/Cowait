@@ -8,7 +8,7 @@ import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
-import { detect, dock, findPane, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
+import { detect, dock, findAdb, findPane, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
 import { MacCtl, parseScreen, setWinCtl, winCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
@@ -102,6 +102,22 @@ describe('which tool for which phone', () => {
     expect(steps('android', android).map((s) => `${s.id}:${s.state}`)).toEqual(['scrcpy:ok', 'xdotool:todo', 'usbdebug:ok', 'allow:todo']);
     expect(steps('android', { platform: 'darwin' })[0].action).toEqual({ kind: 'copy', text: 'brew install scrcpy' });
     expect(steps('iphone', { platform: 'darwin', mirroring: true })[0].state).toBe('ok');
+  });
+
+  it('macOS: checks adb on its own and offers the command that installs it', () => {
+    const mac: PhoneEnv = { platform: 'darwin', scrcpy: '/opt/homebrew/bin/scrcpy', devices: [] };
+    expect(steps('android', mac).map((s) => `${s.id}:${s.state}`)).toEqual(['scrcpy:ok', 'adb:todo', 'usbdebug:manual', 'allow:manual']);
+    expect(steps('android', mac)[1].action).toEqual({ kind: 'copy', text: 'brew install --cask android-platform-tools' });
+    expect(ready('android', mac)).toBe(false);
+    const withAdb = { ...mac, adb: '/opt/homebrew/bin/adb' };
+    expect(steps('android', withAdb)[1].state).toBe('ok');
+    expect(ready('android', withAdb)).toBe(true);
+    // Android Studio's adb, which is not on PATH unless you put it there.
+    const home = tempDir('phone-mac-');
+    const sdk = path.join(home, 'Library', 'Android', 'sdk', 'platform-tools');
+    fs.mkdirSync(sdk, { recursive: true });
+    fs.writeFileSync(path.join(sdk, 'adb'), '');
+    expect(findAdb(undefined, 'darwin', home)).toBe(path.join(sdk, 'adb'));
   });
 
   it('reads adb, even when the daemon has just started', () => {
@@ -242,11 +258,13 @@ describe('starting the phone app', () => {
   const realStart = phone.start;
   const started: string[] = [];
   const startedWith: string[][] = [];
+  const startedEnv: (NodeJS.ProcessEnv | undefined)[] = [];
   const kids: ChildProcess[] = [];
   /** Stands in for the phone app with a real process: one that stays up, or one that quits at once. */
-  const fakeApp = (script: string) => (bin: string, args: string[] = []) => {
+  const fakeApp = (script: string) => (bin: string, args: string[] = [], env?: NodeJS.ProcessEnv) => {
     started.push(bin);
     startedWith.push(args);
+    startedEnv.push(env);
     const p = spawn(process.execPath, ['-e', script], { stdio: 'ignore' });
     kids.push(p);
     return p;
@@ -258,6 +276,7 @@ describe('starting the phone app', () => {
     phone.reset();
     started.length = 0;
     startedWith.length = 0;
+    startedEnv.length = 0;
   });
   afterEach(() => {
     for (const p of kids.splice(0)) p.kill();
@@ -301,6 +320,14 @@ describe('starting the phone app', () => {
     await phone.open('scrcpy', { platform: process.platform, scrcpy: path.join(tempDir('phone-nobin-'), 'scrcpy.exe') });
     expect(phone.view).toMatchObject({ status: 'off', error: 'spawn' });
     expect(Date.now() - t0).toBeLessThan(2500);
+  });
+
+  it('macOS: scrcpy is told where adb is when it is not on PATH (Android Studio keeps it in the SDK)', async () => {
+    const adb = '/Users/me/Library/Android/sdk/platform-tools/adb';
+    phone.start = fakeApp('setTimeout(() => {}, 20000)');
+    phone.waitMs = 300;
+    await phone.open('scrcpy', { platform: 'darwin', scrcpy: '/opt/homebrew/bin/scrcpy', adb, devices: ['device'] });
+    expect(startedEnv[0]?.ADB).toBe(adb);
   });
 
   it('tells scrcpy which phone when adb also sees an emulator or the same phone over Wi-Fi', async () => {
@@ -507,6 +534,15 @@ describe('the phone tab', () => {
     await until(() => app!.lastFrame().includes('xdotool'));
     expect(app!.lastFrame()).toContain('sudo apt install xdotool');
     expect(app!.lastFrame()).not.toContain('plugged in');
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+  });
+
+  it('macOS: shows the adb step with the command that installs it', async () => {
+    phone.detect = async () => ({ platform: 'darwin', scrcpy: '/opt/homebrew/bin/scrcpy', devices: [] });
+    await open({ phone: 'android' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Install adb'));
+    expect(app!.lastFrame()).toMatch(/brew install --cask\s+android-platform-tools/);
     expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
   });
 

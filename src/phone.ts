@@ -52,6 +52,9 @@ export function installCommand(platform: NodeJS.Platform = process.platform): st
   return platform === 'win32' ? 'winget install Genymobile.scrcpy' : platform === 'darwin' ? 'brew install scrcpy' : 'sudo apt install scrcpy';
 }
 
+/** macOS: Homebrew's scrcpy does not bring adb along (a formula cannot depend on a cask). */
+export const ADB_COMMAND = 'brew install --cask android-platform-tools';
+
 // ------------------------------------------------------------------ what is there
 
 export interface PhoneEnv {
@@ -64,6 +67,8 @@ export interface PhoneEnv {
   mirroring?: boolean;
   /** Where scrcpy is. */
   scrcpy?: string;
+  /** Where adb is (scrcpy talks to the phone through it). */
+  adb?: string;
   /** States of the Android phones adb sees: "device" is ready, "unauthorized" waits for the prompt on the phone. */
   devices?: string[];
   /** The phone scrcpy should show, when adb sees more than one device. */
@@ -188,16 +193,24 @@ export function readAdb(out: string): Pick<PhoneEnv, 'devices' | 'serial' | 'man
   return { devices: list.map((d) => d.state), many: list.map((d) => d.serial) };
 }
 
-function adbDevices(scrcpy: string): Promise<Pick<PhoneEnv, 'devices' | 'serial' | 'many'>> {
-  // scrcpy's Windows download ships adb next to it; elsewhere adb is a separate install.
-  let adb = findBin('adb');
+/**
+ * adb: next to scrcpy (its Windows download ships one), else Android Studio's SDK on a Mac (not
+ * on PATH unless you put it there), else PATH.
+ */
+export function findAdb(scrcpy?: string, platform: NodeJS.Platform = process.platform, home = os.homedir()): string | undefined {
+  const name = platform === 'win32' ? 'adb.exe' : 'adb';
   try {
-    const sibling = path.join(path.dirname(fs.realpathSync(scrcpy)), process.platform === 'win32' ? 'adb.exe' : 'adb');
-    if (exists(sibling)) adb = sibling;
+    const sibling = scrcpy && path.join(path.dirname(fs.realpathSync(scrcpy)), name);
+    if (sibling && exists(sibling)) return sibling;
   } catch {
-    /* keep PATH's */
+    /* look elsewhere */
   }
-  if (!adb) return Promise.resolve({ devices: [] });
+  const sdk = path.join(home, 'Library', 'Android', 'sdk', 'platform-tools', name);
+  if (platform === 'darwin' && exists(sdk)) return sdk;
+  return findBin('adb');
+}
+
+function adbDevices(adb: string): Promise<Pick<PhoneEnv, 'devices' | 'serial' | 'many'>> {
   return new Promise((resolve) => {
     execFile(adb, ['devices'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? { devices: [] } : readAdb(String(stdout))));
   });
@@ -213,7 +226,8 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
     env.mirroring = exists(MIRRORING_APP);
   } else if (kind === 'android') {
     env.scrcpy = findBin('scrcpy');
-    Object.assign(env, env.scrcpy ? await adbDevices(env.scrcpy) : { devices: [] });
+    env.adb = findAdb(env.scrcpy);
+    Object.assign(env, env.scrcpy && env.adb ? await adbDevices(env.adb) : { devices: [] });
     if (platform === 'linux') {
       env.xdotool = findBin('xdotool');
       env.x11 = !!process.env.DISPLAY;
@@ -224,7 +238,7 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
 
 // ------------------------------------------------------------------ setup steps
 
-export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'xdotool' | 'x11' | 'usbdebug' | 'allow' | 'many';
+export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'adb' | 'xdotool' | 'x11' | 'usbdebug' | 'allow' | 'many';
 export type StepAction = { kind: 'url'; url: string } | { kind: 'copy'; text: string };
 /** ok: checked and done · todo: checked and missing · manual: Cowait cannot check it, you do. */
 export interface Step {
@@ -254,6 +268,8 @@ export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
     const d = env.devices ?? [];
     return [
       { id: 'scrcpy', state: env.scrcpy ? 'ok' : 'todo', action: { kind: 'copy', text: installCommand(env.platform) } },
+      // macOS: adb is a separate install there (elsewhere it comes with scrcpy).
+      ...(env.platform === 'darwin' ? [{ id: 'adb', state: env.adb ? 'ok' : 'todo', action: { kind: 'copy', text: ADB_COMMAND } } as Step] : []),
       // Linux: Cowait moves the window with xdotool, which works on X11 only.
       ...(env.platform !== 'linux'
         ? []
@@ -275,7 +291,8 @@ export function ready(kind: PhoneKind, env: PhoneEnv): boolean {
   const tool = toolFor(kind, env.platform);
   if (tool === 'pane') return !!env.pane;
   if (tool === 'mirroring') return !!env.mirroring;
-  if (tool === 'scrcpy') return !!env.scrcpy && !env.many && (env.platform !== 'linux' || (!!env.xdotool && env.x11 !== false));
+  if (tool === 'scrcpy')
+    return !!env.scrcpy && !env.many && (env.platform !== 'darwin' || !!env.adb) && (env.platform !== 'linux' || (!!env.xdotool && env.x11 !== false));
   return false;
 }
 
@@ -349,12 +366,12 @@ export type PhoneStatus = 'off' | 'starting' | 'on' | 'hidden';
  */
 export type PhoneError = 'missing' | 'nowindow' | 'spawn' | 'exited' | 'running' | 'many' | WinProblem;
 
-/** Starts a phone app on its own; tests pass a stand-in. */
-export type Starter = (bin: string, args: string[]) => ChildProcess;
+/** Starts a phone app on its own, with extra environment variables; tests pass a stand-in. */
+export type Starter = (bin: string, args: string[], env?: NodeJS.ProcessEnv) => ChildProcess;
 
 /** Detached: the phone app keeps running on its own, without a console window, if the panel quits. */
-function startApp(bin: string, args: string[]): ChildProcess {
-  const p = spawn(bin, args, { detached: true, stdio: 'ignore' });
+function startApp(bin: string, args: string[], env?: NodeJS.ProcessEnv): ChildProcess {
+  const p = spawn(bin, args, { detached: true, stdio: 'ignore', env: env && { ...process.env, ...env } });
   p.unref();
   return p;
 }
@@ -569,7 +586,8 @@ export class PhoneSession {
     if (tool === 'scrcpy' && env.many) return 'many';
     let p: ChildProcess;
     try {
-      p = this.start(...how);
+      // scrcpy uses the adb named in ADB, else the one on PATH: tell it about the one Cowait found.
+      p = this.start(...how, tool === 'scrcpy' && env.adb ? { ADB: env.adb } : undefined);
     } catch {
       return 'spawn';
     }

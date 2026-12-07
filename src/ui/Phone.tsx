@@ -28,6 +28,7 @@ const HOW: Partial<Record<Step['id'], Key>> = {
   ios27: 'ph_h_ios27',
   access: 'ph_h_access',
   scrcpy: 'ph_h_scrcpy',
+  adb: 'ph_h_scrcpy',
   xdotool: 'ph_h_scrcpy',
   x11: 'ph_h_x11',
   many: 'ph_h_many',

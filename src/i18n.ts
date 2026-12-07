@@ -387,6 +387,7 @@ const S = {
     ph_s_many: '只连一台手机：adb 看到了好几台设备',
     ph_h_many: '{list}。拔掉其他的、关掉模拟器或无线调试。',
     ph_err_many: 'adb 看到不止一台设备，scrcpy 不知道投哪一台：只连你的手机。',
+    ph_s_adb: '装 adb（scrcpy 靠它连手机）',
   },
   en: {
     brand: 'Cowait',
@@ -751,6 +752,7 @@ const S = {
     ph_s_many: 'Connect just one phone: adb sees several devices',
     ph_h_many: '{list}. Unplug the others, close the emulator or turn off wireless debugging.',
     ph_err_many: 'adb sees more than one device, and scrcpy would not know which to show: keep only your phone connected.',
+    ph_s_adb: 'Install adb (scrcpy reaches the phone through it)',
   },
 } as const;
 

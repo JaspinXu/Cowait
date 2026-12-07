@@ -36,6 +36,7 @@
 - Pressing Enter again no longer starts a second copy of the phone app while the first one still runs; an app that won't start or quits at once is reported right away.
 - Switching to the other phone while one is still opening stops that one: its window is no longer put on top beside the panel and kept following Claude.
 - Android: with an emulator running, or the phone connected over Wi-Fi as well as the cable, scrcpy is told to show the phone on the cable (it used to quit every time). When Cowait can't tell which device is your phone, the checklist names the devices in the way.
+- macOS + Android: the checklist now checks adb on its own and offers `brew install --cask android-platform-tools` (Homebrew's scrcpy doesn't include it), and finds Android Studio's adb in `~/Library/Android/sdk` even when it isn't on PATH.
 
 ## 1.1.0 · 2026-12-07
 
