@@ -682,6 +682,7 @@ var init_i18n = __esm({
         ln_generating: "\u23F3 \u6B63\u5728\u51FA\u9898\uFF0C\u4F60\u53EF\u4EE5\u63A5\u7740\u5237\u5361\u2026\u2026",
         ln_generated: "\u2713 \u65B0\u5361\u7EC4\u300C{t}\u300D\u597D\u4E86\uFF0C\u5171 {n} \u5F20\uFF0C\u5DF2\u5207\u6362\u8FC7\u53BB",
         ln_failed: "\u51FA\u9898\u5931\u8D25\uFF1A{e}",
+        ln_busy_gen: "\u4E0A\u4E00\u5957\u8FD8\u5728\u51FA\uFF0C\u7B49\u5B83\u597D\u4E86\u518D\u6765",
         ln_no_provider: "\u8981 AI \u51FA\u9898\uFF0C\u9700\u8981\u8BBE\u7F6E ANTHROPIC_API_KEY\uFF0C\u6216\u8005\u88C5\u597D\u5E76\u767B\u5F55 claude \u547D\u4EE4",
         ln_no_changes: "Claude \u8FD8\u6CA1\u6539\u8FC7\u4EE3\u7801\uFF0C\u5148\u53BB\u5E72\u70B9\u6D3B\u5427",
         ln_topic: "\u60F3\u5B66\u4EC0\u4E48\u4E3B\u9898\uFF1A",
@@ -1086,6 +1087,7 @@ var init_i18n = __esm({
         ln_generating: "\u23F3 Writing cards\u2026 keep studying meanwhile",
         ln_generated: '\u2713 New deck "{t}" with {n} {n:card|cards}, switched to it',
         ln_failed: "Could not generate: {e}",
+        ln_busy_gen: "Already writing a deck: wait for it to finish",
         ln_no_provider: "AI decks need ANTHROPIC_API_KEY or a signed-in claude CLI",
         ln_no_changes: "Claude has not changed any code yet",
         ln_topic: "Topic to learn: ",
@@ -23906,6 +23908,10 @@ var init_generate = __esm({
 });
 
 // src/ui/Learn.tsx
+function setWriting(busy, msg) {
+  Object.assign(writing, { busy, msg, seq: ++seq, seen: false });
+  for (const f2 of watchers) f2();
+}
 function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }) {
   const [reload, setReload] = (0, import_react32.useState)(0);
   const decks = (0, import_react32.useMemo)(() => allDecks(), [reload, st.learnDeck]);
@@ -23919,8 +23925,21 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   const ids = [...cards.keys()];
   const [cur, setCur, curRef] = useRefState(null);
   const [flipped, setFlipped, flippedRef] = useRefState(false);
-  const [msg, setMsg] = (0, import_react32.useState)("");
-  const [busyGen, setBusyGen] = (0, import_react32.useState)(false);
+  const [own, setOwn] = (0, import_react32.useState)(() => ({ text: "", seq: writing.seen && !writing.busy ? writing.seq : 0 }));
+  const setMsg = (text) => setOwn({ text, seq: ++seq });
+  const [, redraw] = (0, import_react32.useState)(0);
+  (0, import_react32.useEffect)(() => {
+    const f2 = () => redraw((x) => x + 1);
+    watchers.add(f2);
+    return () => {
+      watchers.delete(f2);
+    };
+  }, []);
+  const fromWriter = writing.seq > own.seq;
+  const msg = fromWriter ? writing.msg : own.text;
+  (0, import_react32.useEffect)(() => {
+    if (fromWriter && !writing.busy) writing.seen = true;
+  });
   const topic = useLine();
   const flippedAt = (0, import_react32.useRef)(0);
   (0, import_react32.useEffect)(() => {
@@ -23964,13 +23983,12 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
     setCur(null);
   };
   const run = async (make) => {
-    if (busyGen) return;
+    if (writing.busy) return setMsg(t(lang, "ln_busy_gen"));
+    setWriting(true, t(lang, "ln_generating"));
     if (!await detectProvider(cfg)) {
-      setMsg(t(lang, "ln_no_provider"));
+      setWriting(false, t(lang, "ln_no_provider"));
       return;
     }
-    setBusyGen(true);
-    setMsg(t(lang, "ln_generating"));
     try {
       const d = await make();
       saveDeck(d);
@@ -23979,11 +23997,9 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
         s.learnDeck = d.id;
       });
       setCur(null);
-      setMsg(t(lang, "ln_generated", { t: tx(d.title, lang), n: d.cards.length }));
+      setWriting(false, t(lang, "ln_generated", { t: tx(d.title, lang), n: d.cards.length }));
     } catch (e) {
-      setMsg(t(lang, "ln_failed", { e: aiErrorText(e, lang) }));
-    } finally {
-      setBusyGen(false);
+      setWriting(false, t(lang, "ln_failed", { e: aiErrorText(e, lang) }));
     }
   };
   use_input_default(
@@ -24069,7 +24085,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
     topic.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(InputLine, { prompt: t(lang, "ln_topic"), value: topic.value }) : msg ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " })
   ] });
 }
-var import_react32, import_jsx_runtime5;
+var import_react32, import_jsx_runtime5, seq, writing, watchers;
 var init_Learn = __esm({
   async "src/ui/Learn.tsx"() {
     "use strict";
@@ -24087,6 +24103,9 @@ var init_Learn = __esm({
     await init_common();
     await init_mouse();
     import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+    seq = 0;
+    writing = { busy: false, msg: "", seq: 0, seen: true };
+    watchers = /* @__PURE__ */ new Set();
   }
 });
 

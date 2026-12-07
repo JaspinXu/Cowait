@@ -13,6 +13,20 @@ import { t } from '../i18n.js';
 import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 
+/**
+ * The AI deck being written lives outside the component: Learn unmounts when you switch tabs (or
+ * the panel switches to Review for you), and its result, or its failure, must still reach you, and
+ * a second `g` must not start another one. Every message gets the next number from `seq`: the
+ * newer of Learn's own message and the writer's is the one shown.
+ */
+let seq = 0;
+const writing = { busy: false, msg: '', seq: 0, seen: true };
+const watchers = new Set<() => void>();
+function setWriting(busy: boolean, msg: string): void {
+  Object.assign(writing, { busy, msg, seq: ++seq, seen: false });
+  for (const f of watchers) f();
+}
+
 export function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }: ModeProps) {
   const [reload, setReload] = useState(0);
   // Read again when the deck changes: `cowait learn` may have just written a new one.
@@ -29,8 +43,22 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
   // Refs too: a fast "space, 2" arrives before React re-renders, and "2" must see the flip.
   const [cur, setCur, curRef] = useRefState<{ id: string; isNew: boolean } | null>(null);
   const [flipped, setFlipped, flippedRef] = useRefState(false);
-  const [msg, setMsg] = useState('');
-  const [busyGen, setBusyGen] = useState(false);
+  // A result already shown once is not shown again when you come back; one still being written is.
+  const [own, setOwn] = useState(() => ({ text: '', seq: writing.seen && !writing.busy ? writing.seq : 0 }));
+  const setMsg = (text: string) => setOwn({ text, seq: ++seq });
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const f = () => redraw((x) => x + 1);
+    watchers.add(f);
+    return () => {
+      watchers.delete(f);
+    };
+  }, []);
+  const fromWriter = writing.seq > own.seq;
+  const msg = fromWriter ? writing.msg : own.text;
+  useEffect(() => {
+    if (fromWriter && !writing.busy) writing.seen = true;
+  });
   const topic = useLine();
   // When the answer showed: the moment to think about it is counted from the flip.
   const flippedAt = useRef(0);
@@ -84,13 +112,13 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
   };
 
   const run = async (make: () => Promise<Deck>) => {
-    if (busyGen) return;
+    if (writing.busy) return setMsg(t(lang, 'ln_busy_gen'));
+    // Busy from the first moment: two quick presses must not both get past the check above.
+    setWriting(true, t(lang, 'ln_generating'));
     if (!(await detectProvider(cfg))) {
-      setMsg(t(lang, 'ln_no_provider'));
+      setWriting(false, t(lang, 'ln_no_provider'));
       return;
     }
-    setBusyGen(true);
-    setMsg(t(lang, 'ln_generating'));
     try {
       const d = await make();
       saveDeck(d);
@@ -99,11 +127,9 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
         s.learnDeck = d.id;
       });
       setCur(null);
-      setMsg(t(lang, 'ln_generated', { t: tx(d.title, lang), n: d.cards.length }));
+      setWriting(false, t(lang, 'ln_generated', { t: tx(d.title, lang), n: d.cards.length }));
     } catch (e: any) {
-      setMsg(t(lang, 'ln_failed', { e: aiErrorText(e, lang) }));
-    } finally {
-      setBusyGen(false);
+      setWriting(false, t(lang, 'ln_failed', { e: aiErrorText(e, lang) }));
     }
   };
 

@@ -57,6 +57,7 @@
 - Windows: a `state.json` another program has open for a moment (an antivirus scan, the status line) is waited for when the panel starts. It used to be set aside as damaged and the last backup used instead, losing what was saved since; if it stays locked, the panel now says so and stops without saving anything.
 - A deck picked with `cowait learn` at the moment the panel reads the request is taken on the next look instead of being lost.
 - After progress was reset, the welcome screen no longer says Cowait is hooked into Claude Code when the hooks have been removed.
+- An AI deck being written survives switching tabs (or the panel switching to Review for you): its result or its error is shown when you come back, and a second `g` or `t` meanwhile says one is already being written instead of starting another `claude -p`.
 - A card past 20 edits no longer keeps the "… N more lines not shown" row of an edit it no longer shows.
 - A change too large to keep whole (a rewrite of a big file, a MultiEdit with many edits, a long new file) now ends with "… N more lines not shown (open the file)", and the card's +/− counts and the "really read it" timer use its real size. It used to be cut without a word, so the card looked smaller than the change.
 - After a panel was closed with its window (not with q), Cowait no longer refuses to start with "another panel is already running" when Windows has given that PID to some other program: a running panel refreshes its lock every 10 s, and a lock older than 30 s is ignored.
