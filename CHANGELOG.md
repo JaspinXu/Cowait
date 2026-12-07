@@ -38,6 +38,7 @@
 - `cowait uninstall` removes Cowait from your user settings **and** this project's `.claude/settings.local.json` (where the welcome screen's Enter puts it); `--global` or `--project` limits it to one. Before, it only looked at the user settings and said there was nothing to remove.
 - `--help` (or `-h`) after any command prints that command's help and does nothing else; `cowait uninstall --help` used to remove the hooks at once. `install` and `uninstall` refuse options they don't know instead of ignoring them.
 - `cowait config <key>` shows that setting instead of switching it off, and `cowait config <key> <value>` refuses a value outside the allowed ones (and says which are allowed) instead of saving `null` or a typo. A value saved wrong by an older version falls back to the default. The README's settings table now lists `motion`.
+- The update command fits how Cowait was installed: pnpm, yarn and bun global installs get their own command instead of `npm i -g` (which made a second copy), and a standalone binary in a folder of your choosing gets that folder passed to the installer, so the copy the hooks run is the one replaced. For a binary downloaded by hand, `cowait update` says to run `cowait install` with the new copy.
 
 ## 1.1.0 · 2026-12-07
 

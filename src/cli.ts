@@ -34,7 +34,7 @@ import { statusLine } from './statusline.js';
 import { detectProvider } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
 import { appVersion, isCompiled, selfCommand, splitPlan } from './runtime.js';
-import { installKind, isNewer, latestVersion, updateCommand } from './update.js';
+import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
 import { levelInfo, levelTitle, streak } from './engine/progress.js';
 
 const version = appVersion;
@@ -496,9 +496,10 @@ async function cmdUpdate(args: string[], lang: Lang): Promise<void> {
   const zh = lang === 'zh';
   const kind = installKind();
   const current = version();
+  const pm = packageManager();
   const kindName = {
     binary: zh ? '独立可执行文件' : 'standalone binary',
-    npm: zh ? 'npm 全局安装' : 'npm global install',
+    npm: zh ? `${pm} 全局安装` : `${pm} global install`,
     clone: zh ? 'git 克隆' : 'git clone',
   }[kind];
   console.log(zh ? `\nCowait v${current}（${kindName}）` : `\nCowait v${current} (${kindName})`);
@@ -526,7 +527,16 @@ async function cmdUpdate(args: string[], lang: Lang): Promise<void> {
     console.log('');
     return;
   }
-  if (latest === null || isNewer(latest, current)) info(zh ? `更新命令：${cmd}` : `To update, run: ${cmd}`);
+  if (latest === null || isNewer(latest, current)) {
+    info(zh ? `更新命令：${cmd}` : `To update, run: ${cmd}`);
+    // A file downloaded by hand stays put: the hooks keep running it until they are pointed at the new copy.
+    if (kind === 'binary' && !replacesInPlace())
+      info(
+        zh
+          ? `这一份（${process.execPath}）是手动下载的：安装脚本会另装一份新的。装好后用新的那份运行 cowait install（接入过的项目里再运行 cowait install --project），Claude Code 才会用上它`
+          : `This copy (${process.execPath}) was downloaded by hand, so the installer adds a new one. Then run cowait install with the new copy (and cowait install --project in projects you hooked up) so Claude Code uses it`,
+      );
+  }
   console.log('');
 }
 

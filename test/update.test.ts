@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { installKind, isNewer, latestVersion, updateCommand, REGISTRY_LATEST } from '../src/update.js';
+import { installKind, isNewer, latestVersion, replacesInPlace, updateCommand, REGISTRY_LATEST, RELEASES } from '../src/update.js';
 
 const reply = (body: unknown, ok = true) => async () => ({ ok, json: async () => body });
 
@@ -97,6 +97,43 @@ describe('latestVersion', () => {
     });
     expect(v).toBeNull();
     expect(aborted).toBe(true);
+  });
+});
+
+describe('updateCommand: a binary is updated where it is', () => {
+  const win = { platform: 'win32' as const, env: { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' }, home: 'C:\\Users\\me' };
+  const nix = { platform: 'linux' as const, env: {}, home: '/home/me' };
+
+  it('passes a custom install folder to the installer, so it replaces this copy and the hooks keep pointing at it', () => {
+    expect(updateCommand('binary', 'en', { ...win, execPath: 'D:\\tools\\cowait\\cowait.exe' })).toBe(`$env:COWAIT_INSTALL_DIR='D:\\tools\\cowait'; irm ${RELEASES}/install.ps1 | iex`);
+    expect(updateCommand('binary', 'en', { ...win, execPath: "D:\\O'Neil tools\\COWAIT.EXE" })).toBe(`$env:COWAIT_INSTALL_DIR='D:\\O''Neil tools'; irm ${RELEASES}/install.ps1 | iex`);
+    expect(updateCommand('binary', 'en', { ...nix, execPath: '/opt/my tools/cowait' })).toBe(`curl -fsSL ${RELEASES}/install.sh | COWAIT_INSTALL_DIR='/opt/my tools' sh`);
+  });
+
+  it('keeps the plain command for the default folder and for a file downloaded by hand', () => {
+    expect(updateCommand('binary', 'en', { ...win, execPath: 'C:\\Users\\me\\AppData\\Local\\Programs\\cowait\\cowait.exe' })).toBe(`irm ${RELEASES}/install.ps1 | iex`);
+    expect(updateCommand('binary', 'en', { ...nix, execPath: '/home/me/.cowait/bin/cowait' })).toBe(`curl -fsSL ${RELEASES}/install.sh | sh`);
+    // The installer writes cowait.exe, never cowait-windows-x64.exe: pointing it at Downloads would only add a second copy there.
+    expect(updateCommand('binary', 'en', { ...win, execPath: 'C:\\Users\\me\\Downloads\\cowait-windows-x64.exe' })).toBe(`irm ${RELEASES}/install.ps1 | iex`);
+    expect(replacesInPlace({ ...win, execPath: 'C:\\Users\\me\\Downloads\\cowait-windows-x64.exe' })).toBe(false);
+    expect(replacesInPlace({ ...nix, execPath: '/home/me/Downloads/cowait-linux-x64' })).toBe(false);
+    expect(replacesInPlace({ ...win, execPath: 'D:\\tools\\cowait\\cowait.exe' })).toBe(true);
+  });
+});
+
+describe('updateCommand: global installs by other package managers', () => {
+  it('uses the package manager the package lives under', () => {
+    for (const [root, cmd] of [
+      ['/home/u/.local/share/pnpm/global/5/.pnpm/cowait-cli@1.1.0/node_modules/cowait-cli', 'pnpm add -g cowait-cli@latest'],
+      ['C:\\Users\\u\\AppData\\Local\\pnpm\\global\\5\\.pnpm\\cowait-cli@1.1.0\\node_modules\\cowait-cli', 'pnpm add -g cowait-cli@latest'],
+      ['/home/u/.bun/install/global/node_modules/cowait-cli', 'bun add -g cowait-cli@latest'],
+      ['/home/u/.config/yarn/global/node_modules/cowait-cli', 'yarn global add cowait-cli@latest'],
+      ['C:\\Users\\u\\AppData\\Local\\Yarn\\Data\\global\\node_modules\\cowait-cli', 'yarn global add cowait-cli@latest'],
+      ['/usr/local/lib/node_modules/cowait-cli', 'npm i -g cowait-cli@latest'],
+    ]) {
+      expect(installKind(root, false), root).toBe('npm');
+      expect(updateCommand('npm', 'en', { root }), root).toBe(cmd);
+    }
   });
 });
 
