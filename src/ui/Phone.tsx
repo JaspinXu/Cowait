@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import fs from 'node:fs';
+import os from 'node:os';
 import stringWidth from 'string-width';
 import { Box, Text, useInput } from 'ink';
 import { t, type Key, type Lang } from '../i18n.js';
 import { copyText, openUrl, phone, ready, steps, tested, toolFor, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
 import { InputLine, Para, useHint, useLine, type ModeProps } from './common.js';
 import { Click, pressKey, KEY } from './mouse.js';
+
+/** A path with your home folder shown as ~, so it fits the narrow pane. */
+const tidyPath = (p: string) => {
+  const home = os.homedir();
+  return p.toLowerCase().startsWith(home.toLowerCase()) ? '~' + p.slice(home.length) : p;
+};
 
 const toolName = (tool: PhoneTool, lang: Lang) => (tool === 'pane' ? 'Pane' : tool === 'scrcpy' ? 'scrcpy' : lang === 'zh' ? 'iPhone 镜像' : 'iPhone Mirroring');
 
@@ -76,6 +83,9 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
 
   const openPhone = () => {
     if (!tool || !env) return;
+    // The file you opened is the one used from now on: a newer download is not picked up silently
+    // (p changes it).
+    if (tool === 'pane' && env.pane && !cfg.panePath) setCfg({ ...cfg, panePath: env.pane });
     void phone.open(tool, env);
   };
 
@@ -244,6 +254,12 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
               {how && s.state !== 'ok' ? (
                 <Box marginLeft={5}>
                   <Para text={t(lang, how, { cmd: s.action?.kind === 'copy' ? s.action.text : '' })} width={w - 5} color="gray" />
+                </Box>
+              ) : null}
+              {s.id === 'pane' && s.state === 'ok' && env.pane ? (
+                // Cowait starts this file: say which one, so a stray download is never run unseen.
+                <Box marginLeft={5}>
+                  <Para text={t(lang, 'ph_runs', { path: tidyPath(env.pane) })} width={w - 5} color="gray" />
                 </Box>
               ) : null}
             </Box>

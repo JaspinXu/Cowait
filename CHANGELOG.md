@@ -7,6 +7,7 @@
 - **Enter** (or click **▶ Open phone**) starts the mirroring app and puts its window beside the panel, or over the panel's side when the screen is full: [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) for an iPhone on Windows, iPhone Mirroring on a Mac, scrcpy for Android. Cowait never handles the picture; it only starts the app and moves its window.
 - **Follow Claude** (on by default): the phone steps aside when Claude finishes or needs you, so the "come and review" moment still reaches you, and comes back when you give Claude its next task (only if Cowait was the one that put it away).
 - Tested end to end on Windows (window placement, following Claude); macOS and Android are built to the same plan but not yet tried on real hardware.
+- Pane is only looked for under the names its download gets (`Pane.exe`, `Pane (1).exe`, `Pane-1.4.0.exe`), the tab shows which file it will run, and the one you open first is kept (**p** to change it). Pane 1.4.0's source and `Pane.exe` were checked before this shipped; see the README.
 
 **Easier to start**
 - **Mouse everywhere**: tabs, cards, buttons, game choices, settings and the key hints in the footer all take a click; the wheel moves through lists and a right click goes back. To select text by dragging, hold Shift, or turn mouse clicks off in Me → Settings.

@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-245%20%E9%80%9A%E8%BF%87-2ea44f" alt="245 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-246%20%E9%80%9A%E8%BF%87-2ea44f" alt="246 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -201,6 +201,8 @@ AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API�
 
 Cowait 自己不投屏，也碰不到画面：它只负责启动投屏软件、找到窗口、摆放、收起和弹出。摆放、收起、弹回在 Windows 上实测过；macOS 和安卓按工具文档实现，还没在真机上试过。
 
+**关于 Pane。** Pane 是一位开发者的新项目，`Pane.exe` 没有代码签名。接入之前我们读过 Pane 1.4.0 的源码，也把它 Release 里的 `Pane.exe`（SHA-256 `c909bc3d…cbc099b9`）拆开核对过：它确实由标签对应的源码和未改动的 PyPI 包打包而成，除了和手机通信不往任何地方发数据（第一次用时会从 GitHub 下载开发者磁盘镜像，再请苹果的签名服务器为这台手机签名，Xcode 也是这么做的）。有两个习惯还是值得保持：Pane 开着时，本机一直有一个能操作手机的服务，所以**用完请关掉手机窗口**，不要只是收起；长时间不投屏时，在 iPhone 上关掉开发者模式。Cowait 只会运行按 Pane 下载名命名的文件（`Pane.exe`、`Pane (1).exe`、`Pane-1.4.0.exe`），会显示要运行的是哪一个，并且之后一直用你第一次打开的那个（按 **p** 可以换）。
+
 ### 我
 
 <img src="docs/media/me-zh.png" alt="“我”页：等级、连续 5 天、今日任务、本周审阅情况、成就" width="80%">
@@ -308,7 +310,7 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 245 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
+npm test          # 先打包，再跑 246 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）

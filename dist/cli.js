@@ -634,6 +634,7 @@ var init_i18n = __esm({
         ph_s_apple: "\u88C5 Apple Devices\uFF08\u82F9\u679C\u7684 USB \u9A71\u52A8\uFF0C\u5FAE\u8F6F\u5546\u5E97\u514D\u8D39\uFF09",
         ph_s_pane: "\u4E0B\u8F7D Pane.exe\uFF08\u5F00\u6E90\u514D\u8D39\uFF0C\u4E00\u4E2A\u6587\u4EF6\uFF0C\u4E0D\u7528\u5B89\u88C5\uFF09",
         ph_h_pane: "\u653E\u5728\u201C\u4E0B\u8F7D\u201D\u6216\u684C\u9762\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u627E\u5230\uFF1B\u653E\u5728\u522B\u5904\u5C31\u6309 p \u586B\u8DEF\u5F84\u3002",
+        ph_runs: "\u4F1A\u8FD0\u884C\uFF1A{path}\uFF08\u6362\u4E00\u4E2A\u6309 p\uFF09",
         ph_s_ios27: "iPhone \u5347\u5230 iOS 27 \u6216\u66F4\u9AD8\uFF0C\u6253\u5F00\u5F00\u53D1\u8005\u6A21\u5F0F",
         ph_h_ios27: "\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u5F00\u53D1\u8005\u6A21\u5F0F\u3002iOS 26 \u53CA\u66F4\u65E9\u80FD\u8FDE\u4E0A\uFF0C\u4F46\u6CA1\u6709\u753B\u9762\u3002",
         ph_s_trust: "\u6570\u636E\u7EBF\u8FDE\u4E0A\u7535\u8111\uFF0C\u89E3\u9501 iPhone\uFF0C\u70B9\u201C\u4FE1\u4EFB\u6B64\u7535\u8111\u201D",
@@ -656,7 +657,7 @@ var init_i18n = __esm({
         ph_show: " \u663E\u793A ",
         ph_redock: " \u6446\u56DE\u9762\u677F\u65C1 ",
         ph_follow: "\u8DDF\u7740 Claude\uFF1A\u5F00\u5DE5\u65F6\u5F39\u51FA\uFF0C\u5E72\u5B8C\u81EA\u52A8\u6536\u8D77",
-        ph_tip_pane: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
+        ph_tip_pane: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\u3002\u7528\u5B8C\u5173\u6389\u624B\u673A\u7A97\u53E3\uFF08\u4E0D\u53EA\u662F\u6536\u8D77\uFF09\uFF1APane \u5F00\u7740\u65F6\uFF0C\u672C\u673A\u4E00\u76F4\u6709\u4E00\u4E2A\u80FD\u64CD\u4F5C\u624B\u673A\u7684\u670D\u52A1\u3002",
         ph_tip_scrcpy: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u662F\u8FD4\u56DE\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
         ph_tip_mirroring: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u90FD\u80FD\u7528\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
         ph_third: "{tool} \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF1BCowait \u53EA\u8D1F\u8D23\u6253\u5F00\u5B83\u3001\u628A\u7A97\u53E3\u6446\u5230\u9762\u677F\u65C1\u8FB9\uFF0C\u753B\u9762\u4E0D\u7ECF\u8FC7 Cowait\u3002",
@@ -982,6 +983,7 @@ var init_i18n = __esm({
         ph_s_apple: "Install Apple Devices (Apple's USB driver, free in the Microsoft Store)",
         ph_s_pane: "Download Pane.exe (free and open source, one file, no installer)",
         ph_h_pane: "Keep it in Downloads or on the Desktop and Cowait finds it; elsewhere, press p to give the path.",
+        ph_runs: "Runs {path} (p for another)",
         ph_s_ios27: "Update the iPhone to iOS 27 or newer and turn on Developer Mode",
         ph_h_ios27: "Settings \u2192 Privacy & Security \u2192 Developer Mode. iOS 26 and older connect but send no picture.",
         ph_s_trust: "Plug it in with a cable, unlock it, tap Trust This Computer",
@@ -1004,7 +1006,7 @@ var init_i18n = __esm({
         ph_show: " Show ",
         ph_redock: " Back beside the panel ",
         ph_follow: "Follow Claude: show when it starts, hide when it is done",
-        ph_tip_pane: "In the phone window: click to tap, drag to swipe, right-click for Home. Close it to disconnect.",
+        ph_tip_pane: "In the phone window: click to tap, drag to swipe, right-click for Home. When you are done, close the window rather than hiding it: while Pane runs, a local service that can operate the phone stays up.",
         ph_tip_scrcpy: "In the phone window: click to tap, drag to swipe, right-click for Back. Close it to disconnect.",
         ph_tip_mirroring: "Click, drag and scroll in the phone window. Close it to disconnect.",
         ph_third: "{tool} is separate open-source software; Cowait only opens it and places its window. The picture never passes through Cowait.",
@@ -30340,7 +30342,7 @@ function findPane(given, home = os6.homedir()) {
       continue;
     }
     for (const n of names) {
-      if (!/^pane\b.*\.exe$/i.test(n)) continue;
+      if (!PANE_NAME.test(n)) continue;
       const p = path9.join(dir, n);
       try {
         const t2 = fs9.statSync(p).mtimeMs;
@@ -30496,7 +30498,7 @@ function launch(tool, env3, rect) {
   if (tool === "mirroring") return env3.mirroring ? start("open", ["-a", "iPhone Mirroring"]) : "missing";
   return env3.scrcpy ? start(env3.scrcpy, scrcpyArgs(rect)) : "missing";
 }
-var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, exists, ASPECT, sleep, PhoneSession, phone;
+var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, exists, PANE_NAME, ASPECT, sleep, PhoneSession, phone;
 var init_phone = __esm({
   "src/phone.ts"() {
     "use strict";
@@ -30517,6 +30519,7 @@ var init_phone = __esm({
         return false;
       }
     };
+    PANE_NAME = /^pane(?:[ _-]?v?\d+(?:\.\d+)*)?(?: ?\(\d+\))?\.exe$/i;
     ASPECT = {
       // Pane: the phone plus its button bar beside it. scrcpy: just the screen (about 9 : 19.5) and a title bar.
       pane: 0.62,
@@ -30623,6 +30626,7 @@ var init_phone = __esm({
 
 // src/ui/Phone.tsx
 import fs10 from "node:fs";
+import os7 from "node:os";
 function usePhone() {
   const [v, setV] = (0, import_react40.useState)(phone.view);
   (0, import_react40.useEffect)(() => phone.subscribe(() => setV(phone.view)), []);
@@ -30670,6 +30674,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
   };
   const openPhone = () => {
     if (!tool || !env3) return;
+    if (tool === "pane" && env3.pane && !cfg.panePath) setCfg({ ...cfg, panePath: env3.pane });
     void phone.open(tool, env3);
   };
   const submitPath = (raw) => {
@@ -30767,7 +30772,11 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
             "]"
           ] }) }) : null
         ] }),
-        how && s.state !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, how, { cmd: s.action?.kind === "copy" ? s.action.text : "" }), width: w - 5, color: "gray" }) }) : null
+        how && s.state !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, how, { cmd: s.action?.kind === "copy" ? s.action.text : "" }), width: w - 5, color: "gray" }) }) : null,
+        s.id === "pane" && s.state === "ok" && env3.pane ? (
+          // Cowait starts this file: say which one, so a stray download is never run unseen.
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_runs", { path: tidyPath(env3.pane) }), width: w - 5, color: "gray" }) })
+        ) : null
       ] }, s.id);
     }),
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginTop: 1, children: status === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "yellow", children: t(lang, "ph_opening") }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, bold: true, color: canOpen ? "green" : "gray", children: t(lang, "ph_open") }) }) }),
@@ -30778,7 +30787,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
     !tested(tool) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_untested"), width: w, color: "gray" }) : null
   ] });
 }
-var import_react40, import_jsx_runtime13, toolName, HOW;
+var import_react40, import_jsx_runtime13, tidyPath, toolName, HOW;
 var init_Phone = __esm({
   async "src/ui/Phone.tsx"() {
     "use strict";
@@ -30790,6 +30799,10 @@ var init_Phone = __esm({
     await init_common();
     await init_mouse();
     import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+    tidyPath = (p) => {
+      const home = os7.homedir();
+      return p.toLowerCase().startsWith(home.toLowerCase()) ? "~" + p.slice(home.length) : p;
+    };
     toolName = (tool, lang) => tool === "pane" ? "Pane" : tool === "scrcpy" ? "scrcpy" : lang === "zh" ? "iPhone \u955C\u50CF" : "iPhone Mirroring";
     HOW = {
       pane: "ph_h_pane",
@@ -31773,7 +31786,7 @@ init_state();
 init_economy();
 init_install();
 import fs11 from "node:fs";
-import os7 from "node:os";
+import os8 from "node:os";
 import path12 from "node:path";
 import { spawn as spawn4, spawnSync as spawnSync2 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
@@ -32279,7 +32292,7 @@ function cmdUninstall(args, lang) {
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 function smokeTest(command) {
-  const tmp = fs11.mkdtempSync(path12.join(os7.tmpdir(), "cowait-doctor-"));
+  const tmp = fs11.mkdtempSync(path12.join(os8.tmpdir(), "cowait-doctor-"));
   const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "doctor", cwd: process.cwd(), prompt: "doctor" });
   const t0 = Date.now();
   const r = spawnSync2(command, { shell: true, input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });

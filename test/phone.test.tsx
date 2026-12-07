@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
@@ -85,9 +86,16 @@ describe('which tool for which phone', () => {
     fs.writeFileSync(newer, '');
     fs.utimesSync(older, new Date(2026, 0, 1), new Date(2026, 0, 1));
     expect(findPane(undefined, home)).toBe(newer);
+    // Only Pane's own names, as a browser saves them: anything else called pane-something is not run.
+    for (const n of ['pane-helper.exe', 'Pane setup.exe', 'pane.exe.exe']) fs.writeFileSync(path.join(home, 'Downloads', n), '');
+    expect(findPane(undefined, home)).toBe(newer);
+    const versioned = path.join(home, 'Downloads', 'Pane-1.4.0.exe');
+    fs.writeFileSync(versioned, '');
+    fs.utimesSync(newer, new Date(2026, 0, 2), new Date(2026, 0, 2));
+    expect(findPane(undefined, home)).toBe(versioned);
     // A path you gave wins, while it exists.
     expect(findPane(older, home)).toBe(older);
-    expect(findPane(path.join(home, 'gone.exe'), home)).toBe(newer);
+    expect(findPane(path.join(home, 'gone.exe'), home)).toBe(versioned);
     expect(findPane(undefined, tempDir('phone-empty-'))).toBeUndefined();
   });
 });
@@ -240,6 +248,20 @@ describe('the phone tab', () => {
     await until(() => app!.lastFrame().includes('Review 1'));
     await sleep(100);
     expect(app!.lastFrame()).toContain('Install scrcpy');
+  });
+
+  it.runIf(process.platform === 'win32')('says which Pane.exe it will run, and keeps using that one', async () => {
+    const exe = path.join(os.homedir(), 'Downloads', 'Pane.exe');
+    phone.detect = async () => ({ platform: 'win32', apple: true, pane: exe });
+    await open({ phone: 'iphone' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Runs ~'));
+    expect(app!.lastFrame()).toContain('Runs ~\\Downloads\\Pane.exe');
+    expect(loadConfig().panePath).toBe('');
+    await clickOn(app!, '▶ Open phone');
+    await until(() => app!.lastFrame().includes('Phone is open'));
+    expect(loadConfig().panePath).toBe(exe);
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
   });
 
   it('fits the narrow pane in Chinese too', async () => {

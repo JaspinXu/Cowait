@@ -72,7 +72,13 @@ const exists = (p: string) => {
   }
 };
 
-/** Pane.exe: the path you gave, else the newest Pane*.exe in Downloads or on the Desktop. */
+/**
+ * Names Pane's download is saved under: `Pane.exe`, a browser's `Pane (1).exe`, or a versioned
+ * `Pane-1.4.0.exe`. Nothing looser: Cowait runs what it finds, so `pane-whatever.exe` is not it.
+ */
+const PANE_NAME = /^pane(?:[ _-]?v?\d+(?:\.\d+)*)?(?: ?\(\d+\))?\.exe$/i;
+
+/** Pane.exe: the path you gave, else the newest Pane.exe in Downloads or on the Desktop. */
 export function findPane(given?: string, home = os.homedir()): string | undefined {
   if (given && exists(given)) return given;
   const dirs = [path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane')];
@@ -85,7 +91,7 @@ export function findPane(given?: string, home = os.homedir()): string | undefine
       continue;
     }
     for (const n of names) {
-      if (!/^pane\b.*\.exe$/i.test(n)) continue;
+      if (!PANE_NAME.test(n)) continue;
       const p = path.join(dir, n);
       try {
         const t = fs.statSync(p).mtimeMs;

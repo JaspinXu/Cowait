@@ -4,6 +4,7 @@
  * Run through scripts/media/record.mjs (it bundles this file), not directly.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import React from 'react';
 import { App } from '../../src/ui/App.js';
@@ -256,7 +257,7 @@ export async function meShot(home: string, lang: Lang, cols = 76, rows = 24): Pr
 /** Phone: an iPhone, everything Cowait can check already in place, one click from opening. */
 export async function phoneShot(home: string, lang: Lang, cols = 76, rows = 24): Promise<string> {
   const real = phone.detect;
-  phone.detect = async () => ({ platform: process.platform, apple: true, pane: 'Pane.exe', mirroring: true });
+  phone.detect = async () => ({ platform: process.platform, apple: true, pane: path.join(os.homedir(), 'Downloads', 'Pane.exe'), mirroring: true });
   const { app } = open(home, lang, cols, rows, seasoned([62_000, 75_000, 88_000]), undefined, { phone: 'iphone', autoMode: false });
   const { keys } = keyboard(app);
   await sleep(300);
