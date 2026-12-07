@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { tempDir } from './helpers.js';
 
@@ -17,11 +17,12 @@ const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 // A signal is delivered the way Node does when the OS sends one: its signal wrap calls process.emit(sig, sig).
 const PRELOAD = `
 const cols = Number(process.env.T_COLS || 60), rows = Number(process.env.T_ROWS || 26);
-for (const s of [process.stdout, process.stderr]) {
-  Object.defineProperty(s, 'isTTY', { value: true, configurable: true });
-  Object.defineProperty(s, 'columns', { value: cols, configurable: true });
-  Object.defineProperty(s, 'rows', { value: rows, configurable: true });
-}
+if (process.env.T_STDOUT_TTY !== '0')
+  for (const s of [process.stdout, process.stderr]) {
+    Object.defineProperty(s, 'isTTY', { value: true, configurable: true });
+    Object.defineProperty(s, 'columns', { value: cols, configurable: true });
+    Object.defineProperty(s, 'rows', { value: rows, configurable: true });
+  }
 if (process.env.T_STDIN_TTY !== '0') {
   Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
   process.stdin.setRawMode = function () {
@@ -42,6 +43,25 @@ if (trigger) {
 }
 `;
 
+/** A scratch data folder, HOME and project folder; nothing points at the developer's real ones. */
+function sandbox(state?: object) {
+  const root = tempDir('cowait-panel-');
+  const home = path.join(root, 'data');
+  const user = path.join(root, 'user'); // HOME and Claude's config: never the developer's real ~/.claude
+  const proj = path.join(root, 'proj');
+  for (const d of [home, user, proj]) fs.mkdirSync(d);
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en', updateCheck: false }));
+  if (state) fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify(state));
+  const preload = path.join(root, 'tty.mjs');
+  fs.writeFileSync(preload, PRELOAD);
+  const env = (extra: Record<string, string> = {}): NodeJS.ProcessEnv => {
+    const e: NodeJS.ProcessEnv = { ...process.env, COWAIT_HOME: home, HOME: user, USERPROFILE: user, CLAUDE_CONFIG_DIR: path.join(user, '.claude'), ...extra };
+    for (const k of ['CI', 'CONTINUOUS_INTEGRATION', 'NO_COLOR']) if (!(k in extra)) delete e[k];
+    return e;
+  };
+  return { root, home, proj, env, nodeArgs: ['--import', pathToFileURL(preload).href, cliJs] };
+}
+
 interface Panel {
   child: ChildProcess;
   home: string;
@@ -53,21 +73,11 @@ interface Panel {
 }
 
 function startPanel(opts: { env?: Record<string, string>; state?: object; args?: string[] } = {}): Panel {
-  const root = tempDir('cowait-panel-');
-  const home = path.join(root, 'data');
-  const user = path.join(root, 'user'); // HOME and Claude's config: never the developer's real ~/.claude
-  const proj = path.join(root, 'proj');
-  for (const d of [home, user, proj]) fs.mkdirSync(d);
-  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en', updateCheck: false }));
-  if (opts.state) fs.writeFileSync(path.join(home, 'state.json'), JSON.stringify(opts.state));
-  const preload = path.join(root, 'tty.mjs');
-  fs.writeFileSync(preload, PRELOAD);
+  const { root, home, proj, env, nodeArgs } = sandbox(opts.state);
   const outFile = path.join(root, 'out.txt');
   const fd = fs.openSync(outFile, 'w');
   const trigger = path.join(root, 'signal');
-  const env: NodeJS.ProcessEnv = { ...process.env, COWAIT_HOME: home, HOME: user, USERPROFILE: user, CLAUDE_CONFIG_DIR: path.join(user, '.claude'), T_SIGNAL_FILE: trigger, ...opts.env };
-  for (const k of ['CI', 'CONTINUOUS_INTEGRATION', 'NO_COLOR']) if (!opts.env || !(k in opts.env)) delete env[k];
-  const child = spawn(process.execPath, ['--import', pathToFileURL(preload).href, cliJs, ...(opts.args ?? [])], { cwd: proj, env, stdio: ['pipe', fd, fd] });
+  const child = spawn(process.execPath, [...nodeArgs, ...(opts.args ?? [])], { cwd: proj, env: env({ T_SIGNAL_FILE: trigger, ...opts.env }), stdio: ['pipe', fd, fd] });
   fs.closeSync(fd);
   const exited = new Promise<number | null>((res) => child.on('exit', (code) => res(code)));
   const out = () => fs.readFileSync(outFile, 'utf8');
@@ -88,6 +98,27 @@ function stop(p: Panel) {
 }
 
 const MOUSE_ON = '\x1b[?1000h';
+
+describe('cowait without a terminal', () => {
+  // Claude Code's Bash tool, `!cowait`, `echo | cowait`, ssh without -t and Git Bash in mintty give the panel pipes.
+  const cases: [string, string[], Record<string, string>][] = [
+    ['input and output are pipes', [], { T_STDIN_TTY: '0', T_STDOUT_TTY: '0' }],
+    ['input is a pipe', [], { T_STDIN_TTY: '0' }],
+    ['output is a pipe', [], { T_STDOUT_TTY: '0' }],
+    ['the demo, input is a pipe', ['demo', '--fast'], { T_STDIN_TTY: '0' }],
+  ];
+  it.each(cases)('%s: says how to open it, exits 1 and saves nothing', (_name, args, tty) => {
+    // A returning user: today's first open is worth the daily bonus, which must still be there next time.
+    const state = JSON.stringify({ onboarded: true, energy: 10, lastDaily: '2000-01-01' });
+    const sb = sandbox(JSON.parse(state));
+    const r = spawnSync(process.execPath, [...sb.nodeArgs, ...args], { cwd: sb.proj, env: sb.env(tty), input: '', encoding: 'utf8', timeout: 20000 });
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    expect(r.stderr).toMatch(/interactive terminal[\s\S]*cowait split/);
+    expect(r.stdout + r.stderr).not.toMatch(/Raw mode|\x1b\[\?1049h/);
+    expect(fs.readFileSync(path.join(sb.home, 'state.json'), 'utf8')).toBe(state);
+    expect(fs.readdirSync(sb.home).sort()).toEqual(['config.json', 'state.json']); // no lock, no demo folder
+  }, 30000);
+});
 
 describe('panel lock heartbeat', () => {
   it('a running panel keeps its lock fresh, so a long session is never mistaken for a dead one', async () => {

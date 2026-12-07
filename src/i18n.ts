@@ -375,6 +375,8 @@ const S = {
     tip_learn: '抽认卡：先自己想答案，再按空格翻面，按记住了多少打分。',
     tip_me: '等级、连续天数、今日任务都在这；设置在下面，点一下就能改。',
     tip_close: '知道了 ✕',
+    not_tty: 'Cowait 面板要在交互式终端里运行（它要读单个按键），这里不是。\n在 Claude Code 旁边开一个终端分屏运行 cowait，或者运行 cowait split 自动分屏。',
+    not_tty_win: 'Git Bash 自带的窗口（mintty）不算：请在 Windows Terminal 里打开。',
   },
   en: {
     brand: 'Cowait',
@@ -727,6 +729,8 @@ const S = {
     tip_learn: 'Flashcards: think of the answer, press Space to flip, then grade how well you knew it.',
     tip_me: 'Your level, streak and daily quests. Settings are below: click one to change it.',
     tip_close: 'Got it ✕',
+    not_tty: 'The Cowait panel needs an interactive terminal (it reads single keys), and this is not one.\nRun cowait in a terminal pane next to Claude Code, or run cowait split to open that pane.',
+    not_tty_win: 'Git Bash in its own window (mintty) does not count: open it in Windows Terminal.',
   },
 } as const;
 

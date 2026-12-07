@@ -37,6 +37,14 @@ const info = (s: string) => console.log(`  \x1b[90m•\x1b[0m ${s}`);
 // ------------------------------------------------------------------ panel
 
 async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<void> {
+  // The panel reads single keys and draws a screen: both ends must be a terminal. Without one (Claude Code's
+  // Bash tool, `!cowait`, a pipe, ssh without -t, Git Bash in mintty) Ink crashes with its own raw-mode error,
+  // or draws into a pipe nobody sees, after the daily bonus was spent. Say what to do before touching anything.
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    const lang = resolveLang(loadConfig());
+    console.error(t(lang, 'not_tty') + (process.platform === 'win32' ? `\n${t(lang, 'not_tty_win')}` : ''));
+    process.exit(1);
+  }
   // The welcome screen can open the demo; quitting the demo comes back to the real panel.
   let next = await panelOnce(opts);
   while (next === 'demo') {

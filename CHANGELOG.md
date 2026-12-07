@@ -35,6 +35,7 @@
 - `cowait split` works in tmux older than 3.1 (Ubuntu 20.04, Debian 10, RHEL 8), which rejected the split size with "-l invalid".
 - `cowait split` gives the panel at least 40 columns when the window has room for both (40% of a 90-column window was too narrow to draw).
 - Inside WSL, `cowait split` says how to open the pane instead of handing Windows Terminal Linux paths; from a VS Code or JetBrains terminal it no longer opens the panel in some other Windows Terminal window.
+- Running `cowait` where it has no terminal (Claude Code's `!cowait`, a pipe, ssh without -t, Git Bash's own window) says to run it in a terminal pane or use `cowait split`, instead of crashing with Ink's "Raw mode is not supported" after spending the day's +5⚡.
 
 ## 1.1.0 · 2026-12-07
 
