@@ -17,7 +17,14 @@ export function tempDir(prefix: string): string {
 }
 
 afterAll(() => {
-  for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0)) {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    } catch {
+      // Windows: a program a test started may still have the folder open. A leftover in the
+      // git-ignored data/.test-tmp is harmless; failing every test in the file over it is not.
+    }
+  }
 });
 
 /** Point Cowait at a fresh data folder for one test. */

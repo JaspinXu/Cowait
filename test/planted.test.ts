@@ -91,7 +91,17 @@ describe('programs planted in the current folder (Windows)', () => {
       if (had !== undefined) process.env[NO_CWD] = had;
     }
     expect(fs.existsSync(path.join(repo, 'powershell.exe.ran'))).toBe(false);
-    // The real helper started in that folder and takes a moment to exit; until then Windows keeps the folder.
-    fs.rmSync(repo, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
+    // The real helper started in that folder and is only told to quit: until it has exited, Windows
+    // keeps the folder (EBUSY). Wait for that, up to 20 s, instead of trusting rmSync's own retries.
+    const end = Date.now() + 20_000;
+    for (;;) {
+      try {
+        fs.rmSync(repo, { recursive: true, force: true });
+        break;
+      } catch (e) {
+        if (Date.now() > end) throw e;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
   }, 30000);
 });
