@@ -97,7 +97,8 @@ describe('panel', () => {
     // The first real review unlocks an achievement, announced after the feedback.
     expect(loadState().achievements.first_review).toBeGreaterThan(0);
 
-    // Flag the second one with a note for Claude.
+    // Flag the second one with a note for Claude, after reading it (a note on an unread change pays nothing).
+    await sleep(800);
     app.stdin.write('n');
     await sleep(40);
     app.stdin.write('please keep undefined');

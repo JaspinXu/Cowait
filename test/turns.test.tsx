@@ -8,6 +8,8 @@ import { dayOf, MAX_TURNS, newState, pendingCards, turnByKey, type State } from 
 import { applyVerdict, ECON } from '../src/engine/economy.js';
 import { App } from '../src/ui/App.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
+import { pendingNotes } from '../src/feedback.js';
+import { loadState } from '../src/engine/store.js';
 import type { IEvent } from '../src/events.js';
 import { tempHome } from './helpers.js';
 
@@ -173,6 +175,45 @@ describe('a full review queue', () => {
     // The stats add up: read + skimmed + skipped + pending = every changed file.
     const T = s.totals;
     expect(T.reviewed + T.flagged + T.skimmed + T.skipped + pendingCards(s).length).toBe(T.cards);
+  });
+});
+
+describe('a note on a file', () => {
+  it('written without reading the change is sent, but earns nothing and is not "read"', () => {
+    const s = newState();
+    applyEvents(s, [prompt(0, 'fix it'), edit(1, '/p/a.ts')]);
+    const xp = s.xp;
+    expect(applyVerdict(s, s.review[0].id, 'flag', { note: 'ok', noteId: 'n1', quick: true })).toBe(0);
+    expect(s.energy).toBe(10);
+    expect(s.xp).toBe(xp);
+    expect(s.totals).toMatchObject({ flagged: 0, skimmed: 1 });
+    expect(s.review[0]).toMatchObject({ status: 'flag', quick: true, note: 'ok', noteId: 'n1' });
+    expect(dayOf(s, Date.now())).toMatchObject({ flagged: 0, skimmed: 1, notes: 1 });
+  });
+
+  it('in the panel: n, "ok", Enter at once still goes to Claude, and says it earned nothing', async () => {
+    const home = tempHome();
+    const t = Date.now();
+    fs.writeFileSync(path.join(home, 'events.jsonl'), [prompt(t, 'fix it'), edit(t + 1, '/p/a.ts')].map((e) => JSON.stringify(e)).join('\n') + '\n');
+    const cfgEn = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const };
+    const s: State = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] };
+    const app = render(<App cfg={cfgEn} lang="en" initial={s} daily={0} pollMs={30} />);
+    const until = async (check: () => boolean) => {
+      const end = Date.now() + 3000;
+      while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 15));
+    };
+    await until(() => (app.lastFrame() ?? '').includes('+ b'));
+    await new Promise((r) => setTimeout(r, 50));
+    for (const k of ['n', 'o', 'k', '\r']) {
+      app.stdin.write(k);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await until(() => (app.lastFrame() ?? '').includes('Noted'));
+    expect(app.lastFrame()).toContain('Noted');
+    expect(app.lastFrame()).not.toContain('+2⚡');
+    expect(pendingNotes().map((n) => n.text)).toEqual(['ok']);
+    expect(loadState().totals).toMatchObject({ flagged: 0, skimmed: 1 });
+    app.unmount();
   });
 });
 

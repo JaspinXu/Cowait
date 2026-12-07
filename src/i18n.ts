@@ -379,6 +379,7 @@ const S = {
     state_restored: '进度文件损坏，已从上次的备份恢复（坏文件已另存）',
     state_reset: '进度文件损坏且没有备份，只能从头开始（坏文件已另存）',
     dropped: '待审队列满了：{n} 个较早的改动没看就归档了',
+    rv_queued_quick: '✎ 已记下，会转给 Claude（太快了，不算审过，没有 ⚡）',
   },
   en: {
     brand: 'Cowait',
@@ -735,6 +736,7 @@ const S = {
     state_restored: 'State file was damaged: restored the last backup',
     state_reset: 'State file was damaged, no backup: starting over',
     dropped: 'Queue full: {n} older changes were archived unread',
+    rv_queued_quick: '✎ Noted for Claude (too quick to count as read: no ⚡)',
   },
 } as const;
 

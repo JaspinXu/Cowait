@@ -298,13 +298,18 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
     const cwd = target.cwd || undefined;
     addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd, sid: target.sid });
     let gain = 0;
+    let quick = false;
     const next = neighbour(target.id);
     update((s) => {
-      gain = applyVerdict(s, target.id, 'flag', { note: text, noteId });
+      // The same reading-time rule as y: a note on a change you did not read is sent, not paid.
+      const c = s.review.find((x) => x.id === target.id);
+      quick = !!c && isSkim(changedLines(c), shownMs(contentKey(c)));
+      gain = applyVerdict(s, target.id, 'flag', { note: text, noteId, quick });
       recordNote(s, { id: noteId, t: at, text, file: target.file, cwd });
     });
     if (selRef.current === target.id) setSel(next);
-    toast(t(lang, busy ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
+    if (quick) toast(t(lang, 'rv_queued_quick'), 'yellow');
+    else toast(t(lang, busy ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
     setScroll(0);
   };
 

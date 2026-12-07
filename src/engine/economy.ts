@@ -70,12 +70,21 @@ export function applyVerdict(
     gain = ECON.reviewOk;
     track(s, 'reviewed', now);
   } else if (verdict === 'flag') {
-    s.totals.flagged++;
     card.note = opts.note;
     card.noteId = opts.noteId;
-    gain = ECON.reviewFlag;
-    track(s, 'flagged', now);
-    track(s, 'note', now);
+    if (opts.quick) {
+      // A note written without reading the change still goes to Claude, but it is not a review:
+      // same rule as a quick `y`, no energy or XP, and not counted as read.
+      card.quick = true;
+      s.totals.skimmed++;
+      track(s, 'skimmed', now);
+      dayOf(s, now).notes++;
+    } else {
+      s.totals.flagged++;
+      gain = ECON.reviewFlag;
+      track(s, 'flagged', now);
+      track(s, 'note', now);
+    }
   } else {
     s.totals.skipped++;
     track(s, 'skipped', now);

@@ -39,6 +39,7 @@
 - When more than 150 changes wait, the oldest unread ones that have to make room are counted as archived (so `cowait stats` adds up), the panel says how many, and their turn can no longer count as read in full.
 - A turn whose files still wait for review keeps its title and its full-turn credit, however many turns come after it.
 - A file Claude edits more than 20 times in a turn stays one card (the latest 20 edits are shown), and a file it changes again after you approved it reopens its card: "N files changed" and coverage count each file once.
+- A note on a file follows the same reading-time rule as `y`: written before the change could have been read, it still goes to Claude but earns no ⚡ or XP and does not count toward review coverage (the toast says so).
 
 ## 1.1.0 · 2026-12-07
 
