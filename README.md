@@ -135,7 +135,20 @@ curl -fsSL https://github.com/JaspinXu/Cowait/releases/latest/download/install.s
 irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | iex             # Windows PowerShell
 ```
 
-The install scripts check SHA-256 sums, install into your user folder (no admin rights) and update in place when run again. Or download from [Releases](https://github.com/JaspinXu/Cowait/releases/latest).
+The install scripts check SHA-256 sums, install into your user folder (no admin rights) and update in place when run again. Or download a file from [Releases](https://github.com/JaspinXu/Cowait/releases/latest) and run `cowait install` with it. On macOS a downloaded file first needs `chmod +x cowait-darwin-arm64` and `xattr -d com.apple.quarantine cowait-darwin-arm64` (the binaries are signed but not notarized, so Gatekeeper blocks a quarantined one; the install script needs neither step). To update a file downloaded by hand, download the new one and run `cowait install` with it again.
+
+### Uninstall
+
+Take the hooks out first, while the `cowait` command still exists:
+
+```bash
+cowait uninstall              # your user settings and this project's .claude/settings.local.json
+npm rm -g cowait-cli          # or delete the standalone binary (below)
+```
+
+`cowait uninstall` removes Cowait from `~/.claude/settings.json` and from the project folder you run it in; if you hooked up other projects too, run it in each of them. A standalone binary: delete `%LOCALAPPDATA%\Programs\cowait` and take it off your user PATH (Windows), or delete `~/.cowait/bin` and the `~/.local/bin/cowait` link (macOS, Linux). Your data stays in `~/.cowait` (a clone: its `data` folder) until you delete it.
+
+Removed Cowait first? Then Claude Code shows a hook error on every event, because the hooks point at a file that is gone. Install Cowait again and run `cowait uninstall`, or delete the hooks that mention `--cowait-hook` (and a `statusLine` with `--cowait-statusline`) from `~/.claude/settings.json` and the project's `.claude/settings.local.json`.
 
 ## First run
 
@@ -152,7 +165,7 @@ Every line on it is also a button. Restart Claude Code, give it a task, and the 
 
 ## The five tabs
 
-`Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto-switching, `?` help, `q` quit. The mouse works everywhere: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text while mouse support is on, hold Shift as you drag (or turn the mouse off in settings).
+`Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto-switching, `?` help, `q` quit. The mouse works everywhere: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text while mouse support is on, hold a key as you drag: Shift in Windows Terminal and most Linux terminals, Option in iTerm2, Fn in macOS Terminal. Or turn the mouse off in Me → Settings.
 
 ### Review
 
@@ -294,7 +307,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | `llm` | `auto` | where AI decks come from: `auto` / `anthropic` / `claude-cli` / `off` |
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | model for AI decks |
 | `motion` | `true` | small animations: text typed out, portraits that blink and talk |
-| `mouse` | `true` | clicks and the wheel; off lets the terminal select text on drag without Shift |
+| `mouse` | `true` | clicks and the wheel; off lets a plain drag select text |
 | `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` (`none` unsets it) |
 | `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop |
 | `phoneFollow` | `true` | hide the phone when Claude finishes, bring it back on the next task |

@@ -130,7 +130,20 @@ curl -fsSL https://github.com/JaspinXu/Cowait/releases/latest/download/install.s
 irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | iex             # Windows PowerShell
 ```
 
-安装脚本会校验 SHA-256，装到用户目录（不需要管理员权限），重复运行就是升级。也可以直接在 [Releases](https://github.com/JaspinXu/Cowait/releases/latest) 下载。
+安装脚本会校验 SHA-256，装到用户目录（不需要管理员权限），重复运行就是升级。也可以在 [Releases](https://github.com/JaspinXu/Cowait/releases/latest) 下载文件，再用它运行 `cowait install`。macOS 上下载的文件要先运行 `chmod +x cowait-darwin-arm64` 和 `xattr -d com.apple.quarantine cowait-darwin-arm64`（文件签了名但没有经过苹果公证，带隔离标记的会被 Gatekeeper 拦下；用安装脚本不需要这两步）。手动下载的文件要升级时，下载新的，再用它运行一次 `cowait install`。
+
+### 卸载
+
+趁 `cowait` 命令还在，先把 hooks 拿掉：
+
+```bash
+cowait uninstall              # 用户配置和当前项目的 .claude/settings.local.json
+npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
+```
+
+`cowait uninstall` 会从 `~/.claude/settings.json` 和你所在的项目目录里移除 Cowait；其他项目也接入过的话，在每个项目里各运行一次。独立可执行文件：Windows 删掉 `%LOCALAPPDATA%\Programs\cowait` 并从用户 PATH 里去掉它；macOS、Linux 删掉 `~/.cowait/bin` 和链接 `~/.local/bin/cowait`。数据在 `~/.cowait`（克隆安装在它的 `data` 目录），不删就一直留着。
+
+已经先删了 Cowait？那 Claude Code 每次触发 hook 都会报错，因为 hooks 指向的文件没了。重新装上 Cowait 再运行 `cowait uninstall`，或者从 `~/.claude/settings.json` 和项目的 `.claude/settings.local.json` 里删掉提到 `--cowait-hook` 的 hook（以及含 `--cowait-statusline` 的 `statusLine`）。
 
 ## 第一次打开
 
@@ -147,7 +160,7 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 
 ## 五个页面
 
-`Tab`（或直接点页签）切换页面，`m` 给 Claude 留言，`a` 开关自动切换，`?` 帮助，`q` 退出。鼠标到处都能用：点按钮、点卡片、点底栏的按键提示，滚轮翻页，右键返回。开着鼠标时想选中文字，按住 Shift 再拖（或者在设置里关掉鼠标）。
+`Tab`（或直接点页签）切换页面，`m` 给 Claude 留言，`a` 开关自动切换，`?` 帮助，`q` 退出。鼠标到处都能用：点按钮、点卡片、点底栏的按键提示，滚轮翻页，右键返回。开着鼠标时想选中文字，按住一个键再拖：Windows Terminal 和大多数 Linux 终端是 Shift，iTerm2 是 Option，macOS 自带的“终端”是 Fn；或者在「我 → 设置」里关掉鼠标。
 
 ### 审阅
 
@@ -289,7 +302,7 @@ flowchart LR
 | `llm` | `auto` | AI 出题来源：`auto` / `anthropic` / `claude-cli` / `off` |
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | AI 出题用的模型 |
 | `motion` | `true` | 小动画：文字逐字打出、立绘眨眼和说话 |
-| `mouse` | `true` | 鼠标点击和滚轮；关掉后拖动直接选中文字，不用按 Shift |
+| `mouse` | `true` | 鼠标点击和滚轮；关掉后直接拖动就能选中文字 |
 | `phone` | （未设） | 「手机」页用哪种手机：`iphone` / `android`（`none` 清空） |
 | `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要） |
 | `phoneFollow` | `true` | Claude 干完时收起手机，派下一个活时弹回来 |
