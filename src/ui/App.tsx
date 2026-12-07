@@ -16,7 +16,7 @@ import { Review } from './Review.js';
 import { Learn } from './Learn.js';
 import { Game } from './Game.js';
 import { Me } from './Me.js';
-import { InputLine, Para, fit, newNoteId, useLine } from './common.js';
+import { InputLine, Para, fit, newNoteId, useLine, useRefState } from './common.js';
 
 type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string };
 type Toast = { text: string; color: string; kind: 'feedback' | 'reward' };
@@ -182,7 +182,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const [mode, setMode] = useState<Mode>(() => chooseMode(initial, initialCfg, predictWait(initial.history)));
   const autoRef = useRef(initialCfg.autoMode);
   autoRef.current = cfg.autoMode;
-  const [alert, setAlert] = useState<Alert | null>(null);
+  // The key handler reads these through refs: a key that arrives before the next render must
+  // see the alert or overlay it has just closed as closed (pitfall 1 in AGENTS.md).
+  const [alert, setAlert, alertRef] = useRefState<Alert | null>(null);
   const [toast, setToastState] = useState<Toast | null>(null);
   const toastRef = useRef<Toast | null>(null);
   const setToast = (x: Toast | null) => {
@@ -192,7 +194,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const toastQueue = useRef<Toast[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [recap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
-  const [overlay, setOverlay] = useState<Overlay>(() => (!initial.onboarded ? 'welcome' : recap ? 'recap' : null));
+  const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
   const [hooked, setHooked] = useState(!setupHint);
   const [typing, setTyping] = useState(false);
   const typingRef = useRef(false);
@@ -464,6 +466,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     }
     // A mode's own text box or game (review note, topic, a sprint) is taking keys.
     if (typingRef.current) return;
+    const overlay = overlayRef.current;
+    const alert = alertRef.current;
     if (overlay === 'welcome') {
       if (input === 'L') setCfg({ ...cfg, lang: lang === 'zh' ? 'en' : 'zh' });
       else if (key.return) {

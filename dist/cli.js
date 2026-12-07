@@ -29647,7 +29647,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const [mode, setMode] = (0, import_react39.useState)(() => chooseMode(initial, initialCfg, predictWait(initial.history)));
   const autoRef = (0, import_react39.useRef)(initialCfg.autoMode);
   autoRef.current = cfg.autoMode;
-  const [alert, setAlert] = (0, import_react39.useState)(null);
+  const [alert, setAlert, alertRef] = useRefState(null);
   const [toast, setToastState] = (0, import_react39.useState)(null);
   const toastRef = (0, import_react39.useRef)(null);
   const setToast = (x) => {
@@ -29657,7 +29657,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const toastQueue = (0, import_react39.useRef)([]);
   const toastTimer = (0, import_react39.useRef)(void 0);
   const [recap] = (0, import_react39.useState)(() => initial.onboarded ? recapDue(initial) : null);
-  const [overlay, setOverlay] = (0, import_react39.useState)(() => !initial.onboarded ? "welcome" : recap ? "recap" : null);
+  const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : recap ? "recap" : null);
   const [hooked, setHooked] = (0, import_react39.useState)(!setupHint);
   const [typing, setTyping] = (0, import_react39.useState)(false);
   const typingRef = (0, import_react39.useRef)(false);
@@ -29887,7 +29887,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       return;
     }
     if (typingRef.current) return;
-    if (overlay === "welcome") {
+    const overlay2 = overlayRef.current;
+    const alert2 = alertRef.current;
+    if (overlay2 === "welcome") {
       if (input === "L") setCfg({ ...cfg, lang: lang === "zh" ? "en" : "zh" });
       else if (key2.return) {
         if (!hooked) hookUp("project");
@@ -29898,17 +29900,17 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       } else if (key2.escape) finishWelcome();
       return;
     }
-    if (overlay === "recap") return closeRecap();
-    if (alert) {
-      if (key2.return && alert.turn) {
-        setFocusTurn(alert.turn);
+    if (overlay2 === "recap") return closeRecap();
+    if (alert2) {
+      if (key2.return && alert2.turn) {
+        setFocusTurn(alert2.turn);
         modeRef.current = "review";
         setMode("review");
       }
       setAlert(null);
       return;
     }
-    if (overlay === "help") {
+    if (overlay2 === "help") {
       setOverlay(null);
       return;
     }

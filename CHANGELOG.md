@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+**Fixes**
+- A key pressed right after closing an alert or the help screen (Tab, say) is no longer swallowed.
+
 ## 1.1.0 · 2026-12-07
 
 **Friday Ship, a pixel-art visual novel** (the first game on the Play list)

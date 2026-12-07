@@ -108,8 +108,10 @@ describe('panel', () => {
     expect(f).toContain('Claude finished');
     expect(f).toContain('2 files changed');
     expect(f).toContain('+3💰');
-    await press(app, 'x', 'All caught up'); // any key dismisses
+    app.stdin.write('x'); // any key dismisses
+    await until(() => !(app.lastFrame() ?? '').includes('Claude finished'));
     expect(app.lastFrame()).not.toContain('Claude finished');
+    expect(app.lastFrame()).toContain('All caught up');
 
     // Play: the game list, then a Debug Dungeon run. Every screen change waits for the new
     // screen (press), and every state change for the saved state: fixed sleeps flake on slow CI.
@@ -414,6 +416,29 @@ describe('reviewing', () => {
     const f = app.lastFrame()!;
     expect(f).toContain('Second turn');
     expect(f).toContain('new.ts');
+    app.unmount();
+  });
+
+  it('a key right after closing an alert or help is not swallowed', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'A turn' });
+    emit(editEv(t + 1, '/proj/a.ts', 'a', 'b'));
+    emit({ t: t + 2, k: 'stop', sid: 's', cwd: '/proj' });
+    await until(() => (app.lastFrame() ?? '').includes('Claude finished'));
+    await sleep(20);
+    // Tab arrives before the panel has re-rendered without the alert.
+    app.stdin.write('x');
+    await sleep(1);
+    app.stdin.write('\t');
+    await until(() => (app.lastFrame() ?? '').includes('Stack Puzzle'));
+    expect(app.lastFrame()).toContain('Stack Puzzle');
+    await press(app, '?', 'Two currencies');
+    app.stdin.write('x');
+    await sleep(1);
+    app.stdin.write('\t');
+    await until(() => (app.lastFrame() ?? '').includes('Q:'));
+    expect(app.lastFrame()).toContain('Q:');
     app.unmount();
   });
 
