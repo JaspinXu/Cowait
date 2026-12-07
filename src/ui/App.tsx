@@ -5,8 +5,9 @@ import { Box, Text, useApp, useInput, useStdout } from 'ink';
 import type { Config } from '../config.js';
 import { saveConfig } from '../config.js';
 import { applyEvents, sweep, type Signal } from '../engine/reducer.js';
-import { busySessions, pendingCards, recordNote, turnByKey, waitingNotes, type State } from '../engine/state.js';
-import { readNewEvents, rotateIfLarge, saveState } from '../engine/store.js';
+import { busySessions, localDay, pendingCards, recordNote, turnByKey, waitingNotes, type State } from '../engine/state.js';
+import { grantDaily } from '../engine/economy.js';
+import { readNewEvents, rotateIfLarge, saveState, takeDeckRequest } from '../engine/store.js';
 import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js';
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
 import { addNote } from '../feedback.js';
@@ -53,8 +54,8 @@ export interface AppProps {
   demo?: 'quit' | 'back';
   /** The welcome screen asked to see the demo first: called just before the panel exits. */
   onDemo?: () => void;
-  /** Something the panel did on start that the user should hear about (hooks brought up to date). */
-  notice?: string;
+  /** What the panel did on start that the user should hear about (hooks brought up to date, progress restored): one toast each. */
+  notice?: string | string[];
 }
 
 function useSize() {
@@ -210,7 +211,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   };
   const toastQueue = useRef<Toast[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [recap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
+  const [recap, setRecap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
+  /** The local day the panel last greeted: a panel left open past midnight greets the new one too. */
+  const dayRef = useRef(localDay(Date.now()));
   const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
   const [hooked, setHooked] = useState(!setupHint);
   const [typing, setTyping] = useState(false);
@@ -274,10 +277,20 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // since a crash just replays them from the log (the saved offset only moves with them).
   const dirty = useRef(false);
   const lastSave = useRef(0);
+  const saveFailed = useRef(false);
   const persist = (s: State) => {
-    saveState(s);
-    dirty.current = false;
     lastSave.current = Date.now();
+    try {
+      saveState(s);
+    } catch (e: any) {
+      // A full disk, or another program holding the file: keep going and try again on a later poll.
+      dirty.current = true;
+      if (!saveFailed.current) pushToast({ text: t(lang, 'save_failed', { e: String(e?.code ?? e?.message ?? e).slice(0, 24) }), color: 'red', kind: 'reward' });
+      saveFailed.current = true;
+      return;
+    }
+    saveFailed.current = false;
+    dirty.current = false;
   };
   const commit = (s: State, lazy = false) => {
     ref.current = s;
@@ -377,7 +390,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const s = structuredClone(ref.current);
     celebrate(settleProgress(s));
     commit(s);
-    if (notice) pushToast({ text: notice, color: 'yellow', kind: 'reward' });
+    for (const text of [notice ?? []].flat()) if (text) pushToast({ text, color: 'yellow', kind: 'reward' });
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate()
         .then((u) => {
@@ -427,9 +440,42 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
     if (sigs.length) onSignals(sigs, s ?? cur);
     if (archived) showToast(t(lang, 'expired', { n: archived }), 'gray');
+    // Once per batch, even when catching up: changes nobody will ever see in the queue.
+    const dropped = sigs.reduce((n, x) => n + (x.type === 'dropped' ? x.count : 0), 0);
+    if (dropped) pushToast({ text: t(lang, 'dropped', { n: dropped }), color: 'yellow', kind: 'reward' });
     if (evs.length) celebrate(evs);
+    // `cowait learn` in another terminal made a deck: it becomes the current one here.
+    const deck = takeDeckRequest();
+    if (deck) {
+      update((x) => {
+        x.learnDeck = deck;
+      });
+      showToast(t(lang, 'deck_ready'), 'cyan');
+    }
+    newDay(t0);
     // Second granularity: React skips the re-render when the value has not changed.
     setNow(Math.floor(t0 / 1000) * 1000);
+  };
+  // A new local day while the panel is open: what opening it would have given (the day's bonus and
+  // streak line, and on the first day of a week last week's recap). Waits while you are busy.
+  const newDay = (t0: number) => {
+    const today = localDay(t0);
+    if (today === dayRef.current) return;
+    if (overlayRef.current !== null || alertRef.current || typingRef.current || note.isOpen() || inFight(modeRef.current, ref.current)) return;
+    dayRef.current = today;
+    let bonus = 0;
+    update((x) => {
+      bonus = grantDaily(x, t0);
+    });
+    if (bonus) {
+      const sk = streak(ref.current, t0).days;
+      showToast(sk > 0 ? t(lang, 'daily_streak', { n: bonus, d: sk }) : t(lang, 'daily', { n: bonus }), 'cyan');
+    }
+    const r = ref.current.onboarded ? recapDue(ref.current, t0) : null;
+    if (r) {
+      setRecap(r);
+      setOverlay('recap');
+    }
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;

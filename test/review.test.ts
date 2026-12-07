@@ -29,11 +29,11 @@ describe('review cards', () => {
     expect(sig).toContainEqual({ type: 'new_card', t: 3, count: 3 });
   });
 
-  it('starts a fresh card once the earlier one has been reviewed', () => {
+  it('starts a fresh card when a reviewed file changes again in a later turn', () => {
     const s = newState();
-    applyEvents(s, [edit(1, '/p/a.ts')]);
+    applyEvents(s, [edit(1, '/p/a.ts'), { t: 2, k: 'stop', sid: 's', cwd: '/p' }]);
     applyVerdict(s, s.review[0].id, 'ok');
-    applyEvents(s, [edit(2, '/p/a.ts')]);
+    applyEvents(s, [{ t: 3, k: 'prompt', sid: 's', cwd: '/p' }, edit(4, '/p/a.ts')]);
     expect(pendingCards(s)).toHaveLength(1);
     expect(pendingCards(s)[0].more).toBeUndefined();
     expect(s.totals.cards).toBe(2);
@@ -65,13 +65,15 @@ describe('review cards', () => {
     ]);
   });
 
-  it('caps a merged card at 20 edits and opens a new one after that', () => {
+  it('keeps a file on one card past 20 edits, showing the latest 20', () => {
     const s = newState();
     applyEvents(
       s,
-      Array.from({ length: 21 }, (_, i) => edit(i + 1, '/p/a.ts')),
+      Array.from({ length: 21 }, (_, i) => edit(i + 1, '/p/a.ts', 's', `v${i}`, `v${i + 1}`)),
     );
-    expect(pendingCards(s).map((c) => 1 + (c.more?.length ?? 0))).toEqual([20, 1]);
+    expect(pendingCards(s).map((c) => [1 + (c.more?.length ?? 0), c.older])).toEqual([[20, 1]]);
+    // The parts are numbered as Claude made them: the first one shown is edit 2.
+    expect(cardDiff(s.review[0]).filter((l) => l.type === 'sep').map((l) => l.no)).toEqual(Array.from({ length: 20 }, (_, i) => i + 2));
   });
 
   it('shows every merged edit, each under its own part marker', () => {

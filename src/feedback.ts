@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { dataDir, paths, within } from './paths.js';
-import { ensureDir, parseJson } from './fsutil.js';
+import { ensureDir, parseJson, privateMode } from './fsutil.js';
 
 export interface Note {
   id: string;
@@ -73,7 +73,7 @@ export function addNote(note: Note): void {
   ensureDir(dir);
   const file = path.join(dir, `${note.t}-${note.id}.json`);
   const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(note));
+  fs.writeFileSync(tmp, JSON.stringify(note), { mode: privateMode(tmp, 'file') });
   fs.renameSync(tmp, file);
 }
 

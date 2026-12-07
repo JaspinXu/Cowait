@@ -232,13 +232,13 @@ Level and XP, your streak, today's quests, how much Claude did this week and how
 - **Streak 🔥**: a day counts when you read one changed file, study 5 cards or solve the daily puzzle. Playing alone does not count. The 🔥 in the header turns grey while today is still open.
 - **Daily quests**: three a day, one each for reviewing, learning and playing, +2⚡ each.
 - **Levels and achievements**: XP only comes from useful things (files read, problems flagged, cards studied, puzzles solved, shifts worked), from Intern to Legendary Engineer; 24 achievements from "First Look" to "Second Nature".
-- **Weekly recap**: the first time you open the panel in a new week, it tells you how many turns Claude worked last week, how much of it you actually read and how many problems you caught.
+- **Weekly recap**: the first time you open the panel in a new week (or when a new week starts with it open), it tells you how many turns Claude worked last week, how much of it you actually read and how many problems you caught.
 
 ## Two currencies
 
 | | Earned by | Spent on |
 |---|---|---|
-| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon or making it to Friday, +3 for a new ending. Unread approvals and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
+| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day (a panel left open overnight gets it when the day changes), +5 for beating the dungeon or making it to Friday, +3 for a new ending. Unread approvals, notes on changes you didn't read and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
 | 💰 **Coins** | **Claude's results only**: +3 for a turn that used tools, +10 more when its tests pass. A chat-only turn earns 0 however long it takes | Permanent Debug Dungeon gear: ergonomic chair, noise-cancelling headphones, espresso machine, second monitor, mechanical keyboard |
 
 ## Open source
@@ -283,7 +283,7 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 | `cowait doctor` | check the setup, including a real run of the hook |
 | `cowait demo [--fast]` | a simulated Claude session in a throwaway data folder |
 | `cowait stats` | level, streak, turns, review coverage, game records |
-| `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read |
+| `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read (the project table covers the latest 150 changes, and says so when the period had more) |
 | `cowait learn "topic" [-n 12]` | have AI write a deck from the command line |
 | `cowait update [--yes]` | check for a newer version and print the update command for your install |
 | `cowait config [key [value]]` | show all settings, one setting, or change one |
@@ -322,6 +322,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 
 **Kept on your machine**: the event log (trimmed past 2 MB while the panel runs; while it is closed, the hook starts a new file past 8 MB and keeps only the previous one), panel state, the **first line** of each message you send Claude (up to 60 characters, as the turn's title; can be switched off), Claude's changes (clipped to a few thousand characters), your notes, AI-written decks.
 **Never kept**: the rest of your messages, file contents Claude read, the commands Claude runs and their output (only whether a command was a test run, and whether it passed).
+**Private to your account**: on macOS and Linux the data folder is created `0700` and its files `0600`, so other accounts on a shared machine can't read them (a folder left open by an older version is closed up when the panel starts). On Windows your user profile's permissions do the same.
 
 **The only network calls, both optional**: at most one npm lookup a day for a newer version (`updateCheck`); when you ask the AI for a deck, the topic or your last few diffs go to the model. No account, no analytics, no telemetry, no ads.
 

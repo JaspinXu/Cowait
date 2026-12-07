@@ -381,6 +381,12 @@ const S = {
     not_tty_win: 'Git Bash 自带的窗口（mintty）不算：请在 Windows Terminal 里打开。',
     crashed: 'Cowait 面板出错退出了。请把上面的内容报告到 https://github.com/JaspinXu/Cowait/issues',
     too_narrow: 'Cowait 至少要 {min} 列宽（现在 {n} 列）：请把这个窗格拉宽',
+    save_failed: '⚠ 进度没存上（{e}），稍后自动重试',
+    state_restored: '进度文件损坏，已从上次的备份恢复（坏文件已另存）',
+    state_reset: '进度文件损坏且没有备份，只能从头开始（坏文件已另存）',
+    dropped: '待审队列满了：{n} 个较早的改动没看就归档了',
+    rv_queued_quick: '✎ 已记下，会转给 Claude（太快了，不算审过，没有 ⚡）',
+    deck_ready: '新卡组好了，已设为当前卡组（在「学习」页）',
   },
   en: {
     brand: 'Cowait',
@@ -739,6 +745,12 @@ const S = {
     not_tty_win: 'Git Bash in its own window (mintty) does not count: open it in Windows Terminal.',
     crashed: 'The Cowait panel crashed. Please report the text above at https://github.com/JaspinXu/Cowait/issues',
     too_narrow: 'Cowait needs at least {min} columns (now {n}): widen this pane',
+    save_failed: "⚠ Couldn't save progress ({e}); trying again soon",
+    state_restored: 'State file was damaged: restored the last backup',
+    state_reset: 'State file was damaged, no backup: starting over',
+    dropped: 'Queue full: {n} older changes were archived unread',
+    rv_queued_quick: '✎ Noted for Claude (too quick to count as read: no ⚡)',
+    deck_ready: 'New deck ready: now the current one (Learn tab)',
   },
 } as const;
 

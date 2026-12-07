@@ -81,6 +81,9 @@ main() {
 	dir=${COWAIT_INSTALL_DIR:-$HOME/.cowait/bin}
 	exe="$dir/cowait"
 
+	# ~/.cowait also holds Cowait's data (Claude's diffs, your notes): private to this account.
+	mkdir -p "$HOME/.cowait"
+	chmod 700 "$HOME/.cowait" 2>/dev/null || true
 	mkdir -p "$dir"
 	# Download next to the target so the final mv is an atomic rename: a running panel keeps its old copy.
 	tmp="$dir/.install.$$"

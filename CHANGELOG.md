@@ -62,6 +62,20 @@
 - Closing the panel's window or pane, or stopping it with `kill`, `pkill node` or Ctrl+Break, now gives the lock back and restores the terminal (main screen, mouse reporting off, cursor on); before, a shell that outlived it was left in the panel's screen typing mouse codes at every click.
 - In a shell that exports `CI` or `CONTINUOUS_INTEGRATION` (some dev containers do), the panel is drawn again instead of staying blank.
 - In a pane narrower than 40 columns the panel shows one line, "Cowait needs at least 40 columns (now N): widen this pane", instead of a screen that wraps and scrolls into garbage; it comes back as you widen the pane. At 40 columns every tab stays in the header (the "auto Tab ⇄" hint steps aside).
+- A damaged progress file (a power cut mid-save, a full disk) no longer resets your level, streak, achievements and flashcards: each save keeps the last good copy as `state.json.bak`, the panel restores it and tells you, and the damaged file is kept as `state.json.corrupt-<time>`. Saves are flushed to disk before they replace the old file.
+- Windows: a save no longer rewrites `state.json` in place when another program (the status line, an antivirus scan) has it open; it waits a moment and replaces it whole. A save that still fails (a full disk, say) no longer crashes the panel: it says so and tries again.
+- macOS/Linux: the data folder (Claude's diffs, your prompt titles and notes) is now private to your account: created `0700` with `0600` files, also by the install script, and a folder an older version left readable by other accounts is closed up when the panel starts.
+- Leaving a permission prompt unanswered for more than 15 minutes no longer splits the turn into a titled half and an untitled one with the wrong duration, and a Stop right after such a wait is no longer ignored (no "finished" alert, no coins).
+- A turn interrupted with Esc is closed when you send your next message (or after 15 quiet minutes), so the empty Review tab no longer says it is "still going" hours later.
+- "Whole turn reviewed" (its XP, the daily quest and the "Nothing Missed" achievement) is granted only once the turn has ended, not after reading the first file while Claude is still writing the rest.
+- When more than 150 changes wait, the oldest unread ones that have to make room are counted as archived (so `cowait stats` adds up), the panel says how many, and their turn can no longer count as read in full.
+- A turn whose files still wait for review keeps its title and its full-turn credit, however many turns come after it.
+- A file Claude edits more than 20 times in a turn stays one card (the latest 20 edits are shown), and a file it changes again after you approved it reopens its card: "N files changed" and coverage count each file once.
+- A note on a file follows the same reading-time rule as `y`: written before the change could have been read, it still goes to Claude but earns no ⚡ or XP and does not count toward review coverage (the toast says so).
+- `cowait report`: the per-project table can only show the changes still in the review queue (the latest 150); when the period had more, it now says so instead of silently disagreeing with the totals above it.
+- `cowait stats` and `cowait report` now include what Claude did since the panel last ran (they used to show 0 turns after an afternoon with the panel closed). They only read: the panel still counts those turns, with their rewards, when it next opens.
+- `cowait learn "topic"` with the panel open: the new deck now becomes the current one in the panel (with a toast) instead of being undone by the panel's next save.
+- A panel left open overnight now gets the new day's +5⚡ and streak line, and on a new week last week's recap, without a restart (it waits until you finish what you are typing or playing).
 
 ## 1.1.0 · 2026-12-07
 

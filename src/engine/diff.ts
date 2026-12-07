@@ -33,11 +33,16 @@ function fromPatchLines(oldStart: number, newStart: number, lines: string[], out
   }
 }
 
-/** Every edit on the card, in order; later edits to the same file each start with a `sep` line. */
-export function cardDiff(card: EditInfo & { more?: EditInfo[] }): DiffLine[] {
-  const out = editDiff(card);
+/**
+ * Every edit on the card, in order; later edits to the same file each start with a `sep` line.
+ * A card that no longer shows its `older` first edits starts with the number of the first one it does.
+ */
+export function cardDiff(card: EditInfo & { more?: EditInfo[]; older?: number }): DiffLine[] {
+  const skipped = card.older ?? 0;
+  const out: DiffLine[] = skipped ? [{ type: 'sep', text: '', no: skipped + 1 }] : [];
+  out.push(...editDiff(card));
   (card.more ?? []).forEach((e, i) => {
-    out.push({ type: 'sep', text: '', no: i + 2 });
+    out.push({ type: 'sep', text: '', no: skipped + i + 2 });
     out.push(...editDiff(e));
   });
   return out;

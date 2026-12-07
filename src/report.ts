@@ -31,6 +31,11 @@ export interface ReportData {
   activeDays: number;
   coverage: number | null;
   projects: ProjectRow[];
+  /**
+   * The project table comes from the review queue, which keeps only the latest changes; the daily
+   * numbers cover the whole period. Set when the period had more changes than the table shows.
+   */
+  projectsKept: { kept: number; of: number } | null;
   level: number;
   bestStreak: number;
 }
@@ -61,7 +66,7 @@ export function buildReport(s: State, days: number, now = Date.now()): ReportDat
     const r = row(c.cwd);
     r.files++;
     if (c.status === 'ok' && !c.quick) r.read++;
-    else if (c.status === 'flag') {
+    else if (c.status === 'flag' && !c.quick) {
       r.read++;
       r.flagged++;
     } else if (c.status === 'new') r.pending++;
@@ -69,6 +74,8 @@ export function buildReport(s: State, days: number, now = Date.now()): ReportDat
   }
   const files = sum((d) => d.files);
   const read = sum((d) => d.reviewed + d.flagged);
+  const projects = [...byDir.values()].filter((p) => p.files > 0).sort((a, b) => b.files - a.files);
+  const kept = projects.reduce((n, p) => n + p.files, 0);
   return {
     from,
     to: list[list.length - 1].day,
@@ -81,7 +88,8 @@ export function buildReport(s: State, days: number, now = Date.now()): ReportDat
     learned: sum((d) => d.learned),
     activeDays: list.filter((d) => d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0).length,
     coverage: files > 0 ? Math.min(1, read / files) : null,
-    projects: [...byDir.values()].filter((p) => p.files > 0).sort((a, b) => b.files - a.files),
+    projects,
+    projectsKept: kept < files ? { kept, of: files } : null,
     level: levelInfo(s.xp).level,
     bestStreak: s.bestStreak,
   };
@@ -104,6 +112,7 @@ const T = {
     project: '项目',
     unread: '没看就过 / 跳过',
     pending: '待审',
+    kept: (n: number, m: number) => `只统计还保留着的最近 ${n} 个改动（这段时间共 ${m} 个）`,
     learned: '刷卡',
     active: '有效天数',
     note: '“认真看过”只算在屏幕上停留够久的改动；扫一眼就通过、跳过和过期归档的都不算。数据只来自本机。',
@@ -123,6 +132,7 @@ const T = {
     project: 'Project',
     unread: 'Approved unread / skipped',
     pending: 'Pending',
+    kept: (n: number, m: number) => `Based on the latest ${n} changes still kept (${m} in this period)`,
     learned: 'Flashcards',
     active: 'Active days',
     note: '"Read" only counts changes that stayed on screen long enough; quick approvals, skips and archived changes do not. All data comes from this machine.',
@@ -148,6 +158,7 @@ export function reportMarkdown(r: ReportData, lang: Lang, version: string, now =
     '',
   ];
   if (r.projects.length) {
+    if (r.projectsKept) lines.push(`_${x.kept(r.projectsKept.kept, r.projectsKept.of)}_`, '');
     lines.push(`| ${x.project} | ${x.files} | ${x.read} | ${x.flagged} | ${x.unread} | ${x.pending} |`, '|---|---:|---:|---:|---:|---:|');
     for (const p of r.projects) lines.push(`| ${p.name} | ${p.files} | ${p.read} | ${p.flagged} | ${p.unread} | ${p.pending} |`);
     lines.push('');
@@ -212,7 +223,7 @@ ${kpi(x.cov, pct(r.coverage), true)}${kpi(x.turns, String(r.turns))}${kpi(x.file
 <h2>${esc(x.daily)}</h2>
 <div class="chart">${bars}</div>
 <div class="legend"><i style="background:var(--files)"></i>${esc(x.files)}<i style="background:var(--read)"></i>${esc(x.read)}</div>
-${projects ? `<h2>${esc(x.project)}</h2>${projects}` : ''}
+${projects ? `<h2>${esc(x.project)}</h2>${r.projectsKept ? `<p class="sub">${esc(x.kept(r.projectsKept.kept, r.projectsKept.of))}</p>` : ''}${projects}` : ''}
 <p class="note">${esc(x.note)}<br>${esc(x.gen(version, localDay(now)))}</p>
 </main></body></html>
 `;
