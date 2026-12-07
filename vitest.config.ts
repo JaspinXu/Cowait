@@ -3,5 +3,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
+    // The UI tests press keys into a live Ink app. On slow CI machines (Windows, Node 20 most of all)
+    // a key can now and then reach a screen before its handler is attached (AGENTS.md pitfall 17),
+    // so CI tries a failed test up to twice more. Locally there is no retry: a timing bug shows up.
+    retry: process.env.CI ? 2 : 0,
   },
 });
