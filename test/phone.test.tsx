@@ -159,6 +159,17 @@ describe('the phone follows Claude', () => {
     expect(phone.view.status).toBe('off');
   });
 
+  it('does not bring back a phone you minimized yourself before Claude finished', async () => {
+    await phone.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    // Minimized from its title bar while the panel was on another tab, so no sync saw it.
+    ctl.st = 'min';
+    await phone.claudeDone();
+    expect(phone.view.status).toBe('hidden');
+    await phone.claudeStarted();
+    expect(phone.view.status).toBe('hidden');
+    expect(ctl.calls).not.toContain('show');
+  });
+
   it('notices a phone closed while you were on another tab', async () => {
     await phone.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
     ctl.hide = async () => false;

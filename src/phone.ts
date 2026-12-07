@@ -373,9 +373,12 @@ export class PhoneSession {
   private async doHide(byUs: boolean): Promise<void> {
     const tool = this.view.tool;
     if (!tool || this.view.status !== 'on') return;
-    // False: the window is gone (you closed the phone while on another tab).
-    if (!(await this.ctl().hide(TARGETS[tool]))) return this.set({ status: 'off' });
-    this.byUs = byUs;
+    const ctl = this.ctl();
+    const was = await ctl.state(TARGETS[tool]);
+    // Gone: you closed the phone while on another tab. False from hide: the same.
+    if (was === 'none' || (was === 'shown' && !(await ctl.hide(TARGETS[tool])))) return this.set({ status: 'off' });
+    // Only a window Cowait itself put away comes back; one you minimized stays where you put it.
+    this.byUs = byUs && was === 'shown';
     this.set({ status: 'hidden' });
   }
 
