@@ -11,6 +11,7 @@ import {
   WEEKDAY,
   advance,
   beginShift,
+  checkRun,
   choose,
   clockAt,
   endingById,
@@ -140,8 +141,21 @@ function speakerOf(line: Line | undefined, lang: Lang): { name: string; role: st
 type Pos = { beat: string; line: number; chars: number };
 
 export function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, onExit }: ModeProps & { onExit: () => void }) {
-  const run: FridayRun | null = st.friday;
+  // A week saved by another version may name cards this script no longer has: draw the repaired
+  // week at once, and save the repair (with a word about it) right after.
+  const checked = checkRun(st.friday);
+  const run: FridayRun | null = checked.run;
   const today = localDay(now);
+  useEffect(() => {
+    if (!checked.fixed && checked.run === st.friday) return;
+    update((s) => {
+      const c = checkRun(s.friday);
+      s.friday = c.run;
+      // The shift starts over: whatever it cost today is given back.
+      if (c.fixed === 'restarted' && s.fridayFree === localDay(Date.now())) s.fridayFree = '';
+    });
+    if (checked.fixed) toast(t(lang, checked.fixed === 'restarted' ? 'fr_fixed_restart' : 'fr_fixed_dropped'), 'yellow');
+  }, [st.friday]);
   const dayStat = st.days[today];
   const reads = (dayStat?.reviewed ?? 0) + (dayStat?.flagged ?? 0);
   const insight = reads >= INSIGHT_READS;

@@ -35,6 +35,8 @@
 - AI decks through the `claude` CLI run as one plain text request: no tools, no MCP servers, none of your hooks, no project settings, no auto-memory and no saved session, in a fresh private folder removed afterwards (on Linux it used to run in the shared /tmp, where another account could plant settings).
 - When `claude -p` fails, the Learn tab shows what it said (stdout too) and suggests `/login` when the sign-in has expired, instead of "claude exited with code 1".
 - AI decks: Chinese cards no longer get garbled characters (�) when the answer arrives in pieces; a `claude -p` that runs past 3 minutes is stopped together with what it started (on Windows it kept running); the first check for the `claude` CLI no longer freezes the panel for up to 10 seconds.
+- Friday Ship: a week saved with a card or choice the script no longer has no longer crashes the panel at every wait; that shift starts over the same morning (free), or the week ends with a note. Any game that cannot draw its save shows a message instead of closing the panel, and Esc goes back to the list.
+- The daily Stack Puzzle no longer vanishes at midnight: a puzzle you are playing stays on screen and counts for the day you started it, and the next day the menu offers to finish it (**y**).
 
 ## 1.1.0 · 2026-12-07
 
