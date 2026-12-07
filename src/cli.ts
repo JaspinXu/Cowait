@@ -331,11 +331,11 @@ function cmdDoctor(lang: Lang): void {
     }
     const configured = ourHook(s);
     hook ??= configured;
-    if (st.outdated) outdated ??= scope;
+    // A Node upgrade or a moved package leaves hooks that fail on every event (install fixes their form too).
+    const gone = configured && missingFile(configured);
+    if (st.outdated && !gone) outdated ??= scope;
     if (st.missing.length) bad(`${file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')}`);
     else ok(`${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/5): ${file}`);
-    // A Node upgrade or a moved package leaves hooks that fail on every event.
-    const gone = configured && missingFile(configured);
     const again = `cowait install${scope === 'project' ? ' --project' : ''}`;
     if (gone)
       bad(
