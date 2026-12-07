@@ -92,6 +92,17 @@ export function watchMouse(fn: ((ev: MouseEvent) => void) | null): void {
   watcher = fn;
 }
 
+let typing: (() => boolean) | null = null;
+
+/**
+ * Tell the mouse when a text box or a typing game has the keys. Then the wheel and a right click
+ * stay mouse events: as arrow keys or Esc they would type into the box or cancel it (and in
+ * Windows Terminal a right click is how you paste).
+ */
+export function guardTyping(fn: (() => boolean) | null): void {
+  typing = fn;
+}
+
 export function dispatchMouse(ev: MouseEvent): boolean {
   try {
     return hit(ev);
@@ -122,6 +133,7 @@ function hit(ev: MouseEvent): boolean {
     return true;
   }
   // Nothing in particular under the pointer: the wheel scrolls (arrow keys), a right click goes back.
+  if (typing?.()) return false;
   if (ev.kind === 'wheel') pressKey(ev.dir === -1 ? KEY.up : KEY.down);
   else if (ev.kind === 'right') pressKey(KEY.esc);
   return false;
@@ -226,6 +238,12 @@ export function HintBar({ hint, width }: { hint: string; width: number }) {
 const SGR = /\x1b\[<(\d+);(\d+);(\d+)([Mm])/g;
 /** The start of a mouse report that continues in the next chunk. */
 const PARTIAL = /\x1b\[<[\d;]*$/;
+/**
+ * A chunk cut right after ESC or ESC [. Held back only when something came before it in the same
+ * chunk (a burst of reports); an Esc key on its own arrives alone. Let go after CUT_MS anyway.
+ */
+const CUT = /\x1b\[?$/;
+const CUT_MS = 40;
 
 /** Split a stdin chunk into the keys Ink should see and the mouse events in it. */
 export function splitMouse(chunk: string): { keys: string; events: MouseEvent[] } {
@@ -256,18 +274,32 @@ export function installMouse(stdin: NodeJS.ReadStream, stdout: NodeJS.WriteStrea
   const read = stdin.read.bind(stdin);
   const queue: string[] = [];
   let carry = '';
+  let release: NodeJS.Timeout | undefined;
   stdin.read = ((size?: number) => {
     if (queue.length) return queue.shift()!;
     for (;;) {
       const chunk = read(size) as string | Buffer | null;
       // An unfinished report stays in `carry` until its end arrives.
       if (chunk === null) return null;
+      clearTimeout(release);
       let text = carry + chunk.toString();
       carry = '';
       const partial = text.match(PARTIAL);
-      if (partial) {
-        carry = partial[0];
+      const cut = partial ? null : text.match(CUT);
+      const held = partial ?? (cut && cut[0].length < text.length ? cut : null);
+      if (held) {
+        carry = held[0];
         text = text.slice(0, -carry.length);
+        if (!partial) {
+          // Nothing followed: it was a key after all (Esc, or Esc then [), so hand it to Ink.
+          release = setTimeout(() => {
+            if (!carry) return;
+            queue.push(carry);
+            carry = '';
+            stdin.emit('readable');
+          }, CUT_MS);
+          release.unref?.();
+        }
       }
       const { keys, events } = splitMouse(text);
       // Let Ink handle the keys of this chunk first; dispatch once the current read loop is done.
@@ -284,6 +316,7 @@ export function installMouse(stdin: NodeJS.ReadStream, stdout: NodeJS.WriteStrea
   return () => {
     if (done) return;
     done = true;
+    clearTimeout(release);
     setMouseReporting(false);
     terminal = null;
     stdin.read = read as typeof stdin.read;

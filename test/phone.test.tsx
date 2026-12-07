@@ -95,7 +95,8 @@ describe('which tool for which phone', () => {
     expect(findPane(undefined, home)).toBe(versioned);
     // A path you gave wins, while it exists.
     expect(findPane(older, home)).toBe(older);
-    expect(findPane(path.join(home, 'gone.exe'), home)).toBe(versioned);
+    // The file you chose is gone: not swapped for another download, you choose again.
+    expect(findPane(path.join(home, 'gone.exe'), home)).toBeUndefined();
     expect(findPane(undefined, tempDir('phone-empty-'))).toBeUndefined();
   });
 });
@@ -163,6 +164,25 @@ describe('the phone follows Claude', () => {
     ctl.hide = async () => false;
     await phone.claudeDone();
     expect(phone.view.status).toBe('off');
+  });
+
+  it('a finish and the next task in one poll leave the phone out, not hidden all turn', async () => {
+    await phone.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    const hide = ctl.hide.bind(ctl);
+    ctl.hide = async () => {
+      await sleep(30);
+      return hide();
+    };
+    await Promise.all([phone.claudeDone(), phone.claudeStarted()]);
+    expect(phone.view.status).toBe('on');
+    expect(ctl.calls.slice(-2)).toEqual(['hide', 'show']);
+  });
+
+  it('lets go of the window when you switch to the other kind of phone', async () => {
+    await phone.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    await phone.release();
+    expect(ctl.calls.at(-1)).toBe('hide');
+    expect(phone.view).toMatchObject({ status: 'off', tool: undefined });
   });
 
   it('says what is missing instead of starting nothing', async () => {
@@ -234,6 +254,25 @@ describe('the phone tab', () => {
     emit({ t: t + 2, k: 'prompt', sid: 's', cwd: '/p' });
     await until(() => app!.lastFrame().includes('Phone is open'));
     expect(ctl.calls.at(-1)).toBe('show');
+  });
+
+  it('turning Follow Claude off applies right away', async () => {
+    await open({ phone: 'android' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Install scrcpy'));
+    await clickOn(app!, '▶ Open phone');
+    await until(() => app!.lastFrame().includes('Phone is open'));
+    await clickOn(app!, 'Follow Claude');
+    await until(() => loadConfig().phoneFollow === false);
+    const home = process.env.COWAIT_HOME!;
+    const emit = (ev: object) => fs.appendFileSync(path.join(home, 'events.jsonl'), JSON.stringify(ev) + '\n');
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/p' });
+    emit({ t: t + 1, k: 'stop', sid: 's', cwd: '/p' });
+    await until(() => app!.lastFrame().includes('Claude finished'));
+    await sleep(60);
+    expect(ctl.calls).not.toContain('hide');
+    expect(phone.view.status).toBe('on');
   });
 
   it('a new Claude turn does not take you away from the phone tab', async () => {

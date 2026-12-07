@@ -175,7 +175,7 @@ while ($true) {
   $out = 'err'
   try {
     $h = [IntPtr]::Zero
-    if ($a.Length -gt 3) { $h = [CowaitWin]::Find($a[2], $a[3]) }
+    if ($a.Length -gt 3) { $h = [CowaitWin]::Find([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[2])), $a[3]) }
     switch ($a[1]) {
       'screen' { $out = [CowaitWin]::Screen([uint32]$a[4]) }
       'state' { $out = [CowaitWin]::State($h) }
@@ -225,6 +225,9 @@ class WindowsCtl implements WinCtl {
     };
     ps.on('exit', fail);
     ps.on('error', fail);
+    // A helper that died (blocked PowerShell, Add-Type refused) turns the next write into EPIPE;
+    // unheard, that error would take the whole panel down.
+    ps.stdin.on('error', fail);
     // A panel that quits must not wait for this helper.
     ps.unref();
     (ps.stdout as any).unref?.();
@@ -255,7 +258,9 @@ class WindowsCtl implements WinCtl {
   }
 
   private who(t: WinTarget): string[] {
-    return [t.title ?? '', t.cls ?? ''];
+    // The title travels as UTF-8 in Base64: PowerShell reads its input in the console's code page,
+    // which would mangle "—" in Pane's title (and any non-ASCII title).
+    return [Buffer.from(t.title ?? '', 'utf8').toString('base64'), t.cls ?? ''];
   }
 
   async screen(): Promise<Screen | null> {

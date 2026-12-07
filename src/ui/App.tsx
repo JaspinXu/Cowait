@@ -20,7 +20,7 @@ import { Phone } from './Phone.js';
 import { phone } from '../phone.js';
 import { InputLine, Para, fit, newNoteId, useLine, useRefState } from './common.js';
 import { wrapText } from '../text.js';
-import { Click, HintBar, KEY, pressKey, setMouseReporting, watchMouse } from './mouse.js';
+import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
 
 type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string };
 type Toast = { text: string; color: string; kind: 'feedback' | 'reward' };
@@ -287,14 +287,18 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (evs.length) setTimeout(() => celebrate(evs), 0);
   };
 
+  // Settings as of the last change. The poll reads them here: its timer can fire after a change
+  // and before React has rendered it, and a phone you just told to stay put must stay put.
+  const cfgRef = useRef(initialCfg);
   const setCfg = (c: Config) => {
     autoRef.current = c.autoMode;
+    cfgRef.current = c;
     setCfgState(c);
     saveConfig(c);
   };
 
   const ring = () => {
-    if (cfg.bell) process.stdout.write('\x07');
+    if (cfgRef.current.bell) process.stdout.write('\x07');
   };
 
   const onSignals = (sigs: Signal[], s: State) => {
@@ -312,7 +316,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       if (sig.type === 'turn_start') {
         // You answered in Claude Code, so the "finished" alert has done its job.
         setAlert(null);
-        if (cfg.phoneFollow !== false) void phone.claudeStarted();
+        if (cfgRef.current.phoneFollow !== false) void phone.claudeStarted();
         // The phone tab is yours, like Me: a new turn does not take you away from it.
         if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== 'phone') go(chooseMode(s, cfg, predictWait(s.history, sig.cwd)));
       } else if (sig.type === 'new_card') {
@@ -320,7 +324,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         if (autoRef.current && !typingRef.current && m !== 'review' && m !== 'me' && m !== 'phone' && !inFight(m, s)) go('review');
       } else if (sig.type === 'turn_done') {
         // The phone steps aside so the alert below is what you see.
-        if (cfg.phoneFollow !== false) void phone.claudeDone();
+        if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
         const dir = sig.cwd ? path.basename(sig.cwd) : '';
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
@@ -337,7 +341,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         });
         ring();
       } else if (sig.type === 'attention') {
-        if (cfg.phoneFollow !== false) void phone.claudeDone();
+        if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
         setAlert({ kind: 'attention', text: t(lang, 'attention', { msg: sig.msg }) });
         ring();
       } else if (sig.type === 'delivered') {
@@ -365,51 +369,55 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     return () => clearTimeout(toastTimer.current);
   }, []);
 
-  // Poll the event log the hook appends to.
+  // Poll the event log the hook appends to. The timer calls the latest render's tick, so a setting
+  // changed while the panel runs (follow, bell, language) applies to the next signal.
+  const tick = () => {
+    const t0 = Date.now();
+    const cur = ref.current;
+    let s: State | null = null;
+    let sigs: Signal[] = [];
+    const { events, offset } = readNewEvents(cur.offset);
+    if (events.length || offset !== cur.offset) {
+      s = structuredClone(cur);
+      s.offset = offset;
+      sigs = applyEvents(s, events);
+    }
+    const base = s ?? cur;
+    let rotated = false;
+    if (busySessions(base).length === 0) {
+      const r = rotateIfLarge(base.offset);
+      if (r.rotated) {
+        rotated = true;
+        s = s ?? structuredClone(cur);
+        sigs = sigs.concat(applyEvents(s, r.events));
+        s.offset = 0;
+      }
+    }
+    let archived = 0;
+    if (t0 - lastSweep.current > 30_000) {
+      lastSweep.current = t0;
+      const target = s ?? structuredClone(cur);
+      const before = target.totals.expired;
+      if (sweep(target, t0)) s = target;
+      archived = target.totals.expired - before;
+    }
+    let evs: ProgressEvent[] = [];
+    if (s) evs = settleProgress(s);
+    // After a rotation the old log is gone and cannot be replayed: save right away.
+    if (s) commit(s, !rotated && !archived);
+    if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
+    if (sigs.length) onSignals(sigs, s ?? cur);
+    if (archived) showToast(t(lang, 'expired', { n: archived }), 'gray');
+    if (evs.length) celebrate(evs);
+    // Second granularity: React skips the re-render when the value has not changed.
+    setNow(Math.floor(t0 / 1000) * 1000);
+  };
+  const tickRef = useRef(tick);
+  tickRef.current = tick;
   useEffect(() => {
-    const tick = () => {
-      const t0 = Date.now();
-      const cur = ref.current;
-      let s: State | null = null;
-      let sigs: Signal[] = [];
-      const { events, offset } = readNewEvents(cur.offset);
-      if (events.length || offset !== cur.offset) {
-        s = structuredClone(cur);
-        s.offset = offset;
-        sigs = applyEvents(s, events);
-      }
-      const base = s ?? cur;
-      let rotated = false;
-      if (busySessions(base).length === 0) {
-        const r = rotateIfLarge(base.offset);
-        if (r.rotated) {
-          rotated = true;
-          s = s ?? structuredClone(cur);
-          sigs = sigs.concat(applyEvents(s, r.events));
-          s.offset = 0;
-        }
-      }
-      let archived = 0;
-      if (t0 - lastSweep.current > 30_000) {
-        lastSweep.current = t0;
-        const target = s ?? structuredClone(cur);
-        const before = target.totals.expired;
-        if (sweep(target, t0)) s = target;
-        archived = target.totals.expired - before;
-      }
-      let evs: ProgressEvent[] = [];
-      if (s) evs = settleProgress(s);
-      // After a rotation the old log is gone and cannot be replayed: save right away.
-      if (s) commit(s, !rotated && !archived);
-      if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
-      if (sigs.length) onSignals(sigs, s ?? cur);
-      if (archived) showToast(t(lang, 'expired', { n: archived }), 'gray');
-      if (evs.length) celebrate(evs);
-      // Second granularity: React skips the re-render when the value has not changed.
-      setNow(Math.floor(t0 / 1000) * 1000);
-    };
-    tick();
-    const id = setInterval(tick, pollMs);
+    const run = () => tickRef.current();
+    run();
+    const id = setInterval(run, pollMs);
     return () => {
       clearInterval(id);
       if (dirty.current) persist(ref.current);
@@ -500,7 +508,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   };
   useEffect(() => {
     watchMouse(dropTip);
-    return () => watchMouse(null);
+    guardTyping(() => note.isOpen() || typingRef.current);
+    return () => {
+      watchMouse(null);
+      guardTyping(null);
+    };
   }, []);
 
   // Mouse reporting follows the setting (off lets the terminal select text without Shift).
@@ -694,7 +706,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       </Box>
       <Box justifyContent="space-between" width={width - 1}>
         <Box>{tabs}</Box>
-        <Click flexShrink={0} onClick={() => pressKey(KEY.tab)}>
+        <Click flexShrink={0} onClick={() => !note.isOpen() && !typingRef.current && pressKey(KEY.tab)}>
           <Text color="gray">{cfg.autoMode ? <Text color="green">{t(lang, 'auto')} </Text> : null}Tab ⇄</Text>
         </Click>
       </Box>
@@ -706,7 +718,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
           paddingX={1}
           width={Math.min(width - 1, 80)}
           flexDirection="column"
-          onClick={() => pressKey(KEY.enter)}
+          // With a text box open, Enter would send what you are typing: the click only closes the alert.
+          onClick={() => (note.isOpen() || typingRef.current ? setAlert(null) : pressKey(KEY.enter))}
         >
           <Text bold color={alert.kind === 'done' ? 'green' : 'yellow'} wrap="truncate-end">
             {alert.text}

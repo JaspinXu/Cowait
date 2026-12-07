@@ -25,9 +25,13 @@ export const SCRCPY_URL = 'https://github.com/Genymobile/scrcpy#get-the-app';
 const ACCESSIBILITY_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility';
 const MIRRORING_APP = '/System/Applications/iPhone Mirroring.app';
 
-/** How Cowait finds each tool's window. Pane's is a Chrome or Edge app window titled "Pane — …". */
+/**
+ * How Cowait finds each tool's window. Pane's is a Chrome or Edge app window titled
+ * "Pane — your iPhone on Windows"; Chrome's window class is shared by every Chromium and Electron
+ * app, so the title has to be Pane's own, not just start with "Pane".
+ */
 export const TARGETS: Record<PhoneTool, WinTarget> = {
-  pane: { title: 'Pane', cls: 'Chrome' },
+  pane: { title: 'Pane — ', cls: 'Chrome' },
   mirroring: { app: 'iPhone Mirroring' },
   scrcpy: { title: 'Cowait Phone', app: 'scrcpy' },
 };
@@ -78,9 +82,13 @@ const exists = (p: string) => {
  */
 const PANE_NAME = /^pane(?:[ _-]?v?\d+(?:\.\d+)*)?(?: ?\(\d+\))?\.exe$/i;
 
-/** Pane.exe: the path you gave, else the newest Pane.exe in Downloads or on the Desktop. */
+/**
+ * Pane.exe: the path you gave (or the one you opened before), else the newest Pane.exe in
+ * Downloads or on the Desktop. A chosen file that is gone is not swapped for another one: you
+ * choose again.
+ */
 export function findPane(given?: string, home = os.homedir()): string | undefined {
-  if (given && exists(given)) return given;
+  if (given) return exists(given) ? given : undefined;
   const dirs = [path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane')];
   let best: { p: string; t: number } | undefined;
   for (const dir of dirs) {
@@ -342,7 +350,27 @@ export class PhoneSession {
     this.set({ status: 'on' });
   }
 
-  async hide(byUs = false): Promise<void> {
+  /**
+   * Hiding, showing and placing run one at a time, each checking the state the one before left.
+   * Claude can finish and start again within one poll (a queued prompt); run side by side, the
+   * "show" would look while the "hide" was still on its way and leave the phone hidden all turn.
+   */
+  private chain: Promise<void> = Promise.resolve();
+  private serial(fn: () => Promise<void>): Promise<void> {
+    const run = this.chain.then(fn);
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
+
+  hide(byUs = false): Promise<void> {
+    return this.serial(() => this.doHide(byUs));
+  }
+
+  show(activate = true): Promise<void> {
+    return this.serial(() => this.doShow(activate));
+  }
+
+  private async doHide(byUs: boolean): Promise<void> {
     const tool = this.view.tool;
     if (!tool || this.view.status !== 'on') return;
     // False: the window is gone (you closed the phone while on another tab).
@@ -351,7 +379,7 @@ export class PhoneSession {
     this.set({ status: 'hidden' });
   }
 
-  async show(activate = true): Promise<void> {
+  private async doShow(activate: boolean): Promise<void> {
     const tool = this.view.tool;
     if (!tool || this.view.status !== 'hidden') return;
     if (!(await this.ctl().show(TARGETS[tool], activate))) return this.set({ status: 'off' });
@@ -360,28 +388,42 @@ export class PhoneSession {
   }
 
   /** Put the window back beside the panel (after you moved it, or the terminal moved). */
-  async redock(): Promise<void> {
-    const tool = this.view.tool;
-    if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
-    const ctl = this.ctl();
-    const screen = await ctl.screen();
-    if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
-    else await ctl.show(TARGETS[tool], true);
-    this.byUs = false;
-    this.set({ status: 'on' });
+  redock(): Promise<void> {
+    return this.serial(async () => {
+      const tool = this.view.tool;
+      if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
+      const ctl = this.ctl();
+      const screen = await ctl.screen();
+      if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
+      else await ctl.show(TARGETS[tool], true);
+      this.byUs = false;
+      this.set({ status: 'on' });
+    });
   }
 
   /** Catch up with what you did to the window yourself: closed it, minimized it, brought it back. */
-  async sync(): Promise<void> {
-    const tool = this.view.tool;
-    if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
-    const st = await this.ctl().state(TARGETS[tool]);
-    if (st === 'none') this.set({ status: 'off' });
-    else if (st === 'min' && this.view.status === 'on') this.set({ status: 'hidden' });
-    else if (st === 'shown' && this.view.status === 'hidden') {
+  sync(): Promise<void> {
+    return this.serial(async () => {
+      const tool = this.view.tool;
+      if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
+      const st = await this.ctl().state(TARGETS[tool]);
+      if (st === 'none') this.set({ status: 'off' });
+      else if (st === 'min' && this.view.status === 'on') this.set({ status: 'hidden' });
+      else if (st === 'shown' && this.view.status === 'hidden') {
+        this.byUs = false;
+        this.set({ status: 'on' });
+      }
+    });
+  }
+
+  /** You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it be. */
+  release(): Promise<void> {
+    return this.serial(async () => {
+      const tool = this.view.tool;
+      if (tool && this.view.status === 'on') await this.ctl().hide(TARGETS[tool]);
       this.byUs = false;
-      this.set({ status: 'on' });
-    }
+      if (this.view.status !== 'starting') this.set({ status: 'off', tool: undefined, error: undefined });
+    });
   }
 
   /** Claude finished or needs you: the phone steps aside so the panel can tell you. */
@@ -391,11 +433,14 @@ export class PhoneSession {
 
   /** You gave Claude the next task: the phone you had open comes back, without taking the keyboard. */
   claudeStarted(): Promise<void> {
-    if (this.view.status === 'hidden' && this.byUs) return this.show(false);
-    return Promise.resolve();
+    // Checked when its turn comes, after a hide that may still be on its way.
+    return this.serial(async () => {
+      if (this.view.status === 'hidden' && this.byUs) await this.doShow(false);
+    });
   }
 
   reset(): void {
+    this.chain = Promise.resolve();
     this.view = { status: 'off' };
     this.byUs = false;
   }

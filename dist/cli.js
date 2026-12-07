@@ -635,6 +635,7 @@ var init_i18n = __esm({
         ph_s_pane: "\u4E0B\u8F7D Pane.exe\uFF08\u5F00\u6E90\u514D\u8D39\uFF0C\u4E00\u4E2A\u6587\u4EF6\uFF0C\u4E0D\u7528\u5B89\u88C5\uFF09",
         ph_h_pane: "\u653E\u5728\u201C\u4E0B\u8F7D\u201D\u6216\u684C\u9762\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u627E\u5230\uFF1B\u653E\u5728\u522B\u5904\u5C31\u6309 p \u586B\u8DEF\u5F84\u3002",
         ph_runs: "\u4F1A\u8FD0\u884C\uFF1A{path}\uFF08\u6362\u4E00\u4E2A\u6309 p\uFF09",
+        ph_gone: "\u4E4B\u524D\u7528\u7684 {path} \u4E0D\u89C1\u4E86\uFF1A\u6309 p \u9009\u5B83\u7684\u65B0\u4F4D\u7F6E\uFF0C\u6216\u8005\u91CD\u65B0\u4E0B\u8F7D",
         ph_s_ios27: "iPhone \u5347\u5230 iOS 27 \u6216\u66F4\u9AD8\uFF0C\u6253\u5F00\u5F00\u53D1\u8005\u6A21\u5F0F",
         ph_h_ios27: "\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u5F00\u53D1\u8005\u6A21\u5F0F\u3002iOS 26 \u53CA\u66F4\u65E9\u80FD\u8FDE\u4E0A\uFF0C\u4F46\u6CA1\u6709\u753B\u9762\u3002",
         ph_s_trust: "\u6570\u636E\u7EBF\u8FDE\u4E0A\u7535\u8111\uFF0C\u89E3\u9501 iPhone\uFF0C\u70B9\u201C\u4FE1\u4EFB\u6B64\u7535\u8111\u201D",
@@ -984,6 +985,7 @@ var init_i18n = __esm({
         ph_s_pane: "Download Pane.exe (free and open source, one file, no installer)",
         ph_h_pane: "Keep it in Downloads or on the Desktop and Cowait finds it; elsewhere, press p to give the path.",
         ph_runs: "Runs {path} (p for another)",
+        ph_gone: "{path} is gone: press p to say where it is now, or download it again",
         ph_s_ios27: "Update the iPhone to iOS 27 or newer and turn on Developer Mode",
         ph_h_ios27: "Settings \u2192 Privacy & Security \u2192 Developer Mode. iOS 26 and older connect but send no picture.",
         ph_s_trust: "Plug it in with a cable, unlock it, tap Trust This Computer",
@@ -21497,6 +21499,7 @@ __export(mouse_exports, {
   HintBar: () => HintBar,
   KEY: () => KEY,
   dispatchMouse: () => dispatchMouse,
+  guardTyping: () => guardTyping,
   hintParts: () => hintParts,
   installMouse: () => installMouse,
   pressKey: () => pressKey,
@@ -21539,6 +21542,9 @@ function intersect(a, b) {
 function watchMouse(fn) {
   watcher = fn;
 }
+function guardTyping(fn) {
+  typing = fn;
+}
 function dispatchMouse(ev) {
   try {
     return hit(ev);
@@ -21567,6 +21573,7 @@ function hit(ev) {
     else on.onScroll?.(ev.dir ?? 1);
     return true;
   }
+  if (typing?.()) return false;
   if (ev.kind === "wheel") pressKey(ev.dir === -1 ? KEY.up : KEY.down);
   else if (ev.kind === "right") pressKey(KEY.esc);
   return false;
@@ -21637,17 +21644,30 @@ function installMouse(stdin, stdout) {
   const read2 = stdin.read.bind(stdin);
   const queue = [];
   let carry = "";
+  let release;
   stdin.read = ((size) => {
     if (queue.length) return queue.shift();
     for (; ; ) {
       const chunk = read2(size);
       if (chunk === null) return null;
+      clearTimeout(release);
       let text = carry + chunk.toString();
       carry = "";
       const partial = text.match(PARTIAL);
-      if (partial) {
-        carry = partial[0];
+      const cut = partial ? null : text.match(CUT);
+      const held = partial ?? (cut && cut[0].length < text.length ? cut : null);
+      if (held) {
+        carry = held[0];
         text = text.slice(0, -carry.length);
+        if (!partial) {
+          release = setTimeout(() => {
+            if (!carry) return;
+            queue.push(carry);
+            carry = "";
+            stdin.emit("readable");
+          }, CUT_MS);
+          release.unref?.();
+        }
       }
       const { keys, events } = splitMouse(text);
       if (events.length) setImmediate(() => events.forEach((e) => dispatchMouse(e)));
@@ -21663,6 +21683,7 @@ function installMouse(stdin, stdout) {
   return () => {
     if (done) return;
     done = true;
+    clearTimeout(release);
     setMouseReporting(false);
     terminal = null;
     stdin.read = read2;
@@ -21674,7 +21695,7 @@ function setMouseReporting(on) {
   reporting = on;
   terminal.write(on ? "\x1B[?1000h\x1B[?1006h" : "\x1B[?1000l\x1B[?1006l");
 }
-var import_react30, import_jsx_runtime2, regions, injector, KEY, watcher, NAMED, SGR, PARTIAL, terminal, reporting;
+var import_react30, import_jsx_runtime2, regions, injector, KEY, watcher, typing, NAMED, SGR, PARTIAL, CUT, CUT_MS, terminal, reporting;
 var init_mouse = __esm({
   async "src/ui/mouse.tsx"() {
     "use strict";
@@ -21695,6 +21716,7 @@ var init_mouse = __esm({
       left: "\x1B[D"
     };
     watcher = null;
+    typing = null;
     NAMED = {
       Enter: KEY.enter,
       Esc: KEY.esc,
@@ -21709,6 +21731,8 @@ var init_mouse = __esm({
     };
     SGR = /\x1b\[<(\d+);(\d+);(\d+)([Mm])/g;
     PARTIAL = /\x1b\[<[\d;]*$/;
+    CUT = /\x1b\[?$/;
+    CUT_MS = 40;
     terminal = null;
     reporting = false;
   }
@@ -25647,15 +25671,15 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const cur = lines[pos.line];
   const curText = cur ? cur.text[lang] : "";
   const curLen = Array.from(curText).length;
-  const typing = pos.chars < curLen;
-  const allShown = !cur || pos.line >= lines.length - 1 && !typing;
+  const typing2 = pos.chars < curLen;
+  const allShown = !cur || pos.line >= lines.length - 1 && !typing2;
   const [titled, setTitled, titledRef] = useRefState(false);
   (0, import_react37.useEffect)(() => {
     if (posRef.current.beat !== beat) setPos(fresh(beat));
     if (run2?.phase !== "ending") setTitled(false);
   }, [beat]);
   (0, import_react37.useEffect)(() => {
-    if (!motion || !typing || !active) return;
+    if (!motion || !typing2 || !active) return;
     const step2 = lang === "zh" ? 1 : 2;
     const id = setInterval(() => {
       const p = posRef.current.beat === beat ? posRef.current : fresh(beat);
@@ -25664,7 +25688,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       if (next >= curLen) clearInterval(id);
     }, 40);
     return () => clearInterval(id);
-  }, [beat, pos.line, typing, motion, active, lang]);
+  }, [beat, pos.line, typing2, motion, active, lang]);
   const act = (fn) => update((s) => {
     const r = s.friday;
     if (!r) return;
@@ -26323,7 +26347,7 @@ while ($true) {
   $out = 'err'
   try {
     $h = [IntPtr]::Zero
-    if ($a.Length -gt 3) { $h = [CowaitWin]::Find($a[2], $a[3]) }
+    if ($a.Length -gt 3) { $h = [CowaitWin]::Find([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[2])), $a[3]) }
     switch ($a[1]) {
       'screen' { $out = [CowaitWin]::Screen([uint32]$a[4]) }
       'state' { $out = [CowaitWin]::State($h) }
@@ -26370,6 +26394,7 @@ while ($true) {
         };
         ps.on("exit", fail);
         ps.on("error", fail);
+        ps.stdin.on("error", fail);
         ps.unref();
         ps.stdout.unref?.();
         ps.stderr.unref?.();
@@ -26396,7 +26421,7 @@ while ($true) {
         });
       }
       who(t2) {
-        return [t2.title ?? "", t2.cls ?? ""];
+        return [Buffer.from(t2.title ?? "", "utf8").toString("base64"), t2.cls ?? ""];
       }
       async screen() {
         return parseScreen(await this.call(["screen", "", "", process.pid]));
@@ -26544,7 +26569,7 @@ function installCommand(platform2 = process.platform) {
   return platform2 === "win32" ? "winget install Genymobile.scrcpy" : platform2 === "darwin" ? "brew install scrcpy" : "sudo apt install scrcpy";
 }
 function findPane(given, home = os6.homedir()) {
-  if (given && exists(given)) return given;
+  if (given) return exists(given) ? given : void 0;
   const dirs = [path9.join(home, "Downloads"), path9.join(home, "Desktop"), path9.join(process.env.LOCALAPPDATA ?? path9.join(home, "AppData", "Local"), "Programs", "Pane")];
   let best;
   for (const dir of dirs) {
@@ -26721,7 +26746,7 @@ var init_phone = __esm({
     ACCESSIBILITY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
     MIRRORING_APP = "/System/Applications/iPhone Mirroring.app";
     TARGETS = {
-      pane: { title: "Pane", cls: "Chrome" },
+      pane: { title: "Pane \u2014 ", cls: "Chrome" },
       mirroring: { app: "iPhone Mirroring" },
       scrcpy: { title: "Cowait Phone", app: "scrcpy" }
     };
@@ -26782,14 +26807,31 @@ var init_phone = __esm({
         this.byUs = false;
         this.set({ status: "on" });
       }
-      async hide(byUs = false) {
+      /**
+       * Hiding, showing and placing run one at a time, each checking the state the one before left.
+       * Claude can finish and start again within one poll (a queued prompt); run side by side, the
+       * "show" would look while the "hide" was still on its way and leave the phone hidden all turn.
+       */
+      chain = Promise.resolve();
+      serial(fn) {
+        const run2 = this.chain.then(fn);
+        this.chain = run2.catch(() => void 0);
+        return run2;
+      }
+      hide(byUs = false) {
+        return this.serial(() => this.doHide(byUs));
+      }
+      show(activate = true) {
+        return this.serial(() => this.doShow(activate));
+      }
+      async doHide(byUs) {
         const tool = this.view.tool;
         if (!tool || this.view.status !== "on") return;
         if (!await this.ctl().hide(TARGETS[tool])) return this.set({ status: "off" });
         this.byUs = byUs;
         this.set({ status: "hidden" });
       }
-      async show(activate = true) {
+      async doShow(activate) {
         const tool = this.view.tool;
         if (!tool || this.view.status !== "hidden") return;
         if (!await this.ctl().show(TARGETS[tool], activate)) return this.set({ status: "off" });
@@ -26797,27 +26839,40 @@ var init_phone = __esm({
         this.set({ status: "on" });
       }
       /** Put the window back beside the panel (after you moved it, or the terminal moved). */
-      async redock() {
-        const tool = this.view.tool;
-        if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
-        const ctl = this.ctl();
-        const screen = await ctl.screen();
-        if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
-        else await ctl.show(TARGETS[tool], true);
-        this.byUs = false;
-        this.set({ status: "on" });
-      }
-      /** Catch up with what you did to the window yourself: closed it, minimized it, brought it back. */
-      async sync() {
-        const tool = this.view.tool;
-        if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
-        const st = await this.ctl().state(TARGETS[tool]);
-        if (st === "none") this.set({ status: "off" });
-        else if (st === "min" && this.view.status === "on") this.set({ status: "hidden" });
-        else if (st === "shown" && this.view.status === "hidden") {
+      redock() {
+        return this.serial(async () => {
+          const tool = this.view.tool;
+          if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
+          const ctl = this.ctl();
+          const screen = await ctl.screen();
+          if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
+          else await ctl.show(TARGETS[tool], true);
           this.byUs = false;
           this.set({ status: "on" });
-        }
+        });
+      }
+      /** Catch up with what you did to the window yourself: closed it, minimized it, brought it back. */
+      sync() {
+        return this.serial(async () => {
+          const tool = this.view.tool;
+          if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
+          const st = await this.ctl().state(TARGETS[tool]);
+          if (st === "none") this.set({ status: "off" });
+          else if (st === "min" && this.view.status === "on") this.set({ status: "hidden" });
+          else if (st === "shown" && this.view.status === "hidden") {
+            this.byUs = false;
+            this.set({ status: "on" });
+          }
+        });
+      }
+      /** You switched to the other kind of phone: the old window goes to the taskbar and Cowait lets it be. */
+      release() {
+        return this.serial(async () => {
+          const tool = this.view.tool;
+          if (tool && this.view.status === "on") await this.ctl().hide(TARGETS[tool]);
+          this.byUs = false;
+          if (this.view.status !== "starting") this.set({ status: "off", tool: void 0, error: void 0 });
+        });
       }
       /** Claude finished or needs you: the phone steps aside so the panel can tell you. */
       claudeDone() {
@@ -26825,10 +26880,12 @@ var init_phone = __esm({
       }
       /** You gave Claude the next task: the phone you had open comes back, without taking the keyboard. */
       claudeStarted() {
-        if (this.view.status === "hidden" && this.byUs) return this.show(false);
-        return Promise.resolve();
+        return this.serial(async () => {
+          if (this.view.status === "hidden" && this.byUs) await this.doShow(false);
+        });
       }
       reset() {
+        this.chain = Promise.resolve();
         this.view = { status: "off" };
         this.byUs = false;
       }
@@ -26874,6 +26931,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
   const list = kind && env3 ? steps(kind, env3) : [];
   const canOpen = !!(kind && env3 && ready(kind, env3));
   const choose2 = (k) => {
+    if (k !== kind && phone.view.status !== "off") void phone.release();
     setEnv(null);
     setCfg({ ...cfg, phone: k });
   };
@@ -26909,7 +26967,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
       }
       if (input === "c") return choose2(kind === "iphone" ? "android" : "iphone");
       if (input === "f") return setCfg({ ...cfg, phoneFollow: !cfg.phoneFollow });
-      const st = phone.view.status;
+      const st = phone.view.tool === tool ? phone.view.status : "off";
       if (st === "off") {
         if (key2.return) openPhone();
         else if (input === "p" && tool === "pane") {
@@ -26989,7 +27047,8 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
         s.id === "pane" && s.state === "ok" && env3.pane ? (
           // Cowait starts this file: say which one, so a stray download is never run unseen.
           /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_runs", { path: tidyPath(env3.pane) }), width: w - 5, color: "gray" }) })
-        ) : null
+        ) : null,
+        s.id === "pane" && s.state === "todo" && cfg.panePath ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_gone", { path: tidyPath(cfg.panePath) }), width: w - 5, color: "yellow" }) }) : null
       ] }, s.id);
     }),
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginTop: 1, children: status === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "yellow", children: t(lang, "ph_opening") }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, bold: true, color: canOpen ? "green" : "gray", children: t(lang, "ph_open") }) }) }),
@@ -27136,9 +27195,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const [recap] = (0, import_react41.useState)(() => initial.onboarded ? recapDue(initial) : null);
   const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : recap ? "recap" : null);
   const [hooked, setHooked] = (0, import_react41.useState)(!setupHint);
-  const [typing, setTyping] = (0, import_react41.useState)(false);
+  const [typing2, setTyping] = (0, import_react41.useState)(false);
   const typingRef = (0, import_react41.useRef)(false);
-  typingRef.current = typing;
+  typingRef.current = typing2;
   const setTypingNow = (v) => {
     typingRef.current = v;
     setTyping(v);
@@ -27199,13 +27258,15 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     commit(s);
     if (evs.length) setTimeout(() => celebrate(evs), 0);
   };
+  const cfgRef = (0, import_react41.useRef)(initialCfg);
   const setCfg = (c) => {
     autoRef.current = c.autoMode;
+    cfgRef.current = c;
     setCfgState(c);
     saveConfig(c);
   };
   const ring = () => {
-    if (cfg.bell) process.stdout.write("\x07");
+    if (cfgRef.current.bell) process.stdout.write("\x07");
   };
   const onSignals = (sigs, s) => {
     let m = modeRef.current;
@@ -27219,12 +27280,12 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       if (Date.now() - sig.t > STALE_MS) continue;
       if (sig.type === "turn_start") {
         setAlert(null);
-        if (cfg.phoneFollow !== false) void phone.claudeStarted();
+        if (cfgRef.current.phoneFollow !== false) void phone.claudeStarted();
         if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== "phone") go(chooseMode(s, cfg, predictWait(s.history, sig.cwd)));
       } else if (sig.type === "new_card") {
         if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
-        if (cfg.phoneFollow !== false) void phone.claudeDone();
+        if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
         const dir = sig.cwd ? path10.basename(sig.cwd) : "";
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
@@ -27241,7 +27302,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         });
         ring();
       } else if (sig.type === "attention") {
-        if (cfg.phoneFollow !== false) void phone.claudeDone();
+        if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
         setAlert({ kind: "attention", text: t(lang, "attention", { msg: sig.msg }) });
         ring();
       } else if (sig.type === "delivered") {
@@ -27264,48 +27325,51 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     }
     return () => clearTimeout(toastTimer.current);
   }, []);
+  const tick2 = () => {
+    const t0 = Date.now();
+    const cur = ref.current;
+    let s = null;
+    let sigs = [];
+    const { events, offset } = readNewEvents(cur.offset);
+    if (events.length || offset !== cur.offset) {
+      s = structuredClone(cur);
+      s.offset = offset;
+      sigs = applyEvents(s, events);
+    }
+    const base = s ?? cur;
+    let rotated = false;
+    if (busySessions(base).length === 0) {
+      const r = rotateIfLarge(base.offset);
+      if (r.rotated) {
+        rotated = true;
+        s = s ?? structuredClone(cur);
+        sigs = sigs.concat(applyEvents(s, r.events));
+        s.offset = 0;
+      }
+    }
+    let archived = 0;
+    if (t0 - lastSweep.current > 3e4) {
+      lastSweep.current = t0;
+      const target2 = s ?? structuredClone(cur);
+      const before = target2.totals.expired;
+      if (sweep(target2, t0)) s = target2;
+      archived = target2.totals.expired - before;
+    }
+    let evs = [];
+    if (s) evs = settleProgress(s);
+    if (s) commit(s, !rotated && !archived);
+    if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
+    if (sigs.length) onSignals(sigs, s ?? cur);
+    if (archived) showToast(t(lang, "expired", { n: archived }), "gray");
+    if (evs.length) celebrate(evs);
+    setNow(Math.floor(t0 / 1e3) * 1e3);
+  };
+  const tickRef = (0, import_react41.useRef)(tick2);
+  tickRef.current = tick2;
   (0, import_react41.useEffect)(() => {
-    const tick2 = () => {
-      const t0 = Date.now();
-      const cur = ref.current;
-      let s = null;
-      let sigs = [];
-      const { events, offset } = readNewEvents(cur.offset);
-      if (events.length || offset !== cur.offset) {
-        s = structuredClone(cur);
-        s.offset = offset;
-        sigs = applyEvents(s, events);
-      }
-      const base = s ?? cur;
-      let rotated = false;
-      if (busySessions(base).length === 0) {
-        const r = rotateIfLarge(base.offset);
-        if (r.rotated) {
-          rotated = true;
-          s = s ?? structuredClone(cur);
-          sigs = sigs.concat(applyEvents(s, r.events));
-          s.offset = 0;
-        }
-      }
-      let archived = 0;
-      if (t0 - lastSweep.current > 3e4) {
-        lastSweep.current = t0;
-        const target2 = s ?? structuredClone(cur);
-        const before = target2.totals.expired;
-        if (sweep(target2, t0)) s = target2;
-        archived = target2.totals.expired - before;
-      }
-      let evs = [];
-      if (s) evs = settleProgress(s);
-      if (s) commit(s, !rotated && !archived);
-      if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
-      if (sigs.length) onSignals(sigs, s ?? cur);
-      if (archived) showToast(t(lang, "expired", { n: archived }), "gray");
-      if (evs.length) celebrate(evs);
-      setNow(Math.floor(t0 / 1e3) * 1e3);
-    };
-    tick2();
-    const id = setInterval(tick2, pollMs);
+    const run2 = () => tickRef.current();
+    run2();
+    const id = setInterval(run2, pollMs);
     return () => {
       clearInterval(id);
       if (dirty.current) persist(ref.current);
@@ -27316,7 +27380,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   (0, import_react41.useEffect)(() => {
     const was = prevPending.current;
     prevPending.current = pending;
-    if (cfg.autoMode && mode === "review" && was > 0 && pending === 0 && !typing) {
+    if (cfg.autoMode && mode === "review" && was > 0 && pending === 0 && !typing2) {
       const id = setTimeout(() => {
         if (modeRef.current !== "review" || typingRef.current) return;
         const next = chooseMode(ref.current, cfg, predictWait(ref.current.history));
@@ -27383,7 +27447,11 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   };
   (0, import_react41.useEffect)(() => {
     watchMouse(dropTip);
-    return () => watchMouse(null);
+    guardTyping(() => note.isOpen() || typingRef.current);
+    return () => {
+      watchMouse(null);
+      guardTyping(null);
+    };
   }, []);
   (0, import_react41.useEffect)(() => {
     setMouseReporting(cfg.mouse !== false);
@@ -27511,7 +27579,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     update,
     cfg,
     lang,
-    active: overlay === null && !noteOpen && (!alert || typing),
+    active: overlay === null && !noteOpen && (!alert || typing2),
     blocked: note.isOpen,
     width,
     height: bodyH - tipLines,
@@ -27528,7 +27596,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const target = noteOpen ? noteTarget(st) : {};
   const rule = "\u2500".repeat(Math.max(10, width - 1));
   const helpKey = t(lang, "help_key");
-  const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? "" : typing ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
+  const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? "" : typing2 ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
   return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
     /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { width: width - 1, children: [
       demo ? (
@@ -27572,7 +27640,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
       /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { children: tabs }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(KEY.tab), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => !note.isOpen() && !typingRef.current && pressKey(KEY.tab), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
         cfg.autoMode ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "green", children: [
           t(lang, "auto"),
           " "
@@ -27589,7 +27657,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         paddingX: 1,
         width: Math.min(width - 1, 80),
         flexDirection: "column",
-        onClick: () => pressKey(KEY.enter),
+        onClick: () => note.isOpen() || typingRef.current ? setAlert(null) : pressKey(KEY.enter),
         children: [
           /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
           /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(

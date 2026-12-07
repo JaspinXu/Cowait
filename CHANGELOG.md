@@ -19,6 +19,16 @@
 - A key pressed right after closing an alert or the help screen (Tab, say) is no longer swallowed.
 - The footer no longer shows the previous tab's keys for a moment after switching; a new Claude turn no longer pulls you off the Phone tab in auto mode.
 - Website: the language switch, install tabs, copy button and tab switcher work again (the page script stopped at its first line since 1.0.0).
+- Turning **Follow Claude** off (or the bell) takes effect at once; before, the panel kept the setting it started with until you restarted it.
+- Clicking the "Claude finished" alert while writing a note only closes the alert; it no longer sends the half-written note. Clicking "Tab" in the header no longer types a Tab into a running Code Sprint.
+- While a text box or Code Sprint is open, a right click (Windows Terminal's paste) no longer cancels it and the wheel no longer types arrow keys into it.
+- A mouse report split between two reads no longer turns into an Esc plus stray characters.
+- The phone window is found by Pane's exact title, so a browser or app window whose title starts with "Pane" is never moved or hidden by mistake.
+- When Claude finishes and a queued prompt starts at once, the phone comes back for the new turn instead of staying hidden.
+- Switching between iPhone and Android with a phone window open puts the old window away; the Open button works right after switching.
+- If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
+- A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
+- The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
 
 ## 1.1.0 · 2026-12-07
 

@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import React from 'react';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
-import { dispatchMouse, hintParts, setInjector, splitMouse, KEY } from '../src/ui/mouse.js';
+import { dispatchMouse, hintParts, installMouse, setInjector, splitMouse, watchMouse, KEY, type MouseEvent } from '../src/ui/mouse.js';
 import { tempHome } from './helpers.js';
 import { clickOn, renderSized } from './render.js';
 
@@ -30,6 +31,34 @@ describe('mouse reports', () => {
   it('ignores drags and leaves arrow keys alone', () => {
     expect(splitMouse('\x1b[<32;3;3M').events).toEqual([]);
     expect(splitMouse('\x1b[A\x1b[B').keys).toBe('\x1b[A\x1b[B');
+  });
+
+  it('holds back a report cut right after its ESC, and still lets an Esc key through', async () => {
+    const chunks: string[] = [];
+    const stdin = Object.assign(new EventEmitter(), { read: () => chunks.shift() ?? null }) as unknown as NodeJS.ReadStream;
+    const seen: MouseEvent[] = [];
+    watchMouse((e) => seen.push(e));
+    const off = installMouse(stdin, { write: () => true } as unknown as NodeJS.WriteStream);
+    try {
+      // A burst split after the second report's ESC: no Escape key, no "[<0;5;6M" typed.
+      chunks.push('\x1b[<0;3;4M\x1b');
+      expect(stdin.read()).toBeNull();
+      chunks.push('[<0;5;6M');
+      expect(stdin.read()).toBeNull();
+      await sleep(5);
+      expect(seen.map((e) => `${e.x},${e.y}`)).toEqual(['2,3', '4,5']);
+      // An Esc key arrives on its own and goes straight through.
+      chunks.push('\x1b');
+      expect(stdin.read()).toBe('\x1b');
+      // A key, then Esc in the same chunk: the Esc follows a moment later.
+      chunks.push('a\x1b');
+      expect(stdin.read()).toBe('a');
+      await sleep(80);
+      expect(stdin.read()).toBe('\x1b');
+    } finally {
+      off();
+      watchMouse(null);
+    }
   });
 
   it('turns a footer hint into buttons', () => {
@@ -141,6 +170,46 @@ describe('clicking in the panel', () => {
     await clickOn(app, 'y ok');
     await until(() => app.lastFrame().includes('+1⚡'));
     expect(app.lastFrame()).toContain('+1⚡');
+  });
+
+  const typeIn = async (text: string) => {
+    for (const ch of text) {
+      app.stdin.write(ch);
+      await sleep(20);
+    }
+  };
+
+  it('a right click or the wheel does not cancel or type into an open note', async () => {
+    await open();
+    await typeIn('m');
+    await until(() => app.lastFrame().includes('Note to Claude'));
+    await typeIn('half');
+    await until(() => app.lastFrame().includes('Note to Claude: half'));
+    // In Windows Terminal a right click pastes; it must not turn into Esc here.
+    // One at a time: the fake terminal keeps only the last of two writes in a row.
+    dispatchMouse({ kind: 'right', x: 50, y: 20 });
+    await sleep(120);
+    expect(app.lastFrame()).toContain('Note to Claude: half');
+    dispatchMouse({ kind: 'wheel', x: 50, y: 20, dir: 1 });
+    await sleep(120);
+    expect(app.lastFrame()).toContain('Note to Claude: half');
+  });
+
+  it('clicking the "Claude finished" alert while writing a note only closes the alert', async () => {
+    await open();
+    await typeIn('m');
+    await until(() => app.lastFrame().includes('Note to Claude'));
+    await typeIn('half');
+    const home = process.env.COWAIT_HOME!;
+    const t = Date.now();
+    const emit = (ev: object) => fs.appendFileSync(path.join(home, 'events.jsonl'), JSON.stringify(ev) + '\n');
+    emit({ t, k: 'prompt', sid: 's', cwd: '/p' });
+    emit({ t: t + 1, k: 'stop', sid: 's', cwd: '/p' });
+    await until(() => app.lastFrame().includes('Claude finished'));
+    await clickOn(app, 'Claude finished');
+    await until(() => !app.lastFrame().includes('Claude finished'));
+    expect(app.lastFrame()).toContain('Note to Claude: half');
+    expect(fs.existsSync(path.join(home, 'feedback')) ? fs.readdirSync(path.join(home, 'feedback')) : []).toEqual([]);
   });
 
   it('flips a setting with a click', async () => {

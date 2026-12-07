@@ -68,6 +68,8 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
   const canOpen = !!(kind && env && ready(kind, env));
 
   const choose = (k: PhoneKind) => {
+    // The other kind of phone uses another tool: let go of the window this one had open.
+    if (k !== kind && phone.view.status !== 'off') void phone.release();
     setEnv(null);
     setCfg({ ...cfg, phone: k });
   };
@@ -110,7 +112,8 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
       }
       if (input === 'c') return choose(kind === 'iphone' ? 'android' : 'iphone');
       if (input === 'f') return setCfg({ ...cfg, phoneFollow: !cfg.phoneFollow });
-      const st = phone.view.status;
+      // The same status the screen shows: a window left by the other kind of phone does not count.
+      const st = phone.view.tool === tool ? phone.view.status : 'off';
       if (st === 'off') {
         if (key.return) openPhone();
         else if (input === 'p' && tool === 'pane') {
@@ -260,6 +263,11 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
                 // Cowait starts this file: say which one, so a stray download is never run unseen.
                 <Box marginLeft={5}>
                   <Para text={t(lang, 'ph_runs', { path: tidyPath(env.pane) })} width={w - 5} color="gray" />
+                </Box>
+              ) : null}
+              {s.id === 'pane' && s.state === 'todo' && cfg.panePath ? (
+                <Box marginLeft={5}>
+                  <Para text={t(lang, 'ph_gone', { path: tidyPath(cfg.panePath) })} width={w - 5} color="yellow" />
                 </Box>
               ) : null}
             </Box>
