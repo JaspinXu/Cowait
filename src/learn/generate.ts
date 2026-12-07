@@ -1,6 +1,6 @@
 /** AI-generated decks: any topic you want to learn, or "understand what Claude just changed". */
 import type { Config } from '../config.js';
-import type { ReviewCard } from '../engine/state.js';
+import { localDay, type ReviewCard } from '../engine/state.js';
 import { cardDiff, diffText } from '../engine/diff.js';
 import { AiError, complete, type Reply } from './llm.js';
 import type { Deck } from './decks.js';
@@ -122,7 +122,9 @@ export async function generateCodebaseDeck(recent: ReviewCard[], n: number, lang
     FORMAT,
   ].join('\n');
   const cards = cardsFrom(await complete(prompt, cfg));
-  const day = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  // The time on the user's clock (toISOString would give UTC: 8 hours off in Singapore).
+  const d = new Date();
+  const day = `${localDay(d.getTime())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const title = lang === 'zh' ? `看懂最近的改动 · ${day}` : `Recent changes · ${day}`;
   return toDeck(`changes-${Date.now().toString(36)}`, title, cards);
 }

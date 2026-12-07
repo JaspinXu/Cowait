@@ -10,7 +10,9 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { DEFAULT_CONFIG, type Config } from '../src/config.js';
 import { aiErrorText, claudeCommand, complete, detectProvider } from '../src/learn/llm.js';
-import { generateTopicDeck, parseCards } from '../src/learn/generate.js';
+import { generateCodebaseDeck, generateTopicDeck, parseCards } from '../src/learn/generate.js';
+import { newState, pendingCards } from '../src/engine/state.js';
+import { applyEvents } from '../src/engine/reducer.js';
 import { tempDir, tempHome } from './helpers.js';
 import { alive, fakeClaude } from './fakeclaude.js';
 
@@ -158,6 +160,27 @@ describe('AI flashcards through the Messages API', () => {
       const e = await generateTopicDeck('rust', 4, 'en', api).catch((x) => x);
       expect(aiErrorText(e, 'en')).toMatch(/declined/i);
     } finally {
+      await srv.close();
+    }
+  });
+
+  it('titles a quiz on recent changes with the local time, not UTC', async () => {
+    const srv = await fakeApi(() => text(cards(2)));
+    const tz = process.env.TZ;
+    try {
+      process.env.TZ = 'Asia/Singapore';
+      process.env.ANTHROPIC_BASE_URL = srv.url;
+      process.env.ANTHROPIC_API_KEY = 'test-not-a-key';
+      const s = newState();
+      applyEvents(s, [{ t: Date.now(), k: 'tool', sid: 's', cwd: '/p', tool: 'Edit', edit: { file: '/p/a.ts', kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } }]);
+      const p = (n: number) => String(n).padStart(2, '0');
+      const local = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+      const before = local(new Date());
+      const d = await generateCodebaseDeck(pendingCards(s), 4, 'en', api);
+      expect([`Recent changes · ${before}`, `Recent changes · ${local(new Date())}`]).toContain(d.title);
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
       await srv.close();
     }
   });
