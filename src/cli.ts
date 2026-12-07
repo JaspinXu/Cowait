@@ -8,7 +8,7 @@ import { loadConfig, saveConfig, DEFAULT_CONFIG, type Config } from './config.js
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
-import { acquireLock, loadState, openState, releaseLock, saveState } from './engine/store.js';
+import { acquireLock, currentState, loadState, openState, releaseLock, saveState } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import { claudeSettingsPath, claudeVersion, hookExec, hookStatus, install, MIN_CLAUDE, olderThan, ourHook, readClaudeSettings, refreshHooks, showExec, uninstall, type HookExec, type Scope } from './install.js';
@@ -150,7 +150,8 @@ async function cmdReport(args: string[], lang: Lang): Promise<void> {
   const zh = lang === 'zh';
   const days = Math.max(1, Math.min(120, Number(opt(args, '--days') ?? 7) || 7));
   const { buildReport, reportHtml, reportMarkdown } = await import('./report.js');
-  const s = loadState();
+  // Up to date even if the panel has not run since Claude's last turns (nothing is saved).
+  const s = currentState();
   const r = buildReport(s, days);
   const pctText = r.coverage === null ? '—' : `${Math.round(r.coverage * 100)}%`;
   console.log(
@@ -342,7 +343,8 @@ function cmdDoctor(lang: Lang): void {
 // ------------------------------------------------------------------ misc commands
 
 function cmdStats(lang: Lang): void {
-  const s = loadState();
+  // Up to date even if the panel has not run since Claude's last turns (nothing is saved).
+  const s = currentState();
   const zh = lang === 'zh';
   const cov = coverage(s);
   const T = s.totals;

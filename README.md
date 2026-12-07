@@ -265,7 +265,7 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 |---|---|
 | `cowait` | open the panel |
 | `cowait split` | open the panel in a split (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2) |
-| `cowait install [--project] [--statusline] [--yes]` | shows exactly what will change and asks first. Installs into `~/.claude/settings.json`, or only the current project with `--project`; `--statusline` also enables a status line (model · folder · 🔥⚡💰 · waiting files) |
+| `cowait install [--project] [--statusline] [--yes]` | shows exactly what will change and asks first. Installs into `~/.claude/settings.json`, or only the current project with `--project`; `--statusline` also enables a status line (model · folder · 🔥⚡💰 · waiting files, as of the panel's last run) |
 | `cowait uninstall [--project]` | remove Cowait's hooks, nothing else |
 | `cowait doctor` | check the setup, including a real run of the hook |
 | `cowait demo [--fast]` | a simulated Claude session in a throwaway data folder |

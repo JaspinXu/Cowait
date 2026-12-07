@@ -4,6 +4,7 @@ import { paths } from '../paths.js';
 import { ensureDir, parseJson, pause, readJson, writeJsonAtomic } from '../fsutil.js';
 import type { IEvent } from '../events.js';
 import { normalizeState, type State } from './state.js';
+import { applyEvents, sweep } from './reducer.js';
 import { dataDir } from '../paths.js';
 
 /** The last good state, refreshed on every save: what a damaged state.json is restored from. */
@@ -43,6 +44,20 @@ export function loadState(): State {
   if (raw !== 'bad') return normalizeState(raw);
   const bak = readStateFile(backupOf(paths.state()));
   return normalizeState(typeof bak === 'object' ? bak : null);
+}
+
+/**
+ * For `cowait stats` and `cowait report`: the saved state plus whatever the hook logged since the
+ * panel last ran, folded into a copy. Nothing is saved and the saved offset does not move, so the
+ * panel still folds those events in (with their rewards and alerts) when it next opens.
+ */
+export function currentState(now = Date.now()): State {
+  const s = loadState();
+  const { events, offset } = readNewEvents(s.offset);
+  applyEvents(s, events);
+  s.offset = offset;
+  sweep(s, now);
+  return s;
 }
 
 export interface Opened {

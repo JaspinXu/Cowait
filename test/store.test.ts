@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { loadState, openState, saveState } from '../src/engine/store.js';
+import { spawn, spawnSync } from 'node:child_process';
+import { currentState, loadState, openState, saveState } from '../src/engine/store.js';
 import { newState } from '../src/engine/state.js';
 import { writeJsonAtomic } from '../src/fsutil.js';
 import { tempHome } from './helpers.js';
@@ -66,6 +66,39 @@ describe('a damaged state.json', () => {
     const { state, recovered } = openState();
     expect(state.onboarded).toBe(false);
     expect(recovered).toBeUndefined();
+  });
+});
+
+describe('stats and report while the panel is closed', () => {
+  const hookEvents = (t: number) =>
+    [
+      { t, k: 'prompt', sid: 's', cwd: '/p', p: 'afternoon work' },
+      { t: t + 1, k: 'tool', sid: 's', cwd: '/p', tool: 'Edit', edit: { file: '/p/a.ts', kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } },
+      { t: t + 2, k: 'stop', sid: 's', cwd: '/p' },
+    ]
+      .map((e) => JSON.stringify(e))
+      .join('\n') + '\n';
+
+  it('include what the hook logged since the panel last ran, without saving anything', () => {
+    saveState(newState());
+    fs.writeFileSync(path.join(home, 'events.jsonl'), hookEvents(Date.now() - 60_000));
+    const before = fs.readFileSync(path.join(home, 'state.json'));
+    const s = currentState();
+    expect(s.totals).toMatchObject({ turns: 1, cards: 1 });
+    expect(s.review.map((c) => c.file)).toEqual(['/p/a.ts']);
+    // Read-only: the panel still folds these events in (and pays for them) when it next opens.
+    expect(fs.readFileSync(path.join(home, 'state.json')).equals(before)).toBe(true);
+    expect(loadState().offset).toBe(0);
+  });
+
+  it('`cowait stats` and `cowait report` show them', () => {
+    const cli = path.resolve(__dirname, '../dist/cli.js');
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en' }));
+    fs.writeFileSync(path.join(home, 'events.jsonl'), hookEvents(Date.now() - 60_000));
+    const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { env: { ...process.env, COWAIT_HOME: home }, encoding: 'utf8' }).stdout;
+    expect(run('stats')).toContain('Claude turns 1');
+    expect(run('report', '--md', '--out', path.join(home, 'r.md'))).toContain('Claude worked 1 turns and changed 1 files');
+    expect(fs.existsSync(path.join(home, 'state.json'))).toBe(false);
   });
 });
 

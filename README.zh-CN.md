@@ -260,7 +260,7 @@ flowchart LR
 |---|---|
 | `cowait` | 打开面板 |
 | `cowait split` | 在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2） |
-| `cowait install [--project] [--statusline] [--yes]` | 先列出会改哪些东西，问你确认后才动手。默认装到 `~/.claude/settings.json`，`--project` 只装当前项目；`--statusline` 同时启用状态栏（模型 · 目录 · 🔥⚡💰 · 待审数） |
+| `cowait install [--project] [--statusline] [--yes]` | 先列出会改哪些东西，问你确认后才动手。默认装到 `~/.claude/settings.json`，`--project` 只装当前项目；`--statusline` 同时启用状态栏（模型 · 目录 · 🔥⚡💰 · 待审数，以面板上次运行时为准） |
 | `cowait uninstall [--project]` | 移除 Cowait 的 hooks，其他配置原样保留 |
 | `cowait doctor` | 自检：hook 程序、配置，并真的执行一次 hook |
 | `cowait demo [--fast]` | 在临时数据目录里模拟一个 Claude 会话 |
