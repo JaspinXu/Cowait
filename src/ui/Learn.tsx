@@ -7,6 +7,8 @@ import { ECON } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
 import { aiErrorText, detectProvider } from '../learn/llm.js';
 import { generateCodebaseDeck, generateTopicDeck } from '../learn/generate.js';
+// Decks saved by older versions (or edited by hand) are drawn through the same filter as new ones.
+import { safeText } from '../events.js';
 import { t } from '../i18n.js';
 import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
@@ -145,7 +147,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
     { isActive: active },
   );
 
-  const deckTitle = deckId === 'all' ? t(lang, 'ln_all') : tx(decks.find((d) => d.id === deckId)!.title, lang);
+  const deckTitle = deckId === 'all' ? t(lang, 'ln_all') : safeText(tx(decks.find((d) => d.id === deckId)!.title, lang));
   const due = dueCount(ids, st.srs, now);
   const unseen = ids.filter((id) => !st.srs[id]).length;
   const item = cur ? cards.get(cur.id) : undefined;
@@ -177,13 +179,13 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
         // A click on the card flips it, and once flipped rates it "good" (the same as Space).
         <Click flexDirection="column" borderStyle="round" borderColor={flipped ? 'green' : 'cyan'} paddingX={1} width={boxW} onClick={() => pressKey(KEY.space)}>
           <Text color="gray" wrap="truncate-end">
-            {tx(item.deck.title, lang)} · {cur!.isNew ? t(lang, 'ln_new') : t(lang, 'ln_review')}
+            {safeText(tx(item.deck.title, lang))} · {cur!.isNew ? t(lang, 'ln_new') : t(lang, 'ln_review')}
           </Text>
-          <Labeled label={t(lang, 'ln_q') + (lang === 'zh' ? '：' : ': ')} text={tx(item.card.q, lang)} width={inner} labelColor="cyan" />
+          <Labeled label={t(lang, 'ln_q') + (lang === 'zh' ? '：' : ': ')} text={safeText(tx(item.card.q, lang), true)} width={inner} labelColor="cyan" />
           {flipped ? (
             <>
               <Text> </Text>
-              <Labeled label={t(lang, 'ln_a') + (lang === 'zh' ? '：' : ': ')} text={tx(item.card.a, lang)} width={inner} labelColor="green" />
+              <Labeled label={t(lang, 'ln_a') + (lang === 'zh' ? '：' : ': ')} text={safeText(tx(item.card.a, lang), true)} width={inner} labelColor="green" />
             </>
           ) : null}
         </Click>

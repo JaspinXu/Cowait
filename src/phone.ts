@@ -131,7 +131,7 @@ let folders: Promise<string[]> | undefined;
 export function shellFolders(run?: Run): Promise<string[]> {
   if (!run) return (folders ??= shellFolders(runCmd));
   const encoded = Buffer.from(FOLDERS_PS, 'utf16le').toString('base64');
-  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], 10_000).then((r) =>
+  return run(systemExe('powershell'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], 10_000).then((r) =>
     r.ok
       ? r.out
           .split(/\r?\n/)

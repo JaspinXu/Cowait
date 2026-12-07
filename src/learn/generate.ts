@@ -4,13 +4,16 @@ import { localDay, type ReviewCard } from '../engine/state.js';
 import { cardDiff, diffText } from '../engine/diff.js';
 import { AiError, complete, type Reply } from './llm.js';
 import type { Deck } from './decks.js';
+import { safeText } from '../events.js';
 
 const LANG_NAME = { zh: 'Simplified Chinese', en: 'English' } as const;
 
 type QA = { q: string; a: string };
 
 const usable = (arr: any[]): QA[] =>
-  arr.filter((c: any) => c && typeof c.q === 'string' && typeof c.a === 'string' && c.q.trim() && c.a.trim()).map((c: any) => ({ q: c.q.trim(), a: c.a.trim() }));
+  arr.filter((c: any) => c && typeof c.q === 'string' && typeof c.a === 'string' && c.q.trim() && c.a.trim())// The model's text is drawn in the terminal, and a repository's own text can steer the model:
+    // escape sequences become a visible ␛, like everything else Cowait shows.
+    .map((c: any) => ({ q: safeText(c.q.trim(), true), a: safeText(c.a.trim(), true) }));
 
 export function parseCards(text: string): QA[] {
   const start = text.indexOf('[');

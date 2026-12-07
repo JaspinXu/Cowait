@@ -180,9 +180,10 @@ var MAX_TEXT = 4e3;
 var MAX_PATCH_LINES = 240;
 var ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
 var CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+var BIDI = /[\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
 function safeText(s, multiline = false) {
   const out = s.replace(ESC_SEQ, "\u241B");
-  return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "");
+  return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "").replace(BIDI, "\u2047");
 }
 function clip(s, max = MAX_TEXT) {
   const str2 = typeof s === "string" ? s : "";

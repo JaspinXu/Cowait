@@ -64,15 +64,18 @@ const MAX_PATCH_LINES = 240;
 const ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
 /** C0 controls but tab and newline, DEL, and C1 (0x80–0x9f, which some terminals read as ESC sequences). */
 const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+/** Bidi embeddings, overrides and isolates (Trojan Source), and Unicode line/paragraph separators. */
+const BIDI = /[\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
 
 /**
  * Text from Claude or from files, made safe to store and draw in a terminal: escape sequences
  * become a visible ␛ (so a reviewer sees something was there) and other control characters go.
- * Tabs stay. Newlines stay in `multiline` text (CRLF becomes LF), else they become spaces.
+ * Tabs stay. Newlines stay in `multiline` text (CRLF becomes LF), else they become spaces. Bidi
+ * overrides become a visible ⁇, so a line on screen reads the way the code runs.
  */
 export function safeText(s: string, multiline = false): string {
   const out = s.replace(ESC_SEQ, '␛');
-  return (multiline ? out.replace(/\r\n?/g, '\n') : out.replace(/\r?\n/g, ' ')).replace(CONTROLS, '');
+  return (multiline ? out.replace(/\r\n?/g, '\n') : out.replace(/\r?\n/g, ' ')).replace(CONTROLS, '').replace(BIDI, '⁇');
 }
 
 function clip(s: unknown, max = MAX_TEXT): string {

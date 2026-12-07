@@ -277,6 +277,14 @@ function renamePatiently(from, to) {
     }
   }
 }
+function existingMode(file) {
+  if (process.platform === "win32") return void 0;
+  try {
+    return fs3.statSync(file).mode & 511;
+  } catch {
+    return void 0;
+  }
+}
 function writeJsonAtomic(file, data, pretty = false, opts = {}) {
   ensureDir(path4.dirname(file));
   const body2 = pretty ? JSON.stringify(data, null, 2) + "\n" : JSON.stringify(data);
@@ -284,6 +292,8 @@ function writeJsonAtomic(file, data, pretty = false, opts = {}) {
   try {
     const fd = fs3.openSync(tmp, "w", privateMode(file, "file"));
     try {
+      const keep = existingMode(file);
+      if (keep !== void 0) fs3.fchmodSync(fd, keep);
       fs3.writeFileSync(fd, body2);
       fs3.fsyncSync(fd);
     } finally {
@@ -1592,7 +1602,7 @@ var init_testdetect = __esm({
 // src/events.ts
 function safeText(s, multiline = false) {
   const out = s.replace(ESC_SEQ, "\u241B");
-  return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "");
+  return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "").replace(BIDI, "\u2047");
 }
 function clip(s, max = MAX_TEXT) {
   const str2 = typeof s === "string" ? s : "";
@@ -1741,7 +1751,7 @@ function toEvent(p, now, opts = {}) {
       return null;
   }
 }
-var MAX_TEXT, MAX_PATCH_LINES, ESC_SEQ, CONTROLS, lineCount, TITLE_MAX, MACHINE, ASKS, SHELL_TOOLS;
+var MAX_TEXT, MAX_PATCH_LINES, ESC_SEQ, CONTROLS, BIDI, lineCount, TITLE_MAX, MACHINE, ASKS, SHELL_TOOLS;
 var init_events = __esm({
   "src/events.ts"() {
     "use strict";
@@ -1750,6 +1760,7 @@ var init_events = __esm({
     MAX_PATCH_LINES = 240;
     ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
     CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+    BIDI = /[\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
     lineCount = (s) => s ? s.split("\n").length : 0;
     TITLE_MAX = 60;
     MACHINE = /^\s*<(agent-message|task-notification|cross-session-message|teammate-message)[\s>]/;
@@ -2951,7 +2962,7 @@ function shimTarget(text, dir) {
 }
 function claudeCommand(platform2 = process.platform, env2 = process.env) {
   if (platform2 !== "win32") return { file: "claude", shell: false };
-  const dirs = (env2.PATH ?? env2.Path ?? "").split(";").map((d) => d.trim().replace(/^"(.*)"$/, "$1")).filter(Boolean);
+  const dirs = (env2.PATH ?? env2.Path ?? "").split(";").map((d) => d.trim().replace(/^"(.*)"$/, "$1")).filter((d) => d && path8.win32.isAbsolute(d));
   const exts = (env2.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean);
   for (const dir of dirs) {
     for (const ext of exts) {
@@ -3065,7 +3076,9 @@ async function viaApi(prompt, cfg) {
     res = await fetch(`${base}/v1/messages`, {
       method: "POST",
       headers,
-      body: JSON.stringify(apiRequest(prompt, cfg))
+      body: JSON.stringify(apiRequest(prompt, cfg)),
+      // A redirect would carry x-api-key to another host (fetch keeps it): refuse instead.
+      redirect: "error"
     });
   } catch (e) {
     throw new AiError("api", `${apiHost() ?? "api.anthropic.com"}: ${String(e?.cause?.code ?? e?.cause?.message ?? e?.message ?? e)}`);
@@ -23876,8 +23889,9 @@ var init_generate = __esm({
     init_state();
     init_diff2();
     init_llm();
+    init_events();
     LANG_NAME = { zh: "Simplified Chinese", en: "English" };
-    usable = (arr) => arr.filter((c) => c && typeof c.q === "string" && typeof c.a === "string" && c.q.trim() && c.a.trim()).map((c) => ({ q: c.q.trim(), a: c.a.trim() }));
+    usable = (arr) => arr.filter((c) => c && typeof c.q === "string" && typeof c.a === "string" && c.q.trim() && c.a.trim()).map((c) => ({ q: safeText(c.q.trim(), true), a: safeText(c.a.trim(), true) }));
     FORMAT = 'Respond with ONLY a JSON array, no prose before or after: [{"q": "question", "a": "answer"}]';
   }
 });
@@ -24002,7 +24016,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
     },
     { isActive: active }
   );
-  const deckTitle = deckId === "all" ? t(lang, "ln_all") : tx(decks.find((d) => d.id === deckId).title, lang);
+  const deckTitle = deckId === "all" ? t(lang, "ln_all") : safeText(tx(decks.find((d) => d.id === deckId).title, lang));
   const due = dueCount(ids, st.srs, now);
   const unseen = ids.filter((id) => !st.srs[id]).length;
   const item = cur ? cards.get(cur.id) : void 0;
@@ -24029,14 +24043,14 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
       // A click on the card flips it, and once flipped rates it "good" (the same as Space).
       /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Click, { flexDirection: "column", borderStyle: "round", borderColor: flipped ? "green" : "cyan", paddingX: 1, width: boxW, onClick: () => pressKey(KEY.space), children: [
         /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
-          tx(item.deck.title, lang),
+          safeText(tx(item.deck.title, lang)),
           " \xB7 ",
           cur.isNew ? t(lang, "ln_new") : t(lang, "ln_review")
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: tx(item.card.q, lang), width: inner, labelColor: "cyan" }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.q, lang), true), width: inner, labelColor: "cyan" }),
         flipped ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: tx(item.card.a, lang), width: inner, labelColor: "green" })
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.a, lang), true), width: inner, labelColor: "green" })
         ] }) : null
       ] })
     ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
@@ -24059,6 +24073,7 @@ var init_Learn = __esm({
     init_progress();
     init_llm();
     init_generate();
+    init_events();
     init_i18n();
     await init_common();
     await init_mouse();
@@ -27948,7 +27963,7 @@ function findPane(given, home = os7.homedir(), folders2 = []) {
 function shellFolders(run) {
   if (!run) return folders ??= shellFolders(runCmd);
   const encoded = Buffer.from(FOLDERS_PS, "utf16le").toString("base64");
-  return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], 1e4).then(
+  return run(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], 1e4).then(
     (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path13.win32.isAbsolute(l5)) : []
   );
 }

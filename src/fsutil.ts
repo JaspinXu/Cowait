@@ -90,6 +90,16 @@ function renamePatiently(from: string, to: string): void {
  *   is thrown for the caller to deal with.
  * - `backup`: copy the current file there first, so the last good version is always at hand.
  */
+/** The permission bits of a file that exists (POSIX); undefined on Windows or when there is none. */
+function existingMode(file: string): number | undefined {
+  if (process.platform === 'win32') return undefined;
+  try {
+    return fs.statSync(file).mode & 0o777;
+  } catch {
+    return undefined;
+  }
+}
+
 export function writeJsonAtomic(file: string, data: unknown, pretty = false, opts: { backup?: string } = {}): void {
   ensureDir(path.dirname(file));
   const body = pretty ? JSON.stringify(data, null, 2) + '\n' : JSON.stringify(data);
@@ -97,6 +107,9 @@ export function writeJsonAtomic(file: string, data: unknown, pretty = false, opt
   try {
     const fd = fs.openSync(tmp, 'w', privateMode(file, 'file'));
     try {
+      // Replacing a file must not open it up: a 0600 ~/.claude/settings.json often holds API keys.
+      const keep = existingMode(file);
+      if (keep !== undefined) fs.fchmodSync(fd, keep);
       fs.writeFileSync(fd, body);
       fs.fsyncSync(fd);
     } finally {

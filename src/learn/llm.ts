@@ -42,7 +42,8 @@ export function claudeCommand(platform: NodeJS.Platform = process.platform, env:
   const dirs = (env.PATH ?? env.Path ?? '')
     .split(';')
     .map((d) => d.trim().replace(/^"(.*)"$/, '$1'))
-    .filter(Boolean);
+    // Only absolute folders: "." or any relative entry would find a claude.exe in the current folder.
+    .filter((d) => d && path.win32.isAbsolute(d));
   const exts = (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
   for (const dir of dirs) {
     for (const ext of exts) {
@@ -206,6 +207,8 @@ async function viaApi(prompt: string, cfg: Config): Promise<Reply> {
       method: 'POST',
       headers,
       body: JSON.stringify(apiRequest(prompt, cfg)),
+      // A redirect would carry x-api-key to another host (fetch keeps it): refuse instead.
+      redirect: 'error',
     });
   } catch (e: any) {
     // Behind a proxy or firewall Node's fetch fails here, while the claude CLI may get through.
