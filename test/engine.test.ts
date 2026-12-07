@@ -174,6 +174,41 @@ describe('test detection', () => {
   ])('%s → %s', (cmd, expected) => expect(isTestCommand(cmd)).toBe(expected));
 
   it.each([
+    // pnpm / yarn / bun run a package's own binaries directly, and monorepos pick a package first.
+    ['pnpm vitest run', true],
+    ['pnpm exec jest', true],
+    ['yarn jest --ci', true],
+    ['bun vitest', true],
+    ['pnpm -r test', true],
+    ['pnpm --filter api test', true],
+    ['pnpm -F api test', true],
+    ['pnpm --filter=api test', true],
+    ['npm -w packages/core test', true],
+    ['npm --prefix web run test', true],
+    ['yarn --cwd web test', true],
+    // Other ecosystems.
+    ['bundle exec rspec spec/models', true],
+    ['python manage.py test', true],
+    ['python3 manage.py test accounts', true],
+    ['mix test', true],
+    ['swift test', true],
+    ['flutter test', true],
+    ['dart test', true],
+    // Not test runs.
+    ['pnpm add -D vitest', false],
+    ['yarn add jest', false],
+    ['pnpm --filter api build', false],
+    ['npm -w packages/core run build', false],
+    ['bundle install', false],
+    ['bundle exec rails server', false],
+    ['python manage.py migrate', false],
+    ['mix deps.get', false],
+    ['swift build', false],
+    ['flutter run', false],
+    ['dart pub get', false],
+  ])('package managers and other ecosystems: %s → %s', (cmd, expected) => expect(isTestCommand(cmd)).toBe(expected));
+
+  it.each([
     ['Tests: 1 failed, 4 passed, 5 total', 'fail'],
     ['Tests: 5 passed, 5 total', 'pass'],
     ['===== 12 passed in 0.31s =====', 'pass'],

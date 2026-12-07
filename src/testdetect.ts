@@ -1,8 +1,28 @@
-/** Recognise test runs in Bash commands and read their outcome from the output. */
+/** Recognise test runs in shell commands (Claude's Bash or PowerShell tool) and read their outcome from the output. */
 
 const RUNNERS = new Set(['jest', 'vitest', 'mocha', 'ava', 'pytest', 'py.test', 'tox', 'nox', 'rspec', 'phpunit', 'ctest', 'unittest']);
 const WRAPPERS = new Set(['npx', 'bunx', 'uvx', 'time', 'sudo', 'exec', 'env', 'command']);
 const RUN_WRAPPERS = new Set(['uv', 'poetry', 'pipenv', 'pdm', 'hatch', 'rye']);
+/** Package-manager options that take a value, so `npm -w api test` and `pnpm --filter api test` still read as `test`. */
+const VALUE_FLAGS: Record<string, Set<string>> = {
+  npm: new Set(['-w', '--workspace', '--prefix']),
+  pnpm: new Set(['-F', '--filter', '-C', '--dir']),
+  yarn: new Set(['--cwd']),
+  bun: new Set(['-F', '--filter', '--cwd']),
+};
+/** Toolchains whose test command is `<tool> test`. */
+const TEST_VERB = new Set(['go', 'dotnet', 'deno', 'swift', 'mix', 'flutter', 'dart']);
+const PYTHON = /^python(\d+(\.\d+)?)?(\.exe)?$|^py$/;
+
+/** The words that are not options (nor the values of `valueFlags`). */
+function positional(words: string[], valueFlags?: Set<string>): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    if (!words[i].startsWith('-')) out.push(words[i]);
+    else if (valueFlags?.has(words[i])) i++;
+  }
+  return out;
+}
 
 function segmentIsTest(segment: string): boolean {
   const w = segment.trim().split(/\s+/).filter(Boolean);
@@ -11,7 +31,8 @@ function segmentIsTest(segment: string): boolean {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || WRAPPERS.has(w[0])) w.shift();
     else if (RUN_WRAPPERS.has(w[0]) && w[1] === 'run') w.splice(0, 2);
     else if ((w[0] === 'pnpm' || w[0] === 'yarn') && (w[1] === 'exec' || w[1] === 'dlx')) w.splice(0, 2);
-    else if (/^python(\d+(\.\d+)?)?(\.exe)?$/.test(w[0]) && w[1] === '-m') w.splice(0, 2);
+    else if (w[0] === 'bundle' && w[1] === 'exec') w.splice(0, 2);
+    else if (PYTHON.test(w[0]) && w[1] === '-m') w.splice(0, 2);
     else break;
   }
   if (!w.length) return false;
@@ -20,10 +41,16 @@ function segmentIsTest(segment: string): boolean {
   if (RUNNERS.has(cmd)) return true;
   if (cmd === 'playwright') return args[0] === 'test';
   if (['npm', 'pnpm', 'yarn', 'bun'].includes(cmd)) {
-    if (args[0] === 'test' || args[0] === 't' || args[0]?.startsWith('test:')) return true;
-    return args[0] === 'run' && /^test(\b|:)/.test(args[1] ?? '');
+    const a = positional(w.slice(1), VALUE_FLAGS[cmd]);
+    if (a[0] === 'test' || a[0] === 't' || a[0]?.startsWith('test:')) return true;
+    if (a[0] === 'run') return /^test(\b|:)/.test(a[1] ?? '');
+    // pnpm, yarn and bun also run a package's binaries directly: `pnpm vitest`, `yarn jest`.
+    return cmd !== 'npm' && RUNNERS.has(a[0] ?? '');
   }
-  if (cmd === 'go' || cmd === 'dotnet' || cmd === 'deno') return args[0] === 'test';
+  // Django: `python manage.py test`, `./manage.py test`.
+  if (cmd === 'manage.py') return args[0] === 'test';
+  if (PYTHON.test(cmd)) return /(^|[\\/])manage\.py$/.test(args[0] ?? '') && args[1] === 'test';
+  if (TEST_VERB.has(cmd)) return args[0] === 'test';
   if (cmd === 'cargo') return args[0] === 'test' || args[0] === 'nextest';
   if (cmd === 'make') return args.includes('test') || args.includes('check');
   if (/^mvnw?$/.test(cmd)) return args.includes('test') || args.includes('verify');

@@ -36,6 +36,7 @@
 - A note is removed only after the hook's reply has been written: a full disk or a failed write no longer loses it at the end of a turn.
 - Windows: tests Claude runs through its PowerShell tool now count ("tests passed" and the +10💰 bonus), like those run through Bash.
 - The event log no longer keeps the command lines Claude runs (they can hold tokens or passwords); only whether a command was a test run and whether it passed.
+- More test runs are recognised: `pnpm vitest`, `yarn jest`, monorepo forms (`pnpm --filter api test`, `pnpm -r test`, `npm -w core test`), `bundle exec rspec`, `python manage.py test`, `mix test`, `swift test`, `flutter test` and `dart test`.
 
 ## 1.1.0 · 2026-12-07
 
