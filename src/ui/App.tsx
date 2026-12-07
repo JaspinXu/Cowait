@@ -19,7 +19,8 @@ import { Me } from './Me.js';
 import { Phone } from './Phone.js';
 import { phone } from '../phone.js';
 import { InputLine, Para, fit, newNoteId, useLine, useRefState } from './common.js';
-import { wrapText } from '../text.js';
+import { splitByWidth, wrapText } from '../text.js';
+import stringWidth from 'string-width';
 import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
 
 type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string };
@@ -32,6 +33,19 @@ const FEEDBACK_MS = 2500;
 const REWARD_MS = 3500;
 /** Events older than this are history being caught up on (panel restarted): fold them in silently. */
 const STALE_MS = 15_000;
+/**
+ * A toast wraps instead of being cut: a cut explanation or command explains nothing. Texts are
+ * written to take two lines at most in a 60-column pane; a narrower one may need a third.
+ */
+const TOAST_LINES = 3;
+
+export function toastLines(text: string, width: number): string[] {
+  const lines = wrapText(text, width);
+  if (lines.length <= TOAST_LINES) return lines;
+  const kept = lines.slice(0, TOAST_LINES);
+  kept[TOAST_LINES - 1] = splitByWidth(kept[TOAST_LINES - 1], width - 1)[0] + '…';
+  return kept;
+}
 
 export interface AppProps {
   cfg: Config;
@@ -365,7 +379,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate()
         .then((u) => {
-          if (u) pushToast({ text: t(lang, 'update_avail', { v: u.version, cmd: u.command }), color: 'magenta', kind: 'reward' });
+          if (!u) return;
+          // The installer one-liners and a clone's git command are too long for a toast:
+          // `cowait update` prints the right one (and can run it).
+          const cmd = stringWidth(u.command) <= 30 ? u.command : 'cowait update';
+          pushToast({ text: t(lang, 'update_avail', { v: u.version, cmd }), color: 'magenta', kind: 'reward' });
         })
         .catch(() => undefined);
     }
@@ -629,7 +647,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const width = Math.max(40, cols);
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
-  const footerLines = noteOpen ? 2 : 1;
+  const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
+  const footerLines = noteOpen ? 2 : Math.max(1, toastRows.length);
   // 3 header lines, the footer, and one spare row so the terminal never scrolls.
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
   const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : undefined;
@@ -785,9 +804,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
           <HintBar hint={t(lang, 'note_hint')} width={width - 1} />
         </>
       ) : toast ? (
-        <Text color={toast.color} wrap="truncate-end">
-          {toast.text}
-        </Text>
+        <Text color={toast.color}>{toastRows.join('\n')}</Text>
       ) : (
         <HintBar hint={footer || ' '} width={width - 1} />
       )}

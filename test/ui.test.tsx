@@ -225,6 +225,21 @@ describe('panel', () => {
     app.unmount();
   });
 
+  it('a new version toast is readable whole in a 60-column pane, even for the long installer command', async () => {
+    const command = 'irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | iex';
+    const app = renderSized(
+      <App cfg={{ ...cfgEn, updateCheck: true }} lang="en" initial={ready()} daily={0} pollMs={30} checkUpdate={async () => ({ version: '9.9.9', command })} />,
+      60,
+      26,
+    );
+    await until(() => app.lastFrame().includes('9.9.9'));
+    const f = app.lastFrame();
+    expect(f).toContain('Cowait 9.9.9 is out');
+    expect(f).toContain('cowait update');
+    expect(widest(f)).toBeLessThanOrEqual(60);
+    app.unmount();
+  });
+
   it('says so when it brought the hooks up to date on start, after the daily bonus', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={5} pollMs={30} notice="Cowait’s hooks now use the new format" />);
     await sleep(60);

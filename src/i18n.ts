@@ -16,7 +16,7 @@ export function resolveLang(cfg: Pick<Config, 'lang'>): Lang {
 const S = {
   zh: {
     brand: 'Cowait',
-    explain_wallet: '⚡ 能量：认真审改动、刷卡、做任务赚，用来玩游戏 · 💰 金币：Claude 干完一轮 +3，测试通过再 +10',
+    explain_wallet: '⚡ 能量：认真审改动、刷卡、做任务赚，用来玩游戏\n💰 金币：Claude 每轮 +3，测试通过 +10',
     st_busy: 'Claude 工作中',
     st_idle: 'Claude 在等你',
     st_attention: 'Claude 在等你确认',
@@ -63,7 +63,7 @@ const S = {
     achievement: '🏆 新成就「{n}」+{e}⚡',
     level_up: '⬆ 升到 {l} 级 · {t}',
     expired: '{n} 个放了一天多没审的改动已归档',
-    update_avail: '有新版本 {v}：{cmd}',
+    update_avail: '有新版本 {v}：运行 {cmd}',
     installed_ok: '✓ 已接入：重启 Claude Code 就生效',
     install_failed: '接入失败：{e}',
     another: '另一个 Cowait 面板已经在运行（PID {pid}）。同一时间只能开一个，不然奖励会被算两次。',
@@ -382,7 +382,7 @@ const S = {
   },
   en: {
     brand: 'Cowait',
-    explain_wallet: '⚡ energy: earned by reading changes, cards and quests; spent on games · 💰 coins: +3 per Claude turn, +10 when tests pass',
+    explain_wallet: '⚡ energy: earned by reading changes and cards; buys games\n💰 coins: +3 per turn, +10 if tests pass',
     st_busy: 'Claude is working',
     st_idle: 'Claude is waiting for you',
     st_attention: 'Claude needs your approval',
@@ -429,7 +429,7 @@ const S = {
     achievement: '🏆 Achievement "{n}" +{e}⚡',
     level_up: '⬆ Level {l} · {t}',
     expired: '{n} {n:change|changes} left unreviewed for over a day {n:was|were} archived',
-    update_avail: 'Cowait {v} is out: {cmd}',
+    update_avail: 'Cowait {v} is out: run {cmd}',
     installed_ok: '✓ Hooked up: restart Claude Code and it is live',
     install_failed: 'Could not hook up: {e}',
     another: 'Another Cowait panel is already running (PID {pid}). Only one at a time, or rewards would count twice.',

@@ -9,7 +9,7 @@ import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { dispatchMouse, hintParts, installMouse, setInjector, splitMouse, watchMouse, KEY, type MouseEvent } from '../src/ui/mouse.js';
 import { tempHome } from './helpers.js';
-import { clickOn, renderSized } from './render.js';
+import { clickOn, renderSized, widest } from './render.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (check: () => boolean, ms = 3000) => {
@@ -117,6 +117,20 @@ describe('clicking in the panel', () => {
     await until(() => app.lastFrame().includes('energy: earned'));
     expect(app.lastFrame()).toContain('energy: earned');
   });
+
+  for (const lang of ['en', 'zh'] as const)
+    it(`clicking the counters explains both ⚡ and 💰 in a 60-column pane (${lang})`, async () => {
+      app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang }} lang={lang} initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+      setInjector((k) => app.stdin.write(k));
+      await until(() => app.lastFrame().includes('⚡'));
+      await clickOn(app, '💰');
+      const energy = lang === 'en' ? 'energy' : '能量';
+      await until(() => app.lastFrame().includes(energy));
+      expect(app.lastFrame()).toContain(energy);
+      // The 💰 half: what a Claude turn and passing tests pay.
+      expect(app.lastFrame()).toContain('+10');
+      expect(widest(app.lastFrame())).toBeLessThanOrEqual(60);
+    });
 
   it('opens a game from the list, and a right click goes back', async () => {
     await open();

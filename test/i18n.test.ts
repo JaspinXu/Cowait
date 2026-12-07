@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { t } from '../src/i18n.js';
+import { t, type Key } from '../src/i18n.js';
+import { wrapText } from '../src/text.js';
 
 describe('English counts', () => {
   it('say "1 file", "1 turn", "1 line", "1 change" in the singular', () => {
@@ -23,6 +24,30 @@ describe('English counts', () => {
     expect(t('en', 'tip_me')).toMatch(/\bs\b/);
     expect(t('zh', 'tip_me')).not.toContain('下面');
     expect(t('zh', 'tip_me')).toMatch(/\bs\b/);
+  });
+
+  it('toasts take at most two lines in a 60-column pane', () => {
+    const toasts: [Key, Record<string, string | number>][] = [
+      ['explain_wallet', {}],
+      ['update_avail', { v: '1.10.0', cmd: 'npm i -g cowait-cli@latest' }],
+      ['installed_ok', {}],
+      ['hooks_refreshed', {}],
+      ['note_off', {}],
+      ['note_sent_idle', {}],
+      ['rv_flag_local', { n: 2 }],
+      ['rv_queued_idle', { n: 2 }],
+      ['rv_skim', {}],
+      ['rv_turn_some', { r: 12, e: 12, q: 12 }],
+      ['rv_turn_none', { n: 12 }],
+      ['rv_skip_all_ask', { n: 120 }],
+      ['gm_poor_any', {}],
+      ['auto_on', {}],
+      ['daily_streak', { n: 5, d: 30 }],
+      ['ln_no_provider', {}],
+      ['expired', { n: 12 }],
+    ];
+    for (const lang of ['en', 'zh'] as const)
+      for (const [k, vars] of toasts) expect(wrapText(t(lang, k, vars), 59).length, `${lang} ${k}`).toBeLessThanOrEqual(2);
   });
 
   it('leave Chinese alone (no plural forms)', () => {
