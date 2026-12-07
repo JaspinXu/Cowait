@@ -104,7 +104,15 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   // macOS/Linux: a data folder left open to other accounts by an older version is closed up.
   tightenDataDir();
   // A damaged state.json is set aside, never overwritten, and the last good copy is used.
-  const { state, recovered } = openState();
+  let opened: ReturnType<typeof openState>;
+  try {
+    opened = openState();
+  } catch (e) {
+    // state.json held open by another program: leave without the lock, nothing saved.
+    releaseLock();
+    throw e;
+  }
+  const { state, recovered } = opened;
   const restoredNote = recovered ? t(lang, recovered.from === 'backup' ? 'state_restored' : 'state_reset') : '';
   // Printed before the full-screen panel opens, so the path is still there after you quit.
   if (recovered) console.error(`${restoredNote}${recovered.kept ? `: ${recovered.kept}` : ''}`);
@@ -162,6 +170,8 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
       initial: state,
       daily,
       setupHint,
+      // Not the same as !setupHint: an old event log hides the hint, yet the hooks may be gone.
+      hooked: opts.demo || hooked,
       notice: [restoredNote, refreshed.length ? t(lang, 'hooks_refreshed') : ''].filter(Boolean),
       cwd: process.cwd(),
       demo: opts.demo ? (opts.back ? 'back' : 'quit') : undefined,

@@ -79,7 +79,7 @@ function addPart(card: ReviewCard, edit: EditInfo): void {
   if (more.length < MAX_PARTS) return;
   // The card's own fields hold its first edit shown: move the next one up into its place.
   const next = more.shift()!;
-  Object.assign(card, { hunks: undefined, patch: undefined, created: undefined }, next, { file: card.file });
+  Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined }, next, { file: card.file });
   card.older = (card.older ?? 0) + 1;
 }
 

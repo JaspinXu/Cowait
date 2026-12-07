@@ -309,6 +309,18 @@ describe('first run', () => {
     app.unmount();
   });
 
+  it('after a reset, offers to hook up again when nothing is hooked, even if Claude Code was heard from before', async () => {
+    // state.json lost (no backup) after `cowait uninstall`: an old event log means "no setup hint",
+    // but the welcome screen must not claim Cowait is hooked into Claude Code.
+    const proj = tempDir('proj-');
+    const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint={false} hooked={false} cwd={proj} />);
+    await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
+    const f = app.lastFrame()!;
+    expect(f).toContain('Hook up this project only');
+    expect(f).not.toContain('Hooked into Claude Code');
+    app.unmount();
+  });
+
   it('after hooking up, the Review tab says what to do until Claude Code sends its first event', async () => {
     const proj = tempDir('proj-');
     const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={proj} />);

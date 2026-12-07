@@ -62,6 +62,7 @@ export function pause(ms: number): void {
 
 /** Errors Windows gives while another program has the file open: worth trying again in a moment. */
 const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
+export const isBusy = (e: unknown): boolean => BUSY.has((e as { code?: string } | null)?.code ?? '');
 const RENAME_TRIES_MS = 1000;
 
 function renamePatiently(from: string, to: string): void {

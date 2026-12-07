@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { paths } from '../paths.js';
-import { ensureDir, parseJson, pause, readJson, writeJsonAtomic } from '../fsutil.js';
+import { ensureDir, isBusy, parseJson, pause, readJson, writeJsonAtomic } from '../fsutil.js';
 import type { IEvent } from '../events.js';
 import { normalizeState, type State } from './state.js';
 import { applyEvents, sweep } from './reducer.js';
@@ -12,12 +12,15 @@ import { dataDir } from '../paths.js';
 const backupOf = (file: string) => file + '.bak';
 
 /** Read a state file: its contents, 'missing', or 'bad' (truncated, empty, zero-filled, unreadable). */
-function readStateFile(file: string): Partial<State> | 'missing' | 'bad' {
+/** 'locked': another program has the file open (Windows), which says nothing about its contents. */
+type Read = Partial<State> | 'missing' | 'bad' | 'locked';
+
+function readStateFile(file: string): Read {
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch (e: any) {
-    return e?.code === 'ENOENT' ? 'missing' : 'bad';
+    return e?.code === 'ENOENT' ? 'missing' : isBusy(e) ? 'locked' : 'bad';
   }
   try {
     const raw = parseJson<unknown>(text);
@@ -27,22 +30,34 @@ function readStateFile(file: string): Partial<State> | 'missing' | 'bad' {
   }
 }
 
-/** A failed read gets one more try a moment later (another program may have had the file open). */
-function readPatiently(file: string): Partial<State> | 'missing' | 'bad' {
-  const first = readStateFile(file);
-  if (first !== 'bad') return first;
-  pause(50);
-  return readStateFile(file);
+/**
+ * A file another program has open (an antivirus scan, the status line) is waited for, up to
+ * `waitMs`; a damaged one gets one more try a moment later (it may have been caught mid-save).
+ */
+function readPatiently(file: string, waitMs: number): Read {
+  let r = readStateFile(file);
+  for (let waited = 0, step = 20; r === 'locked' && waited < waitMs; waited += step, step = Math.min(step * 2, 250)) {
+    pause(step);
+    r = readStateFile(file);
+  }
+  if (r === 'bad') {
+    pause(50);
+    r = readStateFile(file);
+  }
+  return r;
 }
+
+/** How long the panel's start waits for a state.json that another program has open. */
+const LOCK_WAIT_MS = 3000;
 
 /**
  * For commands and the status line: read-only. A damaged file falls back to the backup in memory;
  * nothing on disk changes (the panel may be saving at this very moment).
  */
 export function loadState(): State {
-  const raw = readPatiently(paths.state());
+  const raw = readPatiently(paths.state(), 500);
   if (raw === 'missing') return normalizeState(null);
-  if (raw !== 'bad') return normalizeState(raw);
+  if (typeof raw === 'object') return normalizeState(raw);
   const bak = readStateFile(backupOf(paths.state()));
   return normalizeState(typeof bak === 'object' ? bak : null);
 }
@@ -79,7 +94,8 @@ export function takeDeckRequest(): string | null {
   try {
     raw = parseJson(fs.readFileSync(file, 'utf8'));
   } catch (e: any) {
-    if (e?.code === 'ENOENT') return null;
+    // Missing: nothing asked. Open in another program (`cowait learn` writing it): look again next poll.
+    if (e?.code === 'ENOENT' || isBusy(e)) return null;
   }
   try {
     fs.unlinkSync(file);
@@ -107,9 +123,11 @@ const stamp = (now: number) => {
  */
 export function openState(now = Date.now()): Opened {
   const file = paths.state();
-  const raw = readPatiently(file);
+  const raw = readPatiently(file, LOCK_WAIT_MS);
   if (raw === 'missing') return { state: normalizeState(null) };
-  if (raw !== 'bad') return { state: normalizeState(raw) };
+  if (typeof raw === 'object') return { state: normalizeState(raw) };
+  // Still open elsewhere: its contents are unknown, so neither set it aside nor save over it.
+  if (raw === 'locked') throw new Error(`${file} is open in another program. Wait a moment and start the panel again.`);
   let kept: string | null = `${file}.corrupt-${stamp(now)}`;
   try {
     fs.renameSync(file, kept);

@@ -76,6 +76,17 @@ describe('review cards', () => {
     expect(cardDiff(s.review[0]).filter((l) => l.type === 'sep').map((l) => l.no)).toEqual(Array.from({ length: 20 }, (_, i) => i + 2));
   });
 
+  it('drops a cut-off note together with the edit it belonged to', () => {
+    const s = newState();
+    // The first edit was too large to log whole; the 20 after it were small.
+    const first = edit(1, '/p/a.ts', 's', 'v0', 'v1');
+    if (first.k === 'tool' && first.edit) first.edit.clip = { add: 300, del: 0 };
+    applyEvents(s, [first, ...Array.from({ length: 20 }, (_, i) => edit(i + 2, '/p/a.ts', 's', `v${i + 1}`, `v${i + 2}`))]);
+    expect(s.review[0].older).toBe(1);
+    expect(cardDiff(s.review[0]).some((l) => l.type === 'cut')).toBe(false);
+    expect(diffStats(cardDiff(s.review[0])).add).toBe(20);
+  });
+
   it('shows every merged edit, each under its own part marker', () => {
     const s = newState();
     applyEvents(s, [edit(1, '/p/a.ts', 's', 'one', 'ONE'), edit(2, '/p/a.ts', 's', 'two', 'TWO')]);

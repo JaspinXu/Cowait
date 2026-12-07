@@ -318,12 +318,13 @@ function appendLine(file, line) {
   ensureDir(path4.dirname(file));
   fs3.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
 }
-var BUSY, RENAME_TRIES_MS;
+var BUSY, isBusy, RENAME_TRIES_MS;
 var init_fsutil = __esm({
   "src/fsutil.ts"() {
     "use strict";
     init_paths();
     BUSY = /* @__PURE__ */ new Set(["EPERM", "EBUSY", "EACCES"]);
+    isBusy = (e) => BUSY.has(e?.code ?? "");
     RENAME_TRIES_MS = 1e3;
   }
 });
@@ -2209,7 +2210,7 @@ function addPart(card2, edit) {
   more.push(edit);
   if (more.length < MAX_PARTS) return;
   const next = more.shift();
-  Object.assign(card2, { hunks: void 0, patch: void 0, created: void 0 }, next, { file: card2.file });
+  Object.assign(card2, { hunks: void 0, patch: void 0, created: void 0, clip: void 0 }, next, { file: card2.file });
   card2.older = (card2.older ?? 0) + 1;
 }
 function trimCards(s) {
@@ -2382,7 +2383,7 @@ function readStateFile(file) {
   try {
     text = fs4.readFileSync(file, "utf8");
   } catch (e) {
-    return e?.code === "ENOENT" ? "missing" : "bad";
+    return e?.code === "ENOENT" ? "missing" : isBusy(e) ? "locked" : "bad";
   }
   try {
     const raw = parseJson(text);
@@ -2391,16 +2392,22 @@ function readStateFile(file) {
     return "bad";
   }
 }
-function readPatiently(file) {
-  const first2 = readStateFile(file);
-  if (first2 !== "bad") return first2;
-  pause(50);
-  return readStateFile(file);
+function readPatiently(file, waitMs) {
+  let r = readStateFile(file);
+  for (let waited = 0, step2 = 20; r === "locked" && waited < waitMs; waited += step2, step2 = Math.min(step2 * 2, 250)) {
+    pause(step2);
+    r = readStateFile(file);
+  }
+  if (r === "bad") {
+    pause(50);
+    r = readStateFile(file);
+  }
+  return r;
 }
 function loadState() {
-  const raw = readPatiently(paths.state());
+  const raw = readPatiently(paths.state(), 500);
   if (raw === "missing") return normalizeState(null);
-  if (raw !== "bad") return normalizeState(raw);
+  if (typeof raw === "object") return normalizeState(raw);
   const bak = readStateFile(backupOf(paths.state()));
   return normalizeState(typeof bak === "object" ? bak : null);
 }
@@ -2421,7 +2428,7 @@ function takeDeckRequest() {
   try {
     raw = parseJson(fs4.readFileSync(file, "utf8"));
   } catch (e) {
-    if (e?.code === "ENOENT") return null;
+    if (e?.code === "ENOENT" || isBusy(e)) return null;
   }
   try {
     fs4.unlinkSync(file);
@@ -2431,9 +2438,10 @@ function takeDeckRequest() {
 }
 function openState(now = Date.now()) {
   const file = paths.state();
-  const raw = readPatiently(file);
+  const raw = readPatiently(file, LOCK_WAIT_MS);
   if (raw === "missing") return { state: normalizeState(null) };
-  if (raw !== "bad") return { state: normalizeState(raw) };
+  if (typeof raw === "object") return { state: normalizeState(raw) };
+  if (raw === "locked") throw new Error(`${file} is open in another program. Wait a moment and start the panel again.`);
   let kept = `${file}.corrupt-${stamp(now)}`;
   try {
     fs4.renameSync(file, kept);
@@ -2595,7 +2603,7 @@ function releaseLock() {
     }
   }
 }
-var backupOf, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, LOCK_BEAT_MS, LOCK_STALE_MS;
+var backupOf, LOCK_WAIT_MS, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, LOCK_BEAT_MS, LOCK_STALE_MS;
 var init_store = __esm({
   "src/engine/store.ts"() {
     "use strict";
@@ -2605,6 +2613,7 @@ var init_store = __esm({
     init_reducer();
     init_paths();
     backupOf = (file) => file + ".bak";
+    LOCK_WAIT_MS = 3e3;
     deckRequest = () => path5.join(dataDir(), "deck-request.json");
     stamp = (now) => {
       const d = new Date(now);
@@ -28711,7 +28720,7 @@ function RecapView({ r, lang, width }) {
     /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
   ] });
 }
-function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, notice }) {
+function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, notice }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
   const narrowRef = (0, import_react41.useRef)(false);
@@ -28735,7 +28744,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const toastTimer = (0, import_react41.useRef)(void 0);
   const [recap] = (0, import_react41.useState)(() => initial.onboarded ? recapDue(initial) : null);
   const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : recap ? "recap" : null);
-  const [hooked, setHooked] = (0, import_react41.useState)(!setupHint);
+  const [hooked, setHooked] = (0, import_react41.useState)(hookedAtStart ?? !setupHint);
   const [inProject] = (0, import_react41.useState)(() => projectFolder(cwd2));
   const [typing2, setTyping] = (0, import_react41.useState)(false);
   const typingRef = (0, import_react41.useRef)(false);
@@ -29964,7 +29973,14 @@ async function panelOnce(opts) {
     process.exit(1);
   }
   tightenDataDir();
-  const { state, recovered } = openState();
+  let opened;
+  try {
+    opened = openState();
+  } catch (e) {
+    releaseLock();
+    throw e;
+  }
+  const { state, recovered } = opened;
   const restoredNote = recovered ? t(lang, recovered.from === "backup" ? "state_restored" : "state_reset") : "";
   if (recovered) console.error(`${restoredNote}${recovered.kept ? `: ${recovered.kept}` : ""}`);
   if (opts.demo) state.onboarded = true;
@@ -30009,6 +30025,8 @@ async function panelOnce(opts) {
       initial: state,
       daily,
       setupHint,
+      // Not the same as !setupHint: an old event log hides the hint, yet the hooks may be gone.
+      hooked: opts.demo || hooked,
       notice: [restoredNote, refreshed.length ? t(lang, "hooks_refreshed") : ""].filter(Boolean),
       cwd: process.cwd(),
       demo: opts.demo ? opts.back ? "back" : "quit" : void 0,

@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { currentState, loadState, openState, saveState } from '../src/engine/store.js';
+import { chooseDeck, currentState, loadState, openState, saveState, takeDeckRequest } from '../src/engine/store.js';
 import { newState } from '../src/engine/state.js';
 import { writeJsonAtomic } from '../src/fsutil.js';
 import { tempHome } from './helpers.js';
@@ -162,5 +162,61 @@ describe('saving', () => {
     fs.mkdirSync(file); // anything that makes the final rename fail for good
     expect(() => writeJsonAtomic(file, { v: 1 })).toThrow();
     expect(leftovers(home)).toEqual([]);
+  });
+});
+
+describe('a state.json another program has open', () => {
+  /** Reads of `target` fail with `code` until `ms` have passed (an antivirus scan, the status line). */
+  const lockFor = (target: string, ms: number, code = 'EBUSY') => {
+    const real = fs.readFileSync;
+    const until = Date.now() + ms;
+    return vi.spyOn(fs, 'readFileSync').mockImplementation(((p: any, ...rest: any[]) => {
+      if (path.resolve(String(p)) === path.resolve(target) && Date.now() < until) {
+        throw Object.assign(new Error(`${code}: resource busy or locked`), { code });
+      }
+      return (real as any)(p, ...rest);
+    }) as any);
+  };
+
+  it('is waited for, not set aside as damaged', () => {
+    const file = path.join(home, 'state.json');
+    saveState(progress());
+    saveState(progress());
+    const spy = lockFor(file, 400);
+    try {
+      const { state, recovered } = openState();
+      expect(recovered).toBeUndefined();
+      expect(state.xp).toBe(9000);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fs.readdirSync(home).some((f) => f.startsWith('state.json.corrupt-'))).toBe(false);
+  });
+
+  it('that stays locked stops the panel instead of replacing it with the backup', () => {
+    const file = path.join(home, 'state.json');
+    saveState(progress());
+    const spy = lockFor(file, 60_000, 'EPERM');
+    try {
+      expect(() => openState()).toThrow(/state\.json/);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fs.readdirSync(home).some((f) => f.startsWith('state.json.corrupt-'))).toBe(false);
+    expect(loadState().xp).toBe(9000);
+  }, 15_000);
+
+  it('a deck request that cannot be read yet stays for the next look', () => {
+    chooseDeck('rust');
+    const file = path.join(home, 'deck-request.json');
+    const spy = lockFor(file, 60_000);
+    try {
+      expect(takeDeckRequest()).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fs.existsSync(file)).toBe(true);
+    expect(takeDeckRequest()).toBe('rust');
+    expect(fs.existsSync(file)).toBe(false);
   });
 });

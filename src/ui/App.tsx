@@ -81,6 +81,8 @@ export interface AppProps {
   pollMs?: number;
   /** Nothing is hooked up yet: show how to connect Cowait to Claude Code. */
   setupHint?: boolean;
+  /** Cowait's hooks are in the user's or this project's settings (default: the opposite of setupHint). */
+  hooked?: boolean;
   /** The project folder the panel was opened in (where "hook up this project" writes). */
   cwd?: string;
   /** Resolves to a line announcing a newer version, if there is one. */
@@ -237,7 +239,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   );
 }
 
-export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, cwd = process.cwd(), checkUpdate, demo, onDemo, notice }: AppProps) {
+export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, notice }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
   // Too narrow to draw: only a message shows, so keys must not act unseen (q still quits).
@@ -264,7 +266,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [recap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
   const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
-  const [hooked, setHooked] = useState(!setupHint);
+  const [hooked, setHooked] = useState(hookedAtStart ?? !setupHint);
   const [inProject] = useState(() => projectFolder(cwd));
   const [typing, setTyping] = useState(false);
   const typingRef = useRef(false);
