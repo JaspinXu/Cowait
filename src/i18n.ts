@@ -376,6 +376,7 @@ const S = {
     tip_me: '等级、连续天数、今日任务都在这；设置在下面，点一下就能改。',
     tip_close: '知道了 ✕',
     stopped: '⚠ Claude 出错停下了：{msg}',
+    rv_cut: '… 还有 {n} 行改动没显示（去文件里看）',
   },
   en: {
     brand: 'Cowait',
@@ -729,6 +730,7 @@ const S = {
     tip_me: 'Your level, streak and daily quests. Settings are below: click one to change it.',
     tip_close: 'Got it ✕',
     stopped: '⚠ Claude stopped on an error: {msg}',
+    rv_cut: '… {n} more lines not shown (open the file)',
   },
 } as const;
 

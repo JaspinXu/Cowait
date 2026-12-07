@@ -448,6 +448,12 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
                 {t(lang, 'rv_part', { n: r.no ?? 0 })}
               </Text>
             );
+          if (r.type === 'cut')
+            return (
+              <Text key={k} color="yellow" wrap="truncate-end">
+                {t(lang, 'rv_cut', { n: r.no ?? 0 })}
+              </Text>
+            );
           const color = r.type === 'add' ? 'green' : r.type === 'del' ? 'red' : undefined;
           const sign = r.cont ? ' ' : r.type === 'add' ? '+' : r.type === 'del' ? '-' : ' ';
           const no = r.no !== undefined ? String(r.no).padStart(4) : '    ';

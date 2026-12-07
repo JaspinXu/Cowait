@@ -41,6 +41,7 @@
 - When a turn ends on an API error (a usage limit, an overloaded server, a billing problem), the panel says so at once ("Claude stopped on an error: …", with one bell) instead of showing "Claude is working" for 15 minutes. Such a turn earns no coins. Cowait now also hooks StopFailure: on Windows opening the panel adds it to older hooks; elsewhere run `cowait install` again (`cowait doctor` says when it's missing).
 - The event log stays small even if you never open the panel: past 8 MB the hook starts a new file and keeps only the previous one. A very large log left by an older version no longer stops the panel from starting ("Cannot create a string longer than…"); the panel reads the log in small pieces.
 - Terminal control sequences inside a changed file, a path, a turn title or a notification are shown as `␛` instead of reaching your terminal: a file with an OSC 52 sequence could set your clipboard (Windows Terminal, kitty) when its card was shown.
+- A change too large to keep whole (a rewrite of a big file, a MultiEdit with many edits, a long new file) now ends with "… N more lines not shown (open the file)", and the card's +/− counts and the "really read it" timer use its real size. It used to be cut without a word, so the card looked smaller than the change.
 
 ## 1.1.0 · 2026-12-07
 

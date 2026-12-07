@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { applyEvents } from '../src/engine/reducer.js';
 import { coverage, newState, pendingCards } from '../src/engine/state.js';
 import { applyVerdict, isSkim } from '../src/engine/economy.js';
-import { cardDiff, diffRows } from '../src/engine/diff.js';
+import { cardDiff, diffRows, diffStats } from '../src/engine/diff.js';
 import { describeChanges } from '../src/learn/generate.js';
 import type { IEvent } from '../src/events.js';
 
@@ -149,6 +149,19 @@ describe('diff rows', () => {
       10,
     );
     expect(rows.map((r) => r.text)).toEqual(['', '  x']);
+  });
+
+  it('ends a cut change with a line saying how much is not shown, and counts it in the totals', () => {
+    const card = { file: 'x', kind: 'write' as const, patch: [{ oldStart: 1, newStart: 1, lines: ['+a', '+b', '-c'] }], clip: { add: 300, del: 12 } };
+    const lines = cardDiff(card);
+    expect(lines.at(-1)).toEqual({ type: 'cut', text: '', no: 312, hidden: { add: 300, del: 12 } });
+    // The header and the honest-reading clock use the real size of the change.
+    expect(diffStats(lines)).toEqual({ add: 302, del: 13 });
+    expect(isSkim(diffStats(lines).add + diffStats(lines).del, 2000)).toBe(true);
+    expect(diffRows(lines, 40).at(-1)).toEqual({ type: 'cut', text: '', no: 312 });
+    // Each folded edit of a card says so on its own.
+    const two = cardDiff({ ...card, more: [{ file: 'x', kind: 'edit', hunks: [{ old: 'a', new: 'b' }] }, card] });
+    expect(two.filter((l) => l.type === 'cut').map((l) => l.no)).toEqual([312, 312]);
   });
 
   it('draws control sequences from cards saved by older versions as a visible ␛, never raw', () => {

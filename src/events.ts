@@ -24,6 +24,11 @@ export interface EditInfo {
   /** Real unified-diff hunks with line numbers, when Claude Code provides them. */
   patch?: PatchHunk[];
   created?: boolean;
+  /**
+   * Lines of the change left out because it was too large to log (the patch past its line limit, a
+   * MultiEdit's later edits, the end of a long text). The panel says so and counts them.
+   */
+  clip?: { add: number; del: number };
 }
 
 /** A shell command (Bash or PowerShell tool): was it a test run, and how did it go. */
@@ -75,8 +80,19 @@ function clip(s: unknown, max = MAX_TEXT): string {
   return str.length > max ? str.slice(0, max) + '\n…' : str;
 }
 
-/** A clipped, safe multi-line text (file content, an edit's old or new string). */
-const body = (s: unknown, max = MAX_TEXT) => safeText(clip(s, max), true);
+const lineCount = (s: string) => (s ? s.split('\n').length : 0);
+
+/**
+ * File content or an edit's old or new string, made safe and cut to `max` characters at a line end;
+ * `cut`: how many of its lines were left out.
+ */
+function body(s: unknown, max = MAX_TEXT): { text: string; cut: number } {
+  const full = str(s);
+  if (full.length <= max) return { text: safeText(full, true), cut: 0 };
+  const end = full.lastIndexOf('\n', max);
+  const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + '…';
+  return { text: safeText(kept, true), cut: lineCount(full) - lineCount(kept) };
+}
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
@@ -95,46 +111,76 @@ export function promptTitle(prompt: unknown): string | undefined {
   return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join('') + '…' : line;
 }
 
-function readPatch(resp: any): PatchHunk[] | undefined {
+type Cut = { add: number; del: number };
+
+/** Claude Code's patch, up to MAX_PATCH_LINES lines; the added and removed lines past that go into `cut`. */
+function readPatch(resp: any, cut: Cut): PatchHunk[] | undefined {
   const sp = resp?.structuredPatch;
   if (!Array.isArray(sp) || sp.length === 0) return undefined;
   const out: PatchHunk[] = [];
   let budget = MAX_PATCH_LINES;
   for (const h of sp) {
-    if (!h || !Array.isArray(h.lines) || budget <= 0) continue;
-    const lines = (h.lines as unknown[]).filter((l): l is string => typeof l === 'string').slice(0, budget);
+    if (!h || !Array.isArray(h.lines)) continue;
+    const all = (h.lines as unknown[]).filter((l): l is string => typeof l === 'string');
+    const lines = all.slice(0, Math.max(0, budget));
     budget -= lines.length;
-    out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l) => safeText(clip(l, 400))) });
+    for (const l of all.slice(lines.length)) {
+      if (l[0] === '+') cut.add++;
+      else if (l[0] === '-') cut.del++;
+    }
+    if (lines.length) out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l) => safeText(clip(l, 400))) });
   }
   return out.length ? out : undefined;
+}
+
+/** A before/after pair, cut like `body`; lines left out of each side go into `cut`. */
+function hunk(old: unknown, next: unknown, cut: Cut, max = MAX_TEXT): Hunk {
+  const o = body(old, max);
+  const n = body(next, max);
+  cut.del += o.cut;
+  cut.add += n.cut;
+  return { old: o.text, new: n.text };
 }
 
 function editInfo(tool: string, input: any, resp: any): EditInfo | undefined {
   const file = safeText(str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath));
   if (!file) return undefined;
-  const patch = readPatch(resp);
+  const cut: Cut = { add: 0, del: 0 };
+  const patch = readPatch(resp, cut);
+  let info: EditInfo;
   switch (tool) {
     case 'Edit':
-      return { file, kind: 'edit', patch, hunks: patch ? undefined : [{ old: body(input?.old_string), new: body(input?.new_string) }] };
+      info = { file, kind: 'edit', patch, hunks: patch ? undefined : [hunk(input?.old_string, input?.new_string, cut)] };
+      break;
     case 'MultiEdit': {
-      const edits = Array.isArray(input?.edits) ? input.edits : [];
-      return {
-        file,
-        kind: 'multiedit',
-        patch,
-        hunks: patch ? undefined : edits.slice(0, 12).map((e: any) => ({ old: body(e?.old_string, 1500), new: body(e?.new_string, 1500) })),
-      };
+      const edits: any[] = Array.isArray(input?.edits) ? input.edits : [];
+      if (!patch)
+        for (const e of edits.slice(12)) {
+          // Not diffed here (the hook has no diff library): every line counts, an upper bound.
+          cut.del += lineCount(str(e?.old_string));
+          cut.add += lineCount(str(e?.new_string));
+        }
+      info = { file, kind: 'multiedit', patch, hunks: patch ? undefined : edits.slice(0, 12).map((e) => hunk(e?.old_string, e?.new_string, cut, 1500)) };
+      break;
     }
     case 'Write': {
       const created = resp?.type === 'create';
-      if (patch && !created) return { file, kind: 'write', patch };
-      return { file, kind: 'write', created, hunks: [{ old: '', new: body(input?.content) }] };
+      if (patch && !created) info = { file, kind: 'write', patch };
+      else {
+        cut.add = cut.del = 0; // the patch is not used
+        info = { file, kind: 'write', created, hunks: [hunk('', input?.content, cut)] };
+      }
+      break;
     }
     case 'NotebookEdit':
-      return { file, kind: 'notebook', hunks: [{ old: '', new: body(input?.new_source) }] };
+      cut.add = cut.del = 0;
+      info = { file, kind: 'notebook', hunks: [hunk('', input?.new_source, cut)] };
+      break;
     default:
       return undefined;
   }
+  if (cut.add || cut.del) info.clip = cut;
+  return info;
 }
 
 function bashInfo(input: any, resp: any): BashInfo | undefined {

@@ -185,6 +185,31 @@ describe('hook', () => {
     expect(n.msg).toBe('Claude needs ␛you now');
   });
 
+  it('says how much of a large change it left out, instead of cutting it silently', () => {
+    const tool = (tool_name: string, tool_input: object, tool_response: object, t: number) =>
+      handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name, tool_input, tool_response }), t);
+    // A rewrite of a big file: Claude Code's patch has all 1,000 added and 300 removed lines.
+    const lines = [...Array.from({ length: 300 }, (_, i) => `-old ${i}`), ...Array.from({ length: 1000 }, (_, i) => `+new ${i}`)];
+    tool('Write', { file_path: '/proj/big.ts', content: 'x' }, { type: 'update', structuredPatch: [{ oldStart: 1, newStart: 1, lines }] }, 1);
+    // A MultiEdit with 40 edits and no patch: 12 are kept.
+    const edits = Array.from({ length: 40 }, (_, i) => ({ old_string: `a${i}\nb${i}`, new_string: `c${i}` }));
+    tool('MultiEdit', { file_path: '/proj/m.ts', edits }, {}, 2);
+    // A new file far longer than what is kept of it.
+    const content = Array.from({ length: 1000 }, (_, i) => `line ${i}`).join('\n');
+    tool('Write', { file_path: '/proj/n.ts', content }, { type: 'create' }, 3);
+    // A small change is not marked.
+    tool('Edit', { file_path: '/proj/s.ts', old_string: 'a', new_string: 'b' }, {}, 4);
+    const [big, multi, created, small] = readEvents(home).map((e) => e.edit);
+    expect(big.patch[0].lines).toHaveLength(240);
+    expect(big.clip).toEqual({ add: 1000, del: 60 }); // 240 shown: all 240 are removals
+    expect(multi.hunks).toHaveLength(12);
+    expect(multi.clip).toEqual({ add: 28, del: 56 });
+    const shown = created.hunks[0].new.split('\n').length;
+    expect(shown).toBeLessThan(1000);
+    expect(created.clip).toEqual({ add: 1000 - shown, del: 0 });
+    expect(small.clip).toBeUndefined();
+  });
+
   it('respects feedback=false', () => {
     fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ feedback: false }));
     addNote({ id: 'n5', t: 5, text: 'x' });

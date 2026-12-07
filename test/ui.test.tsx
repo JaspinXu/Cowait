@@ -358,6 +358,21 @@ describe('untrusted text', () => {
   });
 });
 
+describe('large changes', () => {
+  it('says what part of a large change is not shown, and the header counts all of it', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'Rewrite the parser' });
+    const lines = Array.from({ length: 3 }, (_, i) => `+line ${i}`);
+    emit({ t: t + 1, k: 'tool', sid: 's', cwd: '/proj', tool: 'Write', edit: { file: '/proj/big.ts', kind: 'write', patch: [{ oldStart: 1, newStart: 1, lines }], clip: { add: 997, del: 0 } } });
+    await until(() => (app.lastFrame() ?? '').includes('big.ts'));
+    const f = app.lastFrame()!;
+    expect(f).toContain('+1000 -0');
+    expect(f).toContain('997 more lines not shown (open the file)');
+    app.unmount();
+  });
+});
+
 describe('notes to Claude', () => {
   it('m sends a free-form note to the project Claude is working in, and confirms delivery', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
