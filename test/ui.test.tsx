@@ -460,6 +460,17 @@ describe('reviewing', () => {
     app.unmount();
   });
 
+  it('a turn that changed one file says "1 file", not "1 files"', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'One file' });
+    emit(editEv(t + 1, '/proj/a.ts', 'a', 'b'));
+    await until(() => (app.lastFrame() ?? '').includes('in progress'));
+    expect(app.lastFrame()).toContain('in progress · 1 file');
+    expect(app.lastFrame()).not.toContain('1 files');
+    app.unmount();
+  });
+
   it('S twice skips the whole backlog (honestly, as skipped), once does not', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     const t = Date.now();
