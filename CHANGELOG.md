@@ -35,6 +35,8 @@
 - Hooks keep working when Homebrew upgrades Node (or nvm, mise, pnpm remove the old folder): they name node the way PATH does (`/opt/homebrew/bin/node`, not the versioned folder), opening the panel repairs hooks whose node or script is gone, and `cowait doctor` names the missing file and says to run `cowait install`.
 - `cowait doctor` only runs Cowait's own hook for its check, never a command it finds in a project's settings, and its error text is readable on Chinese, Japanese and Korean Windows.
 - `cowait install` and `cowait doctor` say so, naming the file, when `"disableAllHooks": true` (or an organization's `allowManagedHooksOnly`) keeps Claude Code from running any hook; before, everything looked green and the panel just stayed empty.
+- `cowait uninstall` removes Cowait from your user settings **and** this project's `.claude/settings.local.json` (where the welcome screen's Enter puts it); `--global` or `--project` limits it to one. Before, it only looked at the user settings and said there was nothing to remove.
+- `--help` (or `-h`) after any command prints that command's help and does nothing else; `cowait uninstall --help` used to remove the hooks at once. `install` and `uninstall` refuse options they don't know instead of ignoring them.
 
 ## 1.1.0 · 2026-12-07
 

@@ -27,12 +27,15 @@ beforeEach(() => {
 });
 
 function cowait(args: string[], env: Record<string, string> = {}) {
+  const base: NodeJS.ProcessEnv = { ...process.env };
+  // Never let `cowait split` reach the terminal these tests run in.
+  for (const k of ['WT_SESSION', 'TMUX', 'ZELLIJ', 'WEZTERM_PANE', 'KITTY_WINDOW_ID', 'TERM_PROGRAM']) delete base[k];
   const r = spawnSync(process.execPath, [cliJs, ...args], {
     cwd: proj,
     input: '',
     encoding: 'utf8',
     timeout: 30000,
-    env: { ...process.env, COWAIT_HOME: home, CLAUDE_CONFIG_DIR: cfg, HOME: userHome, USERPROFILE: userHome, NO_COLOR: '1', ...env },
+    env: { ...base, COWAIT_HOME: home, CLAUDE_CONFIG_DIR: cfg, HOME: userHome, USERPROFILE: userHome, NO_COLOR: '1', ...env },
   });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
@@ -77,6 +80,69 @@ describe('cowait doctor', () => {
     const r = cowait(['doctor']);
     expect(r.out).toMatch(new RegExp(`${gone.replace(/[\\.]/g, '\\$&')}.*no longer exists.*cowait install`));
     expect(r.out).not.toContain('�'); // no mojibake from a shell's code page
+  });
+});
+
+describe('cowait uninstall', () => {
+  it('removes the hooks from the user settings and this project’s, saying which', () => {
+    expect(cowait(['install', '--yes']).status).toBe(0);
+    expect(cowait(['install', '--project', '--yes']).status).toBe(0);
+    const r = cowait(['uninstall']);
+    expect(r.status).toBe(0);
+    expect(hookStatus(read(localFile())).installed).toEqual([]);
+    expect(hookStatus(read(userFile())).installed).toEqual([]);
+    expect(r.out).toContain(localFile());
+    expect(r.out).toContain(userFile());
+  });
+
+  it('--project and --global limit it to one of them', () => {
+    cowait(['install', '--yes']);
+    cowait(['install', '--project', '--yes']);
+    cowait(['uninstall', '--global']);
+    expect(hookStatus(read(userFile())).installed).toEqual([]);
+    expect(hookStatus(read(localFile())).missing).toEqual([]);
+    cowait(['install', '--yes']);
+    cowait(['uninstall', '--project']);
+    expect(hookStatus(read(localFile())).installed).toEqual([]);
+    expect(hookStatus(read(userFile())).missing).toEqual([]);
+  });
+});
+
+describe('--help after a command', () => {
+  it('shows that command’s help and changes nothing', () => {
+    expect(cowait(['install', '--yes']).status).toBe(0);
+    const before = fs.readFileSync(userFile(), 'utf8');
+    for (const args of [['uninstall', '--help'], ['uninstall', '-h'], ['uninstall', '--project', '--help']]) {
+      const r = cowait(args);
+      expect(r.status, args.join(' ')).toBe(0);
+      expect(r.out, args.join(' ')).toMatch(/Usage: cowait uninstall/);
+      expect(fs.readFileSync(userFile(), 'utf8'), args.join(' ')).toBe(before);
+    }
+    const i = cowait(['install', '--project', '--help']);
+    expect(i.status).toBe(0);
+    expect(i.out).toMatch(/Usage: cowait install/);
+    expect(i.out).not.toContain('Continue?');
+    expect(fs.existsSync(localFile())).toBe(false);
+    for (const cmd of ['config', 'report', 'split', 'doctor', 'update', 'stats', 'learn', 'demo']) {
+      const r = cowait([cmd, '--help']);
+      expect(r.status, cmd).toBe(0);
+      expect(r.out, cmd).toContain(`Usage: cowait ${cmd}`);
+    }
+    expect(fs.existsSync(path.join(home, 'reports'))).toBe(false);
+  });
+
+  it('refuses an option install or uninstall does not know, and changes nothing', () => {
+    expect(cowait(['install', '--yes']).status).toBe(0);
+    const before = fs.readFileSync(userFile(), 'utf8');
+    const r = cowait(['uninstall', '-p']);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('-p');
+    expect(r.out).toMatch(/Usage: cowait uninstall/);
+    expect(fs.readFileSync(userFile(), 'utf8')).toBe(before);
+    const i = cowait(['install', '--projcet', '--yes']);
+    expect(i.status).not.toBe(0);
+    expect(fs.existsSync(localFile())).toBe(false);
+    expect(fs.readFileSync(userFile(), 'utf8')).toBe(before);
   });
 });
 

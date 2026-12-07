@@ -266,14 +266,16 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 | `cowait` | open the panel |
 | `cowait split` | open the panel in a split (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2) |
 | `cowait install [--project] [--statusline] [--yes]` | shows exactly what will change and asks first. Installs into `~/.claude/settings.json`, or only the current project with `--project`; `--statusline` also enables a status line (model · folder · 🔥⚡💰 · waiting files) |
-| `cowait uninstall [--project]` | remove Cowait's hooks, nothing else |
+| `cowait uninstall [--global \| --project]` | remove Cowait's hooks from your user settings and this project's (or only one of them), nothing else |
 | `cowait doctor` | check the setup, including a real run of the hook |
 | `cowait demo [--fast]` | a simulated Claude session in a throwaway data folder |
 | `cowait stats` | level, streak, turns, review coverage, game records |
 | `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read |
 | `cowait learn "topic" [-n 12]` | have AI write a deck from the command line |
 | `cowait update [--yes]` | check for a newer version and print the update command for your install |
-| `cowait config [key value]` | show or change settings |
+| `cowait config [key [value]]` | show all settings, one setting, or change one |
+
+`cowait <command> --help` explains each command and changes nothing.
 
 ## Configuration
 

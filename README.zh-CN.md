@@ -261,14 +261,16 @@ flowchart LR
 | `cowait` | 打开面板 |
 | `cowait split` | 在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2） |
 | `cowait install [--project] [--statusline] [--yes]` | 先列出会改哪些东西，问你确认后才动手。默认装到 `~/.claude/settings.json`，`--project` 只装当前项目；`--statusline` 同时启用状态栏（模型 · 目录 · 🔥⚡💰 · 待审数） |
-| `cowait uninstall [--project]` | 移除 Cowait 的 hooks，其他配置原样保留 |
+| `cowait uninstall [--global \| --project]` | 从用户配置和当前项目移除 Cowait 的 hooks（或只处理其中一处），其他配置原样保留 |
 | `cowait doctor` | 自检：hook 程序、配置，并真的执行一次 hook |
 | `cowait demo [--fast]` | 在临时数据目录里模拟一个 Claude 会话 |
 | `cowait stats` | 统计：等级、连续天数、轮次、审阅覆盖率、游戏战绩 |
 | `cowait report [--days 7] [--md] [--out 文件]` | 生成审阅报告：每天、每个项目，Claude 改了多少、你认真看了多少 |
 | `cowait learn "主题" [-n 12]` | 在命令行里让 AI 出一组卡 |
 | `cowait update [--yes]` | 检查新版本，给出对应安装方式的升级命令 |
-| `cowait config [键 值]` | 查看或修改配置 |
+| `cowait config [键 [值]]` | 查看全部配置、某一项，或修改一项 |
+
+`cowait <命令> --help` 显示每个命令的说明，不会改动任何东西。
 
 ## 配置
 
