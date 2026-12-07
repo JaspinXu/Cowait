@@ -23,10 +23,13 @@ const common = {
   },
   plugins: [
     {
-      // Ink only connects to React DevTools when DEV=true; ship an empty stand-in.
+      // Ink only connects to React DevTools when DEV=true. Cowait never does, so its devtools module
+      // (and the WebSocket library it pulls in) is left out of the bundle.
       name: 'stub-devtools',
       setup(b) {
         b.onResolve({ filter: /^react-devtools-core$/ }, () => ({ path: 'react-devtools-core', namespace: 'stub' }));
+        b.onResolve({ filter: /^\.\/devtools\.js$/ }, (a) =>
+          /[\\/]ink[\\/]build$/.test(a.resolveDir) ? { path: 'ink-devtools', namespace: 'stub' } : undefined);
         b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export default { initialize() {}, connectToDevTools() {} };' }));
       },
     },
