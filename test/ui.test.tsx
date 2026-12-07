@@ -290,6 +290,37 @@ describe('first run', () => {
     app.unmount();
   });
 
+  for (const [cols, rows] of [
+    [60, 26],
+    [80, 24],
+  ] as const)
+    for (const lang of ['en', 'zh'] as const)
+      it(`the welcome screen shows every choice at ${cols}×${rows} (${lang})`, async () => {
+        const proj = tempDir('proj-');
+        for (const hooked of [false, true]) {
+          const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={newState()} daily={0} pollMs={30} setupHint={!hooked} cwd={proj} />, cols, rows);
+          await until(() => app.lastFrame().includes(t(lang, 'wl_title')));
+          const f = app.lastFrame();
+          for (const k of hooked ? ['Enter', 'd', 'L'] : ['Enter', 'g', 'd', 'Esc', 'L']) expect(f, `${k} (hooked: ${hooked}):\n${f}`).toMatch(new RegExp(`^${k} `, 'm'));
+          expect(f).toContain(t(lang, 'wl_lang'));
+          expect(widest(f)).toBeLessThanOrEqual(cols);
+          app.unmount();
+        }
+      });
+
+  it('q closes the welcome screen like Esc, without hooking anything up', async () => {
+    const proj = tempDir('proj-');
+    const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={proj} />);
+    await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
+    app.stdin.write('q');
+    await until(() => loadState().onboarded);
+    expect(loadState().onboarded).toBe(true);
+    await until(() => !(app.lastFrame() ?? '').includes('Welcome to Cowait'));
+    expect(app.lastFrame()).toContain('cowait install --project');
+    expect(fs.existsSync(path.join(proj, '.claude'))).toBe(false);
+    app.unmount();
+  });
+
   it('tells a new user how to hook Cowait up until the first event arrives', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} setupHint />);
     await sleep(60);

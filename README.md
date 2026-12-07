@@ -146,7 +146,7 @@ The first time, a welcome screen asks:
 - **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`)
 - **g**: hook up every project (backs up `~/.claude/settings.json` first)
 - **d**: see the demo first (made-up data, changes nothing; `q` brings you back here)
-- **Esc**: later; `cowait install` works any time
+- **Esc** (or **q**): later; `cowait install` works any time
 
 Every line on it is also a button. Restart Claude Code, give it a task, and the panel comes alive. `cowait doctor` checks everything, including a real run of the hook.
 

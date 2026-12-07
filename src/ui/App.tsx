@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import os from 'node:os';
 import path from 'node:path';
 import { Box, Text, useApp, useInput, useStdout } from 'ink';
 import type { Config } from '../config.js';
@@ -10,7 +11,7 @@ import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js'
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
 import { addNote } from '../feedback.js';
 import { install, type Scope } from '../install.js';
-import { normPath } from '../paths.js';
+import { normPath, within } from '../paths.js';
 import { t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
 import { Review } from './Review.js';
 import { Learn } from './Learn.js';
@@ -40,6 +41,18 @@ const STALE_MS = 15_000;
 const TOAST_LINES = 3;
 /** The narrowest pane the panel is laid out for. */
 const MIN_COLS = 40;
+
+/** A folder for one line of `room` columns: the home folder as ~, and the end kept when it is too long. */
+function shortPath(p: string, room: number): string {
+  const home = os.homedir();
+  const s = home && within(p, home) ? '~' + p.slice(home.length) : p;
+  if (stringWidth(s) <= room) return s;
+  if (room < 8) return '';
+  const chars = Array.from(s);
+  let tail = '';
+  for (let i = chars.length - 1; i >= 0 && stringWidth(chars[i] + tail) <= room - 1; i--) tail = chars[i] + tail;
+  return '…' + tail;
+}
 
 export function toastLines(text: string, width: number): string[] {
   const lines = wrapText(text, width);
@@ -125,55 +138,68 @@ function Help({ lang, width }: { lang: Lang; width: number }) {
   );
 }
 
-function Welcome({ lang, width, hooked, cwd }: { lang: Lang; width: number; hooked: boolean; cwd: string }) {
+function Welcome({ lang, width, height, hooked, cwd }: { lang: Lang; width: number; height: number; hooked: boolean; cwd: string }) {
   const stepsList: [string, string][] = [
     [t(lang, 'wl_s1'), t(lang, 'wl_s1_d')],
     [t(lang, 'wl_s2'), t(lang, 'wl_s2_d')],
     [t(lang, 'wl_s3'), t(lang, 'wl_s3_d')],
   ];
-  const labW = lang === 'zh' ? 7 : 11;
+  // Kept compact: every choice must be on screen in a 60×26 split and an 80×24 terminal.
+  const labW = lang === 'zh' ? 6 : 9;
   const keyW = 7;
-  // Each choice is a whole clickable row; the key it stands for is shown on the left.
-  const opt = (k: string, press: string, text: string, color?: string, strong = false) => (
-    <Click onClick={() => pressKey(press)}>
-      <Box width={keyW} flexShrink={0}>
-        <Text color="cyan" bold>
-          {k}
-        </Text>
-      </Box>
-      <Para text={text} width={width - keyW} color={color} bold={strong} />
-    </Click>
-  );
+  const here = t(lang, 'wl_here');
+  const folder = shortPath(cwd, width - keyW - stringWidth(here) - 2);
+  // [key shown, key pressed, text, colour, bold]
+  const opts: [string, string, string, string | undefined, boolean][] = hooked
+    ? [['Enter', KEY.enter, t(lang, 'wl_start'), undefined, true]]
+    : [
+        ['Enter', KEY.enter, folder ? `${here}  ${folder}` : here, undefined, true],
+        ['g', 'g', t(lang, 'wl_global'), 'gray', false],
+      ];
+  opts.push(['d', 'd', t(lang, 'wl_demo'), 'gray', false]);
+  if (!hooked) opts.push(['Esc', KEY.esc, t(lang, 'wl_later'), 'gray', false]);
+  opts.push(['L', 'L', t(lang, 'wl_lang'), 'gray', false]);
+  const status = t(lang, hooked ? 'wl_ready' : 'wl_connect');
+  // A pane too short for everything keeps the choices and drops the introduction.
+  const lines = (s: string, w: number) => wrapText(s, w).length;
+  const introH = lines(t(lang, 'wl_lead'), width) + 2 + stepsList.reduce((n, [, d]) => n + lines(d, width - labW), 0) + 1;
+  const choicesH = lines(status, width) + lines(t(lang, 'wl_mouse'), width) + opts.reduce((n, o) => n + lines(o[2], width - keyW), 0);
+  const intro = 1 + introH + choicesH <= height;
   return (
     <Box flexDirection="column" width={width}>
       <Text bold color="cyan">
         {t(lang, 'wl_title')}
       </Text>
-      <Para text={t(lang, 'wl_lead')} width={width} />
-      {stepsList.map(([k, d], i) => (
-        <Box key={k} marginTop={1}>
-          <Box width={labW} flexShrink={0}>
-            <Text bold color="cyan">
-              {`${i + 1} ${k}`}
+      {intro ? (
+        <>
+          <Para text={t(lang, 'wl_lead')} width={width} />
+          <Text> </Text>
+          {stepsList.map(([k, d], i) => (
+            <Box key={k}>
+              <Box width={labW} flexShrink={0}>
+                <Text bold color="cyan">
+                  {`${i + 1} ${k}`}
+                </Text>
+              </Box>
+              <Para text={d} width={width - labW} />
+            </Box>
+          ))}
+          <Text> </Text>
+        </>
+      ) : null}
+      <Para text={status} width={width} color={hooked ? 'green' : 'yellow'} bold={!hooked} />
+      <Para text={t(lang, 'wl_mouse')} width={width} color="gray" />
+      {/* Each choice is a whole clickable row; the key it stands for is shown on the left. */}
+      {opts.map(([k, press, text, color, strong]) => (
+        <Click key={k} onClick={() => pressKey(press)}>
+          <Box width={keyW} flexShrink={0}>
+            <Text color="cyan" bold>
+              {k}
             </Text>
           </Box>
-          <Para text={d} width={width - labW} />
-        </Box>
+          <Para text={text} width={width - keyW} color={color} bold={strong} />
+        </Click>
       ))}
-      <Text> </Text>
-      {hooked ? <Para text={t(lang, 'wl_ready')} width={width} color="green" /> : <Text bold color="yellow">{t(lang, 'wl_connect')}</Text>}
-      <Text color="gray">{t(lang, 'wl_mouse')}</Text>
-      {hooked ? (
-        opt('Enter', KEY.enter, t(lang, 'wl_start'), undefined, true)
-      ) : (
-        <>
-          {opt('Enter', KEY.enter, `${t(lang, 'wl_here')}  ${cwd}`, undefined, true)}
-          {opt('g', 'g', t(lang, 'wl_global'), 'gray')}
-        </>
-      )}
-      {opt('d', 'd', t(lang, 'wl_demo'), 'gray')}
-      {hooked ? null : opt('Esc', KEY.esc, t(lang, 'wl_later'), 'gray')}
-      {opt('L', 'L', t(lang, 'wl_lang'), 'gray')}
     </Box>
   );
 }
@@ -566,7 +592,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         // Not onboarded yet: after the demo the welcome screen comes back, to hook up for real.
         onDemo();
         exit();
-      } else if (key.escape) finishWelcome();
+        // q leaves the welcome screen as everywhere else, the same way as Esc (later).
+      } else if (key.escape || input === 'q') finishWelcome();
       return;
     }
     if (overlay === 'recap') return closeRecap();
@@ -778,7 +805,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         {/* flexShrink 0: content taller than the pane is clipped at the bottom, never squeezed line by line. */}
         <Box flexDirection="column" flexShrink={0}>
           {overlay === 'welcome' ? (
-            <Welcome lang={lang} width={width - 1} hooked={hooked} cwd={cwd} />
+            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} cwd={cwd} />
           ) : overlay === 'recap' && recap ? (
             <Click onClick={() => pressKey(KEY.esc)}>
               <RecapView r={recap} lang={lang} width={width - 1} />

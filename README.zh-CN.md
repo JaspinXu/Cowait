@@ -141,7 +141,7 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 - **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`）
 - **g**：为所有项目接入（先备份 `~/.claude/settings.json` 再改）
 - **d**：先看演示（假数据，不改任何设置；按 `q` 回到这里）
-- **Esc**：以后再说；随时可以运行 `cowait install`
+- **Esc**（或 **q**）：以后再说；随时可以运行 `cowait install`
 
 每一行也都能直接用鼠标点。接入后重启 Claude Code，给它派个活，面板就动起来了。`cowait doctor` 会自检一遍（真的跑一次 hook）。
 
