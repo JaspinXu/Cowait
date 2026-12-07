@@ -307,7 +307,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 **Kept on your machine**: the event log (rotated past 2 MB), panel state, the **first line** of each message you send Claude (up to 60 characters, as the turn's title; can be switched off), Claude's changes (clipped to a few thousand characters), your notes, AI-written decks.
 **Never kept**: the rest of your messages, file contents Claude read, command output.
 
-**The only network calls, both optional**: at most one npm lookup a day for a newer version (`updateCheck`); when you ask the AI for a deck, the topic or your last few diffs go to the model. No account, no analytics, no telemetry, no ads.
+**The only network calls, both optional**: at most one npm lookup a day for a newer version (`updateCheck`); when you ask the AI for a deck, the topic or your last few diffs go to the model (through the `claude` CLI that is a single text request: no tools, MCP servers or hooks, and no saved session). No account, no analytics, no telemetry, no ads.
 
 ## Development
 

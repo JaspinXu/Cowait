@@ -253,7 +253,7 @@ function smokeTest(exec: HookExec): { ok: boolean; ms: number; detail: string } 
 const normPath = (x: string) => (process.platform === 'win32' ? x.replace(/\\/g, '/').toLowerCase() : x);
 const samePath = (a: string, b: string) => normPath(a) === normPath(b);
 
-function cmdDoctor(lang: Lang): void {
+async function cmdDoctor(lang: Lang): Promise<void> {
   const zh = lang === 'zh';
   console.log(zh ? '\nCowait 自检\n' : '\nCowait doctor\n');
   if (isCompiled()) {
@@ -320,7 +320,7 @@ function cmdDoctor(lang: Lang): void {
   } catch {
     info(zh ? '还没收到过 Claude Code 的事件（装好后重启 Claude Code，发一条消息试试）' : 'No events from Claude Code yet (restart Claude Code after installing and send a message)');
   }
-  const prov = detectProvider(loadConfig());
+  const prov = await detectProvider(loadConfig());
   info(
     `${zh ? 'AI 出题' : 'AI flashcards'}: ${
       prov === 'anthropic' ? (process.env.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : 'ANTHROPIC_AUTH_TOKEN') + (apiHost() ? ` → ${apiHost()}` : '') : prov === 'claude-cli' ? (zh ? 'claude 命令（用你已登录的账号）' : 'claude CLI (your signed-in account)') : zh ? '不可用（内置卡组照常能用）' : 'unavailable (built-in decks still work)'
@@ -357,7 +357,7 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
   }
   const n = Math.max(3, Math.min(30, Number(opt(args, '-n') ?? 12) || 12));
   const cfg = loadConfig();
-  if (!detectProvider(cfg)) {
+  if (!(await detectProvider(cfg))) {
     console.log(t(lang, 'ln_no_provider'));
     process.exit(1);
   }

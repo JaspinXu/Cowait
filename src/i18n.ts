@@ -378,6 +378,12 @@ const S = {
     ai_try_cli: 'Claude Code 能用的话，改走 claude 命令：cowait config llm claude-cli',
     ai_cut: '回答写到一半被截断了，一张完整的卡都没有。少要几张再试试。',
     ai_refusal: '模型拒绝写这组卡。换个主题试试。',
+    fr_fixed_restart: '周五上线更新了剧本：这一班从今天早上重新开始（不再扣⚡）',
+    fr_fixed_dropped: '周五上线更新了剧本，旧的这一周没法接着玩了，开新的一周吧',
+    gm_crashed: '这个游戏出了点问题，进度没法显示。',
+    gm_crashed_keys: 'Esc 回游戏列表',
+    ai_timeout: 'claude -p 跑得太久，已经停掉了。过会儿再试。',
+    ai_login: '重新登录：运行 claude，输入 /login',
   },
   en: {
     brand: 'Cowait',
@@ -733,6 +739,12 @@ const S = {
     ai_try_cli: 'if Claude Code works here, try: cowait config llm claude-cli',
     ai_cut: 'The answer was cut off before a single card was complete. Try fewer cards.',
     ai_refusal: 'The model declined to write these cards. Try another topic.',
+    fr_fixed_restart: "Friday Ship's script changed: this shift restarts this morning (free)",
+    fr_fixed_dropped: "Friday Ship's script changed: this week can't go on, start a new one",
+    gm_crashed: 'This game hit a problem and cannot show its save.',
+    gm_crashed_keys: 'Esc back to the game list',
+    ai_timeout: 'claude -p ran too long and was stopped. Try again in a while.',
+    ai_login: 'sign in again: run claude, then /login',
   },
 } as const;
 

@@ -3,12 +3,16 @@
  * `claude` CLI (a stand-in program put first on PATH). Nothing here talks to Anthropic.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { DEFAULT_CONFIG, type Config } from '../src/config.js';
-import { aiErrorText, complete } from '../src/learn/llm.js';
-import { generateTopicDeck } from '../src/learn/generate.js';
-import { tempHome } from './helpers.js';
+import { aiErrorText, claudeCommand, complete, detectProvider } from '../src/learn/llm.js';
+import { generateTopicDeck, parseCards } from '../src/learn/generate.js';
+import { tempDir, tempHome } from './helpers.js';
+import { alive, fakeClaude } from './fakeclaude.js';
 
 const ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL'];
 let saved: Record<string, string | undefined>;
@@ -156,5 +160,144 @@ describe('AI flashcards through the Messages API', () => {
     } finally {
       await srv.close();
     }
+  });
+});
+
+describe('AI flashcards through the claude CLI', () => {
+  const cli: Config = { ...DEFAULT_CONFIG, llm: 'claude-cli' };
+
+  it('checking for the claude CLI does not freeze the panel while it answers', async () => {
+    const fk = fakeClaude('ok', { FAKE_VERSION_MS: '800' });
+    try {
+      const t0 = Date.now();
+      let firedAfter = Infinity;
+      const tick = new Promise<void>((r) =>
+        setTimeout(() => {
+          firedAfter = Date.now() - t0;
+          r();
+        }, 20),
+      );
+      const p = await detectProvider(cli);
+      await tick;
+      expect(p).toBe('claude-cli');
+      // The panel's 400 ms poll (and every key) runs on this thread: a 20 ms timer must not wait for claude.
+      expect(firedAfter).toBeLessThan(400);
+    } finally {
+      fk.restore();
+    }
+  });
+
+  it('runs claude -p with no tools, no MCP servers, no hooks and no saved session', async () => {
+    const fk = fakeClaude('ok');
+    try {
+      const r = await complete('Write cards', cli);
+      expect(parseCards(r.text)).toHaveLength(3);
+      const [call] = fk.calls();
+      const a: string[] = call.argv;
+      expect(a[a.indexOf('--tools') + 1]).toBe('');
+      expect(a).toContain('--strict-mcp-config');
+      expect(a).toContain('--no-session-persistence');
+      expect(a[a.indexOf('--setting-sources') + 1]).toBe('user');
+      // No auto-memory either: Claude Code would otherwise make a memory folder for every temp folder.
+      expect(JSON.parse(call.settings)).toEqual({ disableAllHooks: true, autoMemoryEnabled: false });
+      expect(call.noMemory).toBe('1');
+      expect(call.internal).toBe('1');
+    } finally {
+      fk.restore();
+    }
+  });
+
+  it('runs claude -p in a fresh folder only you can open, removed afterwards', async () => {
+    const fk = fakeClaude('ok');
+    try {
+      await complete('Write cards', cli);
+      await complete('Write cards', cli);
+      const [one, two] = fk.calls();
+      expect(one.cwd).not.toBe(two.cwd);
+      for (const c of [one, two]) {
+        expect(path.resolve(c.cwd)).not.toBe(path.resolve(os.tmpdir()));
+        expect(fs.existsSync(c.cwd)).toBe(false);
+        if (process.platform !== 'win32') expect(c.mode).toBe(0o700);
+      }
+    } finally {
+      fk.restore();
+    }
+  });
+
+  it('shows the error claude printed on stdout, and says to sign in again', async () => {
+    const fk = fakeClaude('stdout-error');
+    try {
+      const e = await complete('Write cards', cli).catch((x) => x);
+      const shown = aiErrorText(e, 'en');
+      expect(shown).toContain('OAuth token has expired');
+      expect(shown).toContain('/login');
+      expect(shown).not.toContain('exited with code');
+    } finally {
+      fk.restore();
+    }
+  });
+
+  it('a Chinese answer that arrives split mid-character comes through intact', async () => {
+    const fk = fakeClaude('chunks');
+    try {
+      const r = await complete('Write cards', cli);
+      expect(r.text).not.toContain('�');
+      expect(parseCards(r.text)).toHaveLength(12);
+    } finally {
+      fk.restore();
+    }
+  });
+
+  it('a claude -p that runs too long is stopped, together with what it started', async () => {
+    const fk = fakeClaude('hang');
+    let pid = 0;
+    try {
+      const e = await complete('Write cards', cli, { timeoutMs: 1500 }).catch((x) => x);
+      expect(aiErrorText(e, 'en')).toMatch(/too long/i);
+      pid = fk.calls()[0].pid;
+      const end = Date.now() + 5000;
+      while (alive(pid) && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+      expect(alive(pid)).toBe(false);
+    } finally {
+      if (pid && alive(pid)) process.kill(pid);
+      fk.restore();
+    }
+  }, 20_000);
+});
+
+describe.runIf(process.platform === 'win32')('finding claude on Windows', () => {
+  // Claude Code 2.x's npm shim (as installed by npm 11), and the older one that ran node itself.
+  const npmShim = '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n';
+  const nodeShim =
+    '@ECHO off\r\nSETLOCAL\r\nCALL :find_dp0\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n)\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n';
+  const env = (...dirs: string[]) => ({ PATH: dirs.join(';'), PATHEXT: '.COM;.EXE;.BAT;.CMD' });
+  const touch = (file: string, text = '') => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+
+  it('starts the claude.exe an npm shim points at, with no cmd.exe in between', () => {
+    const npm = tempDir('npm-');
+    touch(path.join(npm, 'claude.cmd'), npmShim);
+    const exe = path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
+    touch(exe);
+    expect(claudeCommand('win32', env(npm))).toEqual({ file: exe, shell: false });
+  });
+
+  it('runs a shim that starts node through cmd.exe, never node.exe with our arguments', () => {
+    const npm = tempDir('npm-');
+    touch(path.join(npm, 'claude.cmd'), nodeShim);
+    touch(path.join(npm, 'node.exe'));
+    expect(claudeCommand('win32', env(npm))).toEqual({ file: path.join(npm, 'claude.cmd'), shell: true });
+  });
+
+  it('takes the first claude on PATH, as the shell would', () => {
+    const native = tempDir('native-');
+    const npm = tempDir('npm-');
+    touch(path.join(native, 'claude.exe'));
+    touch(path.join(npm, 'claude.cmd'), nodeShim);
+    expect(claudeCommand('win32', env(npm, native))!.file).toBe(path.join(npm, 'claude.cmd'));
+    expect(claudeCommand('win32', env(native, npm))).toEqual({ file: path.join(native, 'claude.exe'), shell: false });
+    expect(claudeCommand('win32', env(tempDir('empty-')))).toBeNull();
   });
 });

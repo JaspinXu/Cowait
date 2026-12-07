@@ -80,7 +80,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
 
   const run = async (make: () => Promise<Deck>) => {
     if (busyGen) return;
-    if (!detectProvider(cfg)) {
+    if (!(await detectProvider(cfg))) {
       setMsg(t(lang, 'ln_no_provider'));
       return;
     }
