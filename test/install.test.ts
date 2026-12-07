@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import {
   addHooks,
   removeHooks,
@@ -153,6 +154,66 @@ describe('install / uninstall on disk', () => {
     expect(hookStatus(JSON.parse(fs.readFileSync(file, 'utf8'))).missing).toEqual([]);
     fs.writeFileSync(file, '{ broken');
     expect(() => install({ scope: 'user' })).toThrow(/Cannot parse/);
+  });
+});
+
+describe('a project install keeps the per-machine settings file out of git', () => {
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' });
+  const KEYS = ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'XDG_CONFIG_HOME', 'GIT_CEILING_DIRECTORIES'] as const;
+  const saved: Record<string, string | undefined> = {};
+  let root: string;
+  beforeEach(() => {
+    tempHome();
+    root = tempDir('git-');
+    // Hermetic git: no global excludes Claude Code may have written on this machine, and never
+    // climb into the Cowait checkout around data/.test-tmp (which ignores everything in it).
+    for (const k of KEYS) saved[k] = process.env[k];
+    const cfg = path.join(root, 'gitconfig');
+    fs.writeFileSync(cfg, '');
+    process.env.GIT_CONFIG_GLOBAL = cfg;
+    process.env.GIT_CONFIG_NOSYSTEM = '1';
+    process.env.XDG_CONFIG_HOME = path.join(root, 'xdg');
+    process.env.GIT_CEILING_DIRECTORIES = root.replace(/\\/g, '/');
+  });
+  afterEach(() => {
+    for (const k of KEYS) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+
+  it('leaves nothing for `git add -A` to pick up in a fresh repo, and adds the rule once', () => {
+    const proj = path.join(root, 'app');
+    fs.mkdirSync(proj);
+    git(proj, 'init', '-q');
+    const r = install({ scope: 'project', cwd: proj, version: () => null });
+    expect(fs.existsSync(r.file)).toBe(true);
+    expect(git(proj, 'status', '--porcelain', '--untracked-files=all')).toBe('');
+    expect(r.excluded && path.resolve(r.excluded)).toBe(path.join(proj, '.git', 'info', 'exclude'));
+    install({ scope: 'project', cwd: proj, version: () => null });
+    const rules = fs.readFileSync(path.join(proj, '.git', 'info', 'exclude'), 'utf8').split(/\r?\n/);
+    expect(rules.filter((l) => l === '**/.claude/settings.local.json')).toHaveLength(1);
+  });
+
+  it('works from a subfolder of the repo, and changes nothing when git already ignores the file or there is no repo', () => {
+    const repo = path.join(root, 'mono');
+    const sub = path.join(repo, 'pkg', 'web');
+    fs.mkdirSync(sub, { recursive: true });
+    git(repo, 'init', '-q');
+    install({ scope: 'project', cwd: sub, version: () => null });
+    expect(git(repo, 'status', '--porcelain', '--untracked-files=all')).toBe('');
+
+    const ignored = path.join(root, 'ignored');
+    fs.mkdirSync(ignored);
+    git(ignored, 'init', '-q');
+    fs.writeFileSync(path.join(ignored, '.gitignore'), '.claude/settings.local.json\n');
+    const before = fs.readFileSync(path.join(ignored, '.git', 'info', 'exclude'), 'utf8');
+    expect(install({ scope: 'project', cwd: ignored, version: () => null }).excluded).toBeUndefined();
+    expect(fs.readFileSync(path.join(ignored, '.git', 'info', 'exclude'), 'utf8')).toBe(before);
+
+    const plain = path.join(root, 'plain');
+    fs.mkdirSync(plain);
+    expect(install({ scope: 'project', cwd: plain, version: () => null }).excluded).toBeUndefined();
   });
 });
 

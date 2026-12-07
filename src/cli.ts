@@ -203,6 +203,12 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   console.log(zh ? '\nCowait 已接入 Claude Code ✓' : '\nCowait is hooked into Claude Code ✓');
   ok(`${zh ? '配置文件' : 'settings'}: ${r.file}`);
   if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
+  if (r.excluded)
+    ok(
+      zh
+        ? `已让 git 忽略 .claude/settings.local.json（规则写在 ${r.excluded}，只在本机，不会被提交）`
+        : `Kept .claude/settings.local.json out of git (a rule in ${r.excluded}, local to this clone, never committed)`,
+    );
   ok(`${zh ? '数据目录' : 'data folder'}: ${dataDir()}`);
   if (r.statusline === 'set') ok(zh ? '已启用 Cowait 状态栏' : 'Cowait status line enabled');
   const cv = claudeVersion();

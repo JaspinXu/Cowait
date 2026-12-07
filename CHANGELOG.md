@@ -30,6 +30,7 @@
 - If the Pane.exe you chose is moved or deleted, Cowait asks you to choose again instead of running another Pane download it finds.
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
+- Hooking up one project inside a git repository no longer leaves `.claude/settings.local.json` for `git add -A` to commit (with this machine's paths in it): Cowait adds it to the repository's `.git/info/exclude`, which is never committed.
 
 ## 1.1.0 · 2026-12-07
 

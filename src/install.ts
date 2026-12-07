@@ -199,10 +199,48 @@ function backupSettings(file: string, scope: Scope, cwd?: string): string {
 
 const prevStatusFile = () => path.join(dataDir(), 'statusline.prev.json');
 
+/** The pattern Claude Code itself adds to the global git excludes for this file. */
+export const LOCAL_SETTINGS_RULE = '**/.claude/settings.local.json';
+
+/**
+ * Keep a project's settings.local.json out of git. Claude Code ignores the file only when it
+ * writes it itself; one Cowait created would go out with the next `git add -A`, taking this
+ * machine's paths to teammates, whose Claude Code would then fail on every hook. The rule goes in
+ * the repository's own .git/info/exclude: never committed, nothing shared changes. Returns that
+ * file when a rule was added; null when git ignores the file already, there is no repository or
+ * no git (never fails an install).
+ */
+export function keepOutOfGit(file: string): string | null {
+  const dir = path.dirname(file);
+  const git = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 5000, windowsHide: true });
+  try {
+    // 0: ignored already, 1: not ignored, 128: not a repository; an error: no git.
+    if (git('check-ignore', '-q', path.basename(file)).status !== 1) return null;
+    const where = git('rev-parse', '--git-path', 'info/exclude'); // right in worktrees and submodules too
+    if (where.status !== 0 || !where.stdout.trim()) return null;
+    const exclude = path.resolve(dir, where.stdout.trim());
+    let text = '';
+    try {
+      text = fs.readFileSync(exclude, 'utf8');
+    } catch {
+      /* not there yet */
+    }
+    if (text.split(/\r?\n/).some((l) => l.trim() === LOCAL_SETTINGS_RULE)) return null;
+    ensureDir(path.dirname(exclude));
+    const sep = text && !text.endsWith('\n') ? '\n' : '';
+    fs.appendFileSync(exclude, `${sep}# Cowait: per-machine Claude Code settings (absolute paths)\n${LOCAL_SETTINGS_RULE}\n`);
+    return exclude;
+  } catch {
+    return null;
+  }
+}
+
 export interface InstallResult {
   file: string;
   backup?: string;
   statusline: 'set' | 'kept-existing' | 'not-requested';
+  /** The .git/info/exclude a rule for a project's settings.local.json went into. */
+  excluded?: string;
 }
 
 export function install(opts: { scope: Scope; statusline?: boolean; force?: boolean; cwd?: string }): InstallResult {
@@ -223,7 +261,8 @@ export function install(opts: { scope: Scope; statusline?: boolean; force?: bool
     }
   }
   writeSettings(file, next);
-  return { file, backup, statusline: status };
+  const excluded = opts.scope === 'project' ? (keepOutOfGit(file) ?? undefined) : undefined;
+  return { file, backup, statusline: status, excluded };
 }
 
 export function uninstall(opts: { scope: Scope; cwd?: string }): { file: string; changed: boolean; backup?: string } {

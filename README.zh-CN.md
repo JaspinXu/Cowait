@@ -138,7 +138,7 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 
 第一次打开会看到欢迎页：
 
-- **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`）
+- **Enter**：只为这个项目接入（写入这个项目的 `.claude/settings.local.json`；在 git 仓库里会把它加进 `.git/info/exclude`，不会被提交）
 - **g**：为所有项目接入（先备份 `~/.claude/settings.json` 再改）
 - **d**：先看演示（假数据，不改任何设置；按 `q` 回到这里）
 - **Esc**：以后再说；随时可以运行 `cowait install`

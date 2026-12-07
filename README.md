@@ -143,7 +143,7 @@ Run `cowait split` in your project folder and the panel opens in a pane to the r
 
 The first time, a welcome screen asks:
 
-- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`)
+- **Enter**: hook up this project only (writes the project's `.claude/settings.local.json`; in a git repository Cowait adds that file to `.git/info/exclude`, so it is never committed)
 - **g**: hook up every project (backs up `~/.claude/settings.json` first)
 - **d**: see the demo first (made-up data, changes nothing; `q` brings you back here)
 - **Esc**: later; `cowait install` works any time
