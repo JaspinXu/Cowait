@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { loadConfig, saveConfig, DEFAULT_CONFIG, type Config } from './config.js';
+import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, type Config } from './config.js';
 import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, writeJsonAtomic } from './fsutil.js';
@@ -538,15 +538,40 @@ function cmdConfig(args: string[], lang: Lang): void {
     console.log(JSON.stringify(cfg, null, 2));
     return;
   }
+  const zh = lang === 'zh';
   if (!(key in DEFAULT_CONFIG)) {
-    console.log(lang === 'zh' ? `没有这个配置项：${key}` : `Unknown key: ${key}`);
+    console.log(zh ? `没有这个配置项：${key}（可用的：${Object.keys(DEFAULT_CONFIG).join(', ')}）` : `Unknown key: ${key} (keys: ${Object.keys(DEFAULT_CONFIG).join(', ')})`);
     process.exit(1);
   }
-  const def = (DEFAULT_CONFIG as any)[key];
-  const v: any = typeof def === 'boolean' ? ['1', 'true', 'on', 'yes'].includes(String(value).toLowerCase()) : typeof def === 'number' ? Number(value) : value;
-  const next = { ...cfg, [key]: v } as Config;
-  saveConfig(next);
-  ok(`${key} = ${JSON.stringify(v)}`);
+  const k = key as keyof Config;
+  // Only a key: show it (it used to switch a boolean off).
+  if (value === undefined) {
+    console.log(`${k} = ${JSON.stringify(cfg[k])}`);
+    return;
+  }
+  const v = parseSetting(k, value);
+  if (v === undefined) {
+    const rule = SETTING_RULES[k];
+    const allowed =
+      rule.kind === 'bool'
+        ? zh
+          ? 'true / false（或 on / off）'
+          : 'true / false (or on / off)'
+        : rule.kind === 'enum'
+          ? rule.values.join(' / ')
+          : rule.kind === 'int'
+            ? zh
+              ? `${rule.unit ? '秒数，' : ''}${rule.min} 到 ${rule.max} 的整数`
+              : `${rule.unit ? `${rule.unit}, ` : ''}a whole number from ${rule.min} to ${rule.max}`
+            : zh
+              ? '不能为空'
+              : 'any text, not empty';
+    bad(zh ? `${k} 不能设为 ${JSON.stringify(value)}，可以是：${allowed}（什么都没改）` : `${k} cannot be ${JSON.stringify(value)}; allowed: ${allowed} (nothing was changed)`);
+    process.exitCode = 1;
+    return;
+  }
+  saveConfig({ ...cfg, [k]: v } as Config);
+  ok(`${k} = ${JSON.stringify(v)}`);
 }
 
 async function cmdStatusline(): Promise<void> {

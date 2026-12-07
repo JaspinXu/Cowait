@@ -274,7 +274,7 @@ flowchart LR
 
 ## 配置
 
-大部分设置在面板的「我 → 设置」里直接切换。命令行：`cowait config <键> <值>`。
+大部分设置在面板的「我 → 设置」里直接切换。命令行：`cowait config <键>` 查看一项，`cowait config <键> <值>` 修改（不在允许范围内的值会被拒绝）。开关类的值写 `true` / `false` 或 `on` / `off`。
 
 | 键 | 默认 | 含义 |
 |---|---|---|
@@ -288,8 +288,9 @@ flowchart LR
 | `shortWaitSec` | `45` | 预计等待短于这个秒数时用刷卡代替游戏 |
 | `llm` | `auto` | AI 出题来源：`auto` / `anthropic` / `claude-cli` / `off` |
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | AI 出题用的模型 |
+| `motion` | `true` | 小动画：文字逐字打出、立绘眨眼和说话 |
 | `mouse` | `true` | 鼠标点击和滚轮；关掉后拖动直接选中文字，不用按 Shift |
-| `phone` | （未设） | 「手机」页用哪种手机：`iphone` / `android` |
+| `phone` | （未设） | 「手机」页用哪种手机：`iphone` / `android`（`none` 清空） |
 | `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要） |
 | `phoneFollow` | `true` | Claude 干完时收起手机，派下一个活时弹回来 |
 

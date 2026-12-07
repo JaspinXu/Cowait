@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { hookStatus, HOOK_MARK } from '../src/install.js';
+import { DEFAULT_CONFIG } from '../src/config.js';
 import { tempDir } from './helpers.js';
 
 /**
@@ -143,6 +144,71 @@ describe('--help after a command', () => {
     expect(i.status).not.toBe(0);
     expect(fs.existsSync(localFile())).toBe(false);
     expect(fs.readFileSync(userFile(), 'utf8')).toBe(before);
+  });
+});
+
+describe('cowait config', () => {
+  const saved = () => read(path.join(home, 'config.json'));
+
+  it('with only a key, shows its value and changes nothing', () => {
+    const before = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
+    for (const [key, shown] of [['bell', 'bell = true'], ['lang', 'lang = "en"'], ['runCost', 'runCost = 3']]) {
+      const r = cowait(['config', key]);
+      expect(r.status, key).toBe(0);
+      expect(r.out, key).toContain(shown);
+    }
+    expect(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).toBe(before);
+  });
+
+  it('takes valid values in the usual spellings', () => {
+    for (const [key, value, stored] of [
+      ['bell', 'off', false],
+      ['bell', 'on', true],
+      ['motion', 'false', false],
+      ['runCost', '0', 0],
+      ['shortWaitSec', '30', 30],
+      ['lang', 'zh', 'zh'],
+      ['phone', 'android', 'android'],
+      ['phone', 'none', ''],
+      ['llm', 'claude-cli', 'claude-cli'],
+      ['model', 'claude-haiku-5-5', 'claude-haiku-5-5'],
+    ] as [string, string, unknown][]) {
+      expect(cowait(['config', key, value]).status, `${key} ${value}`).toBe(0);
+      expect(saved()[key], `${key} ${value}`).toBe(stored);
+    }
+  });
+
+  it('falls back to the default for a value an older version saved with the wrong type', () => {
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en', llm: 'off', runCost: null, bell: 'false', shortWaitSec: 30 }));
+    expect(cowait(['config', 'runCost']).out).toContain('runCost = 3');
+    expect(cowait(['config', 'bell']).out).toContain('bell = true');
+    expect(cowait(['config', 'shortWaitSec']).out).toContain('shortWaitSec = 30');
+  });
+
+  it('every key is in both READMEs’ configuration tables', () => {
+    for (const [file, heading] of [['README.md', '## Configuration'], ['README.zh-CN.md', '## 配置']]) {
+      const text = fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      const section = text.slice(text.indexOf(heading), text.indexOf('\n## ', text.indexOf(heading) + 1));
+      for (const key of Object.keys(DEFAULT_CONFIG)) expect(section, `${file}: ${key}`).toContain(`\`${key}\``);
+    }
+  });
+
+  it('refuses a value outside the allowed set and says what is allowed', () => {
+    const before = fs.readFileSync(path.join(home, 'config.json'), 'utf8');
+    for (const [key, value, allowed] of [
+      ['runCost', 'free', '0'],
+      ['shortWaitSec', '30s', 'seconds'],
+      ['runCost', '-5', '0'],
+      ['lang', 'fr', 'zh'],
+      ['phone', 'ipone', 'iphone'],
+      ['llm', 'gpt', 'claude-cli'],
+      ['bell', 'maybe', 'off'],
+    ]) {
+      const r = cowait(['config', key, value]);
+      expect(r.status, `${key} ${value}`).not.toBe(0);
+      expect(r.out, `${key} ${value}`).toContain(allowed);
+    }
+    expect(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).toBe(before);
   });
 });
 

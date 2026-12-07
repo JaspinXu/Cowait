@@ -37,6 +37,7 @@
 - `cowait install` and `cowait doctor` say so, naming the file, when `"disableAllHooks": true` (or an organization's `allowManagedHooksOnly`) keeps Claude Code from running any hook; before, everything looked green and the panel just stayed empty.
 - `cowait uninstall` removes Cowait from your user settings **and** this project's `.claude/settings.local.json` (where the welcome screen's Enter puts it); `--global` or `--project` limits it to one. Before, it only looked at the user settings and said there was nothing to remove.
 - `--help` (or `-h`) after any command prints that command's help and does nothing else; `cowait uninstall --help` used to remove the hooks at once. `install` and `uninstall` refuse options they don't know instead of ignoring them.
+- `cowait config <key>` shows that setting instead of switching it off, and `cowait config <key> <value>` refuses a value outside the allowed ones (and says which are allowed) instead of saving `null` or a typo. A value saved wrong by an older version falls back to the default. The README's settings table now lists `motion`.
 
 ## 1.1.0 · 2026-12-07
 

@@ -279,7 +279,7 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 
 ## Configuration
 
-Most settings can be switched in the panel under Me → Settings. From the command line: `cowait config <key> <value>`.
+Most settings can be switched in the panel under Me → Settings. From the command line: `cowait config <key>` shows one, `cowait config <key> <value>` changes it (a value outside the allowed ones is refused). Booleans take `true` / `false` or `on` / `off`.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -293,8 +293,9 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | `shortWaitSec` | `45` | waits predicted shorter than this get flashcards instead of a game |
 | `llm` | `auto` | where AI decks come from: `auto` / `anthropic` / `claude-cli` / `off` |
 | `model` / `cliModel` | `claude-haiku-5-5` / `haiku` | model for AI decks |
+| `motion` | `true` | small animations: text typed out, portraits that blink and talk |
 | `mouse` | `true` | clicks and the wheel; off lets the terminal select text on drag without Shift |
-| `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` |
+| `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` (`none` unsets it) |
 | `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop |
 | `phoneFollow` | `true` | hide the phone when Claude finishes, bring it back on the next task |
 
