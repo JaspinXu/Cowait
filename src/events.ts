@@ -41,7 +41,7 @@ export interface BashInfo {
 
 export type IEvent =
   /** `p`: the first line of your message, shortened: the turn's title in the review tab. Stays local. */
-  | { t: number; k: 'prompt'; sid: string; cwd: string; p?: string }
+  | { t: number; k: 'prompt'; sid: string; cwd: string; p?: string; sys?: boolean }
   | { t: number; k: 'tool'; sid: string; cwd: string; tool: string; edit?: EditInfo; bash?: BashInfo }
   /**
    * `err`: the turn ended on an API error (StopFailure): its type, e.g. rate_limit. `why`: the error
@@ -99,6 +99,14 @@ function str(v: unknown): string {
 }
 
 const TITLE_MAX = 60;
+
+/** Wrappers Claude Code puts around the messages it delivers itself, rather than ones the user typed. */
+const MACHINE = /^\s*<(agent-message|task-notification|cross-session-message|teammate-message)[\s>]/;
+
+/** Did Claude Code send this "prompt" itself (a subagent's report, a background task finishing)? */
+export function machinePrompt(prompt: unknown): boolean {
+  return MACHINE.test(str(prompt));
+}
 
 /** A short, single-line title for a turn: the first non-empty line of the prompt. */
 export function promptTitle(prompt: unknown): string | undefined {
@@ -217,6 +225,9 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
   const cwd = safeText(str(p.cwd));
   switch (p.hook_event_name) {
     case 'UserPromptSubmit': {
+      // Claude Code also sends its own messages this way (a subagent reporting back, a finished
+      // background task): logged without any of their text, so they don't start a turn of their own.
+      if (machinePrompt(p.prompt)) return { t: now, k: 'prompt', sid, cwd, sys: true };
       const ev: IEvent = { t: now, k: 'prompt', sid, cwd };
       const title = opts.titles === false ? undefined : promptTitle(p.prompt);
       if (title) ev.p = title;

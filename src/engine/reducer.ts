@@ -116,6 +116,11 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
     switch (e.k) {
       case 'prompt': {
         const x = session(s, e.sid, e.cwd, e.t);
+        // A message Claude Code delivers itself mid-turn (a subagent reporting back): the turn goes on.
+        if (e.sys && x.status !== 'idle' && x.turnStart !== undefined) {
+          x.lastAt = e.t;
+          break;
+        }
         // The previous turn never got its Stop (Esc): it ended with its last event.
         closeTurn(s, e.sid, x);
         Object.assign(x, { status: 'busy', turnStart: e.t, lastAt: e.t, tools: 0, edits: 0, pass: false, fail: false });
