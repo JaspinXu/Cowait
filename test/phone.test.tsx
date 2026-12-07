@@ -8,7 +8,7 @@ import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
-import { detect, dock, findAdb, findPane, paneAt, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
+import { detect, dock, findAdb, findPane, paneAt, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, shellFolders, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
 import { MacCtl, parseScreen, setWinCtl, winCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
@@ -119,6 +119,26 @@ describe('which tool for which phone', () => {
     fs.writeFileSync(path.join(sdk, 'adb'), '');
     expect(findAdb(undefined, 'darwin', home)).toBe(path.join(sdk, 'adb'));
   });
+
+  it('finds Pane.exe on a Desktop that OneDrive backs up, or in Downloads moved to another drive', async () => {
+    const home = tempDir('phone-onedrive-');
+    const desktop = path.join(home, 'OneDrive', 'Desktop');
+    fs.mkdirSync(desktop, { recursive: true });
+    const exe = path.join(desktop, 'Pane.exe');
+    fs.writeFileSync(exe, '');
+    // Windows says where they are (User Shell Folders, %USERPROFILE% expanded).
+    const folders = await shellFolders(async () => ({ ok: true, out: `${desktop}\r\nD:\\Downloads\r\n` }));
+    expect(folders).toEqual([desktop, 'D:\\Downloads']);
+    expect(findPane(undefined, home, folders)).toBe(exe);
+    // Not asked, or nothing to ask: the usual Desktop and Downloads.
+    expect(await shellFolders(async () => ({ ok: false, out: '', missing: true }))).toEqual([]);
+  });
+
+  it.runIf(process.platform === 'win32')('Windows: reads the real Desktop and Downloads folders', async () => {
+    const folders = await shellFolders();
+    expect(folders).toHaveLength(2);
+    for (const f of folders) expect(path.isAbsolute(f)).toBe(true);
+  }, 30_000);
 
   it('a path you give is Pane.exe itself, or a folder with Pane.exe in it, and nothing else', () => {
     const dir = tempDir('phone-given-');

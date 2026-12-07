@@ -325,7 +325,7 @@ export interface RunResult {
 /** Runs a command; tests pass a stand-in that answers like the real tools. */
 export type Run = (bin: string, args: string[], timeoutMs?: number) => Promise<RunResult>;
 
-const runCmd: Run = (bin, args, timeoutMs = 8000) =>
+export const runCmd: Run = (bin, args, timeoutMs = 8000) =>
   new Promise((resolve) => {
     execFile(bin, args, { timeout: timeoutMs, windowsHide: true }, (err, stdout) =>
       resolve({ ok: !err, out: String(stdout ?? '').trim(), missing: (err as NodeJS.ErrnoException | null)?.code === 'ENOENT' }),

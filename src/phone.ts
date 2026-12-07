@@ -14,7 +14,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { winCtl, type Rect, type Screen, type WinCtl, type WinProblem, type WinTarget } from './winctl.js';
+import { runCmd, winCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinTarget } from './winctl.js';
 
 export type PhoneKind = 'iphone' | 'android';
 export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
@@ -99,12 +99,45 @@ const PANE_NAME = /^pane(?:[ _-]?v?\d+(?:\.\d+)*)?(?: ?\(\d+\))?\.exe$/i;
 
 /**
  * Pane.exe: the path you gave (or the one you opened before), else the newest Pane.exe in
- * Downloads or on the Desktop. A chosen file that is gone is not swapped for another one: you
- * choose again.
+ * Downloads or on the Desktop (`folders`: where Windows really keeps them, see shellFolders). A
+ * chosen file that is gone is not swapped for another one: you choose again.
  */
-export function findPane(given?: string, home = os.homedir()): string | undefined {
+export function findPane(given?: string, home = os.homedir(), folders: string[] = []): string | undefined {
   if (given) return paneAt(given).path;
-  return newestPane([path.join(home, 'Downloads'), path.join(home, 'Desktop'), path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane')]);
+  return newestPane([
+    ...folders,
+    path.join(home, 'Downloads'),
+    path.join(home, 'Desktop'),
+    path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs', 'Pane'),
+  ]);
+}
+
+/**
+ * Where Windows really keeps the Desktop and Downloads: OneDrive's folder backup moves the Desktop
+ * to %USERPROFILE%\OneDrive\Desktop, and Downloads can be moved to another drive. They are listed
+ * under User Shell Folders. Read through PowerShell, which prints them as UTF-8 (reg.exe would
+ * print a Chinese or accented folder name in the console's code page).
+ */
+const FOLDERS_PS = [
+  '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+  "$k = Get-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders' -ErrorAction SilentlyContinue",
+  "foreach ($n in 'Desktop', '{374DE290-123F-4565-9164-39C4925E467B}') { if ($k -and $k.$n) { [Environment]::ExpandEnvironmentVariables($k.$n) } }",
+].join('\n');
+
+let folders: Promise<string[]> | undefined;
+
+/** The Desktop and Downloads folders Windows reports (asked once); none if it cannot be asked. */
+export function shellFolders(run?: Run): Promise<string[]> {
+  if (!run) return (folders ??= shellFolders(runCmd));
+  const encoded = Buffer.from(FOLDERS_PS, 'utf16le').toString('base64');
+  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], 10_000).then((r) =>
+    r.ok
+      ? r.out
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => path.win32.isAbsolute(l))
+      : [],
+  );
 }
 
 function newestPane(dirs: string[]): string | undefined {
@@ -244,8 +277,9 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
   const platform = process.platform;
   const env: PhoneEnv = { platform };
   if (kind === 'iphone' && platform === 'win32') {
-    env.pane = findPane(panePath);
-    env.apple = await appleService();
+    const [folders, apple] = await Promise.all([panePath ? [] : shellFolders(), appleService()]);
+    env.pane = findPane(panePath, os.homedir(), folders);
+    env.apple = apple;
   } else if (kind === 'iphone' && platform === 'darwin') {
     env.mirroring = exists(MIRRORING_APP);
   } else if (kind === 'android') {
