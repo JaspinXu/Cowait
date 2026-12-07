@@ -34,6 +34,8 @@ export function within(dir: string, root: string): boolean {
 
 export const paths = {
   events: () => path.join(dataDir(), 'events.jsonl'),
+  /** The previous log, kept once the hook started a new one past its size cap. */
+  eventsPrev: () => path.join(dataDir(), 'events.1.jsonl'),
   state: () => path.join(dataDir(), 'state.json'),
   config: () => path.join(dataDir(), 'config.json'),
   feedback: () => path.join(dataDir(), 'feedback'),

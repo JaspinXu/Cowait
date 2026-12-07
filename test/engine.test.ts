@@ -8,7 +8,7 @@ import { cardDiff } from '../src/engine/diff.js';
 import { isTestCommand, testOutcome } from '../src/testdetect.js';
 import { rate, nextCard } from '../src/learn/srs.js';
 import { parseCards } from '../src/learn/generate.js';
-import type { IEvent } from '../src/events.js';
+import { toEvent, type IEvent } from '../src/events.js';
 
 const edit = (t: number, file = '/p/a.ts'): IEvent => ({ t, k: 'tool', sid: 's', cwd: '/p', tool: 'Edit', edit: { file, kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } });
 
@@ -54,6 +54,41 @@ describe('reducer', () => {
     expect(sig.at(-1)).toMatchObject({ type: 'attention' });
     applyEvents(s, [{ t: 3, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash' }]);
     expect(s.sessions.s.status).toBe('busy');
+  });
+
+  it('ends a turn that died on an API error: says why, pays nothing, keeps it out of the wait prediction', () => {
+    const s = newState();
+    const sig = applyEvents(s, [
+      { t: 0, k: 'prompt', sid: 's', cwd: '/p' },
+      edit(1000),
+      { t: 5000, k: 'stop', sid: 's', cwd: '/p', err: 'rate_limit', why: 'API Error: Rate limit reached' },
+    ]);
+    expect(s.sessions.s.status).toBe('idle');
+    expect(sig.find((x) => x.type === 'turn_done')).toMatchObject({ err: 'rate_limit', why: 'API Error: Rate limit reached', coins: 0, edits: 1 });
+    expect(s.coins).toBe(0);
+    expect(s.turns[0].end).toBe(5000);
+    expect(s.history).toEqual([]);
+    // What Claude Code sends while it waits out a usage limit is no new alert: the turn is over.
+    expect(applyEvents(s, [{ t: 65_000, k: 'notify', sid: 's', cwd: '/p', msg: 'Continuing your task', nt: 'quota_auto_resume_fired' }])).toEqual([]);
+  });
+
+  it('only flags notifications that ask for you, not news like "your answer was sent"', () => {
+    const notify = (t: number, type?: string) =>
+      toEvent({ hook_event_name: 'Notification', session_id: 's', cwd: '/p', message: 'm' + t, ...(type ? { notification_type: type } : {}) }, t)!;
+    const s = newState();
+    applyEvents(s, [{ t: 0, k: 'prompt', sid: 's', cwd: '/p' }]);
+    const news = ['elicitation_response', 'elicitation_complete', 'quota_auto_resume_fired', 'quota_auto_resume_disabled', 'plugin_notification', 'agent_completed', 'auth_success'];
+    for (const [i, type] of news.entries()) {
+      expect(applyEvents(s, [notify(i + 1, type)]), type).toEqual([]);
+      expect(s.sessions.s.status, type).toBe('busy');
+    }
+    // Older Claude Code sent no type: still counts.
+    const asks = ['permission_prompt', 'idle_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input', 'quota_auto_resume_stale', undefined];
+    for (const [i, type] of asks.entries()) {
+      applyEvents(s, [{ t: 100 + i * 2, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash' }]);
+      expect(applyEvents(s, [notify(101 + i * 2, type)]), String(type)).toMatchObject([{ type: 'attention', msg: 'm' + (101 + i * 2) }]);
+      expect(s.sessions.s.status).toBe('attention');
+    }
   });
 
   it('marks relayed notes as delivered and tracks coverage', () => {
@@ -172,6 +207,41 @@ describe('test detection', () => {
     ['cat pytest.ini', false],
     ['npm install', false],
   ])('%s → %s', (cmd, expected) => expect(isTestCommand(cmd)).toBe(expected));
+
+  it.each([
+    // pnpm / yarn / bun run a package's own binaries directly, and monorepos pick a package first.
+    ['pnpm vitest run', true],
+    ['pnpm exec jest', true],
+    ['yarn jest --ci', true],
+    ['bun vitest', true],
+    ['pnpm -r test', true],
+    ['pnpm --filter api test', true],
+    ['pnpm -F api test', true],
+    ['pnpm --filter=api test', true],
+    ['npm -w packages/core test', true],
+    ['npm --prefix web run test', true],
+    ['yarn --cwd web test', true],
+    // Other ecosystems.
+    ['bundle exec rspec spec/models', true],
+    ['python manage.py test', true],
+    ['python3 manage.py test accounts', true],
+    ['mix test', true],
+    ['swift test', true],
+    ['flutter test', true],
+    ['dart test', true],
+    // Not test runs.
+    ['pnpm add -D vitest', false],
+    ['yarn add jest', false],
+    ['pnpm --filter api build', false],
+    ['npm -w packages/core run build', false],
+    ['bundle install', false],
+    ['bundle exec rails server', false],
+    ['python manage.py migrate', false],
+    ['mix deps.get', false],
+    ['swift build', false],
+    ['flutter run', false],
+    ['dart pub get', false],
+  ])('package managers and other ecosystems: %s → %s', (cmd, expected) => expect(isTestCommand(cmd)).toBe(expected));
 
   it.each([
     ['Tests: 1 failed, 4 passed, 5 total', 'fail'],

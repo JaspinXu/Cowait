@@ -257,7 +257,7 @@ If Cowait helps you, a star on the repository helps other Claude Code users find
 
 ```mermaid
 flowchart LR
-    CC["Claude Code"] -- "UserPromptSubmit · PostToolUse<br/>Stop · Notification · SessionEnd" --> H["hook<br/>(always exits 0)"]
+    CC["Claude Code"] -- "UserPromptSubmit · PostToolUse<br/>Stop · StopFailure<br/>Notification · SessionEnd" --> H["hook<br/>(always exits 0)"]
     H -- append --> L[("events.jsonl")]
     L -- "poll every 400ms" --> P["Cowait panel<br/>review · play · learn · me"]
     P -- "your notes" --> Q[("feedback/")]
@@ -265,10 +265,10 @@ flowchart LR
     H -- "additionalContext,<br/>or blocks Stop once" --> CC
 ```
 
-- **The hook** is a tiny dependency-free program Claude Code runs on 5 events. It squeezes each payload into one compact log event. It can never block Claude: it always exits 0, with a hard 4-second timeout. On Windows the standalone binary takes about 32 ms per call, the Node version about 50 ms.
+- **The hook** is a tiny dependency-free program Claude Code runs on 6 events. It squeezes each payload into one compact log event. It can never block Claude: it always exits 0, with a hard 4-second timeout. On Windows the standalone binary takes about 32 ms per call, the Node version about 50 ms.
 - **The panel** folds the log into state: sessions busy or idle, each turn's title and files, rewards, per-day stats. The core is a pure reducer with its own tests. Whatever happened while the panel was closed is caught up quietly, without bells or alerts.
-- **Your notes** travel through a small folder, each tagged with the project and Claude session it is for, so with two sessions open, project A's notes never land in project B. After a tool call they reach Claude as `additionalContext`; if Claude is about to stop, Cowait **blocks Stop once** so it handles them first; if Claude is idle, they go along with your next message.
-- **Test detection** splits each Bash command at `&&`, `;` and `|`, recognises test runners (`npm test`, `pytest`, `go test`, `cargo test`, …) and reads the summary line for pass or fail.
+- **Your notes** travel through a small folder, each tagged with the project and Claude session it is for. The session that made the change gets the note; another session in the same project (a second tab, a worktree session below it) takes it only once that session has ended or the note has waited 30 minutes, and project A's notes never land in project B. Subagents (Explore, Plan, background agents) never take one: it waits for the main conversation. After a tool call notes reach Claude as `additionalContext`; if Claude is about to stop, Cowait **blocks Stop once** so it handles them first; if Claude is idle, they go along with your next message. Each note is handed over exactly once, and removed only after the hook's reply is out.
+- **Test detection** splits each shell command (Bash or PowerShell) at `&&`, `;` and `|`, recognises test runners (`npm test`, `pnpm --filter api test`, `pytest`, `python manage.py test`, `bundle exec rspec`, `go test`, `cargo test`, `mix test`, …) and reads the summary line for pass or fail.
 
 The whole loop has run end to end with real Claude Code sessions on Linux and Windows 11: Claude received a note and acted on it, Edits arrived with real line numbers, and `npm test` was recognised as passing.
 
@@ -320,8 +320,8 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | git clone | `<install folder>/data` |
 | custom | the `COWAIT_HOME` environment variable |
 
-**Kept on your machine**: the event log (rotated past 2 MB), panel state, the **first line** of each message you send Claude (up to 60 characters, as the turn's title; can be switched off), Claude's changes (clipped to a few thousand characters), your notes, AI-written decks.
-**Never kept**: the rest of your messages, file contents Claude read, command output.
+**Kept on your machine**: the event log (trimmed past 2 MB while the panel runs; while it is closed, the hook starts a new file past 8 MB and keeps only the previous one), panel state, the **first line** of each message you send Claude (up to 60 characters, as the turn's title; can be switched off), Claude's changes (clipped to a few thousand characters), your notes, AI-written decks.
+**Never kept**: the rest of your messages, file contents Claude read, the commands Claude runs and their output (only whether a command was a test run, and whether it passed).
 
 **The only network calls, both optional**: at most one npm lookup a day for a newer version (`updateCheck`); when you ask the AI for a deck, the topic or your last few diffs go to the model. No account, no analytics, no telemetry, no ads.
 

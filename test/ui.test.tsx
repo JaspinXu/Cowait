@@ -224,6 +224,39 @@ describe('panel', () => {
     app.unmount();
   });
 
+  it('tells you when a turn ended on an API error (a usage limit, say), once, with the reason', async () => {
+    const bells: string[] = [];
+    const write = process.stdout.write;
+    process.stdout.write = ((chunk: any, ...rest: any[]) => {
+      if (chunk === '\x07') {
+        bells.push(chunk);
+        return true;
+      }
+      return (write as any).call(process.stdout, chunk, ...rest);
+    }) as typeof process.stdout.write;
+    try {
+      const app = render(<App cfg={{ ...cfgEn, bell: true }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+      const t = Date.now();
+      emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'Refactor the parser' });
+      emit(editEv(t + 1, '/proj/a.ts', 'a', 'b'));
+      await until(() => (app.lastFrame() ?? '').includes('Claude is working'));
+      emit({ t: t + 2, k: 'stop', sid: 's', cwd: '/proj', err: 'rate_limit', why: 'Claude usage limit reached. Your limit will reset at 5pm' });
+      await until(() => (app.lastFrame() ?? '').includes('stopped on an error'));
+      const f = app.lastFrame()!;
+      expect(f).toContain('Claude stopped on an error: Claude usage limit reached');
+      expect(f).not.toContain('Claude finished');
+      expect(f).not.toContain('Claude is working');
+      // Claude Code then tells us it resumed by itself: no second alert, no second bell.
+      emit({ t: t + 3, k: 'notify', sid: 's', cwd: '/proj', msg: 'Continuing your task', nt: 'quota_auto_resume_fired' });
+      await sleep(150);
+      expect(bells).toHaveLength(1);
+      expect(loadState().coins).toBe(0);
+      app.unmount();
+    } finally {
+      process.stdout.write = write;
+    }
+  });
+
   it('says so when it brought the hooks up to date on start, after the daily bonus', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={5} pollMs={30} notice="Cowait’s hooks now use the new format" />);
     await sleep(60);
@@ -307,6 +340,39 @@ function emptyDayFor() {
   return { turns: 0, files: 0, reviewed: 0, flagged: 0, skimmed: 0, skipped: 0, notes: 0, learned: 0, puzzle: 0, practice: 0, sprints: 0, floors: 0, wins: 0, fullTurns: 0, xp: 0 };
 }
 
+describe('untrusted text', () => {
+  it('draws escape sequences left in an old log as ␛: a file Claude wrote cannot set your clipboard', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    const osc52 = '\x1b]52;c;ZWNobyBwd25lZAo=\x07';
+    // Written by an older hook, which kept these bytes as they were.
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: `Tidy up${osc52}` });
+    emit(editEv(t + 1, `/proj/src/evil${osc52}.ts`, 'a', `b${osc52}\x1b]8;;https://x.example\x1b\\link\x9b2J`));
+    await until(() => (app.lastFrame() ?? '').includes('link'));
+    const f = app.lastFrame()!;
+    expect(f).not.toMatch(/\x1b\]|\x07|\x9b/);
+    expect(f).toContain('Tidy up␛');
+    expect(f).toContain('evil␛.ts');
+    expect(f).toContain('b␛␛link2J');
+    app.unmount();
+  });
+});
+
+describe('large changes', () => {
+  it('says what part of a large change is not shown, and the header counts all of it', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'Rewrite the parser' });
+    const lines = Array.from({ length: 3 }, (_, i) => `+line ${i}`);
+    emit({ t: t + 1, k: 'tool', sid: 's', cwd: '/proj', tool: 'Write', edit: { file: '/proj/big.ts', kind: 'write', patch: [{ oldStart: 1, newStart: 1, lines }], clip: { add: 997, del: 0 } } });
+    await until(() => (app.lastFrame() ?? '').includes('big.ts'));
+    const f = app.lastFrame()!;
+    expect(f).toContain('+1000 -0');
+    expect(f).toContain('997 more lines not shown (open the file)');
+    app.unmount();
+  });
+});
+
 describe('notes to Claude', () => {
   it('m sends a free-form note to the project Claude is working in, and confirms delivery', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
@@ -332,6 +398,28 @@ describe('notes to Claude', () => {
     await sleep(100);
     expect(app.lastFrame()).toContain('Claude got your note');
     expect(app.lastFrame()).not.toContain('✎1');
+    app.unmount();
+  });
+
+  it('a note on a finished session’s change says it goes with your next message, even while another tab works', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 'a', cwd: '/proj' });
+    emit(editEv(t + 1, '/proj/a.ts', 'a', 'b', '/proj', 'a'));
+    emit({ t: t + 2, k: 'stop', sid: 'a', cwd: '/proj' });
+    // A second Claude tab in the same project is still working: the note waits for tab a anyway.
+    emit({ t: t + 3, k: 'prompt', sid: 'b', cwd: '/proj' });
+    await until(() => (app.lastFrame() ?? '').includes('Claude is working'));
+    app.stdin.write('x'); // close the "finished" alert
+    await until(() => !(app.lastFrame() ?? '').includes('Claude finished'));
+    app.stdin.write('n');
+    await until(() => (app.lastFrame() ?? '').includes('Note'));
+    await typeKeys(app, 'keep the old name');
+    app.stdin.write('\r');
+    await until(() => pendingNotes().length > 0);
+    expect(pendingNotes()[0]).toMatchObject({ sid: 'a', text: 'keep the old name' });
+    await until(() => (app.lastFrame() ?? '').includes('Noted'));
+    expect(app.lastFrame()).toContain('goes along with your next message');
     app.unmount();
   });
 

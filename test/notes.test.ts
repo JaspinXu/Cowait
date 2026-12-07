@@ -1,12 +1,16 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { handleHook } from '../src/hook.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { handleHook, hookReply } from '../src/hook.js';
 import { addNote, pendingNotes } from '../src/feedback.js';
 import { applyEvents } from '../src/engine/reducer.js';
 import { newState, recordNote, waitingNotes } from '../src/engine/state.js';
-import { tempHome } from './helpers.js';
+import { readEvents, tempHome } from './helpers.js';
 
+let home: string;
 beforeEach(() => {
-  tempHome();
+  home = tempHome();
 });
 
 const tool = (cwd: string, t: number) => handleHook(JSON.stringify({ session_id: 'x', cwd, hook_event_name: 'PostToolUse', tool_name: 'Read' }), t);
@@ -48,6 +52,132 @@ describe('note routing', () => {
   it('compares Windows folders without caring about case or slash style', () => {
     addNote({ id: 'w', t: 1, text: 'from the panel', cwd: 'G:\\Cowait' });
     expect(handleHook(JSON.stringify({ session_id: 'x', cwd: 'g:/cowait/src', hook_event_name: 'UserPromptSubmit' }), 10)).toContain('from the panel');
+  });
+});
+
+const at = (sid: string, cwd: string, hook_event_name: string, t: number, extra: object = {}) =>
+  handleHook(JSON.stringify({ session_id: sid, cwd, hook_event_name, ...extra }), t);
+
+describe('a note written for one Claude session', () => {
+  it('is left for that session, not taken by another session in the same project', () => {
+    addNote({ id: 'n', t: 1, text: 'this breaks the API', file: 'api.ts', cwd: '/work/shop', sid: 'A' });
+    // A second tab in the same repo: its next tool call, and its Stop (which would be blocked).
+    expect(at('B', '/work/shop', 'PostToolUse', 10, { tool_name: 'Read' })).toBeNull();
+    expect(at('B', '/work/shop', 'Stop', 11, { stop_hook_active: false })).toBeNull();
+    // A worktree session below the repo, and a headless `claude -p` script in the repo.
+    expect(at('W', '/work/shop/.claude/worktrees/w1', 'PostToolUse', 12, { tool_name: 'Read' })).toBeNull();
+    expect(at('P', '/work/shop', 'UserPromptSubmit', 13, { prompt: 'write a commit message' })).toBeNull();
+    expect(pendingNotes().map((n) => n.id)).toEqual(['n']);
+    // A itself gets it with its next prompt.
+    expect(at('A', '/work/shop', 'UserPromptSubmit', 14, { prompt: 'go on' })).toContain('this breaks the API');
+    expect(pendingNotes()).toEqual([]);
+  });
+
+  it('goes to the next session in its project once that session has ended (/exit, /clear)', () => {
+    addNote({ id: 'n', t: 1, text: 'for the closed tab', cwd: '/work/shop', sid: 'A' });
+    at('A', '/work/shop', 'SessionEnd', 5, { reason: 'clear' });
+    // Still never to a session in another project or a parent folder.
+    expect(at('X', '/work/other', 'PostToolUse', 9, { tool_name: 'Read' })).toBeNull();
+    expect(at('C', '/work/shop', 'PostToolUse', 10, { tool_name: 'Read' })).toContain('for the closed tab');
+  });
+
+  it('a resumed session (same id) gets its notes to itself again', () => {
+    at('A', '/work/shop', 'SessionEnd', 5, { reason: 'other' });
+    at('A', '/work/shop', 'UserPromptSubmit', 6, { prompt: 'back again' });
+    addNote({ id: 'n', t: 7, text: 'for the resumed tab', cwd: '/work/shop', sid: 'A' });
+    expect(at('B', '/work/shop', 'PostToolUse', 10, { tool_name: 'Read' })).toBeNull();
+    expect(at('A', '/work/shop', 'PostToolUse', 11, { tool_name: 'Read' })).toContain('for the resumed tab');
+  });
+
+  it('after half an hour unclaimed, any session in the project may take it', () => {
+    addNote({ id: 'n', t: 1000, text: 'still waiting', cwd: '/work/shop', sid: 'A' });
+    expect(at('B', '/work/shop', 'PostToolUse', 1000 + 29 * 60_000, { tool_name: 'Read' })).toBeNull();
+    expect(at('B', '/work/shop', 'PostToolUse', 1000 + 31 * 60_000, { tool_name: 'Read' })).toContain('still waiting');
+  });
+
+  it('forgets ended sessions after a week', () => {
+    at('old', '/work/shop', 'SessionEnd', 5);
+    const marker = path.join(home, 'ended', 'old');
+    expect(fs.existsSync(marker)).toBe(true);
+    const weekAgo = (Date.now() - 8 * 24 * 3600_000) / 1000;
+    fs.utimesSync(marker, weekAgo, weekAgo);
+    at('new', '/work/shop', 'SessionEnd', Date.now());
+    expect(fs.readdirSync(path.join(home, 'ended'))).toEqual(['new']);
+  });
+});
+
+describe('claiming a note', () => {
+  it('parallel hook processes deliver each note exactly once', async () => {
+    // Claude runs parallel tool calls all the time, and each PostToolUse is its own hook process.
+    // On Windows two renames of one file could both succeed, so a note went out two or more times.
+    const hookJs = path.resolve(__dirname, '../dist/hook.js');
+    const payload = JSON.stringify({ session_id: 'x', cwd: '/proj', hook_event_name: 'PostToolUse', tool_name: 'Read' });
+    for (let round = 0; round < 3; round++) {
+      const ids = ['a', 'b', 'c', 'd', 'e'].map((x) => x + round);
+      ids.forEach((id, i) => addNote({ id, t: i + 1, text: `note ${id}` }));
+      const procs = Array.from({ length: 40 }, () =>
+        spawn(process.execPath, [hookJs, '--cowait-hook'], { env: { ...process.env, COWAIT_HOME: home }, stdio: ['pipe', 'pipe', 'ignore'] }),
+      );
+      const outs = procs.map(
+        (p) =>
+          new Promise<string>((resolve) => {
+            let out = '';
+            p.stdout!.on('data', (c) => (out += c));
+            p.on('close', () => resolve(out));
+          }),
+      );
+      // Let them all start, then hand every one its payload at the same moment.
+      await new Promise((r) => setTimeout(r, 700));
+      for (const p of procs) p.stdin!.end(payload);
+      const all = (await Promise.all(outs)).join('\n');
+      for (const id of ids) expect(all.split(`"note ${id}\\"`).length - 1, `note ${id} delivered`).toBe(1);
+      expect(fs.readdirSync(path.join(home, 'feedback'))).toEqual([]);
+    }
+  }, 30_000);
+
+  it('a claim left by a hook that died is taken over after a minute', () => {
+    addNote({ id: 'n', t: 1, text: 'left behind' });
+    const note = path.join(home, 'feedback', '1-n.json');
+    fs.writeFileSync(note + '.claim', 'crashed-hook');
+    expect(tool('/proj', 10)).toBeNull(); // someone is delivering it right now
+    const old = (Date.now() - 61_000) / 1000;
+    fs.utimesSync(note + '.claim', old, old);
+    expect(tool('/proj', 11)).toContain('left behind');
+    expect(fs.readdirSync(path.join(home, 'feedback'))).toEqual([]);
+  });
+});
+
+describe('handing notes over', () => {
+  it('keeps a note until the reply that carries it has been written', () => {
+    addNote({ id: 'n', t: 1, text: 'add a test' });
+    const reply = hookReply(JSON.stringify({ session_id: 's', cwd: '/proj', hook_event_name: 'Stop', stop_hook_active: false }), 10);
+    expect(JSON.parse(reply.out!).reason).toContain('"add a test"');
+    // Claimed: a parallel hook does not take it as well…
+    expect(tool('/proj', 11)).toBeNull();
+    // …and when the reply could not be written, the next hook gets it.
+    reply.failed();
+    expect(readEvents(home).some((e) => e.k === 'delivered')).toBe(false);
+    const again = hookReply(JSON.stringify({ session_id: 's', cwd: '/proj', hook_event_name: 'UserPromptSubmit' }), 12);
+    expect(JSON.parse(again.out!).hookSpecificOutput.additionalContext).toContain('"add a test"');
+    again.delivered();
+    expect(pendingNotes()).toEqual([]);
+    expect(readEvents(home).filter((e) => e.k === 'delivered')).toEqual([{ t: 12, k: 'delivered', sid: 's', ids: ['n'] }]);
+  });
+
+  it('still hands notes to Claude when the event log cannot be written (disk full, read-only)', () => {
+    fs.mkdirSync(path.join(home, 'events.jsonl'));
+    const cases = [
+      { hook_event_name: 'Stop', stop_hook_active: false },
+      { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {}, tool_response: {} },
+      { hook_event_name: 'UserPromptSubmit', prompt: 'go on' },
+    ];
+    cases.forEach((ev, i) => {
+      addNote({ id: `d${i}`, t: 5, text: `note ${i}` });
+      const out = handleHook(JSON.stringify({ session_id: 's', cwd: '/proj', ...ev }), 10 + i);
+      const told = JSON.parse(out!);
+      expect(String(told.reason ?? told.hookSpecificOutput?.additionalContext)).toContain(`"note ${i}"`);
+    });
+    expect(pendingNotes()).toEqual([]);
   });
 });
 

@@ -14,37 +14,93 @@ export function saveState(s: State): void {
   writeJsonAtomic(paths.state(), s);
 }
 
-/** Read complete lines appended to the event log since `offset`. */
-export function readNewEvents(offset: number): { events: IEvent[]; offset: number } {
-  const file = paths.events();
-  let size: number;
+/** The most the panel reads from the log in one poll: a big backlog drains over a few polls. */
+export const READ_MAX = 4 * 1024 * 1024;
+/** The hook starts a new log past this size (see hook.ts), so an old file's unread tail is at most this. */
+const PREV_MAX = 8 * 1024 * 1024;
+
+function sizeOf(file: string): number {
   try {
-    size = fs.statSync(file).size;
+    return fs.statSync(file).size;
   } catch {
-    return { events: [], offset: 0 };
+    return 0;
   }
-  if (size < offset) offset = 0; // log was rotated or truncated
-  if (size === offset) return { events: [], offset };
+}
+
+function parseLines(buf: Buffer): IEvent[] {
+  const events: IEvent[] = [];
+  for (const line of buf.toString('utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  return events;
+}
+
+/** The byte just before `offset`: a saved position always sits right after a newline. */
+function endsLine(file: string, offset: number): boolean {
+  if (offset === 0) return true;
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const b = Buffer.alloc(1);
+      return fs.readSync(fd, b, 0, 1, offset - 1) === 1 && b[0] === 0x0a;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Complete lines of `file` from `offset`, at most `max` bytes. A chunk that holds no line end at
+ * all is a line too long to be an event: step over it.
+ */
+function readChunk(file: string, offset: number, max: number): { events: IEvent[]; offset: number } {
+  const size = sizeOf(file);
+  if (size <= offset) return { events: [], offset };
   const fd = fs.openSync(file, 'r');
   try {
-    const buf = Buffer.alloc(size - offset);
-    fs.readSync(fd, buf, 0, buf.length, offset);
-    const lastNl = buf.lastIndexOf(0x0a);
-    if (lastNl < 0) return { events: [], offset }; // a line is still being written
-    const text = buf.subarray(0, lastNl).toString('utf8');
-    const events: IEvent[] = [];
-    for (const line of text.split('\n')) {
-      if (!line.trim()) continue;
-      try {
-        events.push(JSON.parse(line));
-      } catch {
-        /* skip corrupt line */
-      }
+    const len = Math.min(size - offset, max);
+    const buf = Buffer.alloc(len);
+    const n = fs.readSync(fd, buf, 0, len, offset);
+    const lastNl = buf.subarray(0, n).lastIndexOf(0x0a);
+    if (lastNl >= 0) return { events: parseLines(buf.subarray(0, lastNl)), offset: offset + lastNl + 1 };
+    if (n < max) return { events: [], offset }; // a line is still being written
+    for (let at = offset + n; at < size; at += buf.length) {
+      const m = fs.readSync(fd, buf, 0, buf.length, at);
+      const nl = buf.subarray(0, m).indexOf(0x0a);
+      if (nl >= 0) return { events: [], offset: at + nl + 1 };
+      if (m === 0) break;
     }
-    return { events, offset: offset + lastNl + 1 };
+    return { events: [], offset };
   } finally {
     fs.closeSync(fd);
   }
+}
+
+/**
+ * Read complete lines appended to the event log since `offset`, at most `max` bytes at a time.
+ * A log started afresh (the hook moved a full one to events.1.jsonl, or it was deleted) shows as a
+ * file shorter than `offset`, or one whose byte before `offset` is not a line end: then the unread
+ * tail of events.1.jsonl is read once if it is small, and the new file from its start.
+ */
+export function readNewEvents(offset: number, max = READ_MAX): { events: IEvent[]; offset: number } {
+  const file = paths.events();
+  const size = sizeOf(file);
+  if (size === offset) return { events: [], offset };
+  if (size < offset || !endsLine(file, offset)) {
+    const prev = paths.eventsPrev();
+    const rest = sizeOf(prev) - offset;
+    // Only the file our position belongs to, and only if that is cheap; else catch up from the top.
+    const events = offset > 0 && rest > 0 && rest <= PREV_MAX && endsLine(prev, offset) ? readChunk(prev, offset, PREV_MAX).events : [];
+    return { events, offset: 0 };
+  }
+  return readChunk(file, offset, max);
 }
 
 const ROTATE_BYTES = 2 * 1024 * 1024;
@@ -68,21 +124,25 @@ export function rotateIfLarge(offset: number): { events: IEvent[]; rotated: bool
   } catch {
     return { events: [], rotated: false };
   }
-  const events: IEvent[] = [];
+  let events: IEvent[] = [];
   try {
-    const rest = fs.readFileSync(old).subarray(offset).toString('utf8');
-    for (const line of rest.split('\n')) {
-      if (!line.trim()) continue;
+    // Only what was appended since the last read (a few lines at most), never the whole file.
+    const rest = sizeOf(old) - offset;
+    if (rest > 0 && rest <= PREV_MAX) {
+      const fd = fs.openSync(old, 'r');
       try {
-        events.push(JSON.parse(line));
-      } catch {
-        /* partial line */
+        const buf = Buffer.alloc(rest);
+        const n = fs.readSync(fd, buf, 0, rest, offset);
+        events = parseLines(buf.subarray(0, n));
+      } finally {
+        fs.closeSync(fd);
       }
     }
-    fs.unlinkSync(old);
   } catch {
     /* ignore */
   }
+  // Everything is folded in (and saved right away): neither file is needed any more.
+  for (const f of [old, paths.eventsPrev()]) fs.rmSync(f, { force: true });
   return { events, rotated: true };
 }
 

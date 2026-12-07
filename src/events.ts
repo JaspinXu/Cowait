@@ -24,10 +24,17 @@ export interface EditInfo {
   /** Real unified-diff hunks with line numbers, when Claude Code provides them. */
   patch?: PatchHunk[];
   created?: boolean;
+  /**
+   * Lines of the change left out because it was too large to log (the patch past its line limit, a
+   * MultiEdit's later edits, the end of a long text). The panel says so and counts them.
+   */
+  clip?: { add: number; del: number };
 }
 
+/** A shell command (Bash or PowerShell tool): was it a test run, and how did it go. */
 export interface BashInfo {
-  cmd: string;
+  /** Logs from 1.1 and older (and the demo's made-up data). The hook no longer keeps command lines: they can hold tokens. */
+  cmd?: string;
   test: boolean;
   result: TestResult;
 }
@@ -36,17 +43,55 @@ export type IEvent =
   /** `p`: the first line of your message, shortened: the turn's title in the review tab. Stays local. */
   | { t: number; k: 'prompt'; sid: string; cwd: string; p?: string }
   | { t: number; k: 'tool'; sid: string; cwd: string; tool: string; edit?: EditInfo; bash?: BashInfo }
-  | { t: number; k: 'stop'; sid: string; cwd: string }
-  | { t: number; k: 'notify'; sid: string; cwd: string; msg: string }
+  /**
+   * `err`: the turn ended on an API error (StopFailure): its type, e.g. rate_limit. `why`: the error
+   * line Claude Code showed, e.g. "API Error: Rate limit reached" (an error string, not Claude's words).
+   */
+  | { t: number; k: 'stop'; sid: string; cwd: string; err?: string; why?: string }
+  /** `nt`: Claude Code's notification_type (missing from older versions). */
+  | { t: number; k: 'notify'; sid: string; cwd: string; msg: string; nt?: string }
   | { t: number; k: 'end'; sid: string }
   | { t: number; k: 'delivered'; sid: string; ids: string[] };
 
 const MAX_TEXT = 4000;
 const MAX_PATCH_LINES = 240;
 
+/**
+ * An escape sequence: CSI (`ESC [ … final`), a string command (OSC, DCS, PM, APC, SOS: `ESC ]`… up
+ * to BEL or `ESC \`, never past a line end), or a short escape. OSC 52 sets the clipboard, OSC 8
+ * hides a link, CSI moves the cursor or clears the screen.
+ */
+const ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
+/** C0 controls but tab and newline, DEL, and C1 (0x80–0x9f, which some terminals read as ESC sequences). */
+const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+
+/**
+ * Text from Claude or from files, made safe to store and draw in a terminal: escape sequences
+ * become a visible ␛ (so a reviewer sees something was there) and other control characters go.
+ * Tabs stay. Newlines stay in `multiline` text (CRLF becomes LF), else they become spaces.
+ */
+export function safeText(s: string, multiline = false): string {
+  const out = s.replace(ESC_SEQ, '␛');
+  return (multiline ? out.replace(/\r\n?/g, '\n') : out.replace(/\r?\n/g, ' ')).replace(CONTROLS, '');
+}
+
 function clip(s: unknown, max = MAX_TEXT): string {
   const str = typeof s === 'string' ? s : '';
   return str.length > max ? str.slice(0, max) + '\n…' : str;
+}
+
+const lineCount = (s: string) => (s ? s.split('\n').length : 0);
+
+/**
+ * File content or an edit's old or new string, made safe and cut to `max` characters at a line end;
+ * `cut`: how many of its lines were left out.
+ */
+function body(s: unknown, max = MAX_TEXT): { text: string; cut: number } {
+  const full = str(s);
+  if (full.length <= max) return { text: safeText(full, true), cut: 0 };
+  const end = full.lastIndexOf('\n', max);
+  const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + '…';
+  return { text: safeText(kept, true), cut: lineCount(full) - lineCount(kept) };
 }
 
 function str(v: unknown): string {
@@ -59,53 +104,83 @@ const TITLE_MAX = 60;
 export function promptTitle(prompt: unknown): string | undefined {
   const line = str(prompt)
     .split(/\r?\n/)
-    .map((x) => x.replace(/\s+/g, ' ').trim())
+    .map((x) => safeText(x).replace(/\s+/g, ' ').trim())
     .find(Boolean);
   if (!line) return undefined;
   const chars = Array.from(line);
   return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join('') + '…' : line;
 }
 
-function readPatch(resp: any): PatchHunk[] | undefined {
+type Cut = { add: number; del: number };
+
+/** Claude Code's patch, up to MAX_PATCH_LINES lines; the added and removed lines past that go into `cut`. */
+function readPatch(resp: any, cut: Cut): PatchHunk[] | undefined {
   const sp = resp?.structuredPatch;
   if (!Array.isArray(sp) || sp.length === 0) return undefined;
   const out: PatchHunk[] = [];
   let budget = MAX_PATCH_LINES;
   for (const h of sp) {
-    if (!h || !Array.isArray(h.lines) || budget <= 0) continue;
-    const lines = (h.lines as unknown[]).filter((l): l is string => typeof l === 'string').slice(0, budget);
+    if (!h || !Array.isArray(h.lines)) continue;
+    const all = (h.lines as unknown[]).filter((l): l is string => typeof l === 'string');
+    const lines = all.slice(0, Math.max(0, budget));
     budget -= lines.length;
-    out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l) => clip(l, 400)) });
+    for (const l of all.slice(lines.length)) {
+      if (l[0] === '+') cut.add++;
+      else if (l[0] === '-') cut.del++;
+    }
+    if (lines.length) out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l) => safeText(clip(l, 400))) });
   }
   return out.length ? out : undefined;
 }
 
+/** A before/after pair, cut like `body`; lines left out of each side go into `cut`. */
+function hunk(old: unknown, next: unknown, cut: Cut, max = MAX_TEXT): Hunk {
+  const o = body(old, max);
+  const n = body(next, max);
+  cut.del += o.cut;
+  cut.add += n.cut;
+  return { old: o.text, new: n.text };
+}
+
 function editInfo(tool: string, input: any, resp: any): EditInfo | undefined {
-  const file = str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath);
+  const file = safeText(str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath));
   if (!file) return undefined;
-  const patch = readPatch(resp);
+  const cut: Cut = { add: 0, del: 0 };
+  const patch = readPatch(resp, cut);
+  let info: EditInfo;
   switch (tool) {
     case 'Edit':
-      return { file, kind: 'edit', patch, hunks: patch ? undefined : [{ old: clip(input?.old_string), new: clip(input?.new_string) }] };
+      info = { file, kind: 'edit', patch, hunks: patch ? undefined : [hunk(input?.old_string, input?.new_string, cut)] };
+      break;
     case 'MultiEdit': {
-      const edits = Array.isArray(input?.edits) ? input.edits : [];
-      return {
-        file,
-        kind: 'multiedit',
-        patch,
-        hunks: patch ? undefined : edits.slice(0, 12).map((e: any) => ({ old: clip(e?.old_string, 1500), new: clip(e?.new_string, 1500) })),
-      };
+      const edits: any[] = Array.isArray(input?.edits) ? input.edits : [];
+      if (!patch)
+        for (const e of edits.slice(12)) {
+          // Not diffed here (the hook has no diff library): every line counts, an upper bound.
+          cut.del += lineCount(str(e?.old_string));
+          cut.add += lineCount(str(e?.new_string));
+        }
+      info = { file, kind: 'multiedit', patch, hunks: patch ? undefined : edits.slice(0, 12).map((e) => hunk(e?.old_string, e?.new_string, cut, 1500)) };
+      break;
     }
     case 'Write': {
       const created = resp?.type === 'create';
-      if (patch && !created) return { file, kind: 'write', patch };
-      return { file, kind: 'write', created, hunks: [{ old: '', new: clip(input?.content) }] };
+      if (patch && !created) info = { file, kind: 'write', patch };
+      else {
+        cut.add = cut.del = 0; // the patch is not used
+        info = { file, kind: 'write', created, hunks: [hunk('', input?.content, cut)] };
+      }
+      break;
     }
     case 'NotebookEdit':
-      return { file, kind: 'notebook', hunks: [{ old: '', new: clip(input?.new_source) }] };
+      cut.add = cut.del = 0;
+      info = { file, kind: 'notebook', hunks: [hunk('', input?.new_source, cut)] };
+      break;
     default:
       return undefined;
   }
+  if (cut.add || cut.del) info.clip = cut;
+  return info;
 }
 
 function bashInfo(input: any, resp: any): BashInfo | undefined {
@@ -117,14 +192,29 @@ function bashInfo(input: any, resp: any): BashInfo | undefined {
     const out = typeof resp === 'string' ? resp : `${str(resp?.stdout)}\n${str(resp?.stderr)}\n${str(resp?.output)}`;
     result = testOutcome(out);
   }
-  return { cmd: clip(cmd, 300), test, result };
+  return { test, result };
 }
+
+/**
+ * Notification types that mean Claude is stuck until you act: a permission prompt, an MCP form or
+ * URL, a background agent asking, a usage-limit wait that needs Enter, or idle after an unfinished
+ * turn. The rest are news (an answer was sent, Claude resumed by itself, a mod's message, sign-in).
+ * Older Claude Code sent no type: those still count.
+ */
+const ASKS = new Set(['permission_prompt', 'idle_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input', 'quota_auto_resume_stale']);
+
+export function asksForYou(type: string | undefined): boolean {
+  return !type || ASKS.has(type);
+}
+
+/** Claude's shell tools: Bash, and PowerShell on Windows (the only one when Git Bash is missing). Same input and output fields. */
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
 /** Turn a Claude Code hook payload into a compact log event (or null to ignore it). */
 export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): IEvent | null {
   if (!p || typeof p !== 'object') return null;
   const sid = str(p.session_id) || 'unknown';
-  const cwd = str(p.cwd);
+  const cwd = safeText(str(p.cwd));
   switch (p.hook_event_name) {
     case 'UserPromptSubmit': {
       const ev: IEvent = { t: now, k: 'prompt', sid, cwd };
@@ -133,11 +223,11 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
       return ev;
     }
     case 'PostToolUse': {
-      const tool = str(p.tool_name) || 'tool';
+      const tool = safeText(str(p.tool_name)) || 'tool';
       const ev: IEvent = { t: now, k: 'tool', sid, cwd, tool };
       const edit = editInfo(tool, p.tool_input, p.tool_response);
       if (edit) ev.edit = edit;
-      if (tool === 'Bash') {
+      if (SHELL_TOOLS.has(tool)) {
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;
       }
@@ -145,8 +235,23 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
     }
     case 'Stop':
       return { t: now, k: 'stop', sid, cwd };
-    case 'Notification':
-      return { t: now, k: 'notify', sid, cwd, msg: clip(p.message, 200) };
+    case 'StopFailure': {
+      const err = str(p.error);
+      const ev: IEvent = { t: now, k: 'stop', sid, cwd, err: /^[a-z_]{1,40}$/.test(err) ? err : 'unknown' };
+      // For StopFailure this is the API error string itself, not Claude's words.
+      const why = str(p.last_assistant_message)
+        .split(/\r?\n/)
+        .map((x) => safeText(x).trim())
+        .find(Boolean);
+      if (why) ev.why = Array.from(why).slice(0, 120).join('');
+      return ev;
+    }
+    case 'Notification': {
+      const ev: IEvent = { t: now, k: 'notify', sid, cwd, msg: safeText(clip(p.message, 200)) };
+      const nt = str(p.notification_type);
+      if (nt) ev.nt = nt.slice(0, 40);
+      return ev;
+    }
     case 'SessionEnd':
       return { t: now, k: 'end', sid };
     default:

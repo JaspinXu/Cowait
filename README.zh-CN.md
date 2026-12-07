@@ -252,7 +252,7 @@ Cowait 完全开源（[MIT](LICENSE)），所有功能都免费，没有付费�
 
 ```mermaid
 flowchart LR
-    CC["Claude Code"] -- "UserPromptSubmit · PostToolUse<br/>Stop · Notification · SessionEnd" --> H["hook<br/>（永远以 0 退出）"]
+    CC["Claude Code"] -- "UserPromptSubmit · PostToolUse<br/>Stop · StopFailure<br/>Notification · SessionEnd" --> H["hook<br/>（永远以 0 退出）"]
     H -- 追加 --> L[("events.jsonl")]
     L -- "每 400ms 轮询" --> P["Cowait 面板<br/>审阅 · 游戏 · 学习 · 我"]
     P -- "你写的话" --> Q[("feedback/")]
@@ -260,10 +260,10 @@ flowchart LR
     H -- "additionalContext，<br/>或一次性拦下 Stop" --> CC
 ```
 
-- **hook** 是一个没有任何依赖的小程序，Claude Code 在 5 个事件上调用它，把 payload 压成一条紧凑的事件追加到日志里。它永远不会卡住 Claude：始终以 0 退出，带 4 秒硬超时。在 Windows 上，独立可执行文件版本每次约 32 毫秒，Node 版本约 50 毫秒。
+- **hook** 是一个没有任何依赖的小程序，Claude Code 在 6 个事件上调用它，把 payload 压成一条紧凑的事件追加到日志里。它永远不会卡住 Claude：始终以 0 退出，带 4 秒硬超时。在 Windows 上，独立可执行文件版本每次约 32 毫秒，Node 版本约 50 毫秒。
 - **面板**把日志折叠成状态：会话忙/闲、每一轮的标题和文件、奖励结算、每天的统计。核心是一个纯函数 reducer，单独有测试。面板关着时发生的事，重新打开后会安静地补上，不响铃也不弹提醒。
-- **你写给 Claude 的话**通过一个小文件夹传递，每条都标着它属于哪个项目、哪个 Claude 会话；同时开着两个会话时，A 项目的话不会被送进 B 项目。工具调用之后，这些话以 `additionalContext` 送到 Claude 面前；如果 Claude 正要结束，Cowait 会**只拦一次** Stop 让它先处理；如果 Claude 已经闲着，就跟你下一条消息一起带过去。
-- **测试识别**：把每条 Bash 命令按 `&&`、`;`、`|` 拆成段逐段判断（`npm test`、`pytest`、`go test`、`cargo test` 等），再读测试框架的汇总行判断通过与否。
+- **你写给 Claude 的话**通过一个小文件夹传递，每条都标着它属于哪个项目、哪个 Claude 会话。改出这处代码的会话收到它；同一项目里的别的会话（另一个标签页、项目下面的 worktree 会话）要等那个会话结束、或者这条话等了 30 分钟才能接手；A 项目的话不会被送进 B 项目。子代理（Explore、Plan、后台代理）不会拿走留言，它会等主对话。工具调用之后，这些话以 `additionalContext` 送到 Claude 面前；如果 Claude 正要结束，Cowait 会**只拦一次** Stop 让它先处理；如果 Claude 已经闲着，就跟你下一条消息一起带过去。每条只送一次，hook 的回复写出去之后才删掉。
+- **测试识别**：把每条 Bash 或 PowerShell 命令按 `&&`、`;`、`|` 拆成段逐段判断（`npm test`、`pnpm --filter api test`、`pytest`、`python manage.py test`、`bundle exec rspec`、`go test`、`cargo test`、`mix test` 等），再读测试框架的汇总行判断通过与否。
 
 这套流程在 Linux 和 Windows 11 上都跟真实的 Claude Code 会话完整跑通过：留言送达后 Claude 照做了，Edit 带着真实行号进来，`npm test` 被判定为通过。
 
@@ -315,8 +315,8 @@ flowchart LR
 | 从源码 clone | `<安装目录>/data` |
 | 自定义 | 环境变量 `COWAIT_HOME` |
 
-**存在本机的**：事件日志（超过 2MB 自动滚动清理）、面板状态、每一轮你消息的**第一行**（最多 60 个字，作为标题；可以关掉）、Claude 的改动（截断到几千字以内）、留言、AI 生成的卡组。
-**不会存的**：你消息的其余部分、Claude 读过的文件内容、命令输出。
+**存在本机的**：事件日志（面板开着时超过 2MB 自动清理；面板关着时 hook 在超过 8MB 时另起一个新文件，只留上一个）、面板状态、每一轮你消息的**第一行**（最多 60 个字，作为标题；可以关掉）、Claude 的改动（截断到几千字以内）、留言、AI 生成的卡组。
+**不会存的**：你消息的其余部分、Claude 读过的文件内容、Claude 运行的命令和命令输出（只记一条命令是不是在跑测试、过没过）。
 
 **会联网的只有这两件事，都可以不用**：每天最多一次去 npm 查新版本（`updateCheck`）；你让 AI 出题时把主题或最近几处 diff 发给模型。没有账号、没有统计、没有遥测、没有广告。
 

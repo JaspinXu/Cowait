@@ -1,14 +1,19 @@
 /** Turn a review card into displayable diff lines. */
 import { structuredPatch } from 'diff';
-import type { EditInfo } from '../events.js';
+import { safeText, type EditInfo } from '../events.js';
 import { splitByWidth } from '../text.js';
 
 export interface DiffLine {
-  /** `sep` starts the next edit on a card that holds several edits to one file. */
-  type: 'add' | 'del' | 'ctx' | 'hunk' | 'sep';
+  /**
+   * `sep` starts the next edit on a card that holds several edits to one file. `cut` ends an edit
+   * too large to log whole: `no` lines of it are not shown.
+   */
+  type: 'add' | 'del' | 'ctx' | 'hunk' | 'sep' | 'cut';
   text: string;
   /** Line number in the new file (or old file for deletions), when known. For `sep`: the edit's number. */
   no?: number;
+  /** For `cut`: the added and removed lines not shown, so `diffStats` gives the real totals. */
+  hidden?: { add: number; del: number };
 }
 
 function fromPatchLines(oldStart: number, newStart: number, lines: string[], out: DiffLine[]): void {
@@ -38,7 +43,15 @@ export function cardDiff(card: EditInfo & { more?: EditInfo[] }): DiffLine[] {
   return out;
 }
 
+/** An edit's lines; one too large to log whole ends with a `cut` line. */
 function editDiff(card: EditInfo): DiffLine[] {
+  const out = shownDiff(card);
+  const c = card.clip;
+  if (c && c.add + c.del > 0) out.push({ type: 'cut', text: '', no: c.add + c.del, hidden: { add: c.add, del: c.del } });
+  return out;
+}
+
+function shownDiff(card: EditInfo): DiffLine[] {
   const out: DiffLine[] = [];
   if (card.patch?.length) {
     for (const h of card.patch) fromPatchLines(h.oldStart, h.newStart, h.lines, out);
@@ -78,11 +91,12 @@ export interface DiffRow {
 export function diffRows(lines: DiffLine[], width: number): DiffRow[] {
   const out: DiffRow[] = [];
   for (const d of lines) {
-    if (d.type === 'hunk' || d.type === 'sep') {
+    if (d.type === 'hunk' || d.type === 'sep' || d.type === 'cut') {
       out.push({ type: d.type, text: d.text, no: d.no });
       continue;
     }
-    splitByWidth(d.text.replace(/\t/g, '  '), width).forEach((text, i) =>
+    // safeText again: cards saved by older versions still hold raw control sequences.
+    splitByWidth(safeText(d.text).replace(/\t/g, '  '), width).forEach((text, i) =>
       out.push(i === 0 ? { type: d.type, text, no: d.no } : { type: d.type, text, cont: true }),
     );
   }
@@ -95,6 +109,10 @@ export function diffStats(lines: DiffLine[]): { add: number; del: number } {
   for (const d of lines) {
     if (d.type === 'add') add++;
     else if (d.type === 'del') del++;
+    else if (d.hidden) {
+      add += d.hidden.add;
+      del += d.hidden.del;
+    }
   }
   return { add, del };
 }
@@ -105,6 +123,10 @@ export function diffText(file: string, lines: DiffLine[], maxChars: number): str
   for (const d of lines) {
     if (d.type === 'sep') {
       s += `--- edit #${d.no} ---\n`;
+      continue;
+    }
+    if (d.type === 'cut') {
+      s += `… ${d.no} more changed lines not shown\n`;
       continue;
     }
     const prefix = d.type === 'add' ? '+' : d.type === 'del' ? '-' : d.type === 'hunk' ? '' : ' ';

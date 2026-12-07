@@ -6,6 +6,7 @@ import { pendingCards, recordNote, turnByKey, type ReviewCard, type State, type 
 import { applyVerdict, isSkim } from '../engine/economy.js';
 import { cardDiff, diffRows, diffStats } from '../engine/diff.js';
 import { addNote } from '../feedback.js';
+import { safeText } from '../events.js';
 import { normPath } from '../paths.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
 import { InputLine, Para, fit, newNoteId, useHint, useLine, useRefState, type ModeProps } from './common.js';
@@ -82,7 +83,7 @@ function rel(file: string, cwd: string): string {
 
 const short = (s: string, n: number) => (Array.from(s).length > n ? Array.from(s).slice(0, n - 1).join('') + '…' : s);
 
-const baseName = (f: string) => f.replace(/\\/g, '/').split('/').pop() || f;
+const baseName = (f: string) => safeText(f.replace(/\\/g, '/').split('/').pop() || f);
 
 const MARK: Record<string, [string, string]> = {
   new: ['●', 'yellow'],
@@ -159,7 +160,7 @@ function turnLine(g: TurnGroup, st: State, lang: Lang, now: number, manyProjects
   if (m?.pass) bits.push(t(lang, 'rv_pass'));
   else if (m?.fail) bits.push(t(lang, 'rv_fail'));
   bits.push(t(lang, 'rv_files', { n: g.cards.length }));
-  if (manyProjects) bits.push(path.basename(g.cards[0].cwd));
+  if (manyProjects) bits.push(safeText(path.basename(g.cards[0].cwd)));
   return bits.join(' · ');
 }
 
@@ -298,7 +299,10 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
       recordNote(s, { id: noteId, t: at, text, file: target.file, cwd });
     });
     if (selRef.current === target.id) setSel(next);
-    toast(t(lang, busy ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
+    // The note waits for the session that made the change, so that session decides when Claude sees it.
+    const owner = target.sid ? st.sessions[target.sid] : undefined;
+    const soon = owner ? owner.status !== 'idle' : busy;
+    toast(t(lang, soon ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
     setScroll(0);
   };
 
@@ -342,7 +346,8 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
 
   // ---------------------------------------------------------------- nothing waiting
   if (!card || !group) {
-    const last = [...st.turns].reverse().find((m) => m.files > 0);
+    const found = [...st.turns].reverse().find((m) => m.files > 0);
+    const last = found?.title ? { ...found, title: safeText(found.title) } : found;
     return (
       <Box flexDirection="column">
         {setupHint ? (
@@ -383,9 +388,10 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
 
   // ---------------------------------------------------------------- a file of a turn
   const gi = groups.findIndex((g) => g.key === group.key);
-  const title = group.meta?.title ?? t(lang, 'rv_untitled');
+  // Titles and paths saved by older versions can still hold raw control sequences.
+  const title = safeText(group.meta?.title ?? t(lang, 'rv_untitled'));
   const pos = groups.length > 1 ? t(lang, 'rv_turn', { i: gi + 1, n: groups.length }) : '';
-  const file = rel(card.file, card.cwd);
+  const file = safeText(rel(card.file, card.cwd));
   const n = parts(card);
   const kind = n > 1 ? t(lang, 'rv_parts', { n }) : card.created ? t(lang, 'rv_new_file') : t(lang, `kind_${card.kind}` as Key);
   const shownRows = rows.slice(sc, sc + view);
@@ -440,6 +446,12 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
             return (
               <Text key={k} color="cyan" wrap="truncate-end">
                 {t(lang, 'rv_part', { n: r.no ?? 0 })}
+              </Text>
+            );
+          if (r.type === 'cut')
+            return (
+              <Text key={k} color="yellow" wrap="truncate-end">
+                {t(lang, 'rv_cut', { n: r.no ?? 0 })}
               </Text>
             );
           const color = r.type === 'add' ? 'green' : r.type === 'del' ? 'red' : undefined;

@@ -335,6 +335,17 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         if (sig.pass) sub.push(t(lang, 'done_pass'));
         else if (sig.fail) sub.push(t(lang, 'done_fail'));
         if (waiting) sub.push(t(lang, 'done_pending', { n: waiting }));
+        if (sig.err) {
+          // Ended on an API error (a usage limit, an overloaded server): say why, nothing earned.
+          setAlert({
+            kind: 'attention',
+            text: t(lang, 'stopped', { msg: sig.why ?? sig.err.replace(/_/g, ' ') }),
+            sub: waiting ? t(lang, 'done_pending', { n: waiting }) : undefined,
+            turn: waiting ? sig.turn : undefined,
+          });
+          ring();
+          continue;
+        }
         setAlert({
           kind: 'done',
           text: t(lang, 'done', { t: fmtDur(sig.ms) }) + (files ? t(lang, files === 1 ? 'done_edit1' : 'done_edits', { n: files }) : '') + (multi && dir ? t(lang, 'done_cwd', { dir }) : ''),

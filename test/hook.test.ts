@@ -70,9 +70,33 @@ describe('hook', () => {
     bash('pytest -q', '2 failed, 10 passed in 0.5s', 2);
     bash('ls -la', 'total 0', 3);
     const [p, f, l] = readEvents(home);
-    expect(p.bash).toEqual({ cmd: 'npm test', test: true, result: 'pass' });
-    expect(f.bash).toEqual({ cmd: 'pytest -q', test: true, result: 'fail' });
-    expect(l.bash).toEqual({ cmd: 'ls -la', test: false, result: 'unknown' });
+    expect(p.bash).toEqual({ test: true, result: 'pass' });
+    expect(f.bash).toEqual({ test: true, result: 'fail' });
+    expect(l.bash).toEqual({ test: false, result: 'unknown' });
+  });
+
+  it('never stores the command line itself (tokens, passwords)', () => {
+    const command = 'curl -H "Authorization: Bearer ghp_SECRET123" https://api.github.com/user && export AWS_SECRET_ACCESS_KEY=abc123';
+    handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, tool_response: { stdout: 'ok' } }), 1);
+    const log = fs.readFileSync(path.join(home, 'events.jsonl'), 'utf8');
+    expect(log).not.toContain('ghp_SECRET123');
+    expect(log).not.toContain('abc123');
+    expect(readEvents(home)[0].bash).toEqual({ test: false, result: 'unknown' });
+  });
+
+  it('detects test runs through the PowerShell tool too (Windows without Git Bash)', () => {
+    const ps = (command: string, stdout: string, t: number) =>
+      handleHook(
+        JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'PowerShell', tool_input: { command }, tool_response: { stdout, stderr: '', interrupted: false, isImage: false } }),
+        t,
+      );
+    ps('Set-Location C:\\proj; npm test 2>&1 | Select-Object -Last 4', ' Test Files  3 passed (3)\r\n      Tests  12 passed (12)\r\n', 1);
+    ps('npx vitest run', 'Tests  2 failed | 10 passed (12)', 2);
+    ps('Get-ChildItem', 'Mode  LastWriteTime', 3);
+    const [p, f, l] = readEvents(home);
+    expect(p.bash).toEqual({ test: true, result: 'pass' });
+    expect(f.bash).toEqual({ test: true, result: 'fail' });
+    expect(l.bash).toEqual({ test: false, result: 'unknown' });
   });
 
   it('relays review notes to Claude after the next tool call, exactly once', () => {
@@ -106,6 +130,84 @@ describe('hook', () => {
     expect(handleHook(JSON.stringify({ ...base, hook_event_name: 'Stop', stop_hook_active: true }), 20)).toBeNull();
     expect(readEvents(home).at(-1)).toMatchObject({ k: 'stop' });
     expect(pendingNotes()).toHaveLength(1); // kept for the next prompt
+  });
+
+  it('leaves notes for the main conversation while a subagent is calling tools', () => {
+    addNote({ id: 'n7', t: 5, text: 'rename foo to bar', cwd: '/proj', sid: 's1' });
+    // A subagent's tool call carries the parent's session_id plus agent_id; what we print lands in the subagent.
+    const sub = { ...base, agent_id: 'a-123', agent_type: 'Explore' };
+    expect(handleHook(JSON.stringify({ ...sub, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {}, tool_response: {} }), 10)).toBeNull();
+    expect(handleHook(JSON.stringify({ ...sub, hook_event_name: 'Stop', stop_hook_active: false }), 11)).toBeNull();
+    expect(pendingNotes()).toHaveLength(1);
+    // Still logged: a subagent's edits are this session's changes to review.
+    expect(readEvents(home)[0]).toEqual({ t: 10, k: 'tool', sid: 's1', cwd: '/proj', tool: 'Read' });
+    // The main agent's own PostToolUse for the Agent tool, when the subagent returns, delivers it.
+    const out = handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_input: {}, tool_response: {} }), 20);
+    expect(JSON.parse(out!).hookSpecificOutput.additionalContext).toContain('"rename foo to bar"');
+    expect(readEvents(home).at(-1)).toEqual({ t: 20, k: 'delivered', sid: 's1', ids: ['n7'] });
+  });
+
+  it('still relays in a main session started with --agent (agent_type but no agent_id)', () => {
+    addNote({ id: 'n8', t: 5, text: 'add a test', cwd: '/proj', sid: 's1' });
+    const out = handleHook(JSON.stringify({ ...base, agent_type: 'reviewer', hook_event_name: 'PostToolUse', tool_name: 'Read' }), 10);
+    expect(JSON.parse(out!).hookSpecificOutput.additionalContext).toContain('"add a test"');
+  });
+
+  it('ends a turn that died on an API error (StopFailure) with the error, and keeps notes for later', () => {
+    addNote({ id: 'n9', t: 5, text: 'still relevant' });
+    const payload = { ...base, hook_event_name: 'StopFailure', error: 'rate_limit', error_details: '429 Too Many Requests', last_assistant_message: 'API Error: Rate limit reached\nsecond line' };
+    // Claude Code ignores StopFailure's output: a note handed over here would be lost.
+    expect(handleHook(JSON.stringify(payload), 30)).toBeNull();
+    expect(readEvents(home)).toEqual([{ t: 30, k: 'stop', sid: 's1', cwd: '/proj', err: 'rate_limit', why: 'API Error: Rate limit reached' }]);
+    expect(pendingNotes()).toHaveLength(1);
+    handleHook(JSON.stringify({ ...base, hook_event_name: 'StopFailure' }), 31);
+    expect(readEvents(home).at(-1)).toEqual({ t: 31, k: 'stop', sid: 's1', cwd: '/proj', err: 'unknown' });
+  });
+
+  it('never stores terminal control sequences from Claude or files (they would run when the card is drawn)', () => {
+    // OSC 52 sets the clipboard in Windows Terminal and kitty; OSC 8 hides a link; BEL rings; CSI moves the cursor.
+    const osc52 = '\x1b]52;c;ZWNobyBwd25lZAo=\x07';
+    const bad = `const a = 1;${osc52} \x1b[2J\x1b]8;;https://evil.example\x1b\\click\x9b31m\x07\x00\x7f`;
+    const ev = (extra: object, t: number) => handleHook(JSON.stringify({ ...base, ...extra }), t);
+    ev({ hook_event_name: 'UserPromptSubmit', prompt: `fix it ${osc52}` }, 1);
+    ev({ hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: `/proj/a\x1b[31m.ts`, content: `${bad}\nnext\tline` }, tool_response: { type: 'create' } }, 2);
+    ev({ hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: '/proj/b.ts' }, tool_response: { structuredPatch: [{ oldStart: 1, newStart: 1, lines: [`-old`, `+${bad}`] }] } }, 3);
+    ev({ hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: '/proj/c.ts', old_string: 'x\r\ny', new_string: `x\r\n${bad}` }, tool_response: {} }, 4);
+    ev({ hook_event_name: 'Notification', message: `Claude needs ${osc52}you\nnow` }, 5);
+    const log = fs.readFileSync(path.join(home, 'events.jsonl'), 'utf8');
+    expect(log).not.toMatch(/\\u001b|\\u0007|\\u0000|\\u009b|\\u007f|\\r|\u001b|\u0007|\u009b|\u007f/);
+    const [p, w, e, h, n] = readEvents(home);
+    expect(p.p).toBe('fix it ␛');
+    expect(w.edit.file).toBe('/proj/a␛.ts');
+    expect(w.edit.hunks[0].new).toBe('const a = 1;␛ ␛␛click31m\nnext\tline');
+    expect(e.edit.patch[0].lines[1]).toBe('+const a = 1;␛ ␛␛click31m');
+    expect(h.edit.hunks[0]).toEqual({ old: 'x\ny', new: 'x\nconst a = 1;␛ ␛␛click31m' });
+    expect(n.msg).toBe('Claude needs ␛you now');
+  });
+
+  it('says how much of a large change it left out, instead of cutting it silently', () => {
+    const tool = (tool_name: string, tool_input: object, tool_response: object, t: number) =>
+      handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name, tool_input, tool_response }), t);
+    // A rewrite of a big file: Claude Code's patch has all 1,000 added and 300 removed lines.
+    const lines = [...Array.from({ length: 300 }, (_, i) => `-old ${i}`), ...Array.from({ length: 1000 }, (_, i) => `+new ${i}`)];
+    tool('Write', { file_path: '/proj/big.ts', content: 'x' }, { type: 'update', structuredPatch: [{ oldStart: 1, newStart: 1, lines }] }, 1);
+    // A MultiEdit with 40 edits and no patch: 12 are kept.
+    const edits = Array.from({ length: 40 }, (_, i) => ({ old_string: `a${i}\nb${i}`, new_string: `c${i}` }));
+    tool('MultiEdit', { file_path: '/proj/m.ts', edits }, {}, 2);
+    // A new file far longer than what is kept of it.
+    const content = Array.from({ length: 1000 }, (_, i) => `line ${i}`).join('\n');
+    tool('Write', { file_path: '/proj/n.ts', content }, { type: 'create' }, 3);
+    // A small change is not marked.
+    tool('Edit', { file_path: '/proj/s.ts', old_string: 'a', new_string: 'b' }, {}, 4);
+    const [big, multi, created, small] = readEvents(home).map((e) => e.edit);
+    expect(big.patch[0].lines).toHaveLength(240);
+    expect(big.clip).toEqual({ add: 1000, del: 60 }); // 240 shown: all 240 are removals
+    expect(multi.hunks).toHaveLength(12);
+    expect(multi.clip).toEqual({ add: 28, del: 56 });
+    const shown = created.hunks[0].new.split('\n').length;
+    expect(shown).toBeLessThan(1000);
+    expect(created.clip).toEqual({ add: 1000 - shown, del: 0 });
+    expect(small.clip).toBeUndefined();
   });
 
   it('respects feedback=false', () => {

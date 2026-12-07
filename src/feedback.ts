@@ -1,11 +1,12 @@
 /**
  * Review notes travel from the panel to Claude through a folder of small files.
- * The panel writes one file per note; the hook claims files by renaming them
- * (rename is atomic, so parallel hook processes never deliver a note twice).
+ * The panel writes one file per note. A hook claims a note by creating `<note>.claim` exclusively
+ * (O_EXCL, atomic on every OS), so parallel hook processes never deliver a note twice, and removes
+ * the note only once its reply has been written, so a failed write never loses one.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { paths, within } from './paths.js';
+import { dataDir, paths, within } from './paths.js';
 import { ensureDir, parseJson } from './fsutil.js';
 
 export interface Note {
@@ -20,14 +21,49 @@ export interface Note {
   sid?: string;
 }
 
+/** A note for one session waits this long for it before another session in the project may take it. */
+export const NOTE_WAIT_MS = 30 * 60 * 1000;
+/** A claim this old belongs to a hook that died (each one is killed after 4 s): anyone may take over. */
+export const STALE_CLAIM_MS = 60 * 1000;
+const ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+const endedDir = () => path.join(dataDir(), 'ended');
+const endedFile = (sid: string) => path.join(endedDir(), sid.replace(/[^\w.-]/g, '_'));
+
+/**
+ * A session ended (/exit, /clear, a /resume switch): the notes written for it may now go to the next
+ * session in its project. Markers older than a week are forgotten.
+ */
+export function sessionEnded(sid: string, now = Date.now()): void {
+  ensureDir(endedDir());
+  fs.writeFileSync(endedFile(sid), '');
+  for (const f of fs.readdirSync(endedDir())) {
+    try {
+      const file = path.join(endedDir(), f);
+      if (now - fs.statSync(file).mtimeMs > ENDED_KEEP_MS) fs.unlinkSync(file);
+    } catch {
+      /* gone already */
+    }
+  }
+}
+
+/** A session that ended came back (`claude --resume` keeps its id): its notes are its own again. */
+export function sessionActive(sid: string): void {
+  fs.rmSync(endedFile(sid), { force: true });
+}
+
 /**
  * Should a hook running in session `sid`, working in `cwd`, hand this note over? Its own session
- * always; otherwise only a session inside the note's project, never one in a parent folder (that
- * would let a session opened in ~/code swallow notes meant for ~/code/shop-api). Notes without a
- * target, or a payload without a cwd, keep the old behaviour: anyone may take them.
+ * always. A note for another session waits for that one, unless it has ended or the note has waited
+ * half an hour. Otherwise only a session inside the note's project, never one in a parent folder
+ * (that would let a session opened in ~/code swallow notes meant for ~/code/shop-api). Notes without
+ * a project, or a payload without a cwd, keep the old behaviour: anyone may take them.
  */
-function isFor(note: Note, cwd?: string, sid?: string): boolean {
-  if (note.sid && sid && note.sid === sid) return true;
+function isFor(note: Note, cwd: string | undefined, sid: string | undefined, now: number): boolean {
+  if (note.sid && sid) {
+    if (note.sid === sid) return true;
+    if (now - note.t < NOTE_WAIT_MS && !fs.existsSync(endedFile(note.sid))) return false;
+  }
   if (!note.cwd || !cwd) return true;
   return within(cwd, note.cwd);
 }
@@ -65,45 +101,113 @@ export function pendingNotes(): Note[] {
 }
 
 /**
- * Take ownership of the waiting notes meant for this session (see `isFor`; all of them when the
- * caller passes no session) and remove them from the queue. Notes for other projects stay put, so
- * with two Claude sessions open, a note about project A never lands in project B's session.
- * Notes are tiny and rare: when there are none this is one directory read, as before.
+ * Own the note file `src`: true when this process created its claim. A claim left by a hook that
+ * died is taken over after a minute, by exactly one process: the takeover marker is named after
+ * that claim's token, and creating it is exclusive too.
  */
-export function claimNotes(cwd?: string, sid?: string): Note[] {
+function takeClaim(src: string): boolean {
+  const claim = `${src}.claim`;
+  const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    fs.writeFileSync(claim, token, { flag: 'wx' });
+    return true;
+  } catch (e: any) {
+    if (e?.code !== 'EEXIST') return false;
+  }
+  try {
+    // Token first, age second: a claim taken over in between looks fresh and is left alone.
+    const old = fs.readFileSync(claim, 'utf8').replace(/[^\w-]/g, '').slice(0, 40);
+    if (Date.now() - fs.statSync(claim).mtimeMs < STALE_CLAIM_MS) return false; // being delivered right now
+    fs.writeFileSync(`${claim}.${old || 'empty'}`, '', { flag: 'wx' });
+    fs.writeFileSync(claim, token); // fresh again: nobody else takes it over
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Remove a note file and everything claiming it. */
+function removeNote(dir: string, f: string): void {
+  fs.rmSync(path.join(dir, f), { force: true });
+  for (const x of fs.readdirSync(dir)) if (x.startsWith(`${f}.claim`)) fs.rmSync(path.join(dir, x), { force: true });
+}
+
+/** Notes this process has claimed: remove them once the reply carrying them is out, or put them back. */
+export interface Claim {
+  notes: Note[];
+  /** The reply was written: the notes are gone for good. */
+  done(): void;
+  /** The reply could not be written: the next hook takes them. */
+  release(): void;
+}
+
+/**
+ * Take ownership of the waiting notes meant for this session (see `isFor`; all of them when the
+ * caller passes no session). They stay on disk, claimed, until `done` or `release`. Notes are
+ * tiny and rare: when there are none this is one directory read.
+ */
+export function takeNotes(cwd?: string, sid?: string, now = Date.now()): Claim {
   const dir = paths.feedback();
-  const out: Note[] = [];
+  const notes: Note[] = [];
+  const files: string[] = [];
   for (const f of noteFiles()) {
     const src = path.join(dir, f);
     let note: Note | null = null;
     try {
       note = parseJson<Note>(fs.readFileSync(src, 'utf8'));
     } catch {
-      // Unreadable, or claimed by another hook a moment ago: the claim below sorts it out.
+      // Unreadable, or delivered by another hook a moment ago: the claim below sorts it out.
     }
-    if (note && typeof note.text === 'string' && !isFor(note, cwd, sid)) continue;
-    const claimed = `${src}.claimed-${process.pid}`;
+    if (note && typeof note.text === 'string' && !isFor(note, cwd, sid, now)) continue;
+    if (!takeClaim(src)) continue; // another hook process is handing it over
+    // Read again now that it is ours: another hook may have delivered it since the read above.
+    let text: string;
     try {
-      fs.renameSync(src, claimed);
-    } catch {
-      continue; // another hook process got it first
+      text = fs.readFileSync(src, 'utf8');
+    } catch (e: any) {
+      if (e?.code === 'ENOENT') removeNote(dir, f);
+      else fs.rmSync(`${src}.claim`, { force: true }); // busy (a virus scanner, say): next time
+      continue;
     }
     try {
-      // The rename is atomic and note files never change, so what was read above is what we own.
-      note ??= parseJson<Note>(fs.readFileSync(claimed, 'utf8'));
+      note = parseJson<Note>(text);
       if (!note || typeof note.text !== 'string') throw new Error('not a note');
-      out.push(note);
-      fs.unlinkSync(claimed);
+      notes.push(note);
+      files.push(f);
     } catch {
       // Never silently lose what the user wrote: set unreadable files aside instead of deleting them.
       try {
-        fs.renameSync(claimed, `${src}.unreadable`);
+        fs.renameSync(src, `${src}.unreadable`);
       } catch {
         /* ignore */
       }
+      fs.rmSync(`${src}.claim`, { force: true });
     }
   }
-  return out;
+  let open = true;
+  const finish = (fn: (f: string) => void) => {
+    if (!open) return;
+    open = false;
+    for (const f of files) {
+      try {
+        fn(f);
+      } catch {
+        /* a stale claim is taken over after a minute */
+      }
+    }
+  };
+  return {
+    notes,
+    done: () => finish((f) => removeNote(dir, f)),
+    release: () => finish((f) => fs.rmSync(path.join(dir, `${f}.claim`), { force: true })),
+  };
+}
+
+/** Claim the notes for this session and remove them at once (the demo, and callers with nothing to write). */
+export function claimNotes(cwd?: string, sid?: string, now = Date.now()): Note[] {
+  const c = takeNotes(cwd, sid, now);
+  c.done();
+  return c.notes;
 }
 
 /** The message Claude sees. Written in English so it works for any model prompt language. */
