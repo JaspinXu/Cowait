@@ -49,7 +49,15 @@ export function readJson<T>(file: string, fallback: T): T {
 
 /** Block this thread for `ms` (short waits in synchronous file code; there is no event loop to yield to). */
 export function pause(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    // A runtime that does not allow blocking waits here: spin instead (these waits are short).
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      /* wait */
+    }
+  }
 }
 
 /** Errors Windows gives while another program has the file open: worth trying again in a moment. */
