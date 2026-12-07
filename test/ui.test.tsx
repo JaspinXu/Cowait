@@ -45,11 +45,18 @@ type Term = { stdin: { write: (s: string) => void }; lastFrame: () => string | u
  * mounted the next tab would reach the old one, so tests must not race ahead of the render.
  */
 const press = async (app: Term, key: string, shows: string) => {
+  const before = app.lastFrame();
   app.stdin.write(key);
-  await until(() => (app.lastFrame() ?? '').includes(shows));
+  await until(() => (app.lastFrame() ?? '').includes(shows), 1500);
+  // On a slow CI runner the key can still beat the handler of the screen it was meant for (the
+  // screen is drawn before its handler attaches). Nothing moved: it was lost, send it again.
+  if (!(app.lastFrame() ?? '').includes(shows) && app.lastFrame() === before) {
+    app.stdin.write(key);
+    await until(() => (app.lastFrame() ?? '').includes(shows));
+  }
   expect(app.lastFrame()).toContain(shows);
   // The new screen is drawn before its key handler is attached: let it attach.
-  await sleep(20);
+  await sleep(50);
 };
 
 beforeEach(() => {
@@ -569,7 +576,8 @@ describe('games', () => {
       for (const ch of line) app.stdin.write(ch);
       await sleep(40);
     }
-    await until(() => loadState().totals.sprints === 1);
+    // Two hundred keys, each one a render: a slow CI runner needs more than the usual 3 s.
+    await until(() => loadState().totals.sprints === 1, 10_000);
     const f = app.lastFrame()!;
     expect(f).toContain('WPM');
     expect(loadState().totals.sprints).toBe(1);

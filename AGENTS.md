@@ -173,7 +173,7 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 14. **这个 harness 里 bash heredoc 偶尔解析失败**（内容里有反引号或某些引号组合时）：大段替换先用 Write 写成文件再跑，或者直接用 Edit。
 15. **vitest 会扫到 `.claude/worktrees/` 里 agent 的副本**：`vitest.config.ts` 只收 `test/`。
 16. **无头 Chrome 偶尔不写截图就退出**：`record.mjs` 的截图会重试 3 次。
-17. **刚切过去的页面，`useInput` 要等一拍才挂上**：屏幕上已经出现新页面，紧接着按的键可能还是旧页面收到的。测试里的 `press` 在等到画面后再 `sleep(20)`。切页面用 `press`，等状态变化用 `until`，别用固定 sleep。1.1.0 发版时 Windows CI 挂过：关提醒后马上按的 Tab 被还没换掉的旧处理函数吞了（它读的 `alert` 是 state），所以 App 的 `alert`/`overlay` 改成了 `useRefState`（同坑 1，有回归测试）。
+17. **刚切过去的页面，`useInput` 要等一拍才挂上**：屏幕上已经出现新页面，紧接着按的键可能还是旧页面收到的。测试里的 `press` 等到画面后再 `sleep(50)`，画面一点没动就重发一次（慢的 CI 机器上 20 ms 不够，2026-12-07 在 Node 20 的 macOS/Windows 上挂过）。切页面用 `press`，等状态变化用 `until`，别用固定 sleep。1.1.0 发版时 Windows CI 挂过：关提醒后马上按的 Tab 被还没换掉的旧处理函数吞了（它读的 `alert` 是 state），所以 App 的 `alert`/`overlay` 改成了 `useRefState`（同坑 1，有回归测试）。
 18. **改了剧本先跑 `test/friday.test.ts`**：它会抓出拼错的 flag、没标 `later` 的后果卡、超长文案；结局太容易或太难也会在平衡测试里失败。看界面用真实面板截图（`record.mjs` 的画法），别只看纯文本帧，半块字符和颜色在纯文本里看不出问题。
 19. **在用户桌面上实测窗口/输入**：别用 SendKeys 发字母（中文输入法会吃掉），要往面板发键用 `AttachConsole` + `WriteConsoleInput`；后台程序抢不到前台（前台锁），点击可能落到用户自己的窗口里，看被挡住的窗口用 `PrintWindow(h, hdc, 2)` 截图；关 `cmd` 不会关它下面的 node，残留进程会占着 `panel.lock`，按 PID 关。
 20. **Windows 上 spawn 的助手拿不到面板的终端**：所有 stdio 都是管道又 `windowsHide` 时 libuv 用 `CREATE_NO_WINDOW`，助手有自己的隐藏控制台，`GetConsoleWindow` 拿到的不是终端；要先 `FreeConsole` 再 `AttachConsole(面板 pid)`。调试窗口控制：设 `COWAIT_WINLOG=<文件>`，每条命令和回复都会记下来。
