@@ -31,6 +31,10 @@
 - A window helper that cannot start (PowerShell blocked by policy, say) no longer crashes the panel.
 - The bundle leaves out Ink's developer-tools code (and the `ws` library it brought along): 130 KB smaller.
 - After a panel was closed with its window (not with q), Cowait no longer refuses to start with "another panel is already running" when Windows has given that PID to some other program: a running panel refreshes its lock every 10 s, and a lock older than 30 s is ignored.
+- `cowait split` no longer says ✓ when nothing opened: a panel already running for the same data folder is reported in your own pane (before, tmux, zellij, kitty and iTerm2 flashed a pane that closed at once), and a Windows Terminal that cannot be started is reported as a failure.
+- `cowait split` works in tmux older than 3.1 (Ubuntu 20.04, Debian 10, RHEL 8), which rejected the split size with "-l invalid".
+- `cowait split` gives the panel at least 40 columns when the window has room for both (40% of a 90-column window was too narrow to draw).
+- Inside WSL, `cowait split` says how to open the pane instead of handing Windows Terminal Linux paths; from a VS Code or JetBrains terminal it no longer opens the panel in some other Windows Terminal window.
 
 ## 1.1.0 · 2026-12-07
 

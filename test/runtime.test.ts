@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { appVersion, isBunfsPath, isCompiled, packageRoot, selfCommand, setCompiledForTests, shQuote, splitPlan } from '../src/runtime.js';
+import { appVersion, isBunfsPath, isCompiled, isWsl, packageRoot, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
 import { dataDir } from '../src/paths.js';
 import { hookExec, hookStatus, install, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
 import { addNote } from '../src/feedback.js';
@@ -163,9 +163,45 @@ describe('cowait split', () => {
   });
 
   it('quotes each argument for tmux, which takes a shell command', () => {
-    const p = splitPlan(['/usr/bin/node', "/it's here/dist/cli.js"], cwd, { TMUX: '/tmp/tmux-1/default,1,0' })!;
+    const p = splitPlan(['/usr/bin/node', "/it's here/dist/cli.js"], cwd, { TMUX: '/tmp/tmux-1/default,1,0' }, { tmuxVersion: 'tmux 3.4' })!;
     expect(p.bin).toBe('tmux');
     expect(p.args).toEqual(['split-window', '-h', '-l', '40%', '-c', cwd, `/usr/bin/node '/it'\\''s here/dist/cli.js'`]);
+  });
+
+  it('sizes the tmux split with -p on tmux before 3.1, which rejects a percentage in -l', () => {
+    // tmux 3.0a (Ubuntu 20.04), 2.8 (Debian 10), 2.7 (RHEL 8): `-l 40%` fails with "create pane failed: -l invalid".
+    const tmux = { TMUX: '/tmp/tmux-1/default,1,0' };
+    for (const v of ['tmux 3.0a', 'tmux 2.8', 'tmux 2.7', 'tmux 1.8'])
+      expect(splitPlan(cmd, cwd, tmux, { tmuxVersion: v })!.args.slice(1, 4), v).toEqual(['-h', '-p', '40']);
+    for (const v of ['tmux 3.1', 'tmux 3.1c', 'tmux 3.5a', 'tmux next-3.6', 'tmux 10.0'])
+      expect(splitPlan(cmd, cwd, tmux, { tmuxVersion: v })!.args.slice(1, 4), v).toEqual(['-h', '-l', '40%']);
+    // `tmux -V` failed or said something odd: -p, which every tmux still accepts.
+    for (const v of [undefined, '', 'tmux master'])
+      expect(splitPlan(cmd, cwd, tmux, { tmuxVersion: v })!.args.slice(1, 4), String(v)).toEqual(['-h', '-p', '40']);
+  });
+
+  it('gives the panel at least 40 columns when the window has room for both', () => {
+    const tmux = { TMUX: '1' };
+    // 120 columns: 40% is 48, plenty.
+    expect(splitPercent(120)).toBe(40);
+    expect(splitPlan(cmd, cwd, tmux, { tmuxVersion: 'tmux 3.4', cols: 120 })!.args.slice(2, 4)).toEqual(['-l', '40%']);
+    // 90 columns: 40% would be 36, too narrow for the panel; 46% leaves Claude Code 48.
+    expect(splitPercent(90)).toBe(46);
+    expect(Math.floor((90 * splitPercent(90)) / 100)).toBeGreaterThanOrEqual(PANEL_MIN_COLS);
+    expect(splitPlan(cmd, cwd, tmux, { tmuxVersion: 'tmux 3.4', cols: 90 })!.args.slice(2, 4)).toEqual(['-l', '46%']);
+    expect(splitPlan(cmd, cwd, tmux, { tmuxVersion: 'tmux 3.0a', cols: 90 })!.args.slice(2, 4)).toEqual(['-p', '46']);
+    expect(splitPlan(cmd, cwd, { WEZTERM_PANE: '3' }, { cols: 90 })!.args).toContain('46');
+    expect(splitPlan(cmd, cwd, { KITTY_WINDOW_ID: '1' }, { cols: 90 })!.args).toContain('--bias=46');
+    expect(splitPlan(['C:\\node.exe'], 'G:\\proj', { WT_SESSION: 'x' }, { cols: 90 })!.args.slice(4, 6)).toEqual(['-s', '0.46']);
+    // 80 columns has no room for two 40-column panes: keep 40% (the panel then asks to be widened).
+    expect(splitPercent(80)).toBe(40);
+    // Width unknown (output not a terminal): 40%.
+    expect(splitPercent(undefined)).toBe(40);
+    for (let cols = 82; cols <= 200; cols++) {
+      const p = splitPercent(cols);
+      expect(Math.floor((cols * p) / 100), `${cols}`).toBeGreaterThanOrEqual(PANEL_MIN_COLS);
+      expect(cols - Math.ceil((cols * p) / 100) - 1, `${cols}`).toBeGreaterThanOrEqual(PANEL_MIN_COLS - 1);
+    }
   });
 
   it('passes argv straight through for zellij, WezTerm and kitty', () => {
@@ -184,6 +220,79 @@ describe('cowait split', () => {
   it('prefers a multiplexer over the terminal it runs in', () => {
     expect(splitPlan(cmd, cwd, { TMUX: '1', WEZTERM_PANE: '1', WT_SESSION: '1' })!.via).toBe('tmux');
     expect(splitPlan(cmd, cwd, { ZELLIJ: '0', KITTY_WINDOW_ID: '1' })!.via).toBe('zellij');
+  });
+
+  it('never hands Windows Terminal Linux paths from inside WSL, nor splits another window from an IDE terminal', () => {
+    // Windows Terminal passes WT_SESSION into WSL; wt.exe can neither start /usr/bin/node nor cd into /home/...
+    const wsl = { WT_SESSION: 'x', WSL_DISTRO_NAME: 'Ubuntu' };
+    expect(splitPlan(['/usr/bin/node', '/usr/lib/node_modules/cowait-cli/dist/cli.js'], '/home/dev/shop-api', wsl, { wsl: true })).toBeNull();
+    // A multiplexer inside WSL is fine: it is a Linux program.
+    expect(splitPlan(cmd, cwd, { ...wsl, TMUX: '1' }, { wsl: true })!.via).toBe('tmux');
+    // VS Code or JetBrains started from a Windows Terminal tab inherit WT_SESSION: `wt -w 0` would split some other window.
+    expect(splitPlan(cmd, cwd, { WT_SESSION: 'x', TERM_PROGRAM: 'vscode' })).toBeNull();
+    expect(splitPlan(cmd, cwd, { WT_SESSION: 'x', TERMINAL_EMULATOR: 'JetBrains-JediTerm' })).toBeNull();
+  });
+
+  it('recognises WSL by its variable or its kernel', () => {
+    expect(isWsl({ WSL_DISTRO_NAME: 'Ubuntu' }, 'linux', '')).toBe(true);
+    expect(isWsl({}, 'linux', 'Linux version 6.6.87.2-microsoft-standard-WSL2 (root@...)')).toBe(true);
+    expect(isWsl({}, 'linux', 'Linux version 4.4.0-19041-Microsoft (Microsoft@Microsoft.com)')).toBe(true);
+    expect(isWsl({}, 'linux', 'Linux version 6.8.0-45-generic (buildd@lcy02-amd64-075)')).toBe(false);
+    // A Windows program started from WSL is not in WSL: wt.exe understands its paths.
+    expect(isWsl({ WSL_DISTRO_NAME: 'Ubuntu' }, 'win32', '')).toBe(false);
+  });
+
+  describe('the command', () => {
+    const cliJs = path.resolve(__dirname, '../dist/cli.js');
+    // Only the variables a test names decide which terminal split sees (PATH included: case-insensitive on Windows).
+    const runSplit = (home: string, vars: Record<string, string>) => {
+      fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en', updateCheck: false }));
+      const env: NodeJS.ProcessEnv = { COWAIT_HOME: home, ...vars };
+      for (const [k, v] of Object.entries(process.env))
+        if (!/^(path|cowait_home|tmux|zellij|wezterm_pane|kitty_window_id|term_program|wt_session|wsl_distro_name|terminal_emulator)$/i.test(k)) env[k] = v;
+      return spawnSync(process.execPath, [cliJs, 'split'], { cwd: home, env, encoding: 'utf8', timeout: 20000 });
+    };
+
+    it('says a panel is already open, instead of opening a pane that closes at once', () => {
+      const home = tempHome();
+      // The test runner is a live process that is not the CLI: exactly a panel open in another pane.
+      fs.writeFileSync(path.join(home, 'panel.lock'), JSON.stringify({ pid: process.pid, t: Date.now() }));
+      // tmux detected, but no launcher on PATH: if split tried to open a pane it would print "split failed".
+      const r = runSplit(home, { TMUX: '/tmp/tmux-1/default,1,0', PATH: tempDir('cowait-nobin-') });
+      expect(r.stdout).toContain(`PID ${process.pid}`);
+      expect(r.stdout).not.toContain('✓');
+      expect(r.stdout).not.toMatch(/split failed/); // the launcher was never tried
+      expect(r.status).toBe(1);
+    });
+
+    it('reports a Windows Terminal it could not start, instead of claiming success', () => {
+      const home = tempHome();
+      const r = runSplit(home, { WT_SESSION: 'x', PATH: tempDir('cowait-nobin-') });
+      expect(r.stdout).not.toContain('✓');
+      expect(r.stdout).toMatch(/Windows Terminal split failed: .*ENOENT/);
+      expect(r.status).toBe(1);
+    });
+
+    it.runIf(process.platform === 'linux')('inside WSL, says how to open the pane instead of starting wt.exe', () => {
+      const home = tempHome();
+      const r = runSplit(home, { WT_SESSION: 'x', WSL_DISTRO_NAME: 'Ubuntu', PATH: tempDir('cowait-nobin-') });
+      expect(r.stdout).toMatch(/WSL/);
+      expect(r.stdout).not.toMatch(/✓|split failed/);
+    });
+
+    it.skipIf(process.platform === 'win32')('asks tmux its version, and sizes the split so tmux 3.0 accepts it', () => {
+      const home = tempHome();
+      const bin = tempDir('cowait-bin-');
+      const log = path.join(bin, 'args.txt');
+      fs.writeFileSync(
+        path.join(bin, 'tmux'),
+        `#!/bin/sh\nif [ "$1" = "-V" ]; then echo "tmux 3.0a"; exit 0; fi\nprintf '%s\\n' "$@" > '${log}'\n`,
+        { mode: 0o755 },
+      );
+      const r = runSplit(home, { TMUX: '/tmp/tmux-1/default,1,0', PATH: bin });
+      expect(r.stdout).toContain('✓');
+      expect(fs.readFileSync(log, 'utf8').split('\n').slice(0, 4)).toEqual(['split-window', '-h', '-p', '40']);
+    });
   });
 
   it('shell-quotes only when needed', () => {
