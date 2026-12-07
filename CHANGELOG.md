@@ -37,6 +37,7 @@
 - Windows: tests Claude runs through its PowerShell tool now count ("tests passed" and the +10💰 bonus), like those run through Bash.
 - The event log no longer keeps the command lines Claude runs (they can hold tokens or passwords); only whether a command was a test run and whether it passed.
 - More test runs are recognised: `pnpm vitest`, `yarn jest`, monorepo forms (`pnpm --filter api test`, `pnpm -r test`, `npm -w core test`), `bundle exec rspec`, `python manage.py test`, `mix test`, `swift test`, `flutter test` and `dart test`.
+- "Claude needs you" (with the bell) only comes for notifications that ask for you: a permission prompt, an MCP form or link, a background agent's question. An answered MCP question, Claude resuming after a usage limit or a mod's message no longer ring.
 
 ## 1.1.0 · 2026-12-07
 

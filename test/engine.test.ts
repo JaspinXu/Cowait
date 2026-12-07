@@ -8,7 +8,7 @@ import { cardDiff } from '../src/engine/diff.js';
 import { isTestCommand, testOutcome } from '../src/testdetect.js';
 import { rate, nextCard } from '../src/learn/srs.js';
 import { parseCards } from '../src/learn/generate.js';
-import type { IEvent } from '../src/events.js';
+import { toEvent, type IEvent } from '../src/events.js';
 
 const edit = (t: number, file = '/p/a.ts'): IEvent => ({ t, k: 'tool', sid: 's', cwd: '/p', tool: 'Edit', edit: { file, kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } });
 
@@ -54,6 +54,25 @@ describe('reducer', () => {
     expect(sig.at(-1)).toMatchObject({ type: 'attention' });
     applyEvents(s, [{ t: 3, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash' }]);
     expect(s.sessions.s.status).toBe('busy');
+  });
+
+  it('only flags notifications that ask for you, not news like "your answer was sent"', () => {
+    const notify = (t: number, type?: string) =>
+      toEvent({ hook_event_name: 'Notification', session_id: 's', cwd: '/p', message: 'm' + t, ...(type ? { notification_type: type } : {}) }, t)!;
+    const s = newState();
+    applyEvents(s, [{ t: 0, k: 'prompt', sid: 's', cwd: '/p' }]);
+    const news = ['elicitation_response', 'elicitation_complete', 'quota_auto_resume_fired', 'quota_auto_resume_disabled', 'plugin_notification', 'agent_completed', 'auth_success'];
+    for (const [i, type] of news.entries()) {
+      expect(applyEvents(s, [notify(i + 1, type)]), type).toEqual([]);
+      expect(s.sessions.s.status, type).toBe('busy');
+    }
+    // Older Claude Code sent no type: still counts.
+    const asks = ['permission_prompt', 'idle_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input', 'quota_auto_resume_stale', undefined];
+    for (const [i, type] of asks.entries()) {
+      applyEvents(s, [{ t: 100 + i * 2, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash' }]);
+      expect(applyEvents(s, [notify(101 + i * 2, type)]), String(type)).toMatchObject([{ type: 'attention', msg: 'm' + (101 + i * 2) }]);
+      expect(s.sessions.s.status).toBe('attention');
+    }
   });
 
   it('marks relayed notes as delivered and tracks coverage', () => {

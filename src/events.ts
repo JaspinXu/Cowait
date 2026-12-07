@@ -39,7 +39,8 @@ export type IEvent =
   | { t: number; k: 'prompt'; sid: string; cwd: string; p?: string }
   | { t: number; k: 'tool'; sid: string; cwd: string; tool: string; edit?: EditInfo; bash?: BashInfo }
   | { t: number; k: 'stop'; sid: string; cwd: string }
-  | { t: number; k: 'notify'; sid: string; cwd: string; msg: string }
+  /** `nt`: Claude Code's notification_type (missing from older versions). */
+  | { t: number; k: 'notify'; sid: string; cwd: string; msg: string; nt?: string }
   | { t: number; k: 'end'; sid: string }
   | { t: number; k: 'delivered'; sid: string; ids: string[] };
 
@@ -122,6 +123,18 @@ function bashInfo(input: any, resp: any): BashInfo | undefined {
   return { test, result };
 }
 
+/**
+ * Notification types that mean Claude is stuck until you act: a permission prompt, an MCP form or
+ * URL, a background agent asking, a usage-limit wait that needs Enter, or idle after an unfinished
+ * turn. The rest are news (an answer was sent, Claude resumed by itself, a mod's message, sign-in).
+ * Older Claude Code sent no type: those still count.
+ */
+const ASKS = new Set(['permission_prompt', 'idle_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input', 'quota_auto_resume_stale']);
+
+export function asksForYou(type: string | undefined): boolean {
+  return !type || ASKS.has(type);
+}
+
 /** Claude's shell tools: Bash, and PowerShell on Windows (the only one when Git Bash is missing). Same input and output fields. */
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
@@ -150,8 +163,12 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
     }
     case 'Stop':
       return { t: now, k: 'stop', sid, cwd };
-    case 'Notification':
-      return { t: now, k: 'notify', sid, cwd, msg: clip(p.message, 200) };
+    case 'Notification': {
+      const ev: IEvent = { t: now, k: 'notify', sid, cwd, msg: clip(p.message, 200) };
+      const nt = str(p.notification_type);
+      if (nt) ev.nt = nt.slice(0, 40);
+      return ev;
+    }
     case 'SessionEnd':
       return { t: now, k: 'end', sid };
     default:

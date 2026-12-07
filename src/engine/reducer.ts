@@ -1,5 +1,5 @@
 /** Folds hook events into panel state. Pure: no I/O, so it is easy to test. */
-import type { IEvent } from '../events.js';
+import { asksForYou, type IEvent } from '../events.js';
 import { normPath } from '../paths.js';
 import { ECON, expireOld, turnCoins } from './economy.js';
 import { dayOf, MAX_TURNS, turnByKey, type Session, type State, type TurnMeta } from './state.js';
@@ -127,8 +127,9 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
       case 'notify': {
         const x = session(s, e.sid, e.cwd, e.t);
         // Notifications also fire for "waiting for your input" after a finished turn; the
-        // turn_done alert already covered that. Only a busy session needing approval matters.
-        if (x.status === 'busy') {
+        // turn_done alert already covered that. Only a busy session needing approval matters,
+        // and only a notification that asks for you (not "your answer was sent").
+        if (x.status === 'busy' && asksForYou(e.nt)) {
           x.status = 'attention';
           x.lastAt = e.t;
           out.push({ type: 'attention', t: e.t, sid: e.sid, cwd: x.cwd, msg: e.msg });
