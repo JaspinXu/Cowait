@@ -182,7 +182,7 @@ const S = {
     ln_quick: '太快了，这张不加⚡',
     // play: hub
     gm_hub: '游戏',
-    gm_hub_keys: '1-4 选游戏 · ↑↓ Enter',
+    gm_hub_keys: '1-4 选游戏 · ↑↓ 移动 · Enter 打开',
     gm_back_hub: 'Esc 回游戏列表',
     gm_cost: '{n}⚡',
     gm_free_daily: '今日免费',
@@ -540,7 +540,7 @@ const S = {
     ln_gained: '+{n}⚡',
     ln_quick: 'too quick to count, no ⚡',
     gm_hub: 'Play',
-    gm_hub_keys: '1-4 pick a game · ↑↓ Enter',
+    gm_hub_keys: '1-4 pick a game · ↑↓ move · Enter open',
     gm_back_hub: 'Esc game list',
     gm_cost: '{n}⚡',
     gm_free_daily: 'free today',

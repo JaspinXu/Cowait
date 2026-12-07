@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
+import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { dispatchMouse, hintParts, installMouse, setInjector, splitMouse, watchMouse, KEY, type MouseEvent } from '../src/ui/mouse.js';
 import { tempHome } from './helpers.js';
@@ -127,6 +128,19 @@ describe('clicking in the panel', () => {
     await clickOn(app, 'o overtime', 'right');
     await until(() => app.lastFrame().includes('Friday Ship'));
     expect(app.lastFrame()).toContain('Stack Puzzle');
+  });
+
+  it('clicking Enter in the game list footer opens the selected game', async () => {
+    await open();
+    await clickOn(app, ' Play ');
+    await until(() => app.lastFrame().includes('Friday Ship'));
+    const footer = () => app.lastFrame().split('\n').at(-1) ?? '';
+    await until(() => footer().includes('Enter'));
+    const y = app.lastFrame().split('\n').length - 1;
+    const x = footer().indexOf('Enter') + 2;
+    dispatchMouse({ kind: 'click', x, y });
+    await until(() => loadState().arcade !== null);
+    expect(loadState().arcade).toBe('friday');
   });
 
   it('plays a Friday Ship scene with clicks only', async () => {
