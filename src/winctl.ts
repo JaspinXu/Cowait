@@ -9,6 +9,7 @@
  */
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
+import { systemExe } from './exepath.js';
 
 export interface Rect {
   x: number;
@@ -217,7 +218,8 @@ export class WindowsCtl implements WinCtl {
     if (this.ps) return this.ps;
     // -EncodedCommand: no script file to write, and execution policy does not apply to it.
     const encoded = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
-    const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
+    // By full path: a powershell.exe in the current folder must never be the one that runs.
+    const ps = spawn(systemExe('powershell'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
     ps.stdout.setEncoding('utf8');
     ps.stdout.on('data', (chunk: string) => {
       this.buf += chunk;

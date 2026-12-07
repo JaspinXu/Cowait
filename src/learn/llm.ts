@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_CONFIG, type Config } from '../config.js';
 import { t, type Lang } from '../i18n.js';
+import { shellExe } from '../exepath.js';
 
 export type Provider = 'anthropic' | 'claude-cli';
 
@@ -66,7 +67,7 @@ const cmdArg = (a: string) => (/^[\w.:\\/,=-]+$/.test(a) ? a : `"${a}"`);
 
 function spawnClaude(cmd: ClaudeCommand, args: string[], opts: SpawnOptions): ChildProcess {
   if (!cmd.shell) return spawn(cmd.file, args, opts);
-  return spawn([`"${cmd.file}"`, ...args.map(cmdArg)].join(' '), { ...opts, shell: true });
+  return spawn([`"${cmd.file}"`, ...args.map(cmdArg)].join(' '), { ...opts, shell: shellExe() });
 }
 
 /** Stop claude and anything it started: on Windows `kill` would only reach the cmd.exe in front of it. */

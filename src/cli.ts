@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// First: on Windows, stop programs being looked up in the current folder before anything can start one.
+import { onPath } from './exepath.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -584,16 +586,19 @@ async function cmdSplit(lang: Lang): Promise<void> {
   }
   const name = SPLIT_NAMES[plan.via];
   const opened = () => ok(zh ? `已在 ${name} 右侧分屏打开 Cowait` : `Opened Cowait in a ${name} split`);
+  // Windows: the launcher's full path from PATH, so a wt.exe in the current folder never stands in for it.
+  const bin = process.platform === 'win32' ? onPath(plan.bin) : plan.bin;
   let failure: string;
-  if (plan.detached) {
-    const err = await spawnDetached(plan.bin, plan.args);
+  if (!bin) failure = zh ? `PATH 里找不到 ${plan.bin}` : `${plan.bin} is not on PATH`;
+  else if (plan.detached) {
+    const err = await spawnDetached(bin, plan.args);
     if (!err) {
       opened();
       return;
     }
     failure = err.message;
   } else {
-    const r = spawnSync(plan.bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000 });
+    const r = spawnSync(bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000 });
     if (r.status === 0) {
       opened();
       return;

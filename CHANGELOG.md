@@ -105,6 +105,7 @@
 - The Pane path prompt (**p**) takes the folder Pane.exe is in and uses the Pane.exe inside; a folder without one, or a file that isn't an .exe, is refused with the reason instead of "✓ Found Pane.exe" and a 25-second wait.
 - Windows: Pane.exe is found on a Desktop that OneDrive backs up, and in a Downloads folder moved to another drive, as the checklist promises.
 - Windows with screens at different scaling (say a laptop at 150% and a monitor at 100%): a phone window moved onto the terminal's screen is placed a second time, so it no longer lands at the wrong size. Not yet tried on such a setup.
+- **Windows: Cowait no longer runs programs from the folder you start it in.** A repository with a `wt.exe`, `claude.bat` or `powershell.exe` at its root could have had it run by `cowait split`, `cowait doctor`, the Learn tab or the Phone tab. Windows' own tools now go by their full path, Windows Terminal is looked up in PATH only, and Cowait turns off Windows' current-folder search for itself and everything it starts.
 
 ## 1.1.0 · 2026-12-07
 

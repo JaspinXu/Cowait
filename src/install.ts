@@ -9,6 +9,7 @@ import path from 'node:path';
 import { dataDir, packageRoot } from './paths.js';
 import { isCompiled } from './runtime.js';
 import { spawnSync } from 'node:child_process';
+import { shellExe } from './exepath.js';
 import { ensureDir, parseJson, readJson, writeJsonAtomic } from './fsutil.js';
 
 export const HOOK_MARK = '--cowait-hook';
@@ -381,7 +382,7 @@ export function claudeVersion(): [number, number, number] | null {
   const given = process.env.COWAIT_CLAUDE_VERSION;
   if (given !== undefined) return parseVersion(given);
   if (knownClaude !== undefined) return knownClaude;
-  const r = spawnSync('claude --version', { shell: true, encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
+  const r = spawnSync('claude --version', { shell: shellExe(), encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
   knownClaude = r.status === 0 ? parseVersion(r.stdout ?? '') : null;
   return knownClaude;
 }

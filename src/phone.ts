@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { runCmd, winCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinTarget } from './winctl.js';
+import { systemExe } from './exepath.js';
 
 export type PhoneKind = 'iphone' | 'android';
 export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
@@ -188,7 +189,8 @@ export function paneAt(p: string): { path?: string; why?: PaneMiss } {
 export function findBin(name: string): string | undefined {
   const win = process.platform === 'win32';
   const exe = win ? `${name}.exe` : name;
-  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  // Absolute folders only: "." or another relative entry would find a file in the current folder.
+  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter((d) => path.isAbsolute(d));
   if (win) dirs.push(path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links'));
   else dirs.push('/opt/homebrew/bin', '/usr/local/bin', '/snap/bin');
   for (const d of dirs) {
@@ -387,9 +389,19 @@ export function scrcpyArgs(r: Rect | null, serial?: string): string[] {
   return args;
 }
 
+/** The system's own handler for a web page or settings page; Windows' by full path, never one in the current folder. */
+export function openCommand(url: string, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): [string, string[]] {
+  return platform === 'win32' ? [systemExe('explorer', env), [url]] : platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+}
+
+/** The clipboard tool that reads stdin; Windows' by full path. */
+export function clipboardCommand(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): [string, string[]] {
+  return platform === 'win32' ? [systemExe('clip', env), []] : platform === 'darwin' ? ['pbcopy', []] : ['xclip', ['-selection', 'clipboard']];
+}
+
 /** Open a web page or a system settings page with the system's own handler. */
 export function openUrl(url: string): void {
-  const [bin, args] = process.platform === 'win32' ? ['explorer.exe', [url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  const [bin, args] = openCommand(url);
   try {
     spawn(bin, args, { detached: true, stdio: 'ignore' }).unref();
   } catch {
@@ -399,8 +411,7 @@ export function openUrl(url: string): void {
 
 /** Put text on the clipboard; false if there is no clipboard tool. */
 export function copyText(text: string): Promise<boolean> {
-  const [bin, args]: [string, string[]] =
-    process.platform === 'win32' ? ['clip.exe', []] : process.platform === 'darwin' ? ['pbcopy', []] : ['xclip', ['-selection', 'clipboard']];
+  const [bin, args] = clipboardCommand();
   return new Promise((resolve) => {
     try {
       const p = spawn(bin, args, { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
