@@ -33,6 +33,12 @@
 - A damaged progress file (a power cut mid-save, a full disk) no longer resets your level, streak, achievements and flashcards: each save keeps the last good copy as `state.json.bak`, the panel restores it and tells you, and the damaged file is kept as `state.json.corrupt-<time>`. Saves are flushed to disk before they replace the old file.
 - Windows: a save no longer rewrites `state.json` in place when another program (the status line, an antivirus scan) has it open; it waits a moment and replaces it whole. A save that still fails (a full disk, say) no longer crashes the panel: it says so and tries again.
 - macOS/Linux: the data folder (Claude's diffs, your prompt titles and notes) is now private to your account: created `0700` with `0600` files, also by the install script, and a folder an older version left readable by other accounts is closed up when the panel starts.
+- Leaving a permission prompt unanswered for more than 15 minutes no longer splits the turn into a titled half and an untitled one with the wrong duration, and a Stop right after such a wait is no longer ignored (no "finished" alert, no coins).
+- A turn interrupted with Esc is closed when you send your next message (or after 15 quiet minutes), so the empty Review tab no longer says it is "still going" hours later.
+- "Whole turn reviewed" (its XP, the daily quest and the "Nothing Missed" achievement) is granted only once the turn has ended, not after reading the first file while Claude is still writing the rest.
+- When more than 150 changes wait, the oldest unread ones that have to make room are counted as archived (so `cowait stats` adds up), the panel says how many, and their turn can no longer count as read in full.
+- A turn whose files still wait for review keeps its title and its full-turn credit, however many turns come after it.
+- A file Claude edits more than 20 times in a turn stays one card (the latest 20 edits are shown), and a file it changes again after you approved it reopens its card: "N files changed" and coverage count each file once.
 
 ## 1.1.0 · 2026-12-07
 

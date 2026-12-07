@@ -6,7 +6,7 @@
  *              did work, and a bonus when tests pass. Spent on permanent game gear.
  * Rewarding outcomes instead of minutes means a 20-minute run that goes nowhere pays nothing extra.
  */
-import { localDay, turnByKey, type CardStatus, type State } from './state.js';
+import { dayOf, localDay, turnByKey, type CardStatus, type ReviewCard, type State } from './state.js';
 import { track } from './progress.js';
 
 export { localDay };
@@ -81,16 +81,47 @@ export function applyVerdict(
     track(s, 'skipped', now);
   }
   s.energy += gain;
-  // Every file of a turn read (none skimmed, none skipped): that turn was reviewed in full.
-  const meta = turnByKey(s, card.turn);
-  if (meta && !meta.full && verdict !== 'skip' && !card.quick) {
-    const mates = s.review.filter((c) => c.turn === card.turn);
-    if (mates.every((c) => (c.status === 'ok' || c.status === 'flag') && !c.quick)) {
-      meta.full = true;
-      track(s, 'fullTurn', now);
-    }
-  }
+  checkFullTurn(s, card.turn, now);
   return gain;
+}
+
+/**
+ * A turn that is over, with every one of its files read (none skimmed, skipped or dropped unread),
+ * was reviewed in full: rewarded once. Checked when a verdict lands and when the turn ends, since
+ * files that have not arrived yet cannot have been read. Returns whether it was granted now.
+ */
+export function checkFullTurn(s: State, key: string | undefined, now: number): boolean {
+  const meta = turnByKey(s, key);
+  if (!meta || meta.full || meta.end === undefined || meta.lost) return false;
+  const mates = s.review.filter((c) => c.turn === key);
+  if (!mates.length || !mates.every((c) => (c.status === 'ok' || c.status === 'flag') && !c.quick)) return false;
+  meta.full = true;
+  track(s, 'fullTurn', now);
+  return true;
+}
+
+/**
+ * Claude changed a file again after you decided on it, in the same turn: the card is waiting
+ * again, and the earlier decision no longer counts (the next one does), so each file is counted
+ * once. Energy and XP already earned for reading the earlier version stay earned.
+ */
+export function reopenCard(s: State, card: ReviewCard, now: number): void {
+  if (card.status === 'new') return;
+  const take = (k: 'reviewed' | 'flagged' | 'skimmed' | 'skipped', today = true) => {
+    s.totals[k] = Math.max(0, s.totals[k] - 1);
+    if (today) dayOf(s, now)[k] = Math.max(0, dayOf(s, now)[k] - 1);
+  };
+  if (card.expired) {
+    // Archived by the clock (counted in the totals only, see expireOld).
+    take('skipped', false);
+    s.totals.expired = Math.max(0, s.totals.expired - 1);
+  } else if (card.quick) take('skimmed');
+  else if (card.status === 'ok') take('reviewed');
+  else if (card.status === 'flag') take('flagged');
+  else take('skipped');
+  card.status = 'new';
+  card.quick = undefined;
+  card.expired = undefined;
 }
 
 /** Archive changes nobody looked at for a day. Returns how many were archived. */

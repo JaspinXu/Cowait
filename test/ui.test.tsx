@@ -408,10 +408,14 @@ describe('reviewing', () => {
     await sleep(900);
     app.stdin.write('y');
     await sleep(60);
+    // Files that have not arrived yet cannot have been read: it counts once the turn is over.
+    expect(loadState().days[localDay(Date.now())].fullTurns).toBe(0);
+    emit({ t: t + 3000, k: 'stop', sid: 's', cwd: '/proj' });
+    await until(() => loadState().days[localDay(Date.now())].fullTurns === 1, 6000); // saved within 3 s
     expect(loadState().days[localDay(Date.now())].fullTurns).toBe(1);
     expect(loadState().achievements.full_turn).toBeGreaterThan(0);
     app.unmount();
-  });
+  }, 12000);
 
   it('Enter on the "finished" alert opens that turn', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);

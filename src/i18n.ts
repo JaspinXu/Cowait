@@ -378,6 +378,7 @@ const S = {
     save_failed: '⚠ 进度没存上（{e}），稍后自动重试',
     state_restored: '进度文件损坏，已从上次的备份恢复（坏文件已另存）',
     state_reset: '进度文件损坏且没有备份，只能从头开始（坏文件已另存）',
+    dropped: '待审队列满了：{n} 个较早的改动没看就归档了',
   },
   en: {
     brand: 'Cowait',
@@ -733,6 +734,7 @@ const S = {
     save_failed: "⚠ Couldn't save progress ({e}); trying again soon",
     state_restored: 'State file was damaged: restored the last backup',
     state_reset: 'State file was damaged, no backup: starting over',
+    dropped: 'Queue full: {n} older changes were archived unread',
   },
 } as const;
 

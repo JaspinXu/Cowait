@@ -197,13 +197,18 @@ describe('turns and the queue', () => {
     expect(dayOf(s, 20)).toMatchObject({ turns: 1, files: 2 });
   });
 
-  it('rewards a fully read turn once, even if Claude edits it again later', () => {
+  it('rewards a fully read turn once it ends, and the next turn on its own', () => {
     const s = newState();
     applyEvents(s, [{ t: 10, k: 'prompt', sid: 's', cwd: '/p' }, edit(11, '/p/a.ts')]);
     applyVerdict(s, s.review[0].id, 'ok');
     applyEvents(s, [edit(12, '/p/b.ts')]);
     applyVerdict(s, s.review[1].id, 'ok');
+    applyEvents(s, [{ t: 13, k: 'stop', sid: 's', cwd: '/p' }]);
     expect(Object.values(s.days).reduce((n, d) => n + d.fullTurns, 0)).toBe(1);
+    applyEvents(s, [edit(14, '/p/c.ts')]);
+    applyVerdict(s, s.review[2].id, 'ok');
+    applyEvents(s, [{ t: 15, k: 'stop', sid: 's', cwd: '/p' }]);
+    expect(Object.values(s.days).reduce((n, d) => n + d.fullTurns, 0)).toBe(2);
   });
 
   it('a skimmed file means the turn was not read in full', () => {

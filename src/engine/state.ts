@@ -38,6 +38,8 @@ export interface ReviewCard extends EditInfo {
   quick?: boolean;
   /** Left unreviewed for over a day and archived (counted as skipped). */
   expired?: boolean;
+  /** Earlier edits no longer on the card: it keeps the latest 20 of a file's edits in one turn. */
+  older?: number;
 }
 
 /** One Claude turn: from your message to Claude stopping. Review is grouped by turn. */
@@ -56,6 +58,8 @@ export interface TurnMeta {
   files: number;
   /** Every file of this turn was read (rewarded once). */
   full?: boolean;
+  /** Files of this turn dropped unread from a full review queue: it can no longer be read in full. */
+  lost?: number;
 }
 
 export interface Totals {

@@ -421,6 +421,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
     if (sigs.length) onSignals(sigs, s ?? cur);
     if (archived) showToast(t(lang, 'expired', { n: archived }), 'gray');
+    // Once per batch, even when catching up: changes nobody will ever see in the queue.
+    const dropped = sigs.reduce((n, x) => n + (x.type === 'dropped' ? x.count : 0), 0);
+    if (dropped) pushToast({ text: t(lang, 'dropped', { n: dropped }), color: 'yellow', kind: 'reward' });
     if (evs.length) celebrate(evs);
     // Second granularity: React skips the re-render when the value has not changed.
     setNow(Math.floor(t0 / 1000) * 1000);

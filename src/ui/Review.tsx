@@ -39,7 +39,8 @@ function shownMs(key: string): number {
   return (dwell.get(key) ?? 0) + (showing?.key === key ? Date.now() - showing.since : 0);
 }
 
-const parts = (c: ReviewCard) => 1 + (c.more?.length ?? 0);
+/** Edits to the file in this turn, including older ones the card no longer shows. */
+const parts = (c: ReviewCard) => 1 + (c.more?.length ?? 0) + (c.older ?? 0);
 /** A new edit folded into the card is new content: its reading clock starts over. */
 const contentKey = (c: ReviewCard) => `${c.id}:${parts(c)}`;
 const changedLines = (c: ReviewCard) => {
@@ -148,12 +149,17 @@ function Chips({ lines, hidden, current, pick }: { lines: ChipRow[]; hidden: num
   );
 }
 
+/** Claude is still working on this turn (not just a turn that never got its Stop). */
+function isRunning(m: TurnMeta | undefined, st: State): boolean {
+  const session = m ? st.sessions[m.sid] : undefined;
+  return !!m && !m.end && session?.status !== 'idle' && session?.turnStart === m.start;
+}
+
 function turnLine(g: TurnGroup, st: State, lang: Lang, now: number, manyProjects: boolean): string {
   const m = g.meta;
   const start = m?.start ?? g.cards[0].t;
   const bits: string[] = [];
-  const session = m ? st.sessions[m.sid] : undefined;
-  const running = !!m && !m.end && session?.status !== 'idle' && session?.turnStart === m.start;
+  const running = isRunning(m, st);
   bits.push(running ? t(lang, 'rv_running') : t(lang, 'rv_ago', { t: fmtAgo(now - (m?.end ?? g.cards[g.cards.length - 1].last ?? start), lang) }));
   if (m?.end) bits.push(t(lang, 'rv_took', { t: fmtDur(m.end - m.start) }));
   if (m?.pass) bits.push(t(lang, 'rv_pass'));
@@ -343,6 +349,8 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
   // ---------------------------------------------------------------- nothing waiting
   if (!card || !group) {
     const last = [...st.turns].reverse().find((m) => m.files > 0);
+    // A turn with no end may just have missed its Stop (Esc): only a live one is "still going".
+    const lastAt = last ? (last.end ?? Math.max(last.start, ...st.review.filter((c) => c.turn === last.key).map((c) => c.last ?? c.t))) : 0;
     return (
       <Box flexDirection="column">
         {setupHint ? (
@@ -363,9 +371,9 @@ export function Review({ st, update, lang, active, blocked, width, height, now, 
             {last ? (
               <Para
                 text={
-                  last.end
-                    ? t(lang, 'rv_last', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files, ago: fmtAgo(now - last.end, lang) })
-                    : t(lang, 'rv_last_running', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files })
+                  isRunning(last, st)
+                    ? t(lang, 'rv_last_running', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files })
+                    : t(lang, 'rv_last', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files, ago: fmtAgo(now - lastAt, lang) })
                 }
                 width={paraW}
                 color="gray"
