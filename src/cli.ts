@@ -90,7 +90,17 @@ async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<
     if ((await panelOnce({ demo: true, fast: opts.fast, back: true })) === 'closed') break;
     next = await panelOnce({});
   }
+  await letGoOfPhone();
   process.exit(0);
+}
+
+/**
+ * Before the panel goes: the phone on the phone tab becomes an ordinary window again (Node ends the
+ * window helper with the panel, and a phone put away there would have no taskbar button left).
+ */
+async function letGoOfPhone(): Promise<void> {
+  const { letGoOfWindows } = await import('./winctl.js');
+  await letGoOfWindows();
 }
 
 /** One panel, from load to quit. Resolves to 'demo' when the welcome screen asked to see the demo first. */
@@ -202,7 +212,8 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     }
     stopDemo?.();
     restore();
-    process.exit(128 + (os.constants.signals[sig] ?? 1));
+    // Closing the pane: Windows gives the process a few seconds for this before it ends it anyway.
+    void letGoOfPhone().finally(() => process.exit(128 + (os.constants.signals[sig] ?? 1)));
   };
   for (const sig of signals) process.on(sig, onSignal);
   try {
@@ -213,6 +224,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     stopDemo?.();
     restore();
     console.error(`${(e as Error)?.stack ?? e}\n\n${t(lang, 'crashed')}`);
+    await letGoOfPhone();
     process.exit(1);
   } finally {
     for (const sig of signals) process.off(sig, onSignal);

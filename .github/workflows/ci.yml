@@ -33,3 +33,18 @@ jobs:
       # Type-checks, bundles dist/ and runs the test suite.
       - run: npm run typecheck
       - run: npm test
+
+  x11:
+    # The phone tab moves another app's window: on Linux through xdotool. Tried here on a real X server
+    # with a window manager, as on a desktop (the unit tests only fake xdotool's answers).
+    name: phone window control (Linux X11)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y xvfb openbox xdotool x11-utils xterm
+      - run: npm ci
+      - run: xvfb-run -a -s "-screen 0 1280x800x24" sh -c 'openbox & sleep 2; COWAIT_X11=1 npx vitest run test/x11.test.ts'

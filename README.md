@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-661%20passing-2ea44f" alt="661 tests passing">
+<img src="https://img.shields.io/badge/tests-684%20passing-2ea44f" alt="684 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -97,7 +97,7 @@ How it compares with Claude Code's built-in `/diff`, claudemon, sidequest, sessi
 <td width="33%" valign="top"><b>Safe to install</b><br>Backs up <code>settings.json</code> before touching it, never touches your own hooks, uninstalls cleanly. The hook always exits 0 within milliseconds and cannot block Claude.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><b>Your phone, next to the panel</b><br>Reaching for your phone anyway? The Phone tab puts your iPhone or Android screen beside the panel. When Claude finishes, the phone steps aside and the panel calls you back to review.</td>
+<td width="33%" valign="top"><b>Your phone, in the panel</b><br>Reaching for your phone anyway? The Phone tab puts your iPhone or Android screen right on the tab. When Claude finishes, the phone steps aside and the panel calls you back to review.</td>
 <td width="33%" valign="top"><b>Click or type</b><br>Every tab, button, card and game works with the mouse too: click, scroll, right-click to go back. The keyboard shortcuts all stay.</td>
 <td width="33%" valign="top"><b>An easy first run</b><br>A three-step welcome, a demo with made-up data you can open right from it, and a one-line tip the first time you open each tab.</td>
 </tr>
@@ -219,7 +219,7 @@ AI decks use a small, cheap model (Haiku): through `ANTHROPIC_API_KEY` if set (a
 
 ### Phone
 
-Plenty of people pick up their phone while Claude works. The Phone tab brings it onto the screen instead, so the "Claude is done, come and look" moment still reaches you. Pick your phone once and follow the checklist the tab shows (it ticks off what it can check by itself). Then **Enter**, or click **▶ Open phone**: Cowait starts the mirroring app and puts its window beside the terminal: on its right, else on its left, and over the panel's side only when neither has room. With **Follow Claude** on, the phone steps aside when Claude finishes or needs you, and comes back when you give Claude its next task.
+Plenty of people pick up their phone while Claude works. The Phone tab brings it onto the screen instead, so the "Claude is done, come and look" moment still reaches you. Pick your phone once and follow the checklist the tab shows (it ticks off what it can check by itself). Then **Enter**, or click **▶ Open phone**: Cowait starts the mirroring app and puts the phone on the tab itself, in the space under its buttons: no title bar, moving and minimizing with the terminal, out of sight while you are on another tab (of Cowait or of Windows Terminal). That is in Windows Terminal; elsewhere the window goes beside the terminal (on its right, else on its left, over the panel's side only when neither has room). With **Follow Claude** on, the phone steps aside when Claude finishes or needs you, and comes back when you give Claude its next task. **x** closes it, as its own close button would; quitting the panel puts it on the taskbar.
 
 | Phone | Computer | Mirrored by | What you need |
 |---|---|---|---|
@@ -227,7 +227,9 @@ Plenty of people pick up their phone while Claude works. The Phone tab brings it
 | iPhone | macOS | iPhone Mirroring (built into macOS 15+) | iOS 18+, the same Apple Account; Accessibility permission for your terminal so Cowait can move the window |
 | Android | any | [scrcpy](https://github.com/Genymobile/scrcpy) (open source) | USB debugging on; on a Mac also adb (`brew install --cask android-platform-tools`); on Linux an X11 session and `xdotool` |
 
-Cowait mirrors nothing itself and never sees the picture: it starts the app, finds its window, and moves, hides and shows it. Placing, hiding and bringing back the window is tried on Windows; macOS and Android follow the tools' documentation and have not been tried on a device yet.
+Cowait mirrors nothing itself: it starts the app, finds its window, and moves, hides and shows it. One exception, for a sharper and simpler iPhone on Windows: once Pane mirrors (Cowait presses its Start mirroring for you), Cowait shows Pane's picture in a window of its own (a bare Chrome or Edge app window) on the tab, scaled at full quality, where the **mouse wheel scrolls**, a right click goes Home and the keyboard types; Pane's own window, with its extra controls, goes to the taskbar and must stay open (it is what talks to the phone). The picture goes from Pane to that window on this computer only, through a local address with a random key that other programs and web pages cannot use. If that window cannot come up (no Chrome or Edge, a Pane that serves its picture differently), Pane's own window is used as before. Android's scrcpy already scrolls with the wheel and, on Android 11 and later, plays the phone's **sound on the computer**; an iPhone's sound stays on the iPhone with Pane.
+
+What has been tried: on Windows, an iPhone with Pane (on a real iPhone; Cowait's own iPhone window with a stand-in for Pane's picture so far) and Android with an Android emulator. macOS and Linux follow the tools' documentation and have not been tried on a device yet.
 
 **About Pane.** Pane is a young project by one developer, and `Pane.exe` is not code-signed. Before pointing Cowait at it, we read Pane 1.4.0's source and took its `Pane.exe` apart (SHA-256 `c909bc3d…cbc099b9`, the one in its release): it is built from the tagged source and unmodified PyPI packages, and it sends nothing anywhere except to the phone (the first time, it downloads the developer disk image from GitHub and has Apple's signing server approve it for your phone, as Xcode does). Two habits are still worth keeping: while Pane runs it keeps a local service that can operate the phone, so **close the phone window when you are done** instead of only hiding it; and turn Developer Mode off on the iPhone when you stop mirroring for a while. Cowait only runs a file named like Pane's download (`Pane.exe`, `Pane (1).exe`, `Pane-1.4.0.exe`), shows which one, and keeps using the one you opened first (**p** to change it).
 
@@ -343,7 +345,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 661 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 684 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)

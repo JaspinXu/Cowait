@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-661%20%E9%80%9A%E8%BF%87-2ea44f" alt="661 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-684%20%E9%80%9A%E8%BF%87-2ea44f" alt="684 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -92,7 +92,7 @@ Cowait 反过来想。等 Claude 干活时，最有价值的事是**看看它在
 <td width="33%" valign="top"><b>放心安装</b><br>改 <code>settings.json</code> 前先备份，不碰你自己的 hooks，卸载得干干净净。hook 永远以 0 退出、几十毫秒内结束，不可能卡住 Claude。</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><b>手机就在面板旁边</b><br>反正都要拿起手机？「手机」页把 iPhone 或安卓的画面放到面板旁边刷。Claude 一干完，手机自动收起，面板叫你回来看改动。</td>
+<td width="33%" valign="top"><b>手机就在面板里</b><br>反正都要拿起手机？「手机」页把 iPhone 或安卓的画面直接放进面板里刷。Claude 一干完，手机自动收起，面板叫你回来看改动。</td>
 <td width="33%" valign="top"><b>鼠标键盘都行</b><br>每个页面、按钮、卡片和游戏都能用鼠标：点、滚轮翻、右键返回。原来的快捷键一个不少。</td>
 <td width="33%" valign="top"><b>上手不费劲</b><br>三步说清楚的欢迎页，能直接打开的演示（假数据），每个页面第一次打开时有一行提示。</td>
 </tr>
@@ -214,7 +214,7 @@ AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API�
 
 ### 手机
 
-很多人等 Claude 时会拿起手机。「手机」页干脆把手机搬到屏幕上，这样“Claude 干完了，回来看看”这一刻还能叫到你。第一次选好手机型号，照着页面上的清单做（能自动检查的会自己打勾），然后按 **Enter** 或点 **▶ 打开手机**：Cowait 会启动投屏软件，把它的窗口摆到终端旁边：先放右边，放不下就放左边，两边都放不下才盖在面板那一侧。打开 **跟着 Claude** 后，Claude 干完或需要你时手机自动收起，你给它派下一个活时再弹回来。
+很多人等 Claude 时会拿起手机。「手机」页干脆把手机搬到屏幕上，这样“Claude 干完了，回来看看”这一刻还能叫到你。第一次选好手机型号，照着页面上的清单做（能自动检查的会自己打勾），然后按 **Enter** 或点 **▶ 打开手机**：Cowait 会启动投屏软件，把手机直接放进「手机」页按钮下面的空白里：没有标题栏，跟着终端移动、最小化，切到别的页面（Cowait 的或 Windows Terminal 的标签页）时自动藏起来。这是在 Windows Terminal 里；在别的终端里，窗口摆到终端旁边（先放右边，放不下就放左边，两边都放不下才盖在面板那一侧）。打开 **跟着 Claude** 后，Claude 干完或需要你时手机自动收起，你给它派下一个活时再弹回来。按 **x** 关掉手机，和点它自己的关闭按钮一样；退出面板时手机收到任务栏。
 
 | 手机 | 电脑 | 投屏工具 | 需要准备 |
 |---|---|---|---|
@@ -222,7 +222,9 @@ AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API�
 | iPhone | macOS | iPhone 镜像（macOS 15+ 自带） | iOS 18+、同一个 Apple 账户；给终端开辅助功能权限，Cowait 才能摆放窗口 |
 | 安卓 | 都行 | [scrcpy](https://github.com/Genymobile/scrcpy)（开源） | 打开 USB 调试；Mac 上还要装 adb（`brew install --cask android-platform-tools`）；Linux 上要 X11 会话和 `xdotool` |
 
-Cowait 自己不投屏，也碰不到画面：它只负责启动投屏软件、找到窗口、摆放、收起和弹出。摆放、收起、弹回在 Windows 上实测过；macOS 和安卓按工具文档实现，还没在真机上试过。
+Cowait 自己不投屏：它只负责启动投屏软件、找到窗口、摆放、收起和弹出。只有一个例外，为了让 Windows 上的 iPhone 更清楚、更简洁：Pane 开始投屏后（Cowait 会替你按它的 Start mirroring），Cowait 用自己的窗口（一个什么都没有的 Chrome 或 Edge 应用窗口）把 Pane 的画面放进「手机」页，高质量缩放，**鼠标滚轮可以滑动**，右键回主屏幕，键盘可以打字；Pane 自己那个带一堆按钮的窗口收到任务栏，但要一直开着（和手机通信的是它）。画面只在这台电脑里从 Pane 转到这个窗口，走的是带随机口令的本机地址，别的程序和网页用不了。这个窗口出不来时（没有 Chrome 或 Edge、Pane 换了推画面的方式），照旧用 Pane 自己的窗口。安卓的 scrcpy 本来就能用滚轮滑动，Android 11 及以上还会把手机的**声音放到电脑上**；iPhone 用 Pane 时声音还在手机上。
+
+实测情况：Windows 上，iPhone + Pane 用真 iPhone 试过（Cowait 自己的 iPhone 窗口目前用模拟的 Pane 画面测过），安卓用 Android 模拟器试过。macOS 和 Linux 按工具文档实现，还没在真机上试过。
 
 **关于 Pane。** Pane 是一位开发者的新项目，`Pane.exe` 没有代码签名。接入之前我们读过 Pane 1.4.0 的源码，也把它 Release 里的 `Pane.exe`（SHA-256 `c909bc3d…cbc099b9`）拆开核对过：它确实由标签对应的源码和未改动的 PyPI 包打包而成，除了和手机通信不往任何地方发数据（第一次用时会从 GitHub 下载开发者磁盘镜像，再请苹果的签名服务器为这台手机签名，Xcode 也是这么做的）。有两个习惯还是值得保持：Pane 开着时，本机一直有一个能操作手机的服务，所以**用完请关掉手机窗口**，不要只是收起；长时间不投屏时，在 iPhone 上关掉开发者模式。Cowait 只会运行按 Pane 下载名命名的文件（`Pane.exe`、`Pane (1).exe`、`Pane-1.4.0.exe`），会显示要运行的是哪一个，并且之后一直用你第一次打开的那个（按 **p** 可以换）。
 
@@ -338,7 +340,7 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 661 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
+npm test          # 先打包，再跑 684 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）

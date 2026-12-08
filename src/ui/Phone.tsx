@@ -1,17 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import os from 'node:os';
 import stringWidth from 'string-width';
-import { Box, Text } from 'ink';
+import { Box, Text, type DOMElement } from 'ink';
 import { t, type Key, type Lang } from '../i18n.js';
-import { copyText, openUrl, paneAt, phone, ready, steps, tested, toolFor, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
+import { copyText, openUrl, paneAt, phone, ready, steps, toolFor, triedWith, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
 import { InputLine, Para, useHint, useLine, type ModeProps, useKeys } from './common.js';
-import { Click, pressKey, KEY } from './mouse.js';
+import { Click, pressKey, rectOf, KEY } from './mouse.js';
 
 /** A path with your home folder shown as ~, so it fits the narrow pane. */
 const tidyPath = (p: string) => {
   const home = os.homedir();
   return p.toLowerCase().startsWith(home.toLowerCase()) ? '~' + p.slice(home.length) : p;
 };
+
+/** Rows at the top of the phone tab above the phone, when the phone sits on the tab: name, state and buttons, Follow Claude. */
+const DOCK_TOP = 3;
 
 const toolName = (tool: PhoneTool, lang: Lang) => (tool === 'pane' ? 'Pane' : tool === 'scrcpy' ? 'scrcpy' : lang === 'zh' ? 'iPhone 镜像' : 'iPhone Mirroring');
 
@@ -35,8 +38,10 @@ const HOW: Partial<Record<Step['id'], Key>> = {
   usbdebug: 'ph_h_usbdebug',
 };
 
-export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, toast }: ModeProps) {
+export function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, setTyping, toast }: ModeProps) {
   const view = usePhone();
+  // The few words Cowait's own iPhone window shows, in the panel's language.
+  phone.lang = lang;
   const kind: PhoneKind | null = cfg.phone || null;
   const [pick, setPick] = useState<PhoneKind>('iphone');
   const [env, setEnv] = useState<PhoneEnv | null>(null);
@@ -129,23 +134,36 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
       } else if (st === 'on') {
         if (input === 'h') void phone.hide();
         else if (input === 'r') void phone.redock();
+        else if (input === 'x') void phone.close();
       } else if (st === 'hidden') {
         if (key.return || input === 'h') void phone.show();
         else if (input === 'r') void phone.redock();
+        else if (input === 'x') void phone.close();
       }
     },
     { isActive: active },
   );
 
   const status = view.tool === tool ? view.status : 'off';
+  const docked = !!view.docked && view.tool === tool;
+  const rootRef = useRef<DOMElement>(null);
+  // Where the phone goes on this tab (below its top rows) while the tab shows, also before it opens:
+  // a phone that sits on the panel goes there, and out of sight while the tab does not show (another
+  // tab, help; an alert too, unless Follow Claude is off).
+  useEffect(() => {
+    const r = rootRef.current ? rectOf(rootRef.current) : null;
+    const slot = r && (active || !cfg.phoneFollow) ? { x: r.x, y: r.y + DOCK_TOP, w: width - 1, h: height - DOCK_TOP } : null;
+    void phone.present(slot && slot.h >= 8 && slot.w >= 12 ? slot : null);
+  });
+  useEffect(() => () => void phone.present(null), []);
   const hint = !kind
     ? t(lang, 'ph_keys_pick')
     : line.value !== null
       ? t(lang, 'ph_path_keys')
       : status === 'on'
-        ? t(lang, 'ph_keys_on')
+        ? t(lang, docked ? 'ph_keys_dock_on' : 'ph_keys_on')
         : status === 'hidden'
-          ? t(lang, 'ph_keys_hidden')
+          ? t(lang, docked ? 'ph_keys_dock_hidden' : 'ph_keys_hidden')
           : tool === 'pane'
             ? t(lang, 'ph_keys_pane')
             : t(lang, 'ph_keys_off');
@@ -153,9 +171,9 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
 
   const follow = (
     <Click onClick={() => pressKey('f')}>
-      <Text>
+      <Text wrap="truncate-end">
         <Text color={cfg.phoneFollow ? 'green' : 'gray'}>{cfg.phoneFollow ? '[✓] ' : '[ ] '}</Text>
-        {t(lang, 'ph_follow')}
+        {t(lang, docked ? 'ph_follow_short' : 'ph_follow')}
       </Text>
     </Click>
   );
@@ -207,10 +225,46 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
   }
   const name = toolName(tool, lang);
 
-  // ---------------------------------------------------------------- the phone is open
+  // ---------------------------------------------------------------- the phone is open, on this tab
+  // DOCK_TOP rows, then the phone's window over the rest of the tab.
+  if ((status === 'on' || status === 'hidden') && docked) {
+    return (
+      <Box ref={rootRef} flexDirection="column" width={w}>
+        {header}
+        <Box width={w}>
+          <Box flexGrow={1} flexShrink={1}>
+            <Text bold wrap="truncate-end" color={status === 'on' ? 'green' : 'gray'}>
+              {t(lang, status === 'on' ? 'ph_dock_on' : 'ph_dock_hidden', { tool: name })}
+            </Text>
+          </Box>
+          <Click flexShrink={0} marginLeft={1} onClick={() => pressKey(status === 'on' ? 'h' : KEY.enter)}>
+            <Text inverse color="cyan">
+              {t(lang, status === 'on' ? 'ph_hide' : 'ph_show')}
+            </Text>
+          </Click>
+          <Click flexShrink={0} marginLeft={1} onClick={() => pressKey('r')}>
+            <Text inverse>{t(lang, 'ph_dock_redo')}</Text>
+          </Click>
+          <Click flexShrink={0} marginLeft={1} onClick={() => pressKey('x')}>
+            <Text inverse>{t(lang, 'ph_close')}</Text>
+          </Click>
+        </Box>
+        {follow}
+        {status === 'hidden' ? (
+          <Box marginTop={1} flexDirection="column">
+            <Para text={t(lang, 'ph_dock_hint')} width={w} color="gray" />
+            <Text> </Text>
+            <Para text={t(lang, tool === 'pane' ? 'ph_tip_pane_dock' : (`ph_tip_${tool}` as Key))} width={w} color="gray" />
+          </Box>
+        ) : null}
+      </Box>
+    );
+  }
+
+  // ---------------------------------------------------------------- the phone is open, beside the terminal
   if (status === 'on' || status === 'hidden') {
     return (
-      <Box flexDirection="column" width={w}>
+      <Box ref={rootRef} flexDirection="column" width={w}>
         {header}
         <Text> </Text>
         <Text bold color={status === 'on' ? 'green' : 'gray'}>
@@ -222,13 +276,18 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
               {t(lang, status === 'on' ? 'ph_hide' : 'ph_show')}
             </Text>
           </Click>
-          <Click onClick={() => pressKey('r')}>
+          <Click marginRight={2} onClick={() => pressKey('r')}>
             <Text inverse>{t(lang, 'ph_redock')}</Text>
+          </Click>
+          <Click onClick={() => pressKey('x')}>
+            <Text inverse>{t(lang, 'ph_close')}</Text>
           </Click>
         </Box>
         <Text> </Text>
         {follow}
         <Text> </Text>
+        {view.waiting && status === 'on' ? <Para text={t(lang, 'ph_pane_wait')} width={w} color="yellow" /> : null}
+        {view.waiting && status === 'on' ? <Text> </Text> : null}
         <Para text={t(lang, `ph_tip_${tool}` as Key)} width={w} color="gray" />
       </Box>
     );
@@ -237,7 +296,7 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
   // ---------------------------------------------------------------- set up and open
   const actW = (s: Step) => (s.action && s.state !== 'ok' ? stringWidth(t(lang, s.action.kind === 'copy' ? 'ph_act_copy' : 'ph_act_url')) + 3 : 0);
   return (
-    <Box flexDirection="column" width={w}>
+    <Box ref={rootRef} flexDirection="column" width={w}>
       {header}
       {!env ? (
         <Text color="gray">{t(lang, 'ph_checking')}</Text>
@@ -296,8 +355,8 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
       ) : null}
       {line.value !== null ? <InputLine prompt={t(lang, 'ph_path_prompt')} value={line.value} /> : follow}
       <Text> </Text>
-      <Para text={t(lang, 'ph_third', { tool: name })} width={w} color="gray" />
-      {!tested(tool) ? <Para text={t(lang, 'ph_untested')} width={w} color="gray" /> : null}
+      <Para text={t(lang, tool === 'pane' ? 'ph_third_pane' : 'ph_third', { tool: name })} width={w} color="gray" />
+      {triedWith(tool) !== 'phone' ? <Para text={t(lang, triedWith(tool) === 'emulator' ? 'ph_emulator_only' : 'ph_untested')} width={w} color="gray" /> : null}
     </Box>
   );
 }

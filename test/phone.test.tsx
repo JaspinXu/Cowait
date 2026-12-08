@@ -8,8 +8,8 @@ import { App } from '../src/ui/App.js';
 import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
-import { detect, dock, findAdb, findPane, paneAt, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, shellFolders, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
-import { MacCtl, parseScreen, setWinCtl, winCtl, WindowsCtl, XdoCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
+import { detect, dock, findAdb, findPane, onPanel, readWmSize, paneAt, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, shellFolders, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
+import { MacCtl, parseCells, parseScreen, setWinCtl, winCtl, WindowsCtl, XdoCtl, type Cells, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
 import { clickOn, renderSized, widest } from './render.js';
@@ -327,6 +327,376 @@ describe('the phone follows Claude', () => {
   });
 });
 
+/** A window manager that can also put the phone on the panel (Windows Terminal). */
+class PanelCtl extends FakeCtl {
+  cellsAt: Cells | null = { x: 1198, y: 366, cw: 10.5, ch: 19 };
+  async cells(cols: number, rows: number) {
+    this.calls.push(`cells ${cols}x${rows}`);
+    return this.cellsAt;
+  }
+  async dock(_t: unknown, r: Rect) {
+    this.calls.push(`dock ${r.x},${r.y} ${r.w}x${r.h}`);
+    this.st = 'shown';
+    return true;
+  }
+  async undock() {
+    this.calls.push('undock');
+    return true;
+  }
+}
+
+describe('the phone on the phone tab itself (Windows Terminal)', () => {
+  // The phone tab's empty area: 40 cells wide, 24 rows tall, starting at row 6.
+  const slot = { x: 0, y: 6, w: 40, h: 24 };
+  const env: PhoneEnv = { platform: 'win32', scrcpy: 'C:/x/scrcpy.exe' };
+  let ctl: PanelCtl;
+  beforeEach(() => {
+    ctl = new PanelCtl();
+    setWinCtl(ctl);
+    phone.reset();
+    phone.grid = () => ({ cols: 41, rows: 30 });
+  });
+  afterEach(() => {
+    setWinCtl(undefined);
+    phone.reset();
+  });
+
+  it('fills the area as a phone: as tall as it is, centered, from its top row', () => {
+    const cells = { x: 1198, y: 366, cw: 10.5, ch: 19 };
+    // 420 x 456 px of room: the phone is 456 tall and 214 wide, in the middle.
+    expect(onPanel(cells, slot, 0.47)).toEqual({ x: 1198 + Math.round((420 - 456 * 0.47) / 2), y: 366 + 6 * 19, w: 214, h: 456 });
+    // A wide, short area: as wide as fits the height.
+    const r = onPanel(cells, { x: 0, y: 6, w: 40, h: 30 }, 0.47)!;
+    expect(r.w / r.h).toBeCloseTo(0.47, 2);
+    // Too small for a phone: not on the panel.
+    expect(onPanel(cells, { x: 0, y: 6, w: 40, h: 8 }, 0.47)).toBeNull();
+    expect(parseCells('1198 366 10.5 19')).toEqual(cells);
+    expect(parseCells('none')).toBeNull();
+    expect(parseCells('1 2 0 19')).toBeNull();
+    // The phone's own shape, upright, from adb: an override (what shows) wins.
+    expect(readWmSize('Physical size: 1080x2400\n')).toBeCloseTo(0.45, 3);
+    expect(readWmSize('Physical size: 1080x2400\nOverride size: 2400x1200\n')).toBeCloseTo(0.5, 3);
+    expect(readWmSize('error: no devices')).toBeUndefined();
+    const shaped = onPanel(cells, slot, 0.45)!;
+    expect(shaped.w / shaped.h).toBeCloseTo(0.45, 2);
+  });
+
+  it('opens on the tab, out of sight on other tabs, back when the tab shows', async () => {
+    await phone.present(slot);
+    await phone.open('scrcpy', env);
+    expect(phone.view).toMatchObject({ status: 'on', docked: true });
+    const at = onPanel({ x: 1198, y: 366, cw: 10.5, ch: 19 }, slot, 0.47)!;
+    expect(ctl.calls).toContain(`dock ${at.x},${at.y} ${at.w}x${at.h}`);
+    // Told the panel's size, so another pane that also starts with "Cowait" is not taken for it.
+    expect(ctl.calls).toContain('cells 41x30');
+    expect(ctl.calls.some((c) => c.startsWith('place'))).toBe(false);
+    // Another tab: out of sight, still open.
+    await phone.present(null);
+    expect(ctl.calls.at(-1)).toBe('hide');
+    expect(phone.view.status).toBe('on');
+    // The same tab again: back where it was.
+    await phone.present(slot);
+    expect(ctl.calls.at(-1)).toBe(`dock ${at.x},${at.y} ${at.w}x${at.h}`);
+    // The tab got taller (the alert above it went away): the phone follows.
+    await phone.present({ ...slot, y: 2, h: 28 });
+    expect(ctl.calls.at(-1)).toMatch(/^dock \d+,404 /);
+  });
+
+  it('follows Claude: away when it finishes, back on the tab when it starts again', async () => {
+    await phone.present(slot);
+    await phone.open('scrcpy', env);
+    await phone.claudeDone();
+    expect(phone.view.status).toBe('hidden');
+    await phone.claudeStarted();
+    expect(phone.view.status).toBe('on');
+    expect(ctl.calls.at(-1)).toMatch(/^dock /);
+    // Claude finished while you were on another tab, and starts again there: the phone waits for the tab.
+    await phone.present(null);
+    await phone.claudeDone();
+    expect(phone.view.status).toBe('hidden');
+    const n = ctl.calls.length;
+    await phone.claudeStarted();
+    expect(phone.view.status).toBe('on');
+    expect(ctl.calls.length).toBe(n);
+    await phone.present(slot);
+    expect(ctl.calls.at(-1)).toMatch(/^dock /);
+  });
+
+  it('one you put away stays away when the tab shows again', async () => {
+    await phone.present(slot);
+    await phone.open('scrcpy', env);
+    await phone.hide();
+    await phone.present(null);
+    await phone.present(slot);
+    expect(phone.view.status).toBe('hidden');
+    expect(ctl.calls.at(-1)).toBe('hide');
+    // Out of sight because of another tab is not "you hid it": sync leaves it open.
+    await phone.show();
+    await phone.present(null);
+    ctl.st = 'min';
+    await phone.sync();
+    expect(phone.view.status).toBe('on');
+  });
+
+  it('beside the terminal when the terminal cannot say where the panel is', async () => {
+    ctl.cellsAt = null;
+    await phone.present(slot);
+    await phone.open('scrcpy', env);
+    expect(phone.view).toMatchObject({ status: 'on', docked: false });
+    expect(ctl.calls.some((c) => c.startsWith('place'))).toBe(true);
+    // Not on the panel: other tabs leave it alone.
+    const n = ctl.calls.length;
+    await phone.present(null);
+    expect(ctl.calls.length).toBe(n);
+  });
+
+  it('lets go of the panel when you switch to the other kind of phone', async () => {
+    await phone.present(slot);
+    await phone.open('scrcpy', env);
+    await phone.release();
+    expect(ctl.calls.slice(-2)).toEqual(['undock', 'hide']);
+    expect(phone.view).toMatchObject({ status: 'off', docked: false });
+  });
+
+  it('scrcpy on the panel starts without a frame and not above other apps', () => {
+    expect(scrcpyArgs({ x: 1, y: 2, w: 3, h: 4 }, undefined, true)).toEqual(expect.arrayContaining(['--window-borderless', '--window-x=1']));
+    expect(scrcpyArgs(null, undefined, true)).not.toContain('--always-on-top');
+    expect(scrcpyArgs(null)).toContain('--always-on-top');
+  });
+
+  it.runIf(process.platform === 'win32')('the real Windows helper compiles its UI Automation part', async () => {
+    const real = new WindowsCtl();
+    try {
+      expect(await real.uia()).toBe('1');
+      // Quitting: the end of its input is enough, it lets go of the phone and ends by itself (not killed
+      // after the wait: Node would end it with the panel before it could).
+      const t0 = Date.now();
+      await real.shutdown(10_000);
+      expect(Date.now() - t0).toBeLessThan(8_000);
+    } finally {
+      real.dispose();
+    }
+  }, 40_000);
+});
+
+/** Windows Terminal with two windows to tell apart: Pane's own and Cowait's iPhone window. */
+class TwoWindows implements WinCtl {
+  st: Record<string, WinState> = { pane: 'shown', view: 'none' };
+  calls: string[] = [];
+  private key(t: { title?: string }) {
+    return t.title === 'Cowait iPhone' ? 'view' : 'pane';
+  }
+  async check() {
+    return null;
+  }
+  async screen() {
+    return { term: { x: 0, y: 0, w: 1600, h: 1000 }, work: { x: 0, y: 0, w: 1920, h: 1040 }, scale: 1 };
+  }
+  async state(t: { title?: string }) {
+    return this.st[this.key(t)];
+  }
+  async place(t: { title?: string }) {
+    this.calls.push(`place ${this.key(t)}`);
+    this.st[this.key(t)] = 'shown';
+    return true;
+  }
+  async show(t: { title?: string }) {
+    this.calls.push(`show ${this.key(t)}`);
+    this.st[this.key(t)] = 'shown';
+    return true;
+  }
+  async hide(t: { title?: string }) {
+    this.calls.push(`hide ${this.key(t)}`);
+    this.st[this.key(t)] = 'min';
+    return true;
+  }
+  async cells() {
+    return { x: 1000, y: 300, cw: 9, ch: 19 };
+  }
+  async dock(t: { title?: string }, _r: Rect, inset?: { l: number; t: number; r: number; b: number }) {
+    this.calls.push(`dock ${this.key(t)}${inset ? ` inset ${inset.l},${inset.t},${inset.r},${inset.b}` : ''}`);
+    this.st[this.key(t)] = 'shown';
+    return true;
+  }
+  async undock() {
+    this.calls.push('undock');
+    return true;
+  }
+  async close(t: { title?: string }) {
+    this.calls.push(`close ${this.key(t)}`);
+    this.st[this.key(t)] = 'none';
+    return true;
+  }
+  dispose() {}
+}
+
+describe("Pane's picture in Cowait's own window on the tab", () => {
+  const slot = { x: 0, y: 6, w: 44, h: 22 };
+  const env: PhoneEnv = { platform: 'win32', pane: 'C:/x/Pane.exe', apple: true };
+  let ctl: TwoWindows;
+  let mirroring = false;
+  let kicked = 0;
+  let viewers: { opened: Rect[]; closed: number; top: { l: number; t: number; r: number; b: number } | null };
+  const real = { viewer: phone.paneViewer, stream: phone.paneStream, viewable: phone.viewable, poll: phone.pollMs };
+  beforeEach(() => {
+    ctl = new TwoWindows();
+    setWinCtl(ctl);
+    phone.reset();
+    phone.grid = () => ({ cols: 45, rows: 30 });
+    phone.viewable = () => true;
+    phone.pollMs = 10;
+    mirroring = false;
+    kicked = 0;
+    viewers = { opened: [], closed: 0, top: { l: 8, t: 31, r: 8, b: 8 } };
+    phone.paneStream = { ready: async () => mirroring, kick: async () => void kicked++ };
+    phone.paneViewer = () => ({
+      target: { title: 'Cowait iPhone', cls: 'Chrome' },
+      open: async (r: Rect) => {
+        viewers.opened.push(r);
+        if (viewers.top !== null) ctl.st.view = 'shown';
+        return viewers.top;
+      },
+      close: () => {
+        viewers.closed++;
+        ctl.st.view = 'none';
+      },
+    });
+  });
+  afterEach(() => {
+    setWinCtl(undefined);
+    phone.reset();
+    Object.assign(phone, { paneViewer: real.viewer, paneStream: real.stream, viewable: real.viewable, pollMs: real.poll });
+  });
+
+  it('switching away while the iPhone window comes up closes it at once, rather than waiting for it', async () => {
+    let opening = 0;
+    phone.paneViewer = () => {
+      let give: ((v: null) => void) | undefined;
+      return {
+        target: { title: 'Cowait iPhone', cls: 'Chrome' },
+        // A browser that never comes up: only closing it ends the wait.
+        open: () => new Promise((r) => ((give = r), opening++)),
+        close: () => {
+          viewers.closed++;
+          give?.(null);
+        },
+      };
+    };
+    await phone.present(slot);
+    await phone.open('pane', env);
+    mirroring = true;
+    await until(() => opening === 1);
+    const t0 = Date.now();
+    await phone.release();
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(viewers.closed).toBeGreaterThan(0);
+    expect(phone.view.status).toBe('off');
+  });
+
+  it('shows Pane beside the terminal until it mirrors, then just the screen on the tab', async () => {
+    await phone.present(slot);
+    await phone.open('pane', env);
+    // Pane's window first, where you can see what it asks of you.
+    expect(phone.view).toMatchObject({ status: 'on', docked: false, waiting: true });
+    expect(ctl.calls).toContain('place pane');
+    await until(() => kicked > 0);
+    expect(kicked).toBe(1);
+    mirroring = true;
+    await until(() => phone.view.docked === true);
+    expect(phone.view).toMatchObject({ status: 'on', docked: true, waiting: false });
+    // The browser's title bar is kept out of sight, and Pane's own window goes to the taskbar.
+    expect(ctl.calls).toContain('dock view inset 8,31,8,8');
+    expect(ctl.calls.at(-1)).toBe('hide pane');
+    expect(viewers.opened[0].w / viewers.opened[0].h).toBeCloseTo(0.46, 2);
+    // From now on hiding and showing move the iPhone window, not Pane's.
+    await phone.present(null);
+    expect(ctl.calls.at(-1)).toBe('hide view');
+    await phone.present(slot);
+    expect(ctl.calls.at(-1)).toBe('dock view inset 8,31,8,8');
+    await phone.claudeDone();
+    expect(ctl.calls.at(-1)).toBe('hide view');
+    await phone.claudeStarted();
+    expect(ctl.calls.at(-1)).toBe('dock view inset 8,31,8,8');
+  });
+
+  it('does not ask Pane to start when it already mirrors', async () => {
+    mirroring = true;
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.docked === true);
+    expect(kicked).toBe(0);
+  });
+
+  it('waits for the tab when Pane starts mirroring while another tab shows', async () => {
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await phone.present(null);
+    mirroring = true;
+    await sleep(80);
+    expect(viewers.opened).toHaveLength(0);
+    await phone.present(slot);
+    await until(() => phone.view.docked === true);
+    expect(viewers.opened).toHaveLength(1);
+  });
+
+  it('keeps Pane in sight when its window cannot come up', async () => {
+    viewers.top = null;
+    mirroring = true;
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.waiting === false);
+    expect(phone.view).toMatchObject({ status: 'on', docked: false });
+    expect(viewers.closed).toBe(1);
+    expect(ctl.calls).not.toContain('hide pane');
+  });
+
+  it('x closes the picture and Pane with it (its local service goes too)', async () => {
+    mirroring = true;
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.docked === true);
+    await phone.close();
+    expect(ctl.calls.slice(-2)).toEqual(['undock', 'close pane']);
+    expect(viewers.closed).toBe(1);
+    expect(phone.view).toMatchObject({ status: 'off', docked: false });
+  });
+
+  it('when Pane quits, the picture goes; when the picture goes, Pane comes back', async () => {
+    mirroring = true;
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.docked === true);
+    ctl.st.view = 'none';
+    await phone.sync();
+    expect(phone.view).toMatchObject({ status: 'on', docked: false });
+    expect(ctl.calls.at(-1)).toBe('place pane');
+    // And it is not taken onto the tab again by itself: Enter is yours.
+    await phone.present(null);
+    await phone.present(slot);
+    expect(viewers.opened).toHaveLength(1);
+
+    phone.reset();
+    ctl.st = { pane: 'shown', view: 'none' };
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.docked === true);
+    ctl.st.pane = 'none';
+    await phone.sync();
+    expect(phone.view).toMatchObject({ status: 'off', docked: false });
+    expect(viewers.closed).toBe(2);
+  });
+
+  it('nothing of this where the picture cannot go on the tab', async () => {
+    phone.viewable = () => false;
+    mirroring = true;
+    await phone.present(slot);
+    await phone.open('pane', env);
+    expect(phone.view).toMatchObject({ status: 'on', docked: false, waiting: false });
+    await sleep(50);
+    expect(viewers.opened).toHaveLength(0);
+  });
+});
+
 describe('starting the phone app', () => {
   let ctl: FakeCtl;
   const realStart = phone.start;
@@ -597,6 +967,40 @@ describe('the phone tab', () => {
     emit({ t: t + 2, k: 'prompt', sid: 's', cwd: '/p' });
     await until(() => app!.lastFrame().includes('Phone is open'));
     expect(ctl.calls.at(-1)).toBe('show');
+  });
+
+  it('in Windows Terminal the phone sits on the tab: gone on other tabs, back on this one, away when Claude is done', async () => {
+    const panel = new PanelCtl();
+    setWinCtl(panel);
+    phone.grid = () => ({ cols: 60, rows: 26 });
+    await open({ phone: 'android' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Install scrcpy'));
+    await clickOn(app!, '▶ Open phone');
+    await until(() => app!.lastFrame().includes('Open (scrcpy)'));
+    // The compact rows above the phone, and the window over the rest of the tab.
+    expect(app!.lastFrame()).toContain('Refit');
+    expect(app!.lastFrame()).not.toContain('Back beside the panel');
+    expect(panel.calls.some((c) => c.startsWith('dock '))).toBe(true);
+    expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+    await clickOn(app!, ' Review ');
+    await until(() => panel.calls.at(-1) === 'hide');
+    expect(panel.calls.at(-1)).toBe('hide');
+    await clickOn(app!, ' Phone ');
+    await until(() => panel.calls.at(-1)!.startsWith('dock '));
+    expect(panel.calls.at(-1)).toMatch(/^dock /);
+
+    const home = process.env.COWAIT_HOME!;
+    const emit = (ev: object) => fs.appendFileSync(path.join(home, 'events.jsonl'), JSON.stringify(ev) + '\n');
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/p' });
+    emit({ t: t + 1, k: 'stop', sid: 's', cwd: '/p' });
+    await until(() => app!.lastFrame().includes('Tucked away'));
+    expect(panel.calls.at(-1)).toBe('hide');
+    emit({ t: t + 2, k: 'prompt', sid: 's', cwd: '/p' });
+    await until(() => app!.lastFrame().includes('Open (scrcpy)'));
+    await until(() => panel.calls.at(-1)!.startsWith('dock '));
+    expect(panel.calls.at(-1)).toMatch(/^dock /);
   });
 
   it('says why it cannot move windows, and what to do about it', async () => {

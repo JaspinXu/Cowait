@@ -25,6 +25,22 @@ export interface Screen {
   scale: number;
 }
 
+/** How far a window's own frame (a browser's title bar and borders) reaches in from each side, in pixels. */
+export interface Inset {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+
+/** Where the panel's text cells are on screen, in physical pixels: the top-left of cell (0, 0) and one cell's size. */
+export interface Cells {
+  x: number;
+  y: number;
+  cw: number;
+  ch: number;
+}
+
 /** How to find a window: by title prefix (and window class) on Windows and Linux, by process name on macOS. */
 export interface WinTarget {
   title?: string;
@@ -53,18 +69,48 @@ export interface WinCtl {
   place(t: WinTarget, r: Rect, activate: boolean): Promise<boolean>;
   show(t: WinTarget, activate: boolean): Promise<boolean>;
   hide(t: WinTarget): Promise<boolean>;
+  /** The panel's text cells on screen, when the terminal can say (Windows Terminal); null elsewhere. */
+  cells?(cols: number, rows: number): Promise<Cells | null>;
+  /**
+   * Put the window on the panel, its content exactly over `r`: no frame (a frame the window draws
+   * itself, `inset`, is cut away), kept with the terminal window (just above it, moving and
+   * minimizing with it, not above other apps). While docked, hide and show put it away and bring it
+   * back without a taskbar trip.
+   */
+  dock?(t: WinTarget, r: Rect, inset?: Inset): Promise<boolean>;
+  /** An ordinary window again. */
+  undock?(): Promise<boolean>;
+  /** Ask the window to close, as its close button would (the app quits or disconnects). */
+  close?(t: WinTarget): Promise<boolean>;
+  /**
+   * The panel is quitting: let go of the window on the panel (an ordinary window again, on the taskbar)
+   * and stop. Awaited before the panel exits: Node ends its children when it exits, and a phone left
+   * hidden on the tab would have no taskbar button to get it back.
+   */
+  shutdown?(waitMs?: number): Promise<void>;
   dispose(): void;
 }
 
 // ------------------------------------------------------------------ Windows
 
-/** Single-quoted here-string: PowerShell expands nothing inside it. No backticks anywhere (this is a JS template). */
+/**
+ * Single-quoted here-string: PowerShell expands nothing inside it. No backticks anywhere (this is a JS template).
+ * The UI Automation part (where the panel's text cells are, in Windows Terminal) is compiled in when the
+ * system's UIAutomation assemblies are there; without them the rest still works, and the phone goes beside
+ * the terminal instead of onto the panel.
+ */
 const PS_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
+$src = @'
 using System;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+#if UIA
+using System.Windows.Automation;
+using System.Windows.Automation.Text;
+#endif
 public static class CowaitWin {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
@@ -88,27 +134,42 @@ public static class CowaitWin {
   [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetLong(IntPtr h, int i);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
+  [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
 
-  static readonly IntPtr TOPMOST = new IntPtr(-1);
-  const uint NOSIZE = 0x1, NOMOVE = 0x2, NOACTIVATE = 0x10, SHOWWINDOW = 0x40;
+  static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
+  const uint NOSIZE = 0x1, NOMOVE = 0x2, NOZORDER = 0x4, FRAMECHANGED = 0x20, NOACTIVATE = 0x10, SHOWWINDOW = 0x40;
+  const long CAPTION = 0x00C00000, THICKFRAME = 0x00040000;
+  const int STYLE = -16, OWNER = -8;
 
   public static void Init() {
     // Physical pixels everywhere, so the terminal's frame and the phone's position agree on any scale.
     try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (Exception) { }
   }
 
+  static bool Matches(IntPtr h, string prefix, string cls) {
+    StringBuilder t = new StringBuilder(512);
+    GetWindowText(h, t, 512);
+    if (!t.ToString().StartsWith(prefix, StringComparison.Ordinal)) return false;
+    if (cls.Length > 0) {
+      StringBuilder c = new StringBuilder(256);
+      GetClassName(h, c, 256);
+      if (c.ToString().IndexOf(cls, StringComparison.Ordinal) < 0) return false;
+    }
+    return true;
+  }
+
   public static IntPtr Find(string prefix, string cls) {
+    // The window on the panel, also while it is hidden (the phone tab is not showing).
+    lock (gate) { if (docked != IntPtr.Zero && IsWindow(docked) && Matches(docked, prefix, cls)) return docked; }
     IntPtr found = IntPtr.Zero;
     EnumWindows(delegate (IntPtr h, IntPtr l) {
-      if (!IsWindowVisible(h)) return true;
-      StringBuilder t = new StringBuilder(512);
-      GetWindowText(h, t, 512);
-      if (!t.ToString().StartsWith(prefix, StringComparison.Ordinal)) return true;
-      if (cls.Length > 0) {
-        StringBuilder c = new StringBuilder(256);
-        GetClassName(h, c, 256);
-        if (c.ToString().IndexOf(cls, StringComparison.Ordinal) < 0) return true;
-      }
+      if (!IsWindowVisible(h) || !Matches(h, prefix, cls)) return true;
       found = h;
       return false;
     }, IntPtr.Zero);
@@ -155,10 +216,182 @@ public static class CowaitWin {
 
   public static string State(IntPtr h) {
     if (h == IntPtr.Zero) return "none";
+    // On the panel: hidden is put away; out of sight only because its terminal tab is not showing is out.
+    lock (gate) { if (h == docked) return IsWindowVisible(h) || paneAway ? "shown" : "min"; }
     return IsIconic(h) ? "min" : "shown";
   }
 
+  // ---------------------------------------------------------------- on the panel
+  // The phone window without its frame, over the phone tab's empty area, owned by the terminal window:
+  // so it stays just above the terminal (not above other apps), minimizes with it, and a thread moves
+  // it along when the terminal moves. Cowait hides it when the phone tab is not showing.
+
+  static readonly object gate = new object();
+  static IntPtr docked = IntPtr.Zero, owner = IntPtr.Zero;
+  static long style0;
+  static int dx, dy;
+  // Kept at the terminal's right edge (the panel is a right split) or its left.
+  static bool right;
+  // Cowait wants it out; it is hidden only because the panel's terminal tab is not the one showing.
+  static bool wanted, paneAway;
+  static Thread follower;
+
+  /**
+   * l t r b: how far the window's own frame reaches in on each side (a browser draws its title bar and
+   * borders itself). The window is made that much bigger, and everything but the area is cut away.
+   */
+  public static string Dock(IntPtr h, uint pid, int x, int y, int w, int hh, int l, int tp, int rt, int b) {
+    if (h == IntPtr.Zero) return "none";
+    IntPtr t = Terminal(pid);
+    // Only onto Windows Terminal (where the panel's cells were found), and never onto itself (the
+    // terminal not found, the window in front is the phone).
+    StringBuilder tc = new StringBuilder(256);
+    GetClassName(t, tc, 256);
+    if (t == IntPtr.Zero || t == h || tc.ToString() != "CASCADIA_HOSTING_WINDOW_CLASS") return "False";
+    lock (gate) {
+      if (docked != h) {
+        if (docked != IntPtr.Zero && IsWindow(docked)) Release(docked);
+        style0 = GetLong(h, STYLE).ToInt64();
+      }
+      if (IsIconic(h) || IsZoomed(h)) Bring(h, false);
+      if (IsZoomed(h)) ShowWindow(h, 1);
+      bool framed = l != 0 || tp != 0 || rt != 0 || b != 0;
+      // A window that draws its own frame keeps its style (changed, it would lay itself out anew); the cut hides the frame.
+      // From its style as it is now: the one kept for later may still say minimized or hidden.
+      if (!framed) SetLong(h, STYLE, new IntPtr(GetLong(h, STYLE).ToInt64() & ~(CAPTION | THICKFRAME)));
+      SetLong(h, OWNER, t);
+      SetWindowPos(h, NOTOPMOST, 0, 0, 0, 0, NOMOVE | NOSIZE | NOACTIVATE);
+      bool ok = SetWindowPos(h, IntPtr.Zero, x - l, y - tp, w + l + rt, hh + tp + b, NOACTIVATE | SHOWWINDOW | (framed ? 0 : FRAMECHANGED));
+      SetWindowRgn(h, framed ? CreateRectRgn(l, tp, l + w, tp + hh) : IntPtr.Zero, true);
+      RECT r = Frame(t);
+      right = r.R - (x + w) < x - r.L;
+      dx = x - l - (right ? r.R : r.L);
+      dy = y - tp - r.T;
+      docked = h;
+      owner = t;
+      wanted = true;
+      paneAway = false;
+      if (follower == null) {
+        follower = new Thread(Follow);
+        follower.IsBackground = true;
+        follower.Start();
+      }
+      return ok ? "True" : "False";
+    }
+  }
+
+  static void Release(IntPtr h) {
+    bool hidden = !IsWindowVisible(h);
+    SetLong(h, OWNER, IntPtr.Zero);
+    // Only the frame back: the rest of the old style would also say whether it is visible, and a window
+    // put away (hidden) would be marked visible again without being shown.
+    SetLong(h, STYLE, new IntPtr(GetLong(h, STYLE).ToInt64() | (style0 & (CAPTION | THICKFRAME))));
+    SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NOMOVE | NOSIZE | NOZORDER | NOACTIVATE | FRAMECHANGED);
+    if (hidden) {
+      // Put away on the tab: on the taskbar now, not hidden where nothing could bring it back. Some
+      // windows (scrcpy's) only minimize once shown, so it is shown first with nothing of it to see.
+      SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
+      ShowWindow(h, 4);
+      ShowWindow(h, 7);
+    }
+    SetWindowRgn(h, IntPtr.Zero, true);
+  }
+
+  /**
+   * An ordinary window again; one that was hidden goes to the taskbar, where you can always find it.
+   * putAway: the panel quit, so a shown one goes to the taskbar too rather than staying over the terminal.
+   */
+  public static string Undock(bool putAway) {
+    lock (gate) {
+      IntPtr h = docked;
+      docked = IntPtr.Zero;
+      if (h != IntPtr.Zero && IsWindow(h)) {
+        Release(h);
+        if (putAway && !IsIconic(h)) ShowWindow(h, 7);
+      }
+    }
+    return "True";
+  }
+
+  static void Follow() {
+    int n = 0;
+    while (true) {
+      Thread.Sleep(30);
+      // About three times a second: is the panel's terminal tab still the one showing? Asked outside the
+      // lock: it is a call into Windows Terminal, which can be slow, and the helper's commands wait on it.
+      int s = ++n % 10 == 0 && docked != IntPtr.Zero && wanted ? PaneShown() : -1;
+      lock (gate) {
+        if (docked == IntPtr.Zero) continue;
+        if (!IsWindow(docked) || !IsWindow(owner)) { docked = IntPtr.Zero; continue; }
+        if (IsIconic(owner)) continue;
+        RECT r = Frame(owner);
+        RECT p;
+        GetWindowRect(docked, out p);
+        int x = (right ? r.R : r.L) + dx, y = r.T + dy;
+        if (p.L != x || p.T != y) SetWindowPos(docked, IntPtr.Zero, x, y, 0, 0, NOSIZE | NOZORDER | NOACTIVATE);
+        if (wanted && s == 0 && IsWindowVisible(docked)) { ShowWindow(docked, 0); paneAway = true; }
+        else if (wanted && s == 1 && paneAway) { Bring(docked, false); paneAway = false; }
+      }
+    }
+  }
+
+#if UIA
+  static AutomationElement pane;
+
+  /**
+   * Where the panel's text cells are: the top-left of its first cell and one cell's size, in pixels.
+   * Windows Terminal says, through UI Automation: the panel's pane is the one whose first visible line
+   * starts with "Cowait" (the panel's header) and that is about as many cells as the panel.
+   */
+  public static string Cells(uint pid, int cols, int rows) {
+    // Forgotten until found again: a pane the panel has left would say nothing true about the panel.
+    pane = null;
+    IntPtr t = Terminal(pid);
+    if (t == IntPtr.Zero) return "none";
+    StringBuilder c = new StringBuilder(256);
+    GetClassName(t, c, 256);
+    if (c.ToString() != "CASCADIA_HOSTING_WINDOW_CLASS") return "none";
+    AutomationElement root = AutomationElement.FromHandle(t);
+    Condition cond = new PropertyCondition(AutomationElement.ClassNameProperty, "TermControl");
+    foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, cond)) {
+      object p;
+      if (!e.TryGetCurrentPattern(TextPattern.Pattern, out p)) continue;
+      TextPatternRange[] vis = ((TextPattern)p).GetVisibleRanges();
+      if (vis.Length == 0 || !vis[0].GetText(6).StartsWith("Cowait", StringComparison.Ordinal)) continue;
+      // A range's rectangle is one cell wider than its text (Windows Terminal counts the cell after it),
+      // so the cell width comes from where two ranges start: "Cowait" at column 0, "owait" at column 1.
+      TextPatternRange hit = vis[0].FindText("Cowait", false, false), next = vis[0].FindText("owait", false, false);
+      if (hit == null || next == null) continue;
+      System.Windows.Rect[] rs = hit.GetBoundingRectangles(), ns = next.GetBoundingRectangles();
+      if (rs.Length == 0 || ns.Length == 0 || rs[0].Height <= 0) continue;
+      double cw = ns[0].X - rs[0].X, ch = rs[0].Height;
+      if (cw <= 0 || ns[0].Y != rs[0].Y) continue;
+      System.Windows.Rect b = e.Current.BoundingRectangle;
+      if (cols > 0 && Math.Abs(b.Width / cw - cols) > Math.Max(3, cols / 6)) continue;
+      if (rows > 0 && Math.Abs(b.Height / ch - rows) > Math.Max(3, rows / 6)) continue;
+      pane = e;
+      return string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3}", rs[0].X, rs[0].Y, cw, ch);
+    }
+    return "none";
+  }
+
+  /** 1: the panel's pane is on screen · 0: it is not (another terminal tab) · -1: cannot tell. */
+  static int PaneShown() {
+    try {
+      if (pane == null) return -1;
+      if (pane.Current.IsOffscreen) return 0;
+      System.Windows.Rect b = pane.Current.BoundingRectangle;
+      return b.IsEmpty || b.Width < 1 ? 0 : 1;
+    } catch (Exception) { return -1; }
+  }
+#else
+  public static string Cells(uint pid, int cols, int rows) { return "none"; }
+  static int PaneShown() { return -1; }
+#endif
+
   public static string Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
+    // Beside the terminal again: an ordinary window first.
+    lock (gate) { if (h == docked) { Release(h); docked = IntPtr.Zero; } }
     if (IsIconic(h)) ShowWindow(h, activate ? 9 : 4);
     IntPtr before = MonitorFromWindow(h, 2);
     bool ok = SetWindowPos(h, TOPMOST, x, y, w, hh, SHOWWINDOW | (activate ? 0 : NOACTIVATE));
@@ -168,35 +401,81 @@ public static class CowaitWin {
   }
 
   public static bool Show(IntPtr h, bool activate) {
-    ShowWindow(h, activate ? 9 : 4);
+    lock (gate) {
+      if (h == docked) {
+        // On the panel: out again, above the terminal only; not while its terminal tab is not showing.
+        wanted = true;
+        if (PaneShown() == 0) paneAway = true;
+        else Bring(h, false);
+        return true;
+      }
+    }
+    Bring(h, activate);
     bool ok = SetWindowPos(h, TOPMOST, 0, 0, 0, 0, NOSIZE | NOMOVE | SHOWWINDOW | (activate ? 0 : NOACTIVATE));
     if (activate) SetForegroundWindow(h);
     return ok;
   }
 
+  /**
+   * Shown and not minimized; activated only if asked. Some windows (scrcpy's) take one step per call:
+   * from hidden and minimized, the first only shows them, still minimized.
+   */
+  static void Bring(IntPtr h, bool activate) {
+    ShowWindow(h, activate ? 9 : 4);
+    for (int i = 0; i < 2 && (!IsWindowVisible(h) || IsIconic(h)); i++) ShowWindow(h, activate ? 9 : 4);
+  }
+
+  /** As its close button: the app decides (Pane quits, scrcpy disconnects). */
+  public static bool Close(IntPtr h) {
+    lock (gate) { if (h == docked) { Release(h); docked = IntPtr.Zero; } }
+    return PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero);
+  }
+
   public static bool Hide(IntPtr h) {
+    lock (gate) {
+      if (h == docked) {
+        // On the panel it has no taskbar button of its own: hidden, it comes back with the phone tab.
+        wanted = false;
+        paneAway = false;
+        ShowWindow(h, 0);
+        return true;
+      }
+    }
     // Minimized without taking the focus: it stays on the taskbar, where you can always get it back.
     ShowWindow(h, 7);
     return true;
   }
 }
 '@
+$uia = '0'
+try {
+  Add-Type -TypeDefinition ('#define UIA' + [Environment]::NewLine + $src) -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase
+  $uia = '1'
+} catch {
+  Add-Type -TypeDefinition $src
+}
 [CowaitWin]::Init()
 $tab = [string][char]9
 while ($true) {
   $line = [Console]::In.ReadLine()
-  if ($null -eq $line) { break }
+  # The panel quit: the window it had on the panel becomes an ordinary one again, on the taskbar.
+  if ($null -eq $line) { [CowaitWin]::Undock($true) | Out-Null; break }
   $a = $line.Split([char]9)
   $out = 'err'
   try {
     $h = [IntPtr]::Zero
-    if ($a.Length -gt 3) { $h = [CowaitWin]::Find([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[2])), $a[3]) }
+    if ($a.Length -gt 3 -and $a[2].Length -gt 0) { $h = [CowaitWin]::Find([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[2])), $a[3]) }
     switch ($a[1]) {
       'screen' { $out = [CowaitWin]::Screen([uint32]$a[4]) }
+      'uia' { $out = $uia }
+      'cells' { $out = [CowaitWin]::Cells([uint32]$a[4], [int]$a[5], [int]$a[6]) }
+      'dock' { $out = [CowaitWin]::Dock($h, [uint32]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], [int]$a[8], [int]$a[9], [int]$a[10], [int]$a[11], [int]$a[12]) }
+      'undock' { $out = [CowaitWin]::Undock($false) }
       'state' { $out = [CowaitWin]::State($h) }
       'place' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Place($h, [int]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], $a[8] -eq '1') } }
       'show' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Show($h, $a[4] -eq '1') } }
       'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
+      'close' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Close($h) } }
       'ping' { $out = 'ok' }
     }
   } catch { $out = 'err ' + $_.Exception.Message }
@@ -216,10 +495,15 @@ export class WindowsCtl implements WinCtl {
 
   private start(): ChildProcessWithoutNullStreams {
     if (this.ps) return this.ps;
-    // -EncodedCommand: no script file to write, and execution policy does not apply to it.
-    const encoded = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
+    // The script travels in an environment variable and a one-line command runs it: no script file to
+    // write, execution policy does not apply, and the command line stays far below Windows' 32767
+    // characters (the script itself, encoded on the command line, would not).
+    const encoded = Buffer.from('Invoke-Expression $env:COWAIT_WINCTL', 'utf16le').toString('base64');
     // By full path: a powershell.exe in the current folder must never be the one that runs.
-    const ps = spawn(systemExe('powershell'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
+    const ps = spawn(systemExe('powershell'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+      windowsHide: true,
+      env: { ...process.env, COWAIT_WINCTL: PS_SCRIPT },
+    });
     ps.stdout.setEncoding('utf8');
     ps.stdout.on('data', (chunk: string) => {
       this.buf += chunk;
@@ -310,15 +594,50 @@ export class WindowsCtl implements WinCtl {
   async hide(t: WinTarget): Promise<boolean> {
     return (await this.call(['hide', ...this.who(t)])) === 'True';
   }
-  dispose(): void {
+  async cells(cols: number, rows: number): Promise<Cells | null> {
+    return parseCells(await this.call(['cells', '', '', process.pid, cols, rows]));
+  }
+  async dock(t: WinTarget, r: Rect, inset?: Inset): Promise<boolean> {
+    const i = inset ?? { l: 0, t: 0, r: 0, b: 0 };
+    return (await this.call(['dock', ...this.who(t), process.pid, r.x, r.y, r.w, r.h, i.l, i.t, i.r, i.b])) === 'True';
+  }
+  async undock(): Promise<boolean> {
+    return (await this.call(['undock', '', ''])) === 'True';
+  }
+  async close(t: WinTarget): Promise<boolean> {
+    return (await this.call(['close', ...this.who(t)])) === 'True';
+  }
+  /** Whether the UI Automation part compiled ('1'), for tests. */
+  async uia(): Promise<string> {
+    return this.call(['uia', '', '']);
+  }
+  async shutdown(waitMs = 1500): Promise<void> {
+    const ps = this.ps;
+    this.ps = undefined;
+    if (!ps || ps.exitCode !== null || ps.signalCode !== null) return;
+    // The end of its input: it lets go of the window on the panel and quits by itself.
+    const gone = new Promise<void>((r) => ps.once('exit', () => r()));
     try {
-      this.ps?.stdin.end();
-      this.ps?.kill();
+      ps.stdin.end();
     } catch {
       /* already gone */
     }
-    this.ps = undefined;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([gone, new Promise<void>((r) => (timer = setTimeout(r, waitMs)))]);
+    clearTimeout(timer);
+    if (ps.exitCode === null && ps.signalCode === null) ps.kill();
   }
+
+  dispose(): void {
+    void this.shutdown();
+  }
+}
+
+/** "x y cw ch" from the helper (invariant culture), or "none". */
+export function parseCells(line: string): Cells | null {
+  const n = line.trim().split(/\s+/).map(Number);
+  if (n.length !== 4 || n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0) return null;
+  return { x: n[0], y: n[1], cw: n[2], ch: n[3] };
 }
 
 /** "x y w h  wx wy ww wh  dpi" from the helper. */
@@ -406,6 +725,10 @@ export class MacCtl implements WinCtl {
     if (!t.app) return false;
     return (await this.osa(`tell application "System Events" to set visible of process ${q(t.app)} to false`)).ok;
   }
+  async close(t: WinTarget): Promise<boolean> {
+    if (!t.app) return false;
+    return (await this.osa(`tell application ${q(t.app)} to quit`)).ok;
+  }
   dispose(): void {}
 }
 
@@ -462,12 +785,27 @@ export class XdoCtl implements WinCtl {
     if (!id) return false;
     return (await this.run('xdotool', ['windowminimize', id])).ok;
   }
+  async close(t: WinTarget): Promise<boolean> {
+    const id = await this.id(t);
+    if (!id) return false;
+    // windowquit asks the window to close, as its close button does; older xdotool has only windowclose,
+    // which destroys the window under the app (scrcpy then quits too).
+    if ((await this.run('xdotool', ['windowquit', id])).ok) return true;
+    return (await this.run('xdotool', ['windowclose', id])).ok;
+  }
   dispose(): void {}
 }
 
 // ------------------------------------------------------------------ one per process
 
 let current: WinCtl | undefined;
+
+/** The panel is quitting: the phone on it becomes an ordinary window again (see WinCtl.shutdown). */
+export async function letGoOfWindows(waitMs?: number): Promise<void> {
+  const c = current;
+  current = undefined;
+  await c?.shutdown?.(waitMs);
+}
 
 export function winCtl(): WinCtl {
   current ??= process.platform === 'win32' ? new WindowsCtl() : process.platform === 'darwin' ? new MacCtl() : new XdoCtl();

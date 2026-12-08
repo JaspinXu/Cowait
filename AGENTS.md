@@ -7,7 +7,8 @@
 > [1.0.0 与开源](docs/history/2026-11-01-launch-pass.md)（按轮审阅、留存系统、三个游戏、打包分发；最后决定开源、不做付费）、
 > [周五上线](docs/history/2026-12-07-friday-ship.md)（借鉴之前做过的网页视觉小说，做成终端里的像素视觉小说）、
 > [鼠标与手机页](docs/history/2026-12-07-mouse-phone.md)（降低上手门槛、全鼠标操作、把手机投到面板旁边）、
-> [发布前加固](docs/history/2026-12-08-release-hardening.md)（按“明天交给上万用户”的标准全面审查：83 条问题分 8 组并行修复，真实 Claude Code 端到端验证）。
+> [发布前加固](docs/history/2026-12-08-release-hardening.md)（按“明天交给上万用户”的标准全面审查：83 条问题分 8 组并行修复，真实 Claude Code 端到端验证）、
+> [手机放进手机页](docs/history/2026-12-09-phone-on-tab.md)（不 fork Pane，Cowait 自己的 iPhone 窗口；安卓模拟器实测）。
 > 和用户沟通用**中文**。
 
 ---
@@ -28,7 +29,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 版本 | **1.2.0**（2026-12-08：鼠标、新欢迎页、手机页，以及发布前加固：hooks 不经 shell、留言只送一次且送对会话、Windows 不从当前目录启动程序等几十项修复）；之前是 1.1.0（2026-12-07，周五上线）、1.0.0（2026-11-01）。之后的改动写进 `CHANGELOG.md` 的 Unreleased，用户没说发就不发 |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.2.0 已于 2026-12-08 发布**（用户本人两步验证；和 `v1.2.0` 标签逐字节一致，sha1 `5640da52…`；从 npm 装到干净目录实测 `--version`、hook、`doctor` 都通过）；1.1.0 是 2026-12-07，1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步，1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 661 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
+| 测试 | 684 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.2.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0、1.2.0 都是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -91,7 +92,8 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 - **留言**：每条带 `cwd` 和 `sid`；`claimNotes(cwd, sid)`：认领靠 `wx` 独占创建 `.claim` 文件（几个工具同时跑也只送一次，60 秒没删的认领算过期）；带 `sid` 的留言只给那个会话，除非它已结束（`SessionEnd` 记在 `<数据目录>/ended/`）或留言超过 30 分钟；不带 `sid` 的只拿当前目录等于或在留言项目之内的，**不拿父目录的**；子代理（payload 里有 `agent_id`）**不拿**留言。hook 的输出写成功之后才删留言。解析失败改名 `*.unreadable`，绝不静默删除。送达：`PostToolUse`/`UserPromptSubmit` 用 `additionalContext`；`Stop` 时 `stop_hook_active` 为假就 block 一次。
 - **面板外壳**（`ui/App.tsx`）：五个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。每个页面第一次打开时顶上有一行黄色提示（`state.tips` 记看过的页面），第一次按键或点击就消失。欢迎页的 `d` 让 `cli.ts` 的 `runPanel` 先退出当前面板、在 `data/demo` 跑演示（`back` 模式），演示结束再打开真面板（`panelOnce` 循环）。
 - **鼠标**（`ui/mouse.tsx`）：`installMouse` 打开 SGR 鼠标上报、给 stdin 的 `read` 打补丁，把 `ESC [ < b ; x ; y M` 从按键流里拆出来；`Click` 组件记下自己在屏幕上的矩形（Yoga 布局算出来的），`dispatchMouse` 先命中测试再通知 `watchMouse`（先后顺序不能反：提示消失会让布局上移）。没点中任何东西时滚轮 = 上下键、右键 = Esc。底栏的按键提示也能点（`pressKey` 把按键注入 stdin）。`cfg.mouse=false` 关掉（拖动才能选中文字）。
-- **手机页**（`phone.ts`、`winctl.ts`、`ui/Phone.tsx`）：Windows + iPhone 用 Pane，Mac + iPhone 用 iPhone 镜像，Android 用 scrcpy（Linux 没有 iPhone 方案）。`detect` 查装没装、连没连（Apple 那项看的是 usbmuxd 的 27015 端口有没有人听，和 Pane 一样：商店版 Apple Devices 装了但没打开过时服务不跑，`appleIdle` 给出打开它的 `shell:AppsFolder\…!App`）（`phone.detect` 可替换，测试和录图用固定结果），`steps` 生成清单（ok/todo/manual）。`PhoneSession` 启动程序（detached）、等窗口出现、摆到终端旁边（`dock`：先右边，再左边，都放不下才盖在终端右侧、也就是面板上），跟着 Claude：`turn_done`/`attention` 收起，下一轮开始时只把**自己收起的**窗口不抢焦点地放回来。窗口控制 `winctl.ts`：Windows 是常驻的 PowerShell 助手（`Add-Type` 的 C#，按行收发命令，EnumWindows/SetWindowPos TOPMOST/ShowWindow），找面板所在终端靠 `AttachConsole(面板 pid)` → `GetConsoleWindow` → `GetAncestor(GA_ROOTOWNER)`；macOS 用 osascript（要辅助功能权限），Linux 用 xdotool。窗口标题用 Base64 传给助手（PowerShell 按控制台代码页读输入，Pane 标题里的“—”会变乱码）；Pane 按完整标题前缀 `Pane — ` 找（Chrome 的窗口类所有 Chromium/Electron 应用都用）。`PhoneSession` 的收起/放回/摆放/同步用 promise 链串行（Claude 干完又马上开工时两个操作会撞车）。用户选过的 Pane.exe 不见了就让用户重选，不自动换成别的下载。**只有 Windows + Pane 实测过**。
+- **手机页**（`phone.ts`、`winctl.ts`、`ui/Phone.tsx`）：Windows + iPhone 用 Pane，Mac + iPhone 用 iPhone 镜像，Android 用 scrcpy（Linux 没有 iPhone 方案）。`detect` 查装没装、连没连（Apple 那项看的是 usbmuxd 的 27015 端口有没有人听，和 Pane 一样：商店版 Apple Devices 装了但没打开过时服务不跑，`appleIdle` 给出打开它的 `shell:AppsFolder\…!App`）（`phone.detect` 可替换，测试和录图用固定结果），`steps` 生成清单（ok/todo/manual）。`PhoneSession` 启动程序（detached）、等窗口出现、放进手机页（见下一条；做不到时摆到终端旁边：`dock` 先右边，再左边，都放不下才盖在面板上），跟着 Claude：`turn_done`/`attention` 收起，下一轮开始时只把**自己收起的**窗口不抢焦点地放回来。窗口控制 `winctl.ts`：Windows 是常驻的 PowerShell 助手（`Add-Type` 的 C#，按行收发命令，EnumWindows/SetWindowPos TOPMOST/ShowWindow），找面板所在终端靠 `AttachConsole(面板 pid)` → `GetConsoleWindow` → `GetAncestor(GA_ROOTOWNER)`；macOS 用 osascript（要辅助功能权限），Linux 用 xdotool。窗口标题用 Base64 传给助手（PowerShell 按控制台代码页读输入，Pane 标题里的“—”会变乱码）；Pane 按完整标题前缀 `Pane — ` 找（Chrome 的窗口类所有 Chromium/Electron 应用都用）。`PhoneSession` 的收起/放回/摆放/同步用 promise 链串行（Claude 干完又马上开工时两个操作会撞车）。用户选过的 Pane.exe 不见了就让用户重选，不自动换成别的下载。实测：Windows + Pane 用真 iPhone、Windows + scrcpy 用 Android 模拟器；macOS、Linux 没试过。
+- **手机放进手机页**（2026-12-09，只在 Windows Terminal）：`Phone.tsx` 把按钮下面空白的格子范围（`slot`）报给 `PhoneSession`；助手用 UI Automation 找面板所在的 `TermControl`（第一行以 `Cowait` 开头、大小和面板差不多），由 `Cowait`/`owait` 两段文字的起点算出格子大小（**范围的矩形比文字宽一格**），`onPanel` 按手机宽高比算出像素位置（安卓读 `adb shell wm size`）。`Dock`：去掉标题栏和边框（浏览器自己画的边框用 `SetWindowRgn` 裁掉，`inset` 是页面量出来的）、owner 设成终端窗口（跟着最小化、不盖住别的程序），跟随线程每 30 ms 对齐位置、约每秒三次看终端标签页还在不在前台。`x` 发 WM_CLOSE。面板退出前 `letGoOfWindows` 关掉助手的输入并等它退出：助手读到输入结束就把窗口放回成普通窗口、收到任务栏（Node 退出时会结束子进程，不等就来不及）。**iPhone 用 Cowait 自己的窗口**（`phoneview.ts`）：Pane 开始投屏后（本机 8766 端口的 `/codec` 能读），Cowait 在 127.0.0.1 起一个带随机口令路径的小服务（只认自己的 Host、Origin 只能没有或同源），把 Pane 推流服务的 `/codec`、`/stream.bin` 和触控/按键接口转给一个页面，用 Chrome/Edge 的 `--app` 窗口（独立 profile `<数据目录>/phone-window`）打开：WebCodecs 解码、按物理像素高质量缩放，滚轮变成拖动，右键 = Home；Pane 自己的窗口最小化。页面出不来就退回 Pane 的窗口。
 - **周五上线**（`game/friday*.ts`、`ui/Friday.tsx`、`ui/Pixel.tsx`）：剧本是 `fridayScript.ts` 里的双语 DSL（`day`/`card`/`say`/`fx`/`opt`/`ending`，格式写在文件头注释），加载时由 `parseStory` 解析，出错报行号；`test/friday.test.ts` 检查 flag 有读必有写、`@card+N` 排的卡都标了 `later`、文案长度、平衡（蒙特卡洛：随机玩家约一半撑到周五，看洞察的玩家 >85%，1500×2 局里每个结局都出现过）。引擎是纯函数、带种子：一周 5 天、每班约 6 张卡（固定卡 + 到期的后果卡 + 加权抽卡 + 下午固定卡），每班结束 `DAILY_WORK` 进度 +1，任一指标归零立刻进对应结局。立绘是 28×28 像素（Codex image_gen 画；所有帧合在 `scripts/art/portraits.png` 一张图里，`python scripts/art/pixelate.py` 生成调色板数据 `fridayArt.ts`，别手改），用半块字符 `▀` 画（前景是上像素、背景是下像素），嘴型/眨眼是补丁坐标；没颜色（`NO_COLOR`、哑终端）就不画立绘。打字机用 `useRefState`（同坑 1），`cfg.motion=false` 时整行直接出来。界面：立绘在左、右边是这一拍说过的话（旧的变灰，放不下先丢最早的），选项在下面。立绘放哪由 `Friday.tsx` 的纯函数 `stageLayout` 决定，按顺序取第一个放得下的：完整立绘在左（≥ 54 列）→ 完整立绘在上、空一行再接对话（≥ 28 列；`cowait split` 默认 40% 在常见窗口下只有 40–50 列，2026-12-08 用户 45×30 的面板原来一个人都不画）→ 半尺寸小头像在左（14×7，≥ 36 列）→ 小头像在上；完整的最少 10 行、小的最少 5 行，从下往上裁（先裁肩膀），没颜色或实在放不下才不画。小头像是 `Pixel.tsx` 的 `miniFrame` 在运行时缩出来的：2×2 取权重最大的颜色，越少见的颜色权重越高（眼睛、嘴才不会被脸色盖掉），取样起点按基础图挑一次、所有帧共用（每帧各挑会抖）。指标条五格放不下（中文 43 列、英文 44 列）就改三格。每天第一班免费（`fridayFree`），再上一班 2⚡；当天认真审过 3 个文件开启洞察（选项显示 ▲▼）。结算在 `meta.ts` 的 `settleFriday`。
 - **游戏页**：`Game.tsx` 是列表（周五上线排第一），`state.arcade` 记当前打开的游戏；`Dungeon.tsx`（原来的捉虫地牢，Esc 回列表，进度保留）、`Puzzle.tsx`（每日谜题按本地日期做种子，免费；练习 1⚡，不限次数）、`Sprint.tsx`（一轮 1⚡；**进行中占住整个键盘**：`setTyping(true)`，所以 `q`/`?`/Tab 都是普通字符；回合在 ref 里，暂停或结束时才写回 state，避免每个键都整份存盘）。游戏引擎都是纯函数、带种子、可序列化（`game/engine.ts`、`game/stack.ts`、`game/sprint.ts`）。
 - **启动外部程序**：`src/exepath.ts` 在 `cli.ts`/`hook.ts` 最先 import，设 `NoDefaultCurrentDirectoryInExePath=1`（Windows 默认会先在当前目录找程序，别人仓库里的 `wt.exe`/`claude.bat` 会被执行）；Windows 自带工具用 `systemExe()` 全路径，`wt.exe` 用 `onPath()` 只在 PATH 的绝对目录里找，需要 shell 时用 `shellExe()`（全路径的 cmd.exe）。新加的 spawn 都要走这几个函数。AI 卡组的 `claude -p` 用 `--tools ""`、`--strict-mcp-config`、`--setting-sources user`、关掉 hooks 和自动记忆的 `--settings` 文件、`--no-session-persistence`，在 `mkdtemp` 建的私有临时目录里跑，跑完删掉。
@@ -119,7 +121,8 @@ src/
                      meta（结算）、stack（栈机谜题）、sprint（代码速打）
   learn/             srs、decks、llm（Haiku）、generate
   phone.ts           手机页：选哪个投屏工具、检测、清单、摆放位置、PhoneSession（打开/收起/跟着 Claude）
-  winctl.ts          移动别的程序的窗口：Windows PowerShell 助手、macOS osascript、Linux xdotool
+  phoneview.ts       Cowait 自己的 iPhone 窗口：本机代理 Pane 的推流 + 浏览器 --app 窗口里的解码页面
+  winctl.ts          移动别的程序的窗口：Windows PowerShell 助手（含 UI Automation、放进手机页）、macOS osascript、Linux xdotool
   ui/                App、Review、Game（列表）、Friday、Pixel（半块像素画、立绘）、Dungeon、Puzzle、Sprint、Learn、Phone、Me、Today、common、mouse（鼠标）
   demo.ts            `cowait demo`（每轮带标题）；导出 CWD/EDITS/TITLES 给录图用
   cli.ts             所有子命令
@@ -131,7 +134,7 @@ scripts/
   art/               portraits.png（立绘和表情帧，32×32 一格）+ pixelate.py（生成 fridayArt.ts，要 Pillow）
   media/             record.mjs + scenes.tsx：用真实面板录 README 配图（▀▄▌█ 等画成 CSS 形状，像素画才没有缝）
 site/index.html      产品官网（中英双语、浅色、单文件）
-.github/workflows/   ci.yml（三平台 × Node 20/24）、release.yml（打 v* 标签：测试→编译→签名→Release→可选 npm publish）、pages.yml（官网，私有仓库时跳过）
+.github/workflows/   ci.yml（三平台 × Node 20/24；另有一个 Xvfb + openbox 的 Linux 任务，用真 X 窗口跑 `test/x11.test.ts`）、release.yml（打 v* 标签：测试→编译→签名→Release→可选 npm publish）、pages.yml（官网，私有仓库时跳过）
 test/                vitest（vitest.config.ts 只收 test/，否则会把 .claude/worktrees 里的副本也跑一遍）
 plugin/              /cowait 的 Claude Code 插件（hooks/register.ts + register.test.ts；.claude-plugin/types/ 是引擎写的，已忽略）
 .claude-plugin/      marketplace.json：让这个仓库本身就是插件市场，列出 plugin/
@@ -153,7 +156,7 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 661 个测试
+npm test              # 先打包再跑 684 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png
@@ -196,6 +199,8 @@ claude plugin test plugin   # /cowait 插件的 10 个测试（不在 npm test �
 29. **从 Claude Code 里开的面板会带上 Claude Code 的环境变量**：它的命令窗口里有 `NO_COLOR=1`、`CLAUDECODE=1` 和会话标记（`CLAUDE_PID`、`CLAUDE_CODE_SESSION_*`、`CLAUDE_CODE_CHILD_*`），Windows Terminal 开新分屏时把调用者的环境原样带过去。2026-12-08 实测：这样开的面板立绘一个都不画（Ink 的文字颜色不受影响，chalk 不读 `NO_COLOR`，只有 Cowait 自己的 `colorAllowed` 读）。`cowait split` 用 `runtime.ts` 的 `panelEnv` 去掉这些再启动。验证某个进程实际拿到的环境变量，要读它的 PEB（`NtQueryInformationProcess` → `ProcessParameters` 偏移 0x80 是环境块、0x3F0 是长度），只打印变量名或白名单里的值。
 30. **测 `/cowait` 这类会分屏的东西时，Windows Terminal 的 `wt -w 0` 是“最近用过的窗口”**：在后台往测试窗口发键（坑 19 的办法），面板会开到用户正在用的那个窗口里（2026-12-08 开进了用户另一个 Claude Code 窗口，马上用 `COWAIT_HOME=<临时目录> cowait close` 关掉了）。真人在哪个窗口里输入 `/cowait`，那个窗口就是最近用过的，所以不是产品的问题。从 Claude 的 Bash 里开测试用的 Claude Code：先 `env -u` 掉所有 `CLAUDE*`、`CLAUDECODE`、`NO_COLOR`（坑 29），`cmd /k` 要加 `MSYS_NO_PATHCONV=1`（Git Bash 会把 `/k` 改成 `K:/`）；测完把 `~/.claude/projects/` 和 `~/.claude/session-env/` 里那次会话的文件移进回收站。
 31. **组件里按天判断要用面板传下来的 `now`，别用 `Date.now()`**：测试固定了时间，代码一半读 `now`、一半读真实时钟，就成了只在某几天能过的定时炸弹。2026-12-09 刚过午夜，“午夜前开始的每日谜题算前一天”的测试挂了：`Puzzle.tsx` 判断算不算当天用的是 `Date.now()`，测试固定在 12-07/12-08，真实日期一变就不对了。`Date.now()` 只用来记开始时间、当随机种子。
+32. **摆别人的窗口，样式位和 SDL 都会坑你**（2026-12-09 用 scrcpy 实测）：改 `GWL_STYLE` 时只动自己要改的位（标题栏、边框），别把整份旧样式写回去：里面的 `WS_VISIBLE`、`WS_MINIMIZE` 会让窗口“被标成可见/最小化”却没真的显示或还原。scrcpy（SDL）一次 `ShowWindow` 只走一步：隐藏的窗口最小化只会被显示出来，隐藏+最小化的窗口第一次“显示”还是最小化（所以有 `Bring` 循环、`Release` 先设空区域再显示再最小化）。改完用 `IsWindowVisible`/`IsIconic` 真看一遍，别信返回值。
+33. **Windows 助手的三个坑**：PowerShell 脚本太长放不进命令行（32767 字符，`spawn ENAMETOOLONG`），用环境变量 `COWAIT_WINCTL` + `Invoke-Expression` 传；`detached: true` 启动的 PowerShell 会自己开控制台、读不到管道输入，别用；调试脚本里调了 `FreeConsole` 的别在 Claude 的 PowerShell 工具里直接跑（那个会话的输出会断），从 Bash 里 `powershell.exe -File` 跑。
 
 ## 8. 路线图 / 还没做的
 
@@ -205,7 +210,7 @@ claude plugin test plugin   # /cowait 插件的 10 个测试（不在 npm test �
 3. 手动发 npm 新版本：这台电脑上默认 registry 是 npmmirror，要加 `--registry https://registry.npmjs.org`；在 Claude 的命令通道里没法完成两步验证，要用户在自己的 PowerShell 窗口里运行 `npm publish --registry https://registry.npmjs.org`（测试刚跑过可以加 `--ignore-scripts`），按 Enter 打开浏览器确认。登录会过期（1.1.0 时就过期了）：先 `npm login --registry https://registry.npmjs.org`。可以用 `wt.exe -w new powershell -NoExit -File <脚本>` 给用户开一个窗口，里面依次运行登录和发布。**npm 从工作目录打包**：发完之前工作区要和标签一致，没提交的改动先 `git stash`。
 
 **产品**（开源项目，按社区反馈来）：
-- 手机页：等用户用自己的 iPhone 跑通 Pane（要 iOS 27 + 开发者模式），再按反馈调摆放；macOS（iPhone 镜像）和 Android（scrcpy）找机会真机验证。Windows + scrcpy 真机时顺便看 detached 启动会不会多出一个控制台窗口（2026-12-07 审查提过，没验证；别直接加 `windowsHide`，它可能把 scrcpy 的投屏窗口也藏起来）。
+- 手机页：等用户用真 iPhone 试 Cowait 自己的 iPhone 窗口（Pane 投屏后画面进手机页、滚轮、右键回主屏幕、键盘、`x` 关闭），再按反馈调；iPhone 的声音（Pane 不把声音转到 Windows；可以考虑 Windows 的 AudioPlaybackConnection 把电脑当成 iPhone 的蓝牙音箱）；macOS（iPhone 镜像）、Linux、真 Android 手机找机会验证。scrcpy 由面板 detached 启动时不会多出控制台窗口（2026-12-09 用模拟器确认：没有 conhost 子进程）。
 - 多人审阅覆盖率汇总（例如 `cowait report --merge` 合并几个人导出的数据）。
 - “提前问”假设队列（创立时的方向 B）：会改变 Claude 的行为，做之前和用户确认、做成可选。
 - 更多每日内容：每日谜题的往期补做、周挑战；随 Claude 产出成长的基地经营。
@@ -214,8 +219,5 @@ claude plugin test plugin   # /cowait 插件的 10 个测试（不在 npm test �
 
 ## 9. 可以清理的东西（删之前先问用户）
 
-1.0.0 用过的 agent 工作区、`worktree-agent-*` 分支、Bun 缓存和 `data\scratch` 已在 2026-11-01 经用户同意清理掉了。以后再用 worktree 并行开发：工作区里的 `node_modules` 如果是指向主仓库的 junction，删之前先单独删 junction（`cmd /c rmdir <工作区>\node_modules`，只删链接），再 `git worktree remove`，否则可能把主仓库的依赖一起删了。`npm run compile` 会重新下载 Bun 缓存（约 380 MB，在 `node_modules/.cache/bun`）。
-
-`data\` 里的早期测试残留（`e2e-test`、`e2e-home`、`latency-test`、`bomtest.json`）和官网预览 `site\` 也已在 2026-11-01 收尾时删掉。推广教程 `data\launch\` 在 awesome-claude-code 提交后（2026-12-07）移进了回收站。现在 `data\` 里只有面板自己的数据。
-- C 盘 `%TEMP%` 里 0.2.0 之前测试留下的 `cowait-test-*`、`claude-cfg-*` 小文件夹（合计约 120 KB），可以请用户自己运行：
-  `Get-ChildItem $env:TEMP -Directory | Where-Object Name -match '^(cowait-(test|frames)-|claude-cfg-)' | Remove-Item -Recurse -Force`
+以前清理过什么见 `docs/history/`。以后再用 worktree 并行开发：工作区里的 `node_modules` 如果是指向主仓库的 junction，先单独删 junction（`cmd /c rmdir <工作区>\node_modules`），再 `git worktree remove`，否则可能把主仓库的依赖一起删了。`npm run compile` 会重新下载 Bun 缓存（约 380 MB，在 `node_modules/.cache/bun`）。C 盘 `%TEMP%` 里 0.2.0 之前测试留下的 `cowait-test-*`、`claude-cfg-*` 小文件夹（约 120 KB）可以请用户自己删：
+`Get-ChildItem $env:TEMP -Directory | Where-Object Name -match '^(cowait-(test|frames)-|claude-cfg-)' | Remove-Item -Recurse -Force`

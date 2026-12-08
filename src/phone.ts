@@ -14,8 +14,10 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { runCmd, winCtl, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinTarget } from './winctl.js';
+import { runCmd, winCtl, type Cells, type Inset, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState, type WinTarget } from './winctl.js';
 import { systemExe } from './exepath.js';
+import { dataDir } from './paths.js';
+import { findBrowser, IPHONE_ASPECT, kickPane, PhoneViewer, streamReady } from './phoneview.js';
 
 export type PhoneKind = 'iphone' | 'android';
 export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
@@ -44,9 +46,13 @@ export function toolFor(kind: PhoneKind, platform: NodeJS.Platform = process.pla
   return null;
 }
 
-/** Cowait's side (finding, placing, hiding the window) tried on a real machine; the others follow the tools' documentation. */
-export function tested(tool: PhoneTool, platform: NodeJS.Platform = process.platform): boolean {
-  return tool === 'pane' && platform === 'win32';
+/**
+ * Where Cowait's side (finding, placing, hiding the window) has been tried: with a real phone, with an
+ * Android emulator only (scrcpy on Windows, 2026-12-09), or not yet (the tools' documentation only).
+ */
+export function triedWith(tool: PhoneTool, platform: NodeJS.Platform = process.platform): 'phone' | 'emulator' | 'none' {
+  if (platform !== 'win32') return 'none';
+  return tool === 'pane' ? 'phone' : tool === 'scrcpy' ? 'emulator' : 'none';
 }
 
 export function installCommand(platform: NodeJS.Platform = process.platform): string {
@@ -282,6 +288,27 @@ export function findAdb(scrcpy?: string, platform: NodeJS.Platform = process.pla
   return findBin('adb');
 }
 
+/**
+ * The phone's screen, width per height, upright, from `adb shell wm size`: "Physical size: 1080x2400",
+ * and "Override size: …" when one is set (that is what shows).
+ */
+export function readWmSize(out: string): number | undefined {
+  const m = /Override size:\s*(\d+)x(\d+)/.exec(out) ?? /Physical size:\s*(\d+)x(\d+)/.exec(out);
+  if (!m) return undefined;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  const r = Math.min(a, b) / Math.max(a, b);
+  return r >= 0.3 && r <= 1 ? r : undefined;
+}
+
+function screenAspect(env: PhoneEnv): Promise<number | undefined> {
+  if (!env.adb) return Promise.resolve(undefined);
+  const args = [...(env.serial ? ['-s', env.serial] : []), 'shell', 'wm', 'size'];
+  return new Promise((resolve) => {
+    execFile(env.adb!, args, { timeout: 3000, windowsHide: true }, (err, stdout) => resolve(err ? undefined : readWmSize(String(stdout))));
+  });
+}
+
 function adbDevices(adb: string): Promise<Pick<PhoneEnv, 'devices' | 'serial' | 'many'>> {
   return new Promise((resolve) => {
     execFile(adb, ['devices'], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? { devices: [] } : readAdb(String(stdout))));
@@ -401,8 +428,37 @@ export function dock(s: Screen, tool: PhoneTool): Rect {
   return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
 }
 
-export function scrcpyArgs(r: Rect | null, serial?: string): string[] {
-  const args = ['--window-title=Cowait Phone', '--always-on-top', '--stay-awake'];
+// ------------------------------------------------------------------ on the panel
+
+/**
+ * Tools whose window can sit on the phone tab itself, and its shape there, width per height: scrcpy
+ * draws just the phone's screen in a window without a frame. Pane draws its own buttons and a phone
+ * frame around a small picture, so on the tab Cowait shows its own window instead (phoneview.ts).
+ */
+const ON_PANEL: Partial<Record<PhoneTool, number>> = { scrcpy: 0.47 };
+
+/**
+ * A phone of this shape (width per height) over the phone tab's empty area (`slot`, in the panel's
+ * cells): as big as fits, centered, at its top. Null when the area is too small for a phone.
+ */
+export function onPanel(cells: Cells, slot: Rect, a: number): Rect | null {
+  const w = slot.w * cells.cw;
+  const h = slot.h * cells.ch;
+  let fh = h;
+  let fw = fh * a;
+  if (fw > w) {
+    fw = w;
+    fh = fw / a;
+  }
+  if (fw < 100 || fh < 200) return null;
+  return { x: Math.round(cells.x + slot.x * cells.cw + (w - fw) / 2), y: Math.round(cells.y + slot.y * cells.ch), w: Math.round(fw), h: Math.round(fh) };
+}
+
+const sameRect = (a: Rect | null | undefined, b: Rect | null | undefined) => (a && b ? a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h : a === b);
+
+export function scrcpyArgs(r: Rect | null, serial?: string, onPanel = false): string[] {
+  // On the panel: no frame, and not above other apps (it stays with the terminal instead).
+  const args = ['--window-title=Cowait Phone', onPanel ? '--window-borderless' : '--always-on-top', '--stay-awake'];
   if (serial) args.push(`--serial=${serial}`);
   if (r) args.push(`--window-x=${r.x}`, `--window-y=${r.y}`, `--window-width=${r.w}`, `--window-height=${r.h}`);
   return args;
@@ -468,6 +524,30 @@ export interface PhoneView {
   status: PhoneStatus;
   tool?: PhoneTool;
   error?: PhoneError;
+  /** The window sits on the phone tab itself (Windows Terminal), not beside the terminal. */
+  docked?: boolean;
+  /** Pane is open, and Cowait waits for it to mirror the phone to show it on the tab. */
+  waiting?: boolean;
+}
+
+/** Cowait's own window showing the phone's screen (phoneview.ts); tests swap in a fake. */
+export interface ScreenViewer {
+  readonly target: WinTarget;
+  /** Start it over `r`; how far the browser's own frame reaches in on each side, or null if it did not come up. */
+  open(r: Rect): Promise<Inset | null>;
+  close(): void;
+}
+
+/** Viewers still open when the panel quits close with it: without the panel their page has nothing to show. */
+const openViewers = new Set<ScreenViewer>();
+let exitHook = false;
+function keepTrack(v: ScreenViewer): void {
+  openViewers.add(v);
+  if (exitHook) return;
+  exitHook = true;
+  process.once('exit', () => {
+    for (const x of openViewers) x.close();
+  });
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -486,6 +566,35 @@ export class PhoneSession {
   private app?: { tool: PhoneTool; running: boolean; failed?: PhoneError };
   /** Counts opens and releases: an open whose number is no longer current was cancelled. */
   private gen = 0;
+  /** The viewer whose window is coming up: starting over closes it at once rather than waiting for it. */
+  private opening?: ScreenViewer;
+  /** The phone tab's empty area, in the panel's cells, while the tab is showing; null while it is not. */
+  private slot: Rect | null = null;
+  /** On the panel and hidden only because the tab is not showing: still 'on', it comes back with the tab. */
+  private away = false;
+  /** Where it was put on the panel last. */
+  private placed?: Rect;
+  /** The phone's screen, width per height, when its tool can say. */
+  private aspect?: number;
+  /** The panel's size in cells, which tells its pane from the others in Windows Terminal. */
+  grid = () => ({ cols: process.stdout.columns || 0, rows: process.stdout.rows || 0 });
+  /** The panel's language, for the viewer's few words. */
+  lang: 'zh' | 'en' = 'en';
+  /** Windows + Pane: the window that shows just the iPhone's screen on the tab, once Pane mirrors it. */
+  paneViewer: () => ScreenViewer | null = () =>
+    process.platform === 'win32' && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path.join(dataDir(), 'phone-window') }) : null;
+  /** Whether Cowait can show the iPhone in its own window here (Windows, with Chrome or Edge). */
+  viewable = () => process.platform === 'win32' && !!findBrowser();
+  /** Whether Pane mirrors the phone, and asking it to start. */
+  paneStream = { ready: streamReady, kick: kickPane };
+  /** How often to look whether Pane mirrors yet. */
+  pollMs = 1500;
+  /** On the tab instead of Pane's own window. */
+  private viewer?: ScreenViewer;
+  /** The viewer's own frame, cut away on the tab. */
+  private inset?: Inset;
+  /** Pane mirrors the phone: the viewer can show it as soon as the tab shows. */
+  private paneReady = false;
 
   constructor(private ctl: () => WinCtl = winCtl) {}
 
@@ -502,7 +611,7 @@ export class PhoneSession {
   /** Open the phone (or take over its window if it is already open), place it and bring it to the front. */
   async open(tool: PhoneTool, env: PhoneEnv): Promise<void> {
     if (this.view.status === 'starting') return;
-    const gen = ++this.gen;
+    const gen = this.restart();
     // You switched to the other phone (release) while this one was opening: it stops at its next step.
     const stale = () => gen !== this.gen;
     const end = (error: PhoneError) => {
@@ -519,16 +628,19 @@ export class PhoneSession {
     // A window tool that cannot work here would look like a phone window that never appears.
     const problem = await ctl.check();
     if (problem) return end(problem);
-    // Asked now, while the terminal is still the window in front.
-    const screen = await ctl.screen();
-    const rect = screen ? dock(screen, tool) : null;
+    // Asked now, while the terminal is still the window in front. On the phone tab itself if the
+    // terminal can say where that is (Windows Terminal), else beside the terminal.
+    this.aspect = this.slot && ON_PANEL[tool] && tool === 'scrcpy' ? await screenAspect(env) : undefined;
+    const panel = await this.panelRect(ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]));
+    const screen = panel ? null : await ctl.screen();
+    const rect = panel ?? (screen ? dock(screen, tool) : null);
     if (stale()) return;
     let st = await ctl.state(target);
     if (stale()) return;
     if (st === 'none') {
       // The copy started last time is still on its way (or its window is out of sight): wait for it.
       if (!this.running(tool)) {
-        const err = this.launch(tool, env, rect);
+        const err = this.launch(tool, env, rect, !!panel);
         if (err) return end(err);
       }
       const until = Date.now() + this.waitMs;
@@ -541,11 +653,129 @@ export class PhoneSession {
       // Started for a phone you switched away from, and it showed up anyway.
       if (stale()) return letGo();
     }
-    if (rect) await ctl.place(target, rect, true);
-    else await ctl.show(target, true);
+    const docked = !!panel && !!ctl.dock && (await ctl.dock(target, panel));
+    if (docked) this.placed = panel;
+    else if (rect && !panel) await ctl.place(target, rect, true);
+    else {
+      // It could not go on the panel after all: beside the terminal, then.
+      const s = await ctl.screen();
+      if (s) await ctl.place(target, dock(s, tool), true);
+      else await ctl.show(target, true);
+    }
     if (stale()) return letGo();
     this.byUs = false;
-    this.set({ status: 'on' });
+    this.away = false;
+    // Pane: once it mirrors, Cowait's own window takes the picture onto the tab.
+    // Only where the picture can go on the tab: Windows Terminal, and a browser for the viewer.
+    const watch = tool === 'pane' && this.viewable() && (await this.panelRect(IPHONE_ASPECT)) !== null;
+    if (stale()) return letGo();
+    this.set({ status: 'on', docked, waiting: watch });
+    if (watch) void this.watchPane(gen);
+  }
+
+  /** The window Cowait moves for this phone: its own viewer while that shows the phone, else the tool's. */
+  private win(tool: PhoneTool): WinTarget {
+    return this.viewer ? this.viewer.target : TARGETS[tool];
+  }
+
+  /** Wait for Pane to mirror the phone (asking it to start, as its button would), then show it on the tab. */
+  private async watchPane(gen: number): Promise<void> {
+    const gone = () => gen !== this.gen || this.view.tool !== 'pane' || this.view.status === 'off' || !!this.viewer;
+    if (!(await this.paneStream.ready())) await this.paneStream.kick().catch(() => undefined);
+    while (!gone() && !(await this.paneStream.ready())) await sleep(this.pollMs);
+    if (gone()) return;
+    this.paneReady = true;
+    await this.serial(() => this.toViewer(gen));
+  }
+
+  /** Starts over: anything still opening is cancelled, and a viewer waiting for its window gives up at once. */
+  private restart(): number {
+    this.opening?.close();
+    return ++this.gen;
+  }
+
+  /** Pane mirrors: the viewer goes on the tab and Pane's own window to the taskbar. */
+  private async toViewer(gen = this.gen): Promise<void> {
+    if (gen !== this.gen || this.view.tool !== 'pane' || this.view.status !== 'on' || this.viewer || !this.slot) return;
+    const ctl = this.ctl();
+    const r = await this.panelRect(IPHONE_ASPECT);
+    const viewer = r ? this.paneViewer() : null;
+    if (!r || !viewer || !ctl.dock) return this.set({ waiting: false });
+    // Tracked from the start: the panel quitting while the window comes up closes it too.
+    keepTrack(viewer);
+    this.opening = viewer;
+    const inset = await viewer.open(r).finally(() => (this.opening = undefined));
+    let st: WinState = 'none';
+    const until = Date.now() + this.waitMs;
+    while (inset && gen === this.gen && (st = await ctl.state(viewer.target)) === 'none' && Date.now() < until) await sleep(200);
+    if (!inset || st === 'none' || gen !== this.gen || !(await ctl.dock(viewer.target, r, inset))) {
+      viewer.close();
+      openViewers.delete(viewer);
+      // Pane's own window stays: what it says may be why.
+      return this.set({ waiting: false });
+    }
+    this.viewer = viewer;
+    this.inset = inset;
+    this.placed = r;
+    this.away = false;
+    await ctl.hide(TARGETS.pane);
+    this.set({ status: 'on', docked: true, waiting: false });
+  }
+
+  /** The viewer goes; Pane's own window is where it was (on the taskbar). */
+  private dropViewer(): void {
+    if (this.viewer) {
+      this.viewer.close();
+      openViewers.delete(this.viewer);
+    }
+    this.viewer = undefined;
+    this.paneReady = false;
+    this.inset = undefined;
+  }
+
+  /** Where a phone of this shape goes on the phone tab, in screen pixels; null when it cannot go there. */
+  private async panelRect(aspect: number | undefined): Promise<Rect | null> {
+    const ctl = this.ctl();
+    const slot = this.slot;
+    if (!slot || !aspect || !ctl.cells || !ctl.dock) return null;
+    const g = this.grid();
+    const cells = await ctl.cells(g.cols, g.rows);
+    return cells ? onPanel(cells, slot, aspect) : null;
+  }
+
+  /** The shape the phone has on the tab: Cowait's viewer, or the tool's own window. */
+  private shape(tool: PhoneTool): number | undefined {
+    return this.viewer ? IPHONE_ASPECT : ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]);
+  }
+
+  /**
+   * The phone tab tells where its empty area is while it shows (`slot`, in cells), and null when it
+   * does not: another tab, an alert, help. A phone on the panel goes there, or out of sight.
+   */
+  present(slot: Rect | null): Promise<void> {
+    if (sameRect(slot, this.slot)) return this.chain;
+    this.slot = slot;
+    return this.serial(() => this.fit());
+  }
+
+  private async fit(): Promise<void> {
+    const tool = this.view.tool;
+    // Pane began mirroring while the tab was not showing: the picture comes onto it now.
+    if (tool === 'pane' && this.paneReady && !this.viewer) return this.toViewer();
+    if (!tool || !this.view.docked || this.view.status !== 'on') return;
+    const ctl = this.ctl();
+    const win = this.win(tool);
+    if (!this.slot) {
+      if (!this.away && (await ctl.hide(win))) this.away = true;
+      return;
+    }
+    const r = await this.panelRect(this.shape(tool));
+    // Cannot tell where the tab is right now: the window stays as it is.
+    if (!r || (!this.away && sameRect(r, this.placed))) return;
+    if (await ctl.dock!(win, r, this.viewer ? this.inset : undefined)) {
+      this.placed = r;
+      this.away = false;
+    } else if ((await ctl.state(win)) === 'none') this.set({ status: 'off', docked: false });
   }
 
   /**
@@ -572,27 +802,45 @@ export class PhoneSession {
     const tool = this.view.tool;
     if (!tool || this.view.status !== 'on') return;
     const ctl = this.ctl();
-    const was = await ctl.state(TARGETS[tool]);
+    const win = this.win(tool);
+    const was = await ctl.state(win);
     // Gone: you closed the phone while on another tab. False from hide: the same.
-    if (was === 'none' || (was === 'shown' && !(await ctl.hide(TARGETS[tool])))) return this.set({ status: 'off' });
+    if (was === 'none' || (was === 'shown' && !(await ctl.hide(win)))) return this.set({ status: 'off' });
     // Only a window Cowait itself put away comes back; one you minimized stays where you put it.
-    this.byUs = byUs && was === 'shown';
+    this.byUs = byUs && (was === 'shown' || this.away);
+    this.away = false;
     this.set({ status: 'hidden' });
   }
 
   private async doShow(activate: boolean): Promise<void> {
     const tool = this.view.tool;
     if (!tool || this.view.status !== 'hidden') return;
-    if (!(await this.ctl().show(TARGETS[tool], activate))) return this.set({ status: 'off' });
+    if (this.view.docked) {
+      // Back on the tab, wherever it is now; if the tab is not showing, when it shows again.
+      this.byUs = false;
+      this.away = true;
+      this.set({ status: 'on' });
+      return this.fit();
+    }
+    if (!(await this.ctl().show(this.win(tool), activate))) return this.set({ status: 'off' });
     this.byUs = false;
     this.set({ status: 'on' });
+    // Pane began mirroring while it was put away: the picture goes on the tab now.
+    if (tool === 'pane' && this.paneReady && !this.viewer) await this.toViewer();
   }
 
-  /** Put the window back beside the panel (after you moved it, or the terminal moved). */
+  /** Put the window back on the panel or beside it (after you moved it, or the terminal moved). */
   redock(): Promise<void> {
     return this.serial(async () => {
       const tool = this.view.tool;
       if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
+      if (this.view.docked) {
+        this.byUs = false;
+        this.away = true;
+        this.placed = undefined;
+        this.set({ status: 'on' });
+        return this.fit();
+      }
       const ctl = this.ctl();
       const screen = await ctl.screen();
       if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
@@ -607,7 +855,26 @@ export class PhoneSession {
     return this.serial(async () => {
       const tool = this.view.tool;
       if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
-      const st = await this.ctl().state(TARGETS[tool]);
+      const ctl = this.ctl();
+      if (this.viewer) {
+        // Pane quit: so does its picture.
+        if ((await ctl.state(TARGETS.pane)) === 'none') {
+          await ctl.undock?.();
+          this.dropViewer();
+          return this.set({ status: 'off', docked: false });
+        }
+        // The viewer went (its browser closed): back to Pane's own window, beside the terminal.
+        if ((await ctl.state(this.viewer.target)) === 'none') {
+          this.dropViewer();
+          const s = await ctl.screen();
+          if (s) await ctl.place(TARGETS.pane, dock(s, 'pane'), false);
+          else await ctl.show(TARGETS.pane, false);
+          return this.set({ status: 'on', docked: false, waiting: false });
+        }
+      }
+      // Out of sight because the tab is not showing: nothing of yours to catch up with.
+      if (this.away) return;
+      const st = await ctl.state(this.win(tool));
       if (st === 'none') this.set({ status: 'off' });
       else if (st === 'min' && this.view.status === 'on') this.set({ status: 'hidden' });
       else if (st === 'shown' && this.view.status === 'hidden') {
@@ -622,12 +889,36 @@ export class PhoneSession {
    * be. One still opening stops where it is (see open).
    */
   release(): Promise<void> {
-    this.gen++;
+    this.restart();
     return this.serial(async () => {
       const tool = this.view.tool;
-      if (tool && this.view.status === 'on') await this.ctl().hide(TARGETS[tool]);
+      const ctl = this.ctl();
+      // Off the panel first: an ordinary window again, put away on the taskbar.
+      if (tool && this.view.docked) await ctl.undock?.();
+      const viewer = !!this.viewer;
+      this.dropViewer();
+      if (tool && !viewer && (this.view.status === 'on' || this.view.docked)) await ctl.hide(TARGETS[tool]);
       this.byUs = false;
-      this.set({ status: 'off', tool: undefined, error: undefined });
+      this.away = false;
+      this.set({ status: 'off', tool: undefined, error: undefined, docked: false, waiting: false });
+    });
+  }
+
+  /** Close the phone, as its window's close button would: Pane quits, scrcpy disconnects, iPhone Mirroring quits. */
+  close(): Promise<void> {
+    this.restart();
+    return this.serial(async () => {
+      const tool = this.view.tool;
+      if (!tool || this.view.status === 'off' || this.view.status === 'starting') return;
+      const ctl = this.ctl();
+      if (this.view.docked) await ctl.undock?.();
+      this.dropViewer();
+      if (ctl.close) await ctl.close(TARGETS[tool]);
+      else await ctl.hide(TARGETS[tool]);
+      this.app = undefined;
+      this.byUs = false;
+      this.away = false;
+      this.set({ status: 'off', error: undefined, docked: false, waiting: false });
     });
   }
 
@@ -645,11 +936,15 @@ export class PhoneSession {
   }
 
   reset(): void {
-    this.gen++;
+    this.restart();
     this.chain = Promise.resolve();
     this.view = { status: 'off' };
     this.byUs = false;
     this.app = undefined;
+    this.slot = null;
+    this.away = false;
+    this.placed = undefined;
+    this.dropViewer();
   }
 
   private running(tool: PhoneTool): boolean {
@@ -657,7 +952,7 @@ export class PhoneSession {
   }
 
   /** Start the tool. Returns why it could not, or nothing; a failure after that shows up in `app.failed`. */
-  private launch(tool: PhoneTool, env: PhoneEnv, rect: Rect | null): PhoneError | undefined {
+  private launch(tool: PhoneTool, env: PhoneEnv, rect: Rect | null, onPanel = false): PhoneError | undefined {
     const how: [string, string[]] | null =
       tool === 'pane'
         ? env.pane
@@ -668,7 +963,7 @@ export class PhoneSession {
             ? ['open', ['-a', 'iPhone Mirroring']]
             : null
           : env.scrcpy
-            ? [env.scrcpy, scrcpyArgs(rect, env.serial)]
+            ? [env.scrcpy, scrcpyArgs(rect, env.serial, onPanel)]
             : null;
     if (!how) return 'missing';
     if (tool === 'scrcpy' && env.many) return 'many';

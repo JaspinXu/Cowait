@@ -453,7 +453,7 @@ function helpContent(lang, env2 = process.env) {
             ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
             ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
             ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
-            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u65C1\u8FB9\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002"],
+            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002"],
             ["\u6211", "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u3001\u6210\u5C31\u3001\u8BBE\u7F6E\u3002"]
           ]
         },
@@ -482,7 +482,7 @@ function helpContent(lang, env2 = process.env) {
           ["Review", "Each turn's files. y fine, n write Claude a line, Y whole turn. Only what you read counts."],
           ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
           ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
-          ["Phone", "Your phone next to the panel while Claude works."],
+          ["Phone", "Your phone on (or beside) the panel while Claude works."],
           ["Me", "Level, streak, quests, achievements, settings."]
         ]
       },
@@ -825,7 +825,7 @@ var init_i18n = __esm({
         sp_too_fast: "\u5FEB\u5F97\u4E0D\u50CF\u624B\u6253\uFF0C\u4E0D\u8BB0\u7EAA\u5F55",
         mode_phone: "\u624B\u673A",
         ph_title: "\u628A\u624B\u673A\u653E\u5230\u5C4F\u5E55\u4E0A\u5237",
-        ph_intro: "Claude \u5E72\u6D3B\u65F6\uFF0C\u624B\u673A\u753B\u9762\u5C31\u5728\u9762\u677F\u65C1\u8FB9\uFF0C\u7528\u9F20\u6807\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u5237\uFF1B\u5B83\u4E00\u5E72\u5B8C\uFF0C\u624B\u673A\u81EA\u52A8\u6536\u8D77\uFF0C\u8FD9\u91CC\u63D0\u9192\u4F60\u56DE\u6765\u770B\u6539\u52A8\u3002",
+        ph_intro: "Claude \u5E72\u6D3B\u65F6\uFF0C\u624B\u673A\u753B\u9762\u5C31\u5728\u624B\u673A\u9875\u4E0A\uFF08\u6216\u9762\u677F\u65C1\u8FB9\uFF09\uFF0C\u7528\u9F20\u6807\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u5237\uFF1B\u5B83\u4E00\u5E72\u5B8C\uFF0C\u624B\u673A\u81EA\u52A8\u6536\u8D77\uFF0C\u8FD9\u91CC\u63D0\u9192\u4F60\u56DE\u6765\u770B\u6539\u52A8\u3002",
         ph_pick: "\u4F60\u7684\u624B\u673A\u662F\uFF1F",
         ph_iphone: "iPhone",
         ph_android: "Android",
@@ -863,13 +863,18 @@ var init_i18n = __esm({
         ph_hidden: "\u25CB \u624B\u673A\u5DF2\u6536\u8D77\uFF08{tool}\uFF09",
         ph_hide: " \u6536\u8D77 ",
         ph_show: " \u663E\u793A ",
-        ph_redock: " \u6446\u56DE\u9762\u677F\u65C1 ",
+        ph_redock: " \u6446\u56DE\u53BB ",
+        ph_close: " \u5173\u95ED ",
         ph_follow: "\u8DDF\u7740 Claude\uFF1A\u5F00\u5DE5\u65F6\u5F39\u51FA\uFF0C\u5E72\u5B8C\u81EA\u52A8\u6536\u8D77",
-        ph_tip_pane: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\u3002\u7528\u5B8C\u5173\u6389\u624B\u673A\u7A97\u53E3\uFF08\u4E0D\u53EA\u662F\u6536\u8D77\uFF09\uFF1APane \u5F00\u7740\u65F6\uFF0C\u672C\u673A\u4E00\u76F4\u6709\u4E00\u4E2A\u80FD\u64CD\u4F5C\u624B\u673A\u7684\u670D\u52A1\u3002",
-        ph_tip_scrcpy: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u662F\u8FD4\u56DE\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
+        ph_tip_pane: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\u3002\u7528\u5B8C\u6309 x \u5173\u95ED\uFF08\u4E0D\u53EA\u662F\u6536\u8D77\uFF09\uFF1APane \u5F00\u7740\u65F6\uFF0C\u672C\u673A\u4E00\u76F4\u6709\u4E00\u4E2A\u80FD\u64CD\u4F5C\u624B\u673A\u7684\u670D\u52A1\u3002",
+        ph_tip_pane_dock: "\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u6EDA\u8F6E\u4E0A\u4E0B\u7FFB\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\uFF1B\u70B9\u4E00\u4E0B\u753B\u9762\u518D\u6253\u5B57\u5C31\u662F\u624B\u673A\u952E\u76D8\u3002\u7528\u5B8C\u6309 x \u5173\u95ED\uFF0CPane \u4E5F\u4E00\u8D77\u5173\u3002",
+        ph_pane_wait: "\u5728 Pane \u91CC\u70B9 Start mirroring\uFF08\u624B\u673A\u4FDD\u6301\u89E3\u9501\uFF09\u3002\u753B\u9762\u4E00\u51FA\u6765\uFF0CCowait \u5C31\u6362\u6210\u53EA\u6709\u5C4F\u5E55\u7684\u7A97\u53E3\uFF0C\u8D34\u5728\u8FD9\u4E00\u9875\u4E0A\u3002",
+        ph_tip_scrcpy: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u6EDA\u8F6E\u4E0A\u4E0B\u7FFB\uFF0C\u53F3\u952E\u662F\u8FD4\u56DE\u3002\u58F0\u97F3\u4E5F\u5728\u7535\u8111\u4E0A\u653E\uFF08\u5B89\u5353 11 \u8D77\uFF09\u3002\u6309 x \u5173\u95ED\u5C31\u65AD\u5F00\u3002",
         ph_tip_mirroring: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u90FD\u80FD\u7528\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
-        ph_third: "{tool} \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF1BCowait \u53EA\u8D1F\u8D23\u6253\u5F00\u5B83\u3001\u628A\u7A97\u53E3\u6446\u5230\u9762\u677F\u65C1\u8FB9\uFF0C\u753B\u9762\u4E0D\u7ECF\u8FC7 Cowait\u3002",
+        ph_third: "{tool} \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF1BCowait \u53EA\u8D1F\u8D23\u6253\u5F00\u5B83\u3001\u628A\u7A97\u53E3\u6446\u5230\u624B\u673A\u9875\u4E0A\uFF08\u6216\u9762\u677F\u65C1\u8FB9\uFF09\uFF0C\u753B\u9762\u4E0D\u7ECF\u8FC7 Cowait\u3002",
+        ph_third_pane: "Pane \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF08GPL\uFF09\uFF0C\u7531\u4F60\u81EA\u5DF1\u4E0B\u8F7D\uFF1B\u5B83\u5F00\u59CB\u6295\u5C4F\u540E\uFF0CCowait \u5728\u672C\u673A\u7528\u81EA\u5DF1\u7684\u7A97\u53E3\u663E\u793A\u5B83\u7684\u753B\u9762\uFF0C\u753B\u9762\u4E0D\u79BB\u5F00\u8FD9\u53F0\u7535\u8111\u3002",
         ph_untested: "\u8FD9\u4E2A\u7EC4\u5408\u8FD8\u6CA1\u5728\u771F\u673A\u4E0A\u8BD5\u8FC7\uFF0C\u9047\u5230\u95EE\u9898\u8BF7\u5230 GitHub \u63D0 issue\u3002",
+        ph_emulator_only: "\u8FD9\u4E2A\u7EC4\u5408\u53EA\u5728 Android \u6A21\u62DF\u5668\u4E0A\u8BD5\u8FC7\uFF0C\u771F\u673A\u9047\u5230\u95EE\u9898\u8BF7\u5230 GitHub \u63D0 issue\u3002",
         ph_err_missing: "\u8FD8\u6CA1\u627E\u5230 {tool}\uFF0C\u5148\u5B8C\u6210\u4E0A\u9762\u7684\u6B65\u9AA4\u3002",
         ph_err_nowindow: "\u7B49\u4E86 25 \u79D2\u6CA1\u770B\u5230\u624B\u673A\u7A97\u53E3\u3002\u624B\u673A\u8FDE\u4E0A\u5E76\u89E3\u9501\u4E86\u5417\uFF1F",
         ph_err_spawn: "{tool} \u542F\u52A8\u5931\u8D25\u3002",
@@ -881,8 +886,15 @@ var init_i18n = __esm({
         ph_keys_pick: "\u2190\u2192 \u9009 \xB7 Enter \u786E\u5B9A",
         ph_keys_off: "Enter \u6253\u5F00\u624B\u673A \xB7 f \u8DDF\u7740 Claude \xB7 c \u6362\u624B\u673A",
         ph_keys_pane: "Enter \u6253\u5F00\u624B\u673A \xB7 p \u586B Pane \u8DEF\u5F84 \xB7 f \u8DDF\u7740 Claude \xB7 c \u6362\u624B\u673A",
-        ph_keys_on: "h \u6536\u8D77 \xB7 r \u6446\u56DE\u9762\u677F\u65C1 \xB7 f \u8DDF\u7740 Claude",
-        ph_keys_hidden: "Enter \u663E\u793A \xB7 r \u6446\u56DE\u9762\u677F\u65C1 \xB7 f \u8DDF\u7740 Claude",
+        ph_keys_on: "h \u6536\u8D77 \xB7 r \u6446\u56DE\u53BB \xB7 x \u5173\u95ED \xB7 f \u8DDF\u7740 Claude",
+        ph_keys_dock_on: "h \u6536\u8D77 \xB7 r \u6446\u6B63 \xB7 x \u5173\u95ED \xB7 f \u8DDF\u7740 Claude",
+        ph_keys_dock_hidden: "Enter \u663E\u793A \xB7 r \u6446\u6B63 \xB7 x \u5173\u95ED \xB7 f \u8DDF\u7740 Claude",
+        ph_dock_on: "\u25CF \u5DF2\u6253\u5F00\uFF08{tool}\uFF09",
+        ph_dock_hidden: "\u25CB \u5DF2\u6536\u8D77\uFF08{tool}\uFF09",
+        ph_dock_redo: " \u6446\u6B63 ",
+        ph_follow_short: "\u8DDF\u7740 Claude",
+        ph_dock_hint: "\u6309 Enter \u6216\u70B9\u201C\u663E\u793A\u201D\u62FF\u51FA\u6765\u3002\u6253\u5F00\u201C\u8DDF\u7740 Claude\u201D\u65F6\uFF0CClaude \u4E00\u5F00\u5DE5\u5B83\u5C31\u81EA\u5DF1\u56DE\u6765\u3002",
+        ph_keys_hidden: "Enter \u663E\u793A \xB7 r \u6446\u56DE\u53BB \xB7 x \u5173\u95ED \xB7 f \u8DDF\u7740 Claude",
         wl_lead: "\u4F60\u7ED9 Claude \u6D3E\u6D3B\uFF0C\u5B83\u53BB\u5199\u4EE3\u7801\uFF1B\u8FD9\u51E0\u5206\u949F\uFF0CCowait \u8BA9\u4F60\u6709\u4E8B\u53EF\u505A\uFF1A",
         wl_s1: "\u770B",
         wl_s1_d: "Claude \u6BCF\u6539\u4E00\u4E2A\u6587\u4EF6\uFF0C\u8FD9\u91CC\u51FA\u4E00\u5F20\u5361\u3002\u770B\u4E00\u773C\u6309 y \u901A\u8FC7\uFF1B\u6709\u95EE\u9898\u6309 n \u5199\u4E00\u53E5\uFF0CClaude \u4E0B\u4E00\u6B65\u5C31\u770B\u5230\u3002",
@@ -1235,7 +1247,7 @@ var init_i18n = __esm({
         sp_too_fast: "Too fast to be typed by hand: no record",
         mode_phone: "Phone",
         ph_title: "Your phone, on the screen",
-        ph_intro: "While Claude works, your phone sits next to the panel: click, drag and scroll it with the mouse. When Claude finishes, the phone steps aside and the panel calls you back to review.",
+        ph_intro: "While Claude works, your phone sits on the phone tab (or beside the panel): click, drag and scroll it with the mouse. When Claude finishes, the phone steps aside and the panel calls you back to review.",
         ph_pick: "Which phone do you have?",
         ph_iphone: "iPhone",
         ph_android: "Android",
@@ -1273,13 +1285,18 @@ var init_i18n = __esm({
         ph_hidden: "\u25CB Phone is tucked away ({tool})",
         ph_hide: " Hide ",
         ph_show: " Show ",
-        ph_redock: " Back beside the panel ",
+        ph_redock: " Move back ",
+        ph_close: " Close ",
         ph_follow: "Follow Claude: show when it starts, hide when it is done",
-        ph_tip_pane: "In the phone window: click to tap, drag to swipe, right-click for Home. When you are done, close the window rather than hiding it: while Pane runs, a local service that can operate the phone stays up.",
-        ph_tip_scrcpy: "In the phone window: click to tap, drag to swipe, right-click for Back. Close it to disconnect.",
+        ph_tip_pane: "In the phone window: click to tap, drag to swipe, right-click for Home. When you are done, press x to close it rather than hiding it: while Pane runs, a local service that can operate the phone stays up.",
+        ph_tip_pane_dock: "Click to tap, drag to swipe, the wheel scrolls, right-click is Home; click the picture and type to use the phone keyboard. Press x when you are done: Pane closes too.",
+        ph_pane_wait: "Press Start mirroring in Pane (keep the phone unlocked). Once the picture is up, Cowait shows just the screen, right on this tab.",
+        ph_tip_scrcpy: "In the phone window: click to tap, drag to swipe, the wheel scrolls, right-click for Back. Sound plays on the computer too (Android 11 and later). Press x to close it and disconnect.",
         ph_tip_mirroring: "Click, drag and scroll in the phone window. Close it to disconnect.",
-        ph_third: "{tool} is separate open-source software; Cowait only opens it and places its window. The picture never passes through Cowait.",
+        ph_third: "{tool} is separate open-source software; Cowait only opens it and places its window (on the phone tab, or beside the panel). The picture never passes through Cowait.",
+        ph_third_pane: "Pane is separate open-source software (GPL) that you download yourself. Once it mirrors, Cowait shows its picture in a window of its own, on this computer: the picture never leaves it.",
         ph_untested: "This combination has not been tried on a real device yet; please open a GitHub issue if it misbehaves.",
+        ph_emulator_only: "This combination has only been tried with an Android emulator; please open a GitHub issue if a real phone misbehaves.",
         ph_err_missing: "Cannot find {tool} yet: finish the steps above first.",
         ph_err_nowindow: "No phone window after 25 seconds. Is the phone plugged in and unlocked?",
         ph_err_spawn: "{tool} would not start.",
@@ -1291,8 +1308,15 @@ var init_i18n = __esm({
         ph_keys_pick: "\u2190\u2192 choose \xB7 Enter pick",
         ph_keys_off: "Enter open phone \xB7 f follow Claude \xB7 c other phone",
         ph_keys_pane: "Enter open phone \xB7 p Pane path \xB7 f follow Claude \xB7 c other phone",
-        ph_keys_on: "h hide \xB7 r back beside the panel \xB7 f follow Claude",
-        ph_keys_hidden: "Enter show \xB7 r back beside the panel \xB7 f follow Claude",
+        ph_keys_on: "h hide \xB7 r move back \xB7 x close \xB7 f follow Claude",
+        ph_keys_dock_on: "h hide \xB7 r refit \xB7 x close \xB7 f follow Claude",
+        ph_keys_dock_hidden: "Enter show \xB7 r refit \xB7 x close \xB7 f follow Claude",
+        ph_dock_on: "\u25CF Open ({tool})",
+        ph_dock_hidden: "\u25CB Tucked away ({tool})",
+        ph_dock_redo: " Refit ",
+        ph_follow_short: "Follow Claude",
+        ph_dock_hint: "Enter or Show brings it back. With Follow Claude on, it comes back by itself when Claude starts.",
+        ph_keys_hidden: "Enter show \xB7 r move back \xB7 x close \xB7 f follow Claude",
         wl_lead: "While Claude writes code, Cowait gives you something to do:",
         wl_s1: "Read",
         wl_s1_d: "Each file Claude changes is a card: y if it looks fine, n to tell Claude in one line.",
@@ -3787,6 +3811,707 @@ var init_feedback = __esm({
     ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
     endedDir = () => path10.join(dataDir(), "ended");
     endedFile = (sid) => path10.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
+  }
+});
+
+// src/winctl.ts
+var winctl_exports = {};
+__export(winctl_exports, {
+  MacCtl: () => MacCtl,
+  WindowsCtl: () => WindowsCtl,
+  XdoCtl: () => XdoCtl,
+  letGoOfWindows: () => letGoOfWindows,
+  parseCells: () => parseCells,
+  parseScreen: () => parseScreen,
+  runCmd: () => runCmd,
+  setWinCtl: () => setWinCtl,
+  winCtl: () => winCtl
+});
+import { execFile, spawn as spawn2 } from "node:child_process";
+import { appendFileSync } from "node:fs";
+function parseCells(line) {
+  const n = line.trim().split(/\s+/).map(Number);
+  if (n.length !== 4 || n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0) return null;
+  return { x: n[0], y: n[1], cw: n[2], ch: n[3] };
+}
+function parseScreen(line) {
+  const n = line.trim().split(/\s+/).map(Number);
+  if (n.length < 9 || n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0) return null;
+  return { term: { x: n[0], y: n[1], w: n[2], h: n[3] }, work: { x: n[4], y: n[5], w: n[6], h: n[7] }, scale: n[8] > 0 ? n[8] / 96 : 1 };
+}
+async function letGoOfWindows(waitMs) {
+  const c = current;
+  current = void 0;
+  await c?.shutdown?.(waitMs);
+}
+function winCtl() {
+  current ??= process.platform === "win32" ? new WindowsCtl() : process.platform === "darwin" ? new MacCtl() : new XdoCtl();
+  return current;
+}
+function setWinCtl(c) {
+  current?.dispose();
+  current = c;
+}
+var PS_SCRIPT, WindowsCtl, runCmd, q, MacCtl, XdoCtl, current;
+var init_winctl = __esm({
+  "src/winctl.ts"() {
+    "use strict";
+    init_exepath();
+    PS_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$src = @'
+using System;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+#if UIA
+using System.Windows.Automation;
+using System.Windows.Automation.Text;
+#endif
+public static class CowaitWin {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
+  [DllImport("kernel32.dll")] static extern bool AttachConsole(uint pid);
+  [DllImport("kernel32.dll")] static extern bool FreeConsole();
+  [DllImport("user32.dll")] static extern IntPtr SetProcessDpiAwarenessContext(IntPtr v);
+  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetLong(IntPtr h, int i);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
+  [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+
+  static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
+  const uint NOSIZE = 0x1, NOMOVE = 0x2, NOZORDER = 0x4, FRAMECHANGED = 0x20, NOACTIVATE = 0x10, SHOWWINDOW = 0x40;
+  const long CAPTION = 0x00C00000, THICKFRAME = 0x00040000;
+  const int STYLE = -16, OWNER = -8;
+
+  public static void Init() {
+    // Physical pixels everywhere, so the terminal's frame and the phone's position agree on any scale.
+    try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (Exception) { }
+  }
+
+  static bool Matches(IntPtr h, string prefix, string cls) {
+    StringBuilder t = new StringBuilder(512);
+    GetWindowText(h, t, 512);
+    if (!t.ToString().StartsWith(prefix, StringComparison.Ordinal)) return false;
+    if (cls.Length > 0) {
+      StringBuilder c = new StringBuilder(256);
+      GetClassName(h, c, 256);
+      if (c.ToString().IndexOf(cls, StringComparison.Ordinal) < 0) return false;
+    }
+    return true;
+  }
+
+  public static IntPtr Find(string prefix, string cls) {
+    // The window on the panel, also while it is hidden (the phone tab is not showing).
+    lock (gate) { if (docked != IntPtr.Zero && IsWindow(docked) && Matches(docked, prefix, cls)) return docked; }
+    IntPtr found = IntPtr.Zero;
+    EnumWindows(delegate (IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h) || !Matches(h, prefix, cls)) return true;
+      found = h;
+      return false;
+    }, IntPtr.Zero);
+    return found;
+  }
+
+  static RECT Frame(IntPtr h) {
+    RECT r;
+    // The visible frame, without the invisible resize borders Windows 10 and 11 add around windows.
+    if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r);
+    return r;
+  }
+
+  static IntPtr Terminal(uint pid) {
+    // This helper's own console is a hidden one (it was started without a window): leave it and
+    // borrow the panel's for a moment, to find the window the panel is in.
+    IntPtr found = IntPtr.Zero;
+    FreeConsole();
+    if (pid != 0 && AttachConsole(pid)) {
+      IntPtr c = GetConsoleWindow();
+      if (c != IntPtr.Zero) {
+        // Windows Terminal: the console window is a stand-in owned by the real terminal window.
+        IntPtr o = GetAncestor(c, 3);
+        found = o != IntPtr.Zero && IsWindowVisible(o) ? o : IsWindowVisible(c) ? c : IntPtr.Zero;
+      }
+      FreeConsole();
+    }
+    // Otherwise the window you are using: you just clicked or pressed a key in the panel.
+    return found != IntPtr.Zero ? found : GetForegroundWindow();
+  }
+
+  public static string Screen(uint pid) {
+    IntPtr t = Terminal(pid);
+    if (t == IntPtr.Zero) return "none";
+    RECT r = Frame(t);
+    MONITORINFO mi = new MONITORINFO();
+    mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+    GetMonitorInfo(MonitorFromWindow(t, 2), ref mi);
+    uint dpi = 96;
+    try { dpi = GetDpiForWindow(t); } catch (Exception) { }
+    return string.Format("{0} {1} {2} {3} {4} {5} {6} {7} {8}", r.L, r.T, r.R - r.L, r.B - r.T,
+      mi.rcWork.L, mi.rcWork.T, mi.rcWork.R - mi.rcWork.L, mi.rcWork.B - mi.rcWork.T, dpi);
+  }
+
+  public static string State(IntPtr h) {
+    if (h == IntPtr.Zero) return "none";
+    // On the panel: hidden is put away; out of sight only because its terminal tab is not showing is out.
+    lock (gate) { if (h == docked) return IsWindowVisible(h) || paneAway ? "shown" : "min"; }
+    return IsIconic(h) ? "min" : "shown";
+  }
+
+  // ---------------------------------------------------------------- on the panel
+  // The phone window without its frame, over the phone tab's empty area, owned by the terminal window:
+  // so it stays just above the terminal (not above other apps), minimizes with it, and a thread moves
+  // it along when the terminal moves. Cowait hides it when the phone tab is not showing.
+
+  static readonly object gate = new object();
+  static IntPtr docked = IntPtr.Zero, owner = IntPtr.Zero;
+  static long style0;
+  static int dx, dy;
+  // Kept at the terminal's right edge (the panel is a right split) or its left.
+  static bool right;
+  // Cowait wants it out; it is hidden only because the panel's terminal tab is not the one showing.
+  static bool wanted, paneAway;
+  static Thread follower;
+
+  /**
+   * l t r b: how far the window's own frame reaches in on each side (a browser draws its title bar and
+   * borders itself). The window is made that much bigger, and everything but the area is cut away.
+   */
+  public static string Dock(IntPtr h, uint pid, int x, int y, int w, int hh, int l, int tp, int rt, int b) {
+    if (h == IntPtr.Zero) return "none";
+    IntPtr t = Terminal(pid);
+    // Only onto Windows Terminal (where the panel's cells were found), and never onto itself (the
+    // terminal not found, the window in front is the phone).
+    StringBuilder tc = new StringBuilder(256);
+    GetClassName(t, tc, 256);
+    if (t == IntPtr.Zero || t == h || tc.ToString() != "CASCADIA_HOSTING_WINDOW_CLASS") return "False";
+    lock (gate) {
+      if (docked != h) {
+        if (docked != IntPtr.Zero && IsWindow(docked)) Release(docked);
+        style0 = GetLong(h, STYLE).ToInt64();
+      }
+      if (IsIconic(h) || IsZoomed(h)) Bring(h, false);
+      if (IsZoomed(h)) ShowWindow(h, 1);
+      bool framed = l != 0 || tp != 0 || rt != 0 || b != 0;
+      // A window that draws its own frame keeps its style (changed, it would lay itself out anew); the cut hides the frame.
+      // From its style as it is now: the one kept for later may still say minimized or hidden.
+      if (!framed) SetLong(h, STYLE, new IntPtr(GetLong(h, STYLE).ToInt64() & ~(CAPTION | THICKFRAME)));
+      SetLong(h, OWNER, t);
+      SetWindowPos(h, NOTOPMOST, 0, 0, 0, 0, NOMOVE | NOSIZE | NOACTIVATE);
+      bool ok = SetWindowPos(h, IntPtr.Zero, x - l, y - tp, w + l + rt, hh + tp + b, NOACTIVATE | SHOWWINDOW | (framed ? 0 : FRAMECHANGED));
+      SetWindowRgn(h, framed ? CreateRectRgn(l, tp, l + w, tp + hh) : IntPtr.Zero, true);
+      RECT r = Frame(t);
+      right = r.R - (x + w) < x - r.L;
+      dx = x - l - (right ? r.R : r.L);
+      dy = y - tp - r.T;
+      docked = h;
+      owner = t;
+      wanted = true;
+      paneAway = false;
+      if (follower == null) {
+        follower = new Thread(Follow);
+        follower.IsBackground = true;
+        follower.Start();
+      }
+      return ok ? "True" : "False";
+    }
+  }
+
+  static void Release(IntPtr h) {
+    bool hidden = !IsWindowVisible(h);
+    SetLong(h, OWNER, IntPtr.Zero);
+    // Only the frame back: the rest of the old style would also say whether it is visible, and a window
+    // put away (hidden) would be marked visible again without being shown.
+    SetLong(h, STYLE, new IntPtr(GetLong(h, STYLE).ToInt64() | (style0 & (CAPTION | THICKFRAME))));
+    SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, NOMOVE | NOSIZE | NOZORDER | NOACTIVATE | FRAMECHANGED);
+    if (hidden) {
+      // Put away on the tab: on the taskbar now, not hidden where nothing could bring it back. Some
+      // windows (scrcpy's) only minimize once shown, so it is shown first with nothing of it to see.
+      SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
+      ShowWindow(h, 4);
+      ShowWindow(h, 7);
+    }
+    SetWindowRgn(h, IntPtr.Zero, true);
+  }
+
+  /**
+   * An ordinary window again; one that was hidden goes to the taskbar, where you can always find it.
+   * putAway: the panel quit, so a shown one goes to the taskbar too rather than staying over the terminal.
+   */
+  public static string Undock(bool putAway) {
+    lock (gate) {
+      IntPtr h = docked;
+      docked = IntPtr.Zero;
+      if (h != IntPtr.Zero && IsWindow(h)) {
+        Release(h);
+        if (putAway && !IsIconic(h)) ShowWindow(h, 7);
+      }
+    }
+    return "True";
+  }
+
+  static void Follow() {
+    int n = 0;
+    while (true) {
+      Thread.Sleep(30);
+      // About three times a second: is the panel's terminal tab still the one showing? Asked outside the
+      // lock: it is a call into Windows Terminal, which can be slow, and the helper's commands wait on it.
+      int s = ++n % 10 == 0 && docked != IntPtr.Zero && wanted ? PaneShown() : -1;
+      lock (gate) {
+        if (docked == IntPtr.Zero) continue;
+        if (!IsWindow(docked) || !IsWindow(owner)) { docked = IntPtr.Zero; continue; }
+        if (IsIconic(owner)) continue;
+        RECT r = Frame(owner);
+        RECT p;
+        GetWindowRect(docked, out p);
+        int x = (right ? r.R : r.L) + dx, y = r.T + dy;
+        if (p.L != x || p.T != y) SetWindowPos(docked, IntPtr.Zero, x, y, 0, 0, NOSIZE | NOZORDER | NOACTIVATE);
+        if (wanted && s == 0 && IsWindowVisible(docked)) { ShowWindow(docked, 0); paneAway = true; }
+        else if (wanted && s == 1 && paneAway) { Bring(docked, false); paneAway = false; }
+      }
+    }
+  }
+
+#if UIA
+  static AutomationElement pane;
+
+  /**
+   * Where the panel's text cells are: the top-left of its first cell and one cell's size, in pixels.
+   * Windows Terminal says, through UI Automation: the panel's pane is the one whose first visible line
+   * starts with "Cowait" (the panel's header) and that is about as many cells as the panel.
+   */
+  public static string Cells(uint pid, int cols, int rows) {
+    // Forgotten until found again: a pane the panel has left would say nothing true about the panel.
+    pane = null;
+    IntPtr t = Terminal(pid);
+    if (t == IntPtr.Zero) return "none";
+    StringBuilder c = new StringBuilder(256);
+    GetClassName(t, c, 256);
+    if (c.ToString() != "CASCADIA_HOSTING_WINDOW_CLASS") return "none";
+    AutomationElement root = AutomationElement.FromHandle(t);
+    Condition cond = new PropertyCondition(AutomationElement.ClassNameProperty, "TermControl");
+    foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, cond)) {
+      object p;
+      if (!e.TryGetCurrentPattern(TextPattern.Pattern, out p)) continue;
+      TextPatternRange[] vis = ((TextPattern)p).GetVisibleRanges();
+      if (vis.Length == 0 || !vis[0].GetText(6).StartsWith("Cowait", StringComparison.Ordinal)) continue;
+      // A range's rectangle is one cell wider than its text (Windows Terminal counts the cell after it),
+      // so the cell width comes from where two ranges start: "Cowait" at column 0, "owait" at column 1.
+      TextPatternRange hit = vis[0].FindText("Cowait", false, false), next = vis[0].FindText("owait", false, false);
+      if (hit == null || next == null) continue;
+      System.Windows.Rect[] rs = hit.GetBoundingRectangles(), ns = next.GetBoundingRectangles();
+      if (rs.Length == 0 || ns.Length == 0 || rs[0].Height <= 0) continue;
+      double cw = ns[0].X - rs[0].X, ch = rs[0].Height;
+      if (cw <= 0 || ns[0].Y != rs[0].Y) continue;
+      System.Windows.Rect b = e.Current.BoundingRectangle;
+      if (cols > 0 && Math.Abs(b.Width / cw - cols) > Math.Max(3, cols / 6)) continue;
+      if (rows > 0 && Math.Abs(b.Height / ch - rows) > Math.Max(3, rows / 6)) continue;
+      pane = e;
+      return string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3}", rs[0].X, rs[0].Y, cw, ch);
+    }
+    return "none";
+  }
+
+  /** 1: the panel's pane is on screen · 0: it is not (another terminal tab) · -1: cannot tell. */
+  static int PaneShown() {
+    try {
+      if (pane == null) return -1;
+      if (pane.Current.IsOffscreen) return 0;
+      System.Windows.Rect b = pane.Current.BoundingRectangle;
+      return b.IsEmpty || b.Width < 1 ? 0 : 1;
+    } catch (Exception) { return -1; }
+  }
+#else
+  public static string Cells(uint pid, int cols, int rows) { return "none"; }
+  static int PaneShown() { return -1; }
+#endif
+
+  public static string Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
+    // Beside the terminal again: an ordinary window first.
+    lock (gate) { if (h == docked) { Release(h); docked = IntPtr.Zero; } }
+    if (IsIconic(h)) ShowWindow(h, activate ? 9 : 4);
+    IntPtr before = MonitorFromWindow(h, 2);
+    bool ok = SetWindowPos(h, TOPMOST, x, y, w, hh, SHOWWINDOW | (activate ? 0 : NOACTIVATE));
+    if (activate) SetForegroundWindow(h);
+    // "Moved": it crossed onto another monitor, which may have another scale (see place() below).
+    return !ok ? "False" : MonitorFromWindow(h, 2) != before ? "Moved" : "True";
+  }
+
+  public static bool Show(IntPtr h, bool activate) {
+    lock (gate) {
+      if (h == docked) {
+        // On the panel: out again, above the terminal only; not while its terminal tab is not showing.
+        wanted = true;
+        if (PaneShown() == 0) paneAway = true;
+        else Bring(h, false);
+        return true;
+      }
+    }
+    Bring(h, activate);
+    bool ok = SetWindowPos(h, TOPMOST, 0, 0, 0, 0, NOSIZE | NOMOVE | SHOWWINDOW | (activate ? 0 : NOACTIVATE));
+    if (activate) SetForegroundWindow(h);
+    return ok;
+  }
+
+  /**
+   * Shown and not minimized; activated only if asked. Some windows (scrcpy's) take one step per call:
+   * from hidden and minimized, the first only shows them, still minimized.
+   */
+  static void Bring(IntPtr h, bool activate) {
+    ShowWindow(h, activate ? 9 : 4);
+    for (int i = 0; i < 2 && (!IsWindowVisible(h) || IsIconic(h)); i++) ShowWindow(h, activate ? 9 : 4);
+  }
+
+  /** As its close button: the app decides (Pane quits, scrcpy disconnects). */
+  public static bool Close(IntPtr h) {
+    lock (gate) { if (h == docked) { Release(h); docked = IntPtr.Zero; } }
+    return PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero);
+  }
+
+  public static bool Hide(IntPtr h) {
+    lock (gate) {
+      if (h == docked) {
+        // On the panel it has no taskbar button of its own: hidden, it comes back with the phone tab.
+        wanted = false;
+        paneAway = false;
+        ShowWindow(h, 0);
+        return true;
+      }
+    }
+    // Minimized without taking the focus: it stays on the taskbar, where you can always get it back.
+    ShowWindow(h, 7);
+    return true;
+  }
+}
+'@
+$uia = '0'
+try {
+  Add-Type -TypeDefinition ('#define UIA' + [Environment]::NewLine + $src) -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase
+  $uia = '1'
+} catch {
+  Add-Type -TypeDefinition $src
+}
+[CowaitWin]::Init()
+$tab = [string][char]9
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  # The panel quit: the window it had on the panel becomes an ordinary one again, on the taskbar.
+  if ($null -eq $line) { [CowaitWin]::Undock($true) | Out-Null; break }
+  $a = $line.Split([char]9)
+  $out = 'err'
+  try {
+    $h = [IntPtr]::Zero
+    if ($a.Length -gt 3 -and $a[2].Length -gt 0) { $h = [CowaitWin]::Find([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[2])), $a[3]) }
+    switch ($a[1]) {
+      'screen' { $out = [CowaitWin]::Screen([uint32]$a[4]) }
+      'uia' { $out = $uia }
+      'cells' { $out = [CowaitWin]::Cells([uint32]$a[4], [int]$a[5], [int]$a[6]) }
+      'dock' { $out = [CowaitWin]::Dock($h, [uint32]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], [int]$a[8], [int]$a[9], [int]$a[10], [int]$a[11], [int]$a[12]) }
+      'undock' { $out = [CowaitWin]::Undock($false) }
+      'state' { $out = [CowaitWin]::State($h) }
+      'place' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Place($h, [int]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], $a[8] -eq '1') } }
+      'show' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Show($h, $a[4] -eq '1') } }
+      'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
+      'close' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Close($h) } }
+      'ping' { $out = 'ok' }
+    }
+  } catch { $out = 'err ' + $_.Exception.Message }
+  [Console]::Out.WriteLine($a[0] + $tab + $out)
+  [Console]::Out.Flush()
+}
+`;
+    WindowsCtl = class {
+      /** `send`: tests answer for the PowerShell helper, one reply line per command. */
+      constructor(send) {
+        this.send = send;
+      }
+      send;
+      ps;
+      pending = /* @__PURE__ */ new Map();
+      seq = 0;
+      buf = "";
+      start() {
+        if (this.ps) return this.ps;
+        const encoded = Buffer.from("Invoke-Expression $env:COWAIT_WINCTL", "utf16le").toString("base64");
+        const ps = spawn2(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], {
+          windowsHide: true,
+          env: { ...process.env, COWAIT_WINCTL: PS_SCRIPT }
+        });
+        ps.stdout.setEncoding("utf8");
+        ps.stdout.on("data", (chunk) => {
+          this.buf += chunk;
+          let i;
+          while ((i = this.buf.indexOf("\n")) >= 0) {
+            const line = this.buf.slice(0, i).replace(/\r$/, "");
+            this.buf = this.buf.slice(i + 1);
+            const tab2 = line.indexOf("	");
+            const id = Number(line.slice(0, tab2));
+            const done = this.pending.get(id);
+            if (done) {
+              this.pending.delete(id);
+              done(line.slice(tab2 + 1));
+            }
+          }
+        });
+        ps.stderr.resume();
+        const fail = () => {
+          if (this.ps !== ps) return;
+          this.ps = void 0;
+          for (const done of this.pending.values()) done("err exit");
+          this.pending.clear();
+        };
+        ps.on("exit", fail);
+        ps.on("error", fail);
+        ps.stdin.on("error", fail);
+        ps.unref();
+        ps.stdout.unref?.();
+        ps.stderr.unref?.();
+        ps.stdin.unref?.();
+        this.ps = ps;
+        return ps;
+      }
+      call(args, timeoutMs = 15e3) {
+        if (this.send) return this.send(args);
+        const ps = this.start();
+        const id = ++this.seq;
+        return new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            this.pending.delete(id);
+            resolve("err timeout");
+          }, timeoutMs);
+          timer.unref?.();
+          this.pending.set(id, (line) => {
+            clearTimeout(timer);
+            if (process.env.COWAIT_WINLOG) appendFileSync(process.env.COWAIT_WINLOG, `${args.join(" ")} => ${line}
+`);
+            resolve(line);
+          });
+          ps.stdin.write([id, ...args.map((a) => String(a).replace(/[\t\r\n]/g, " "))].join("	") + "\n");
+        });
+      }
+      who(t2) {
+        return [Buffer.from(t2.title ?? "", "utf8").toString("base64"), t2.cls ?? ""];
+      }
+      async check() {
+        return await this.call(["ping"]) === "ok" ? null : "helper";
+      }
+      async screen() {
+        return parseScreen(await this.call(["screen", "", "", process.pid]));
+      }
+      async state(t2) {
+        const r = await this.call(["state", ...this.who(t2)]);
+        return r === "min" || r === "shown" ? r : "none";
+      }
+      async place(t2, r, activate) {
+        const args = ["place", ...this.who(t2), r.x, r.y, r.w, r.h, activate ? 1 : 0];
+        let res = await this.call(args);
+        if (res === "Moved") res = await this.call(args);
+        return res === "True" || res === "Moved";
+      }
+      async show(t2, activate) {
+        return await this.call(["show", ...this.who(t2), activate ? 1 : 0]) === "True";
+      }
+      async hide(t2) {
+        return await this.call(["hide", ...this.who(t2)]) === "True";
+      }
+      async cells(cols, rows) {
+        return parseCells(await this.call(["cells", "", "", process.pid, cols, rows]));
+      }
+      async dock(t2, r, inset) {
+        const i = inset ?? { l: 0, t: 0, r: 0, b: 0 };
+        return await this.call(["dock", ...this.who(t2), process.pid, r.x, r.y, r.w, r.h, i.l, i.t, i.r, i.b]) === "True";
+      }
+      async undock() {
+        return await this.call(["undock", "", ""]) === "True";
+      }
+      async close(t2) {
+        return await this.call(["close", ...this.who(t2)]) === "True";
+      }
+      /** Whether the UI Automation part compiled ('1'), for tests. */
+      async uia() {
+        return this.call(["uia", "", ""]);
+      }
+      async shutdown(waitMs = 1500) {
+        const ps = this.ps;
+        this.ps = void 0;
+        if (!ps || ps.exitCode !== null || ps.signalCode !== null) return;
+        const gone = new Promise((r) => ps.once("exit", () => r()));
+        try {
+          ps.stdin.end();
+        } catch {
+        }
+        let timer;
+        await Promise.race([gone, new Promise((r) => timer = setTimeout(r, waitMs))]);
+        clearTimeout(timer);
+        if (ps.exitCode === null && ps.signalCode === null) ps.kill();
+      }
+      dispose() {
+        void this.shutdown();
+      }
+    };
+    runCmd = (bin, args, timeoutMs = 8e3) => new Promise((resolve) => {
+      execFile(
+        bin,
+        args,
+        { timeout: timeoutMs, windowsHide: true },
+        (err, stdout) => resolve({ ok: !err, out: String(stdout ?? "").trim(), missing: err?.code === "ENOENT" })
+      );
+    });
+    q = (s) => `"${s.replace(/["\\]/g, "")}"`;
+    MacCtl = class {
+      constructor(run = runCmd) {
+        this.run = run;
+      }
+      run;
+      osa(script, timeoutMs) {
+        return this.run("osascript", ["-e", script], timeoutMs);
+      }
+      async check() {
+        for (const ask of ['tell application "System Events" to count processes', 'tell application "Finder" to get bounds of window of desktop']) {
+          if (!(await this.osa(ask, 6e4)).ok) return "mac";
+        }
+        return null;
+      }
+      async screen() {
+        const r = await this.osa(
+          [
+            'tell application "System Events"',
+            "  set p to first application process whose frontmost is true",
+            "  set {px, py} to position of window 1 of p",
+            "  set {pw, ph} to size of window 1 of p",
+            "end tell",
+            'tell application "Finder" to set b to bounds of window of desktop',
+            'return (px as text) & " " & py & " " & pw & " " & ph & " 0 25 " & (item 3 of b) & " " & ((item 4 of b) - 25) & " 96"'
+          ].join("\n")
+        );
+        return r.ok ? parseScreen(r.out) : null;
+      }
+      async state(t2) {
+        if (!t2.app) return "none";
+        const r = await this.osa(`tell application "System Events"
+if not (exists process ${q(t2.app)}) then return "none"
+if visible of process ${q(t2.app)} then return "shown"
+return "min"
+end tell`);
+        return r.out === "shown" || r.out === "min" ? r.out : "none";
+      }
+      async place(t2, r, activate) {
+        if (!t2.app) return false;
+        const res = await this.osa(
+          [
+            'tell application "System Events"',
+            `  set visible of process ${q(t2.app)} to true`,
+            `  tell process ${q(t2.app)}`,
+            `    set position of window 1 to {${r.x}, ${r.y}}`,
+            `    try
+      set size of window 1 to {${r.w}, ${r.h}}
+    end try`,
+            activate ? "    set frontmost to true" : "",
+            "  end tell",
+            "end tell"
+          ].join("\n")
+        );
+        return res.ok;
+      }
+      async show(t2, activate) {
+        if (!t2.app) return false;
+        const res = await this.osa(`tell application "System Events"
+set visible of process ${q(t2.app)} to true
+${activate ? `set frontmost of process ${q(t2.app)} to true` : ""}
+end tell`);
+        return res.ok;
+      }
+      async hide(t2) {
+        if (!t2.app) return false;
+        return (await this.osa(`tell application "System Events" to set visible of process ${q(t2.app)} to false`)).ok;
+      }
+      async close(t2) {
+        if (!t2.app) return false;
+        return (await this.osa(`tell application ${q(t2.app)} to quit`)).ok;
+      }
+      dispose() {
+      }
+    };
+    XdoCtl = class {
+      constructor(run = runCmd, env2 = process.env) {
+        this.run = run;
+        this.env = env2;
+      }
+      run;
+      env;
+      async check() {
+        if (!this.env.DISPLAY) return "x11";
+        const r = await this.run("xdotool", ["getdisplaygeometry"]);
+        return r.ok ? null : r.missing ? "xdotool" : "x11";
+      }
+      async id(t2, visible = false) {
+        if (!t2.title) return null;
+        const r = await this.run("xdotool", ["search", ...visible ? ["--onlyvisible"] : [], "--name", `^${t2.title.replace(/[^\w ]/g, ".")}`]);
+        return r.ok && r.out ? r.out.split("\n")[0] : null;
+      }
+      async screen() {
+        const a = await this.run("xdotool", ["getactivewindow", "getwindowgeometry", "--shell"]);
+        const d = await this.run("xdotool", ["getdisplaygeometry"]);
+        if (!a.ok || !d.ok) return null;
+        const v = (k) => Number(new RegExp(`^${k}=(-?\\d+)`, "m").exec(a.out)?.[1] ?? NaN);
+        const [dw, dh] = d.out.split(/\s+/).map(Number);
+        return parseScreen(`${v("X")} ${v("Y")} ${v("WIDTH")} ${v("HEIGHT")} 0 0 ${dw} ${dh} 96`);
+      }
+      async state(t2) {
+        const id = await this.id(t2);
+        if (!id) return "none";
+        const p = await this.run("xprop", ["-id", id, "_NET_WM_STATE"]);
+        if (p.ok) return /_NET_WM_STATE_HIDDEN/.test(p.out) ? "min" : "shown";
+        return await this.id(t2, true) ? "shown" : "min";
+      }
+      async place(t2, r, activate) {
+        const id = await this.id(t2);
+        if (!id) return false;
+        await this.run("xdotool", ["windowmap", id, "windowmove", id, String(r.x), String(r.y), "windowsize", id, String(r.w), String(r.h)]);
+        if (activate) await this.run("xdotool", ["windowactivate", id]);
+        return true;
+      }
+      async show(t2, activate) {
+        const id = await this.id(t2);
+        if (!id) return false;
+        await this.run("xdotool", activate ? ["windowactivate", id] : ["windowmap", id]);
+        return true;
+      }
+      async hide(t2) {
+        const id = await this.id(t2);
+        if (!id) return false;
+        return (await this.run("xdotool", ["windowminimize", id])).ok;
+      }
+      async close(t2) {
+        const id = await this.id(t2);
+        if (!id) return false;
+        if ((await this.run("xdotool", ["windowquit", id])).ok) return true;
+        return (await this.run("xdotool", ["windowclose", id])).ok;
+      }
+      dispose() {
+      }
+    };
   }
 });
 
@@ -17273,8 +17998,8 @@ var init_ink_devtools = __esm({
 
 // node_modules/ink/build/reconciler.js
 async function loadPackageJson() {
-  const fs16 = await import("node:fs");
-  const content = fs16.readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const fs17 = await import("node:fs");
+  const content = fs17.readFileSync(new URL("../package.json", import.meta.url), "utf8");
   return JSON.parse(content);
 }
 var import_react_reconciler, import_constants, Scheduler, import_react, diff, cleanupYogaNode, currentUpdatePriority, currentRootNode, packageJson, reconciler_default;
@@ -20211,8 +20936,8 @@ var init_ErrorOverview = __esm({
     init_dist3();
     init_Box();
     init_Text();
-    cleanupPath = (path18) => {
-      return path18?.replace(`file://${cwd()}/`, "");
+    cleanupPath = (path19) => {
+      return path19?.replace(`file://${cwd()}/`, "");
     };
     stackUtils = new import_stack_utils.default({
       cwd: cwd(),
@@ -22259,16 +22984,16 @@ var init_base2 = __esm({
           }
         }
       }
-      addToPath(path18, added, removed, oldPosInc, options) {
-        const last2 = path18.lastComponent;
+      addToPath(path19, added, removed, oldPosInc, options) {
+        const last2 = path19.lastComponent;
         if (last2 && !options.oneChangePerToken && last2.added === added && last2.removed === removed) {
           return {
-            oldPos: path18.oldPos + oldPosInc,
+            oldPos: path19.oldPos + oldPosInc,
             lastComponent: { count: last2.count + 1, added, removed, previousComponent: last2.previousComponent }
           };
         } else {
           return {
-            oldPos: path18.oldPos + oldPosInc,
+            oldPos: path19.oldPos + oldPosInc,
             lastComponent: { count: 1, added, removed, previousComponent: last2 }
           };
         }
@@ -24785,9 +25510,9 @@ function solve(start, target, buttons, maxDepth = HINT_DEPTH, budget = HINT_BUDG
         if (parent.has(k)) continue;
         parent.set(k, [sk, i]);
         if (k === goal) {
-          const path18 = [];
-          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path18.push(at[1]);
-          return path18.reverse();
+          const path19 = [];
+          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path19.push(at[1]);
+          return path19.reverse();
         }
         if (left > 0 && Math.abs(r.length - target.length) <= left) next.push([r, k]);
       }
@@ -24944,10 +25669,10 @@ function reset(run) {
 }
 function hint(run) {
   if (run.solved) return null;
-  const path18 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
-  if (!path18 || !path18.length) return null;
+  const path19 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
+  if (!path19 || !path19.length) return null;
   run.hints++;
-  return path18[0];
+  return path19[0];
 }
 function stars(puzzle, len, hints) {
   if (len <= puzzle.par && hints === 0) return 3;
@@ -27862,417 +28587,625 @@ var init_Me = __esm({
   }
 });
 
-// src/winctl.ts
-import { execFile, spawn as spawn2 } from "node:child_process";
-import { appendFileSync } from "node:fs";
-function parseScreen(line) {
-  const n = line.trim().split(/\s+/).map(Number);
-  if (n.length < 9 || n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0) return null;
-  return { term: { x: n[0], y: n[1], w: n[2], h: n[3] }, work: { x: n[4], y: n[5], w: n[6], h: n[7] }, scale: n[8] > 0 ? n[8] / 96 : 1 };
+// src/phoneview.ts
+import http from "node:http";
+import fs14 from "node:fs";
+import path14 from "node:path";
+import { randomBytes } from "node:crypto";
+import { spawn as spawn3 } from "node:child_process";
+function findBrowser(env2 = process.env, exists2 = (p) => fs14.existsSync(p)) {
+  const pf = env2.ProgramFiles || "C:\\Program Files";
+  const pf86 = env2["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const local = env2.LOCALAPPDATA || "";
+  const list = [
+    path14.win32.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+    path14.win32.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+    local && path14.win32.join(local, "Google", "Chrome", "Application", "chrome.exe"),
+    path14.win32.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+    path14.win32.join(pf, "Microsoft", "Edge", "Application", "msedge.exe")
+  ];
+  return list.find((p) => p && exists2(p)) || void 0;
 }
-function winCtl() {
-  current ??= process.platform === "win32" ? new WindowsCtl() : process.platform === "darwin" ? new MacCtl() : new XdoCtl();
-  return current;
+function request(target, method, p, body2, ms = 2e3) {
+  return new Promise((resolve) => {
+    const req = http.request({ host: target.host, port: target.port, method, path: p, timeout: ms, headers: body2 ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body2) } : {} }, (res) => {
+      let data = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        if (data.length < 65536) data += c;
+      });
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: data }));
+      res.on("error", () => resolve(null));
+    });
+    req.on("timeout", () => req.destroy());
+    req.on("error", () => resolve(null));
+    req.end(body2);
+  });
 }
-var PS_SCRIPT, WindowsCtl, runCmd, q, MacCtl, XdoCtl, current;
-var init_winctl = __esm({
-  "src/winctl.ts"() {
-    "use strict";
-    init_exepath();
-    PS_SCRIPT = String.raw`
-$ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-using System.Text;
-public static class CowaitWin {
-  delegate bool EnumProc(IntPtr h, IntPtr l);
-  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
-  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
-  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
-  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
-  [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
-  [DllImport("kernel32.dll")] static extern bool AttachConsole(uint pid);
-  [DllImport("kernel32.dll")] static extern bool FreeConsole();
-  [DllImport("user32.dll")] static extern IntPtr SetProcessDpiAwarenessContext(IntPtr v);
-  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
-  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
-  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
-  [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
-  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
-  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
-
-  static readonly IntPtr TOPMOST = new IntPtr(-1);
-  const uint NOSIZE = 0x1, NOMOVE = 0x2, NOACTIVATE = 0x10, SHOWWINDOW = 0x40;
-
-  public static void Init() {
-    // Physical pixels everywhere, so the terminal's frame and the phone's position agree on any scale.
-    try { SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch (Exception) { }
-  }
-
-  public static IntPtr Find(string prefix, string cls) {
-    IntPtr found = IntPtr.Zero;
-    EnumWindows(delegate (IntPtr h, IntPtr l) {
-      if (!IsWindowVisible(h)) return true;
-      StringBuilder t = new StringBuilder(512);
-      GetWindowText(h, t, 512);
-      if (!t.ToString().StartsWith(prefix, StringComparison.Ordinal)) return true;
-      if (cls.Length > 0) {
-        StringBuilder c = new StringBuilder(256);
-        GetClassName(h, c, 256);
-        if (c.ToString().IndexOf(cls, StringComparison.Ordinal) < 0) return true;
-      }
-      found = h;
-      return false;
-    }, IntPtr.Zero);
-    return found;
-  }
-
-  static RECT Frame(IntPtr h) {
-    RECT r;
-    // The visible frame, without the invisible resize borders Windows 10 and 11 add around windows.
-    if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r);
-    return r;
-  }
-
-  static IntPtr Terminal(uint pid) {
-    // This helper's own console is a hidden one (it was started without a window): leave it and
-    // borrow the panel's for a moment, to find the window the panel is in.
-    IntPtr found = IntPtr.Zero;
-    FreeConsole();
-    if (pid != 0 && AttachConsole(pid)) {
-      IntPtr c = GetConsoleWindow();
-      if (c != IntPtr.Zero) {
-        // Windows Terminal: the console window is a stand-in owned by the real terminal window.
-        IntPtr o = GetAncestor(c, 3);
-        found = o != IntPtr.Zero && IsWindowVisible(o) ? o : IsWindowVisible(c) ? c : IntPtr.Zero;
-      }
-      FreeConsole();
-    }
-    // Otherwise the window you are using: you just clicked or pressed a key in the panel.
-    return found != IntPtr.Zero ? found : GetForegroundWindow();
-  }
-
-  public static string Screen(uint pid) {
-    IntPtr t = Terminal(pid);
-    if (t == IntPtr.Zero) return "none";
-    RECT r = Frame(t);
-    MONITORINFO mi = new MONITORINFO();
-    mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
-    GetMonitorInfo(MonitorFromWindow(t, 2), ref mi);
-    uint dpi = 96;
-    try { dpi = GetDpiForWindow(t); } catch (Exception) { }
-    return string.Format("{0} {1} {2} {3} {4} {5} {6} {7} {8}", r.L, r.T, r.R - r.L, r.B - r.T,
-      mi.rcWork.L, mi.rcWork.T, mi.rcWork.R - mi.rcWork.L, mi.rcWork.B - mi.rcWork.T, dpi);
-  }
-
-  public static string State(IntPtr h) {
-    if (h == IntPtr.Zero) return "none";
-    return IsIconic(h) ? "min" : "shown";
-  }
-
-  public static string Place(IntPtr h, int x, int y, int w, int hh, bool activate) {
-    if (IsIconic(h)) ShowWindow(h, activate ? 9 : 4);
-    IntPtr before = MonitorFromWindow(h, 2);
-    bool ok = SetWindowPos(h, TOPMOST, x, y, w, hh, SHOWWINDOW | (activate ? 0 : NOACTIVATE));
-    if (activate) SetForegroundWindow(h);
-    // "Moved": it crossed onto another monitor, which may have another scale (see place() below).
-    return !ok ? "False" : MonitorFromWindow(h, 2) != before ? "Moved" : "True";
-  }
-
-  public static bool Show(IntPtr h, bool activate) {
-    ShowWindow(h, activate ? 9 : 4);
-    bool ok = SetWindowPos(h, TOPMOST, 0, 0, 0, 0, NOSIZE | NOMOVE | SHOWWINDOW | (activate ? 0 : NOACTIVATE));
-    if (activate) SetForegroundWindow(h);
-    return ok;
-  }
-
-  public static bool Hide(IntPtr h) {
-    // Minimized without taking the focus: it stays on the taskbar, where you can always get it back.
-    ShowWindow(h, 7);
-    return true;
-  }
-}
-'@
-[CowaitWin]::Init()
-$tab = [string][char]9
-while ($true) {
-  $line = [Console]::In.ReadLine()
-  if ($null -eq $line) { break }
-  $a = $line.Split([char]9)
-  $out = 'err'
+async function streamReady(stream = STREAM) {
+  const r = await request(stream, "GET", "/codec", void 0, 1500);
+  if (!r || r.status !== 200) return false;
   try {
-    $h = [IntPtr]::Zero
-    if ($a.Length -gt 3) { $h = [CowaitWin]::Find([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[2])), $a[3]) }
-    switch ($a[1]) {
-      'screen' { $out = [CowaitWin]::Screen([uint32]$a[4]) }
-      'state' { $out = [CowaitWin]::State($h) }
-      'place' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Place($h, [int]$a[4], [int]$a[5], [int]$a[6], [int]$a[7], $a[8] -eq '1') } }
-      'show' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Show($h, $a[4] -eq '1') } }
-      'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
-      'ping' { $out = 'ok' }
-    }
-  } catch { $out = 'err ' + $_.Exception.Message }
-  [Console]::Out.WriteLine($a[0] + $tab + $out)
-  [Console]::Out.Flush()
+    const info2 = JSON.parse(r.body);
+    return typeof info2.codec === "string" && typeof info2.description === "string";
+  } catch {
+    return false;
+  }
 }
-`;
-    WindowsCtl = class {
-      /** `send`: tests answer for the PowerShell helper, one reply line per command. */
-      constructor(send) {
-        this.send = send;
+async function kickPane(pane = PANE) {
+  await request(pane, "POST", "/api/screen", JSON.stringify({ transport: "auto" }), 8e3);
+}
+function readFrame(body2) {
+  try {
+    const f2 = JSON.parse(body2);
+    const [ow, oh, iw, ih, dpr] = ["ow", "oh", "iw", "ih", "dpr"].map((k) => Number(f2[k]));
+    if (![ow, oh, iw, ih, dpr].every(Number.isFinite) || dpr <= 0 || iw <= 0 || ih <= 0 || ow < iw || oh < ih) return null;
+    const side = Math.round((ow - iw) / 2 * dpr);
+    const top = Math.round((oh - ih) * dpr) - side;
+    if (side > 60 || top < 0 || top > 200) return null;
+    return { l: side, t: top, r: side, b: side };
+  } catch {
+    return null;
+  }
+}
+var VIEW_TITLE, VIEW_TARGET, IPHONE_ASPECT, STREAM, PANE, GETS, POSTS, PhoneViewer, PAGE_HTML, PAGE_JS;
+var init_phoneview = __esm({
+  "src/phoneview.ts"() {
+    "use strict";
+    VIEW_TITLE = "Cowait iPhone";
+    VIEW_TARGET = { title: VIEW_TITLE, cls: "Chrome" };
+    IPHONE_ASPECT = 0.46;
+    STREAM = { host: "127.0.0.1", port: 8766 };
+    PANE = { host: "127.0.0.1", port: 8765 };
+    GETS = /* @__PURE__ */ new Set(["codec", "stream.bin"]);
+    POSTS = /* @__PURE__ */ new Set(["touch", "button", "key", "pli", "restart"]);
+    PhoneViewer = class {
+      constructor(opts) {
+        this.opts = opts;
+        this.stream = opts.stream ?? STREAM;
       }
-      send;
-      ps;
-      pending = /* @__PURE__ */ new Map();
-      seq = 0;
-      buf = "";
-      start() {
-        if (this.ps) return this.ps;
-        const encoded = Buffer.from(PS_SCRIPT, "utf16le").toString("base64");
-        const ps = spawn2(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], { windowsHide: true });
-        ps.stdout.setEncoding("utf8");
-        ps.stdout.on("data", (chunk) => {
-          this.buf += chunk;
-          let i;
-          while ((i = this.buf.indexOf("\n")) >= 0) {
-            const line = this.buf.slice(0, i).replace(/\r$/, "");
-            this.buf = this.buf.slice(i + 1);
-            const tab2 = line.indexOf("	");
-            const id = Number(line.slice(0, tab2));
-            const done = this.pending.get(id);
-            if (done) {
-              this.pending.delete(id);
-              done(line.slice(tab2 + 1));
-            }
-          }
+      opts;
+      target = VIEW_TARGET;
+      server;
+      token = randomBytes(18).toString("base64url");
+      port = 0;
+      browser;
+      inset;
+      waiters = [];
+      stream;
+      /** The page's address. */
+      url() {
+        return `http://127.0.0.1:${this.port}/${this.token}/?lang=${this.opts.lang}`;
+      }
+      /** Start the server (once). */
+      listen() {
+        if (this.server) return Promise.resolve();
+        const server = http.createServer((req, res) => this.handle(req, res));
+        this.server = server;
+        return new Promise((resolve, reject) => {
+          server.once("error", (e) => {
+            if (this.server === server) this.server = void 0;
+            reject(e);
+          });
+          server.listen(0, "127.0.0.1", () => {
+            this.port = server.address().port;
+            resolve();
+          });
         });
-        ps.stderr.resume();
-        const fail = () => {
-          if (this.ps !== ps) return;
-          this.ps = void 0;
-          for (const done of this.pending.values()) done("err exit");
-          this.pending.clear();
-        };
-        ps.on("exit", fail);
-        ps.on("error", fail);
-        ps.stdin.on("error", fail);
-        ps.unref();
-        ps.stdout.unref?.();
-        ps.stderr.unref?.();
-        ps.stdin.unref?.();
-        this.ps = ps;
-        return ps;
       }
-      call(args, timeoutMs = 15e3) {
-        if (this.send) return this.send(args);
-        const ps = this.start();
-        const id = ++this.seq;
+      async open(r, waitMs = 15e3) {
+        await this.listen();
+        const bin = this.opts.browser ?? findBrowser();
+        if (!bin) return null;
+        if (!this.browser || this.browser.exitCode !== null) {
+          this.inset = void 0;
+          const args = [
+            `--app=${this.url()}`,
+            `--user-data-dir=${this.opts.profile}`,
+            `--window-position=${r.x},${r.y}`,
+            `--window-size=${r.w},${r.h}`,
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-extensions",
+            // A phone tab you are not looking at stays live: no throttling when the window is covered.
+            "--disable-background-timer-throttling",
+            "--disable-renderer-backgrounding",
+            "--disable-backgrounding-occluded-windows"
+          ];
+          const start = this.opts.start ?? ((b, a) => spawn3(b, a, { stdio: "ignore", windowsHide: false }));
+          try {
+            this.browser = start(bin, args);
+            this.browser.on("error", () => void 0);
+          } catch {
+            return null;
+          }
+        }
+        if (this.inset) return this.inset;
         return new Promise((resolve) => {
           const timer = setTimeout(() => {
-            this.pending.delete(id);
-            resolve("err timeout");
-          }, timeoutMs);
-          timer.unref?.();
-          this.pending.set(id, (line) => {
+            this.waiters = this.waiters.filter((w) => w !== done);
+            resolve(null);
+          }, waitMs);
+          const done = (inset) => {
             clearTimeout(timer);
-            if (process.env.COWAIT_WINLOG) appendFileSync(process.env.COWAIT_WINLOG, `${args.join(" ")} => ${line}
-`);
-            resolve(line);
-          });
-          ps.stdin.write([id, ...args.map((a) => String(a).replace(/[\t\r\n]/g, " "))].join("	") + "\n");
+            resolve(inset);
+          };
+          this.waiters.push(done);
         });
       }
-      who(t2) {
-        return [Buffer.from(t2.title ?? "", "utf8").toString("base64"), t2.cls ?? ""];
-      }
-      async check() {
-        return await this.call(["ping"]) === "ok" ? null : "helper";
-      }
-      async screen() {
-        return parseScreen(await this.call(["screen", "", "", process.pid]));
-      }
-      async state(t2) {
-        const r = await this.call(["state", ...this.who(t2)]);
-        return r === "min" || r === "shown" ? r : "none";
-      }
-      async place(t2, r, activate) {
-        const args = ["place", ...this.who(t2), r.x, r.y, r.w, r.h, activate ? 1 : 0];
-        let res = await this.call(args);
-        if (res === "Moved") res = await this.call(args);
-        return res === "True" || res === "Moved";
-      }
-      async show(t2, activate) {
-        return await this.call(["show", ...this.who(t2), activate ? 1 : 0]) === "True";
-      }
-      async hide(t2) {
-        return await this.call(["hide", ...this.who(t2)]) === "True";
-      }
-      dispose() {
+      /** The window and the server go; Pane keeps running. */
+      close() {
         try {
-          this.ps?.stdin.end();
-          this.ps?.kill();
+          this.browser?.kill();
         } catch {
         }
-        this.ps = void 0;
+        this.browser = void 0;
+        this.inset = void 0;
+        for (const w of this.waiters.splice(0)) w(null);
+        this.server?.close();
+        this.server?.closeAllConnections?.();
+        this.server = void 0;
       }
-    };
-    runCmd = (bin, args, timeoutMs = 8e3) => new Promise((resolve) => {
-      execFile(
-        bin,
-        args,
-        { timeout: timeoutMs, windowsHide: true },
-        (err, stdout) => resolve({ ok: !err, out: String(stdout ?? "").trim(), missing: err?.code === "ENOENT" })
-      );
-    });
-    q = (s) => `"${s.replace(/["\\]/g, "")}"`;
-    MacCtl = class {
-      constructor(run = runCmd) {
-        this.run = run;
-      }
-      run;
-      osa(script, timeoutMs) {
-        return this.run("osascript", ["-e", script], timeoutMs);
-      }
-      async check() {
-        for (const ask of ['tell application "System Events" to count processes', 'tell application "Finder" to get bounds of window of desktop']) {
-          if (!(await this.osa(ask, 6e4)).ok) return "mac";
+      handle(req, res) {
+        const self = `127.0.0.1:${this.port}`;
+        const refuse = (code) => {
+          res.writeHead(code, { "Content-Length": "0", Connection: "close" });
+          res.end();
+        };
+        if (req.headers.host !== self) return refuse(403);
+        const origin = req.headers.origin;
+        if (origin !== void 0 && origin !== `http://${self}`) return refuse(403);
+        const url = new URL(req.url ?? "/", `http://${self}`);
+        const prefix = `/${this.token}/`;
+        if (!url.pathname.startsWith(prefix)) return refuse(404);
+        const name = url.pathname.slice(prefix.length);
+        const common = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+        if (req.method === "GET" && name === "") {
+          res.writeHead(200, {
+            ...common,
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'"
+          });
+          return void res.end(PAGE_HTML);
         }
-        return null;
+        if (req.method === "GET" && name === "view.js") {
+          res.writeHead(200, { ...common, "Content-Type": "text/javascript; charset=utf-8" });
+          return void res.end(PAGE_JS);
+        }
+        if (req.method === "GET" && GETS.has(name)) return this.pass(req, res, "GET", name);
+        if (req.method === "POST" && (POSTS.has(name) || name === "frame")) {
+          let body2 = "";
+          let big = false;
+          req.setEncoding("utf8");
+          req.on("data", (c) => {
+            body2 += c;
+            if (body2.length > 4096) {
+              big = true;
+              req.destroy();
+            }
+          });
+          req.on("end", () => {
+            if (big) return;
+            if (name !== "frame") return void this.pass(req, res, "POST", name, body2);
+            const inset = readFrame(body2);
+            if (inset) {
+              this.inset = inset;
+              for (const w of this.waiters.splice(0)) w(inset);
+            }
+            res.writeHead(204, common);
+            res.end();
+          });
+          return;
+        }
+        refuse(404);
       }
-      async screen() {
-        const r = await this.osa(
-          [
-            'tell application "System Events"',
-            "  set p to first application process whose frontmost is true",
-            "  set {px, py} to position of window 1 of p",
-            "  set {pw, ph} to size of window 1 of p",
-            "end tell",
-            'tell application "Finder" to set b to bounds of window of desktop',
-            'return (px as text) & " " & py & " " & pw & " " & ph & " 0 25 " & (item 3 of b) & " " & ((item 4 of b) - 25) & " 96"'
-          ].join("\n")
+      /** Pass a request on to the stream server, the answer back as it comes (the video never ends). */
+      pass(req, res, method, name, body2) {
+        const up = http.request(
+          {
+            host: this.stream.host,
+            port: this.stream.port,
+            method,
+            path: `/${name}`,
+            headers: body2 !== void 0 ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body2) } : {}
+          },
+          (upRes) => {
+            res.writeHead(upRes.statusCode ?? 502, {
+              "Content-Type": upRes.headers["content-type"] ?? "application/octet-stream",
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff"
+            });
+            upRes.pipe(res);
+            upRes.on("close", () => {
+              if (!upRes.complete) res.destroy();
+            });
+          }
         );
-        return r.ok ? parseScreen(r.out) : null;
-      }
-      async state(t2) {
-        if (!t2.app) return "none";
-        const r = await this.osa(`tell application "System Events"
-if not (exists process ${q(t2.app)}) then return "none"
-if visible of process ${q(t2.app)} then return "shown"
-return "min"
-end tell`);
-        return r.out === "shown" || r.out === "min" ? r.out : "none";
-      }
-      async place(t2, r, activate) {
-        if (!t2.app) return false;
-        const res = await this.osa(
-          [
-            'tell application "System Events"',
-            `  set visible of process ${q(t2.app)} to true`,
-            `  tell process ${q(t2.app)}`,
-            `    set position of window 1 to {${r.x}, ${r.y}}`,
-            `    try
-      set size of window 1 to {${r.w}, ${r.h}}
-    end try`,
-            activate ? "    set frontmost to true" : "",
-            "  end tell",
-            "end tell"
-          ].join("\n")
-        );
-        return res.ok;
-      }
-      async show(t2, activate) {
-        if (!t2.app) return false;
-        const res = await this.osa(`tell application "System Events"
-set visible of process ${q(t2.app)} to true
-${activate ? `set frontmost of process ${q(t2.app)} to true` : ""}
-end tell`);
-        return res.ok;
-      }
-      async hide(t2) {
-        if (!t2.app) return false;
-        return (await this.osa(`tell application "System Events" to set visible of process ${q(t2.app)} to false`)).ok;
-      }
-      dispose() {
+        if (name !== "stream.bin") up.setTimeout(5e3, () => up.destroy());
+        up.on("error", () => {
+          if (!res.headersSent) res.writeHead(502, { "Content-Length": "0" });
+          res.end();
+        });
+        res.on("close", () => up.destroy());
+        req.on("aborted", () => up.destroy());
+        up.end(body2);
       }
     };
-    XdoCtl = class {
-      constructor(run = runCmd, env2 = process.env) {
-        this.run = run;
-        this.env = env2;
+    PAGE_HTML = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${VIEW_TITLE}</title>
+<style>
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outline: none; }
+#note { position: fixed; left: 12px; right: 12px; top: 40%; color: #9aa0a6; font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<p id="note"></p>
+<script src="view.js"></script>
+</body>
+</html>
+`;
+    PAGE_JS = String.raw`(function () {
+  "use strict";
+  var zh = new URLSearchParams(location.search).get("lang") === "zh";
+  var T = zh
+    ? { connecting: "正在连接 iPhone…", waiting: "等画面…（手机要解锁）", noCodec: "这个浏览器解不了 iPhone 的画面。换成最新的 Chrome 或 Edge 试试。", lost: "画面断了，正在重连…", none: "还没有画面：在 Pane 里点 Start mirroring，手机保持解锁。" }
+    : { connecting: "Connecting to the iPhone…", waiting: "Waiting for the picture (keep the phone unlocked)…", noCodec: "This browser cannot decode the iPhone's picture. Try the latest Chrome or Edge.", lost: "The picture stopped; reconnecting…", none: "No picture yet: press Start mirroring in Pane and keep the phone unlocked." };
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var note = document.getElementById("note");
+  var display = null;
+  var frame = null;
+  var drawn = false;
+  var queued = false;
+  var box = null;
+  var scratch = null;
+
+  function say(text) { note.textContent = text || ""; note.style.display = text ? "" : "none"; }
+
+  // The window's size around the page's: Cowait cuts the browser's own title bar and borders away.
+  function tellFrame() {
+    var f = { ow: window.outerWidth, oh: window.outerHeight, iw: window.innerWidth, ih: window.innerHeight, dpr: window.devicePixelRatio || 1 };
+    fetch("frame", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) }).catch(function () {});
+  }
+
+  // ---------------------------------------------------------------- drawing
+  function rotationOf(f) {
+    if (!display || !display.rotation) return 0;
+    var sideways = Math.abs(display.rotation % 180) === 90;
+    var nativeWide = display.width > display.height;
+    var frameWide = f.displayWidth > f.displayHeight;
+    // Already turned by the phone: draw as it comes.
+    return sideways && nativeWide !== frameWide ? 0 : display.rotation;
+  }
+
+  function draw() {
+    queued = false;
+    var f = frame;
+    if (!f) return;
+    var dpr = window.devicePixelRatio || 1;
+    var cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    var ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    var fw = f.displayWidth, fh = f.displayHeight;
+    // The encoder pads the screen to whole blocks.
+    if (display) {
+      var dw = Math.min(display.width, display.height), dh = Math.max(display.width, display.height);
+      if (fw < fh) { if (fw >= dw && fw - dw < 32) fw = dw; if (fh >= dh && fh - dh < 32) fh = dh; }
+      else { if (fw >= dh && fw - dh < 32) fw = dh; if (fh >= dw && fh - dw < 32) fh = dw; }
+    }
+    var rot = rotationOf(f);
+    var side = Math.abs(rot % 180) === 90;
+    var sw = side ? fh : fw, sh = side ? fw : fh;
+    var scale = Math.min(cw / sw, ch / sh);
+    var w = Math.round(sw * scale), h = Math.round(sh * scale);
+    var x = Math.round((cw - w) / 2), y = Math.round((ch - h) / 2);
+    box = { x: x / dpr, y: y / dpr, w: w / dpr, h: h / dpr };
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, cw, ch);
+    var src = f, srcW = fw, srcH = fh;
+    // Far smaller than the phone's screen: halve it first, so fine text stays readable instead of shimmering.
+    if (scale < 0.5 && typeof OffscreenCanvas !== "undefined") {
+      var mw = Math.round(fw * scale * 2), mh = Math.round(fh * scale * 2);
+      if (!scratch || scratch.width !== mw || scratch.height !== mh) scratch = new OffscreenCanvas(mw, mh);
+      var sc = scratch.getContext("2d");
+      sc.imageSmoothingEnabled = true;
+      sc.imageSmoothingQuality = "high";
+      sc.drawImage(f, 0, 0, fw, fh, 0, 0, mw, mh);
+      src = scratch; srcW = mw; srcH = mh;
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    if (rot) ctx.rotate(rot * Math.PI / 180);
+    var pw = side ? h : w, ph = side ? w : h;
+    ctx.drawImage(src, 0, 0, srcW, srcH, -pw / 2, -ph / 2, pw, ph);
+    ctx.restore();
+    if (!drawn) { drawn = true; say(""); }
+  }
+
+  function show(f) {
+    if (frame) { try { frame.close(); } catch (e) {} }
+    frame = f;
+    if (!queued) { queued = true; requestAnimationFrame(draw); }
+  }
+  window.addEventListener("resize", function () { if (!queued) { queued = true; requestAnimationFrame(draw); } });
+
+  // ---------------------------------------------------------------- the stream
+  function toConfig(info) {
+    var c = { codec: String(info.codec).trim(), description: Uint8Array.from(atob(info.description), function (ch) { return ch.charCodeAt(0); }), optimizeForLatency: true };
+    if (info.codedWidth > 0 && info.codedHeight > 0) { c.codedWidth = info.codedWidth; c.codedHeight = info.codedHeight; }
+    return c;
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // Cowait itself gone (the panel quit or was ended): nothing can come back here, so the window closes.
+  var unreachable = 0;
+  function reached(yes) {
+    unreachable = yes ? 0 : unreachable + 1;
+    if (unreachable >= 5) window.close();
+  }
+
+  async function codec() {
+    for (var i = 0; ; i++) {
+      var got = false;
+      try {
+        var r = await fetch("codec", { cache: "no-store" });
+        got = true;
+        reached(true);
+        if (r.ok) {
+          var info = await r.json();
+          if (info.codec && info.description) return info;
+        }
+      } catch (e) { if (!got) reached(false); }
+      if (i === 8) say(T.none);
+      await sleep(Math.min(3000, 300 + i * 300));
+    }
+  }
+
+  async function run() {
+    say(drawn ? T.lost : T.connecting);
+    var info = await codec();
+    display = info.display || null;
+    var config = toConfig(info);
+    var ok = await VideoDecoder.isConfigSupported(config).catch(function () { return { supported: false }; });
+    if (!ok.supported) { say(T.noCodec); return false; }
+    var broken = false;
+    var key = false;
+    var decoder = null;
+    function fresh() {
+      if (decoder) { try { decoder.close(); } catch (e) {} }
+      decoder = new VideoDecoder({ output: show, error: function () { broken = true; post("pli", {}); } });
+      decoder.configure(config);
+      broken = false;
+    }
+    fresh();
+    if (!drawn) say(T.waiting);
+    var r = null;
+    for (var a = 0; a < 8 && !r; a++) {
+      try {
+        var x = await fetch("stream.bin", { cache: "no-store" });
+        reached(true);
+        if (x.ok) r = x;
+      } catch (e) { reached(false); }
+      if (!r) await sleep(500 + a * 500);
+      if (a === 2) post("pli", {});
+    }
+    if (!r) return true;
+    var reader = r.body.getReader();
+    var buf = new Uint8Array(0);
+    var ts = 0;
+    for (;;) {
+      var step = await reader.read().catch(function () { return { done: true }; });
+      if (step.done) break;
+      var next = new Uint8Array(buf.length + step.value.length);
+      next.set(buf);
+      next.set(step.value, buf.length);
+      buf = next;
+      while (buf.length >= 4) {
+        var len = ((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0;
+        if (buf.length < 4 + len) break;
+        var type = buf[4];
+        var data = buf.slice(5, 4 + len);
+        buf = buf.subarray(4 + len);
+        if (type === 3 || type === 4) {
+          var meta = JSON.parse(new TextDecoder().decode(data));
+          if (type === 4) { if (display) display = Object.assign({}, display, { rotation: meta.rotation }); lift(); continue; }
+          display = meta.display || null;
+          config = toConfig(meta);
+          fresh();
+          key = false;
+          continue;
+        }
+        if (type > 2) continue;
+        if (type === 2 || (type === 0 && broken) || decoder.state !== "configured") fresh();
+        if (type === 0 || type === 2) key = true;
+        if (!key || broken) continue;
+        try {
+          decoder.decode(new EncodedVideoChunk({ type: type === 1 ? "delta" : "key", timestamp: ts, data: data }));
+          ts += 16666;
+        } catch (e) { broken = true; }
       }
-      run;
-      env;
-      async check() {
-        if (!this.env.DISPLAY) return "x11";
-        const r = await this.run("xdotool", ["getdisplaygeometry"]);
-        return r.ok ? null : r.missing ? "xdotool" : "x11";
-      }
-      async id(t2, visible = false) {
-        if (!t2.title) return null;
-        const r = await this.run("xdotool", ["search", ...visible ? ["--onlyvisible"] : [], "--name", `^${t2.title.replace(/[^\w ]/g, ".")}`]);
-        return r.ok && r.out ? r.out.split("\n")[0] : null;
-      }
-      async screen() {
-        const a = await this.run("xdotool", ["getactivewindow", "getwindowgeometry", "--shell"]);
-        const d = await this.run("xdotool", ["getdisplaygeometry"]);
-        if (!a.ok || !d.ok) return null;
-        const v = (k) => Number(new RegExp(`^${k}=(-?\\d+)`, "m").exec(a.out)?.[1] ?? NaN);
-        const [dw, dh] = d.out.split(/\s+/).map(Number);
-        return parseScreen(`${v("X")} ${v("Y")} ${v("WIDTH")} ${v("HEIGHT")} 0 0 ${dw} ${dh} 96`);
-      }
-      async state(t2) {
-        const id = await this.id(t2);
-        if (!id) return "none";
-        const p = await this.run("xprop", ["-id", id, "_NET_WM_STATE"]);
-        if (p.ok) return /_NET_WM_STATE_HIDDEN/.test(p.out) ? "min" : "shown";
-        return await this.id(t2, true) ? "shown" : "min";
-      }
-      async place(t2, r, activate) {
-        const id = await this.id(t2);
-        if (!id) return false;
-        await this.run("xdotool", ["windowmap", id, "windowmove", id, String(r.x), String(r.y), "windowsize", id, String(r.w), String(r.h)]);
-        if (activate) await this.run("xdotool", ["windowactivate", id]);
-        return true;
-      }
-      async show(t2, activate) {
-        const id = await this.id(t2);
-        if (!id) return false;
-        await this.run("xdotool", activate ? ["windowactivate", id] : ["windowmap", id]);
-        return true;
-      }
-      async hide(t2) {
-        const id = await this.id(t2);
-        if (!id) return false;
-        return (await this.run("xdotool", ["windowminimize", id])).ok;
-      }
-      dispose() {
-      }
-    };
+    }
+    try { decoder.close(); } catch (e) {}
+    return true;
+  }
+
+  (async function loop() {
+    tellFrame();
+    while (await run().catch(function () { return true; })) await sleep(1000);
+  })();
+
+  // ---------------------------------------------------------------- touches
+  var queue = [];
+  var busy = false;
+  function post(name, body) {
+    // A touch that hangs must not hold up the ones after it.
+    var limit = AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined;
+    return fetch(name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: limit }).catch(function () {});
+  }
+  // One at a time and in order (a drag must not arrive shuffled); moves waiting in line collapse into the newest.
+  function touch(type, p, move) {
+    var last = queue[queue.length - 1];
+    var item = { type: type, x: p.x, y: p.y, move: !!move };
+    if (move && last && last.move) queue[queue.length - 1] = item; else queue.push(item);
+    pump();
+  }
+  async function pump() {
+    if (busy) return;
+    busy = true;
+    while (queue.length) { var t = queue.shift(); await post("touch", { type: t.type, x: t.x, y: t.y }); }
+    busy = false;
+  }
+  function at(e) {
+    if (!box) return null;
+    var x = (e.clientX - box.x) / box.w, y = (e.clientY - box.y) / box.h;
+    return { x: Math.round(Math.max(0, Math.min(1, x)) * 65535), y: Math.round(Math.max(0, Math.min(1, y)) * 65535) };
+  }
+  // System gestures (Home bar, Control Center) start on the very edge.
+  var EDGE = 2500;
+  function edge(p) { return { x: p.x < EDGE ? 0 : p.x > 65535 - EDGE ? 65535 : p.x, y: p.y < EDGE ? 0 : p.y > 65535 - EDGE ? 65535 : p.y }; }
+  function home() { return post("button", { name: "home", state: "press" }); }
+
+  var down = null;
+  var homeSwipe = null;
+  canvas.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    var p = at(e);
+    if (!p) return;
+    e.preventDefault();
+    canvas.focus({ preventScroll: true });
+    try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
+    endWheel();
+    down = e.pointerId;
+    p = edge(p);
+    // A flick up from the bottom edge, which injected touches are too slow for: the Home button does it.
+    if (p.y === 65535) { homeSwipe = { y: p.y, start: p }; return; }
+    touch("contact", p);
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (e.pointerId !== down) return;
+    var p = at(e);
+    if (!p) return;
+    if (homeSwipe) { homeSwipe.y = p.y; return; }
+    touch("contact", p, true);
+  });
+  function up(e) {
+    if (e.pointerId !== down) return;
+    down = null;
+    var p = at(e);
+    if (homeSwipe) {
+      var s = homeSwipe;
+      homeSwipe = null;
+      if (p && s.start.y - p.y > 5000) home();
+      else { touch("contact", s.start); touch("release", s.start); }
+      return;
+    }
+    if (p) touch("release", p);
+  }
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  function lift() {
+    if (down === null) return;
+    down = null;
+    homeSwipe = null;
+    var last = queue[queue.length - 1];
+    touch("release", last ? { x: last.x, y: last.y } : { x: 32768, y: 32768 });
+  }
+  window.addEventListener("blur", function () { lift(); endWheel(); keys.clear(); sendKeys(); });
+  canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); home(); });
+
+  // ---------------------------------------------------------------- the wheel scrolls
+  // A turn of the wheel is a finger dragging the page: it touches down where the pointer is, moves
+  // with the wheel, and lifts once the wheel rests. Down the wheel, down the page.
+  var wheel = null;
+  var WHEEL_UNIT = 65535 * 0.0012;
+  function endWheel() {
+    if (!wheel) return;
+    clearTimeout(wheel.timer);
+    touch("release", wheel.p);
+    wheel = null;
+  }
+  canvas.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    if (down !== null) return;
+    var px = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1;
+    var dx = e.deltaX * px * WHEEL_UNIT, dy = e.deltaY * px * WHEEL_UNIT;
+    if (!wheel) {
+      var p = at(e);
+      if (!p) return;
+      // Away from the edges, where a drag would pull down Control Center or go Home.
+      p = { x: Math.max(6000, Math.min(59535, p.x)), y: Math.max(9000, Math.min(56535, p.y)) };
+      wheel = { p: p, timer: 0 };
+      touch("contact", p);
+    }
+    var nx = wheel.p.x - dx, ny = wheel.p.y - dy;
+    // Out of room: lift, and the next turn starts a new drag where the pointer is.
+    if (nx < 1000 || nx > 64535 || ny < 1000 || ny > 64535) { endWheel(); return; }
+    wheel.p = { x: Math.round(nx), y: Math.round(ny) };
+    touch("contact", wheel.p, true);
+    clearTimeout(wheel.timer);
+    wheel.timer = setTimeout(endWheel, 140);
+  }, { passive: false });
+
+  // ---------------------------------------------------------------- the keyboard
+  // Keys go by position (KeyboardEvent.code) as USB HID usages: the phone lays them out itself.
+  var HID = (function () {
+    var m = {};
+    for (var i = 0; i < 26; i++) m["Key" + String.fromCharCode(65 + i)] = 4 + i;
+    for (var d = 1; d <= 9; d++) m["Digit" + d] = 29 + d;
+    m.Digit0 = 39;
+    for (var f = 1; f <= 12; f++) m["F" + f] = 57 + f;
+    var more = { Enter: 40, NumpadEnter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backslash: 49, Semicolon: 51, Quote: 52, Backquote: 53, Comma: 54, Period: 55, Slash: 56, CapsLock: 57, Home: 74, PageUp: 75, Delete: 76, End: 77, PageDown: 78, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, ControlLeft: 224, ShiftLeft: 225, AltLeft: 226, MetaLeft: 227, ControlRight: 228, ShiftRight: 229, AltRight: 230, MetaRight: 231 };
+    for (var k in more) m[k] = more[k];
+    return m;
+  })();
+  var keys = new Set();
+  var keyChain = Promise.resolve();
+  function sendKeys() {
+    var now = Array.from(keys);
+    keyChain = keyChain.then(function () { return post("key", { usages: now }); });
+  }
+  canvas.addEventListener("keydown", function (e) {
+    var u = HID[e.code];
+    if (u === undefined) return;
+    e.preventDefault();
+    if (keys.has(u)) return;
+    keys.add(u);
+    sendKeys();
+  });
+  canvas.addEventListener("keyup", function (e) {
+    var u = HID[e.code];
+    if (u === undefined || !keys.delete(u)) return;
+    e.preventDefault();
+    sendKeys();
+  });
+})();
+`;
   }
 });
 
 // src/phone.ts
-import fs14 from "node:fs";
+import fs15 from "node:fs";
 import net from "node:net";
 import os7 from "node:os";
-import path14 from "node:path";
-import { execFile as execFile2, spawn as spawn3 } from "node:child_process";
+import path15 from "node:path";
+import { execFile as execFile2, spawn as spawn4 } from "node:child_process";
 function toolFor(kind, platform2 = process.platform) {
   if (kind === "android") return "scrcpy";
   if (platform2 === "win32") return "pane";
   if (platform2 === "darwin") return "mirroring";
   return null;
 }
-function tested(tool, platform2 = process.platform) {
-  return tool === "pane" && platform2 === "win32";
+function triedWith(tool, platform2 = process.platform) {
+  if (platform2 !== "win32") return "none";
+  return tool === "pane" ? "phone" : tool === "scrcpy" ? "emulator" : "none";
 }
 function installCommand(platform2 = process.platform) {
   return platform2 === "win32" ? "winget install Genymobile.scrcpy" : platform2 === "darwin" ? "brew install scrcpy" : "sudo apt install scrcpy";
@@ -28281,16 +29214,16 @@ function findPane(given, home = os7.homedir(), folders2 = []) {
   if (given) return paneAt(given).path;
   return newestPane([
     ...folders2,
-    path14.join(home, "Downloads"),
-    path14.join(home, "Desktop"),
-    path14.join(process.env.LOCALAPPDATA ?? path14.join(home, "AppData", "Local"), "Programs", "Pane")
+    path15.join(home, "Downloads"),
+    path15.join(home, "Desktop"),
+    path15.join(process.env.LOCALAPPDATA ?? path15.join(home, "AppData", "Local"), "Programs", "Pane")
   ]);
 }
 function shellFolders(run) {
   if (!run) return folders ??= shellFolders(runCmd);
   const encoded = Buffer.from(FOLDERS_PS, "utf16le").toString("base64");
   return run(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], 1e4).then(
-    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path14.win32.isAbsolute(l5)) : []
+    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path15.win32.isAbsolute(l5)) : []
   );
 }
 function newestPane(dirs) {
@@ -28298,15 +29231,15 @@ function newestPane(dirs) {
   for (const dir of dirs) {
     let names = [];
     try {
-      names = fs14.readdirSync(dir);
+      names = fs15.readdirSync(dir);
     } catch {
       continue;
     }
     for (const n of names) {
       if (!PANE_NAME.test(n)) continue;
-      const p = path14.join(dir, n);
+      const p = path15.join(dir, n);
       try {
-        const st = fs14.statSync(p);
+        const st = fs15.statSync(p);
         if (st.isFile() && (!best || st.mtimeMs > best.t)) best = { p, t: st.mtimeMs };
       } catch {
       }
@@ -28317,7 +29250,7 @@ function newestPane(dirs) {
 function paneAt(p) {
   let st;
   try {
-    st = fs14.statSync(p);
+    st = fs15.statSync(p);
   } catch {
     return { why: "none" };
   }
@@ -28330,26 +29263,26 @@ function paneAt(p) {
 function findBin(name) {
   const win = process.platform === "win32";
   const exe = win ? `${name}.exe` : name;
-  const dirs = (process.env.PATH ?? "").split(path14.delimiter).filter((d) => path14.isAbsolute(d));
-  if (win) dirs.push(path14.join(process.env.LOCALAPPDATA ?? path14.join(os7.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
+  const dirs = (process.env.PATH ?? "").split(path15.delimiter).filter((d) => path15.isAbsolute(d));
+  if (win) dirs.push(path15.join(process.env.LOCALAPPDATA ?? path15.join(os7.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
   else dirs.push("/opt/homebrew/bin", "/usr/local/bin", "/snap/bin");
   for (const d of dirs) {
-    const p = path14.join(d, exe);
+    const p = path15.join(d, exe);
     if (exists(p)) return p;
   }
   return void 0;
 }
 function appleApp() {
-  const local = process.env.LOCALAPPDATA ?? path14.join(os7.homedir(), "AppData", "Local");
+  const local = process.env.LOCALAPPDATA ?? path15.join(os7.homedir(), "AppData", "Local");
   try {
-    const names = fs14.readdirSync(path14.join(local, "Packages"));
+    const names = fs15.readdirSync(path15.join(local, "Packages"));
     const devices = names.find((n) => /^AppleInc\.AppleDevices_[a-z0-9]+$/i.test(n));
     if (devices) return `shell:AppsFolder\\${devices}!App`;
     if (names.some((n) => /^AppleInc\.iTunes_/i.test(n))) return "";
   } catch {
   }
   const common = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
-  if (exists(path14.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
+  if (exists(path15.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
   return void 0;
 }
 function appleService() {
@@ -28379,13 +29312,28 @@ function readAdb(out) {
 function findAdb(scrcpy, platform2 = process.platform, home = os7.homedir()) {
   const name = platform2 === "win32" ? "adb.exe" : "adb";
   try {
-    const sibling = scrcpy && path14.join(path14.dirname(fs14.realpathSync(scrcpy)), name);
+    const sibling = scrcpy && path15.join(path15.dirname(fs15.realpathSync(scrcpy)), name);
     if (sibling && exists(sibling)) return sibling;
   } catch {
   }
-  const sdk = path14.join(home, "Library", "Android", "sdk", "platform-tools", name);
+  const sdk = path15.join(home, "Library", "Android", "sdk", "platform-tools", name);
   if (platform2 === "darwin" && exists(sdk)) return sdk;
   return findBin("adb");
+}
+function readWmSize(out) {
+  const m = /Override size:\s*(\d+)x(\d+)/.exec(out) ?? /Physical size:\s*(\d+)x(\d+)/.exec(out);
+  if (!m) return void 0;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  const r = Math.min(a, b) / Math.max(a, b);
+  return r >= 0.3 && r <= 1 ? r : void 0;
+}
+function screenAspect(env2) {
+  if (!env2.adb) return Promise.resolve(void 0);
+  const args = [...env2.serial ? ["-s", env2.serial] : [], "shell", "wm", "size"];
+  return new Promise((resolve) => {
+    execFile2(env2.adb, args, { timeout: 3e3, windowsHide: true }, (err, stdout) => resolve(err ? void 0 : readWmSize(String(stdout))));
+  });
 }
 function adbDevices(adb) {
   return new Promise((resolve) => {
@@ -28463,8 +29411,20 @@ function dock(s, tool) {
   if (s.term.x - m - w >= s.work.x) return { x: s.term.x - m - w, y, w, h };
   return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
 }
-function scrcpyArgs(r, serial) {
-  const args = ["--window-title=Cowait Phone", "--always-on-top", "--stay-awake"];
+function onPanel(cells2, slot, a) {
+  const w = slot.w * cells2.cw;
+  const h = slot.h * cells2.ch;
+  let fh = h;
+  let fw = fh * a;
+  if (fw > w) {
+    fw = w;
+    fh = fw / a;
+  }
+  if (fw < 100 || fh < 200) return null;
+  return { x: Math.round(cells2.x + slot.x * cells2.cw + (w - fw) / 2), y: Math.round(cells2.y + slot.y * cells2.ch), w: Math.round(fw), h: Math.round(fh) };
+}
+function scrcpyArgs(r, serial, onPanel2 = false) {
+  const args = ["--window-title=Cowait Phone", onPanel2 ? "--window-borderless" : "--always-on-top", "--stay-awake"];
   if (serial) args.push(`--serial=${serial}`);
   if (r) args.push(`--window-x=${r.x}`, `--window-y=${r.y}`, `--window-width=${r.w}`, `--window-height=${r.h}`);
   return args;
@@ -28478,7 +29438,7 @@ function clipboardCommand(platform2 = process.platform, env2 = process.env) {
 function openUrl(url) {
   const [bin, args] = openCommand(url);
   try {
-    spawn3(bin, args, { detached: true, stdio: "ignore" }).unref();
+    spawn4(bin, args, { detached: true, stdio: "ignore" }).unref();
   } catch {
   }
 }
@@ -28486,7 +29446,7 @@ function copyText(text) {
   const [bin, args] = clipboardCommand();
   return new Promise((resolve) => {
     try {
-      const p = spawn3(bin, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+      const p = spawn4(bin, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
       p.on("error", () => resolve(false));
       p.on("exit", (code) => resolve(code === 0));
       p.stdin.end(text);
@@ -28496,16 +29456,26 @@ function copyText(text) {
   });
 }
 function startApp(bin, args, env2) {
-  const p = spawn3(bin, args, { detached: true, stdio: "ignore", env: env2 && { ...process.env, ...env2 } });
+  const p = spawn4(bin, args, { detached: true, stdio: "ignore", env: env2 && { ...process.env, ...env2 } });
   p.unref();
   return p;
 }
-var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, ADB_COMMAND, XDOTOOL_COMMAND, exists, PANE_NAME, FOLDERS_PS, folders, ASPECT, sleep, PhoneSession, phone;
+function keepTrack(v) {
+  openViewers.add(v);
+  if (exitHook) return;
+  exitHook = true;
+  process.once("exit", () => {
+    for (const x of openViewers) x.close();
+  });
+}
+var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, ADB_COMMAND, XDOTOOL_COMMAND, exists, PANE_NAME, FOLDERS_PS, folders, ASPECT, ON_PANEL, sameRect, openViewers, exitHook, sleep, PhoneSession, phone;
 var init_phone = __esm({
   "src/phone.ts"() {
     "use strict";
     init_winctl();
     init_exepath();
+    init_paths();
+    init_phoneview();
     PANE_URL = "https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/latest";
     APPLE_DEVICES_URL = "ms-windows-store://pdp/?productid=9NP83LWLPZ9K";
     ACCESSIBILITY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
@@ -28519,7 +29489,7 @@ var init_phone = __esm({
     XDOTOOL_COMMAND = "sudo apt install xdotool";
     exists = (p) => {
       try {
-        return fs14.existsSync(p);
+        return fs15.existsSync(p);
       } catch {
         return false;
       }
@@ -28536,6 +29506,10 @@ var init_phone = __esm({
       scrcpy: 0.48,
       mirroring: 0.46
     };
+    ON_PANEL = { scrcpy: 0.47 };
+    sameRect = (a, b) => a && b ? a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h : a === b;
+    openViewers = /* @__PURE__ */ new Set();
+    exitHook = false;
     sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     PhoneSession = class {
       constructor(ctl = winCtl) {
@@ -28555,6 +29529,34 @@ var init_phone = __esm({
       app;
       /** Counts opens and releases: an open whose number is no longer current was cancelled. */
       gen = 0;
+      /** The viewer whose window is coming up: starting over closes it at once rather than waiting for it. */
+      opening;
+      /** The phone tab's empty area, in the panel's cells, while the tab is showing; null while it is not. */
+      slot = null;
+      /** On the panel and hidden only because the tab is not showing: still 'on', it comes back with the tab. */
+      away = false;
+      /** Where it was put on the panel last. */
+      placed;
+      /** The phone's screen, width per height, when its tool can say. */
+      aspect;
+      /** The panel's size in cells, which tells its pane from the others in Windows Terminal. */
+      grid = () => ({ cols: process.stdout.columns || 0, rows: process.stdout.rows || 0 });
+      /** The panel's language, for the viewer's few words. */
+      lang = "en";
+      /** Windows + Pane: the window that shows just the iPhone's screen on the tab, once Pane mirrors it. */
+      paneViewer = () => process.platform === "win32" && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path15.join(dataDir(), "phone-window") }) : null;
+      /** Whether Cowait can show the iPhone in its own window here (Windows, with Chrome or Edge). */
+      viewable = () => process.platform === "win32" && !!findBrowser();
+      /** Whether Pane mirrors the phone, and asking it to start. */
+      paneStream = { ready: streamReady, kick: kickPane };
+      /** How often to look whether Pane mirrors yet. */
+      pollMs = 1500;
+      /** On the tab instead of Pane's own window. */
+      viewer;
+      /** The viewer's own frame, cut away on the tab. */
+      inset;
+      /** Pane mirrors the phone: the viewer can show it as soon as the tab shows. */
+      paneReady = false;
       subscribe(fn) {
         this.subs.add(fn);
         return () => this.subs.delete(fn);
@@ -28566,7 +29568,7 @@ var init_phone = __esm({
       /** Open the phone (or take over its window if it is already open), place it and bring it to the front. */
       async open(tool, env2) {
         if (this.view.status === "starting") return;
-        const gen = ++this.gen;
+        const gen = this.restart();
         const stale = () => gen !== this.gen;
         const end = (error) => {
           if (!stale()) this.set({ status: "off", error });
@@ -28579,14 +29581,16 @@ var init_phone = __esm({
         };
         const problem = await ctl.check();
         if (problem) return end(problem);
-        const screen = await ctl.screen();
-        const rect = screen ? dock(screen, tool) : null;
+        this.aspect = this.slot && ON_PANEL[tool] && tool === "scrcpy" ? await screenAspect(env2) : void 0;
+        const panel = await this.panelRect(ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]));
+        const screen = panel ? null : await ctl.screen();
+        const rect = panel ?? (screen ? dock(screen, tool) : null);
         if (stale()) return;
         let st = await ctl.state(target);
         if (stale()) return;
         if (st === "none") {
           if (!this.running(tool)) {
-            const err = this.launch(tool, env2, rect);
+            const err = this.launch(tool, env2, rect, !!panel);
             if (err) return end(err);
           }
           const until = Date.now() + this.waitMs;
@@ -28598,11 +29602,113 @@ var init_phone = __esm({
           if (st === "none") return end(this.running(tool) ? "running" : "nowindow");
           if (stale()) return letGo();
         }
-        if (rect) await ctl.place(target, rect, true);
-        else await ctl.show(target, true);
+        const docked = !!panel && !!ctl.dock && await ctl.dock(target, panel);
+        if (docked) this.placed = panel;
+        else if (rect && !panel) await ctl.place(target, rect, true);
+        else {
+          const s = await ctl.screen();
+          if (s) await ctl.place(target, dock(s, tool), true);
+          else await ctl.show(target, true);
+        }
         if (stale()) return letGo();
         this.byUs = false;
-        this.set({ status: "on" });
+        this.away = false;
+        const watch = tool === "pane" && this.viewable() && await this.panelRect(IPHONE_ASPECT) !== null;
+        if (stale()) return letGo();
+        this.set({ status: "on", docked, waiting: watch });
+        if (watch) void this.watchPane(gen);
+      }
+      /** The window Cowait moves for this phone: its own viewer while that shows the phone, else the tool's. */
+      win(tool) {
+        return this.viewer ? this.viewer.target : TARGETS[tool];
+      }
+      /** Wait for Pane to mirror the phone (asking it to start, as its button would), then show it on the tab. */
+      async watchPane(gen) {
+        const gone = () => gen !== this.gen || this.view.tool !== "pane" || this.view.status === "off" || !!this.viewer;
+        if (!await this.paneStream.ready()) await this.paneStream.kick().catch(() => void 0);
+        while (!gone() && !await this.paneStream.ready()) await sleep(this.pollMs);
+        if (gone()) return;
+        this.paneReady = true;
+        await this.serial(() => this.toViewer(gen));
+      }
+      /** Starts over: anything still opening is cancelled, and a viewer waiting for its window gives up at once. */
+      restart() {
+        this.opening?.close();
+        return ++this.gen;
+      }
+      /** Pane mirrors: the viewer goes on the tab and Pane's own window to the taskbar. */
+      async toViewer(gen = this.gen) {
+        if (gen !== this.gen || this.view.tool !== "pane" || this.view.status !== "on" || this.viewer || !this.slot) return;
+        const ctl = this.ctl();
+        const r = await this.panelRect(IPHONE_ASPECT);
+        const viewer = r ? this.paneViewer() : null;
+        if (!r || !viewer || !ctl.dock) return this.set({ waiting: false });
+        keepTrack(viewer);
+        this.opening = viewer;
+        const inset = await viewer.open(r).finally(() => this.opening = void 0);
+        let st = "none";
+        const until = Date.now() + this.waitMs;
+        while (inset && gen === this.gen && (st = await ctl.state(viewer.target)) === "none" && Date.now() < until) await sleep(200);
+        if (!inset || st === "none" || gen !== this.gen || !await ctl.dock(viewer.target, r, inset)) {
+          viewer.close();
+          openViewers.delete(viewer);
+          return this.set({ waiting: false });
+        }
+        this.viewer = viewer;
+        this.inset = inset;
+        this.placed = r;
+        this.away = false;
+        await ctl.hide(TARGETS.pane);
+        this.set({ status: "on", docked: true, waiting: false });
+      }
+      /** The viewer goes; Pane's own window is where it was (on the taskbar). */
+      dropViewer() {
+        if (this.viewer) {
+          this.viewer.close();
+          openViewers.delete(this.viewer);
+        }
+        this.viewer = void 0;
+        this.paneReady = false;
+        this.inset = void 0;
+      }
+      /** Where a phone of this shape goes on the phone tab, in screen pixels; null when it cannot go there. */
+      async panelRect(aspect) {
+        const ctl = this.ctl();
+        const slot = this.slot;
+        if (!slot || !aspect || !ctl.cells || !ctl.dock) return null;
+        const g = this.grid();
+        const cells2 = await ctl.cells(g.cols, g.rows);
+        return cells2 ? onPanel(cells2, slot, aspect) : null;
+      }
+      /** The shape the phone has on the tab: Cowait's viewer, or the tool's own window. */
+      shape(tool) {
+        return this.viewer ? IPHONE_ASPECT : ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]);
+      }
+      /**
+       * The phone tab tells where its empty area is while it shows (`slot`, in cells), and null when it
+       * does not: another tab, an alert, help. A phone on the panel goes there, or out of sight.
+       */
+      present(slot) {
+        if (sameRect(slot, this.slot)) return this.chain;
+        this.slot = slot;
+        return this.serial(() => this.fit());
+      }
+      async fit() {
+        const tool = this.view.tool;
+        if (tool === "pane" && this.paneReady && !this.viewer) return this.toViewer();
+        if (!tool || !this.view.docked || this.view.status !== "on") return;
+        const ctl = this.ctl();
+        const win = this.win(tool);
+        if (!this.slot) {
+          if (!this.away && await ctl.hide(win)) this.away = true;
+          return;
+        }
+        const r = await this.panelRect(this.shape(tool));
+        if (!r || !this.away && sameRect(r, this.placed)) return;
+        if (await ctl.dock(win, r, this.viewer ? this.inset : void 0)) {
+          this.placed = r;
+          this.away = false;
+        } else if (await ctl.state(win) === "none") this.set({ status: "off", docked: false });
       }
       /**
        * Hiding, showing and placing run one at a time, each checking the state the one before left.
@@ -28625,23 +29731,39 @@ var init_phone = __esm({
         const tool = this.view.tool;
         if (!tool || this.view.status !== "on") return;
         const ctl = this.ctl();
-        const was = await ctl.state(TARGETS[tool]);
-        if (was === "none" || was === "shown" && !await ctl.hide(TARGETS[tool])) return this.set({ status: "off" });
-        this.byUs = byUs && was === "shown";
+        const win = this.win(tool);
+        const was = await ctl.state(win);
+        if (was === "none" || was === "shown" && !await ctl.hide(win)) return this.set({ status: "off" });
+        this.byUs = byUs && (was === "shown" || this.away);
+        this.away = false;
         this.set({ status: "hidden" });
       }
       async doShow(activate) {
         const tool = this.view.tool;
         if (!tool || this.view.status !== "hidden") return;
-        if (!await this.ctl().show(TARGETS[tool], activate)) return this.set({ status: "off" });
+        if (this.view.docked) {
+          this.byUs = false;
+          this.away = true;
+          this.set({ status: "on" });
+          return this.fit();
+        }
+        if (!await this.ctl().show(this.win(tool), activate)) return this.set({ status: "off" });
         this.byUs = false;
         this.set({ status: "on" });
+        if (tool === "pane" && this.paneReady && !this.viewer) await this.toViewer();
       }
-      /** Put the window back beside the panel (after you moved it, or the terminal moved). */
+      /** Put the window back on the panel or beside it (after you moved it, or the terminal moved). */
       redock() {
         return this.serial(async () => {
           const tool = this.view.tool;
           if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
+          if (this.view.docked) {
+            this.byUs = false;
+            this.away = true;
+            this.placed = void 0;
+            this.set({ status: "on" });
+            return this.fit();
+          }
           const ctl = this.ctl();
           const screen = await ctl.screen();
           if (screen) await ctl.place(TARGETS[tool], dock(screen, tool), true);
@@ -28655,7 +29777,23 @@ var init_phone = __esm({
         return this.serial(async () => {
           const tool = this.view.tool;
           if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
-          const st = await this.ctl().state(TARGETS[tool]);
+          const ctl = this.ctl();
+          if (this.viewer) {
+            if (await ctl.state(TARGETS.pane) === "none") {
+              await ctl.undock?.();
+              this.dropViewer();
+              return this.set({ status: "off", docked: false });
+            }
+            if (await ctl.state(this.viewer.target) === "none") {
+              this.dropViewer();
+              const s = await ctl.screen();
+              if (s) await ctl.place(TARGETS.pane, dock(s, "pane"), false);
+              else await ctl.show(TARGETS.pane, false);
+              return this.set({ status: "on", docked: false, waiting: false });
+            }
+          }
+          if (this.away) return;
+          const st = await ctl.state(this.win(tool));
           if (st === "none") this.set({ status: "off" });
           else if (st === "min" && this.view.status === "on") this.set({ status: "hidden" });
           else if (st === "shown" && this.view.status === "hidden") {
@@ -28669,12 +29807,34 @@ var init_phone = __esm({
        * be. One still opening stops where it is (see open).
        */
       release() {
-        this.gen++;
+        this.restart();
         return this.serial(async () => {
           const tool = this.view.tool;
-          if (tool && this.view.status === "on") await this.ctl().hide(TARGETS[tool]);
+          const ctl = this.ctl();
+          if (tool && this.view.docked) await ctl.undock?.();
+          const viewer = !!this.viewer;
+          this.dropViewer();
+          if (tool && !viewer && (this.view.status === "on" || this.view.docked)) await ctl.hide(TARGETS[tool]);
           this.byUs = false;
-          this.set({ status: "off", tool: void 0, error: void 0 });
+          this.away = false;
+          this.set({ status: "off", tool: void 0, error: void 0, docked: false, waiting: false });
+        });
+      }
+      /** Close the phone, as its window's close button would: Pane quits, scrcpy disconnects, iPhone Mirroring quits. */
+      close() {
+        this.restart();
+        return this.serial(async () => {
+          const tool = this.view.tool;
+          if (!tool || this.view.status === "off" || this.view.status === "starting") return;
+          const ctl = this.ctl();
+          if (this.view.docked) await ctl.undock?.();
+          this.dropViewer();
+          if (ctl.close) await ctl.close(TARGETS[tool]);
+          else await ctl.hide(TARGETS[tool]);
+          this.app = void 0;
+          this.byUs = false;
+          this.away = false;
+          this.set({ status: "off", error: void 0, docked: false, waiting: false });
         });
       }
       /** Claude finished or needs you: the phone steps aside so the panel can tell you. */
@@ -28688,18 +29848,22 @@ var init_phone = __esm({
         });
       }
       reset() {
-        this.gen++;
+        this.restart();
         this.chain = Promise.resolve();
         this.view = { status: "off" };
         this.byUs = false;
         this.app = void 0;
+        this.slot = null;
+        this.away = false;
+        this.placed = void 0;
+        this.dropViewer();
       }
       running(tool) {
         return this.app?.tool === tool && this.app.running;
       }
       /** Start the tool. Returns why it could not, or nothing; a failure after that shows up in `app.failed`. */
-      launch(tool, env2, rect) {
-        const how = tool === "pane" ? env2.pane ? [env2.pane, []] : null : tool === "mirroring" ? env2.mirroring ? ["open", ["-a", "iPhone Mirroring"]] : null : env2.scrcpy ? [env2.scrcpy, scrcpyArgs(rect, env2.serial)] : null;
+      launch(tool, env2, rect, onPanel2 = false) {
+        const how = tool === "pane" ? env2.pane ? [env2.pane, []] : null : tool === "mirroring" ? env2.mirroring ? ["open", ["-a", "iPhone Mirroring"]] : null : env2.scrcpy ? [env2.scrcpy, scrcpyArgs(rect, env2.serial, onPanel2)] : null;
         if (!how) return "missing";
         if (tool === "scrcpy" && env2.many) return "many";
         let p;
@@ -28733,8 +29897,9 @@ function usePhone() {
   (0, import_react40.useEffect)(() => phone.subscribe(() => setV(phone.view)), []);
   return v;
 }
-function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, toast }) {
+function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, setTyping, toast }) {
   const view = usePhone();
+  phone.lang = lang;
   const kind = cfg.phone || null;
   const [pick3, setPick] = (0, import_react40.useState)("iphone");
   const [env2, setEnv] = (0, import_react40.useState)(null);
@@ -28809,19 +29974,29 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
       } else if (st === "on") {
         if (input === "h") void phone.hide();
         else if (input === "r") void phone.redock();
+        else if (input === "x") void phone.close();
       } else if (st === "hidden") {
         if (key2.return || input === "h") void phone.show();
         else if (input === "r") void phone.redock();
+        else if (input === "x") void phone.close();
       }
     },
     { isActive: active }
   );
   const status = view.tool === tool ? view.status : "off";
-  const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? t(lang, "ph_path_keys") : status === "on" ? t(lang, "ph_keys_on") : status === "hidden" ? t(lang, "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
+  const docked = !!view.docked && view.tool === tool;
+  const rootRef = (0, import_react40.useRef)(null);
+  (0, import_react40.useEffect)(() => {
+    const r = rootRef.current ? rectOf(rootRef.current) : null;
+    const slot = r && (active || !cfg.phoneFollow) ? { x: r.x, y: r.y + DOCK_TOP, w: width - 1, h: height - DOCK_TOP } : null;
+    void phone.present(slot && slot.h >= 8 && slot.w >= 12 ? slot : null);
+  });
+  (0, import_react40.useEffect)(() => () => void phone.present(null), []);
+  const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? t(lang, "ph_path_keys") : status === "on" ? t(lang, docked ? "ph_keys_dock_on" : "ph_keys_on") : status === "hidden" ? t(lang, docked ? "ph_keys_dock_hidden" : "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
   useHint(setHint, hint2, active);
-  const follow = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("f"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { children: [
+  const follow = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("f"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { wrap: "truncate-end", children: [
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: cfg.phoneFollow ? "green" : "gray", children: cfg.phoneFollow ? "[\u2713] " : "[ ] " }),
-    t(lang, "ph_follow")
+    t(lang, docked ? "ph_follow_short" : "ph_follow")
   ] }) });
   if (!kind) {
     return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
@@ -28844,23 +30019,43 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
     ] });
   }
   const name = toolName(tool, lang);
+  if ((status === "on" || status === "hidden") && docked) {
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
+      header,
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, wrap: "truncate-end", color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_dock_on" : "ph_dock_hidden", { tool: name }) }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_dock_redo") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
+      ] }),
+      follow,
+      status === "hidden" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { marginTop: 1, flexDirection: "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_dock_hint"), width: w, color: "gray" }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, tool === "pane" ? "ph_tip_pane_dock" : `ph_tip_${tool}`), width: w, color: "gray" })
+      ] }) : null
+    ] });
+  }
   if (status === "on" || status === "hidden") {
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
       header,
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_on" : "ph_hidden", { tool: name }) }),
       /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { marginTop: 1, children: [
         /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { marginRight: 2, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_redock") }) })
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { marginRight: 2, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_redock") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
       follow,
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+      view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_pane_wait"), width: w, color: "yellow" }) : null,
+      view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_tip_${tool}`), width: w, color: "gray" })
     ] });
   }
   const actW = (s) => s.action && s.state !== "ok" ? stringWidth(t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url")) + 3 : 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
     header,
     !env2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_checking") }) : list.map((s, i) => {
       const how = HOW[s.id];
@@ -28887,11 +30082,11 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
     view.error && view.tool === tool && status === "off" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_err_${view.error}`, { tool: name, cmd: XDOTOOL_COMMAND }), width: w, color: "yellow" }) : null,
     line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InputLine, { prompt: t(lang, "ph_path_prompt"), value: line.value }) : follow,
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_third", { tool: name }), width: w, color: "gray" }),
-    !tested(tool) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_untested"), width: w, color: "gray" }) : null
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, tool === "pane" ? "ph_third_pane" : "ph_third", { tool: name }), width: w, color: "gray" }),
+    triedWith(tool) !== "phone" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, triedWith(tool) === "emulator" ? "ph_emulator_only" : "ph_untested"), width: w, color: "gray" }) : null
   ] });
 }
-var import_react40, import_jsx_runtime13, tidyPath, toolName, HOW;
+var import_react40, import_jsx_runtime13, tidyPath, DOCK_TOP, toolName, HOW;
 var init_Phone = __esm({
   async "src/ui/Phone.tsx"() {
     "use strict";
@@ -28907,6 +30102,7 @@ var init_Phone = __esm({
       const home = os8.homedir();
       return p.toLowerCase().startsWith(home.toLowerCase()) ? "~" + p.slice(home.length) : p;
     };
+    DOCK_TOP = 3;
     toolName = (tool, lang) => tool === "pane" ? "Pane" : tool === "scrcpy" ? "scrcpy" : lang === "zh" ? "iPhone \u955C\u50CF" : "iPhone Mirroring";
     HOW = {
       applerun: "ph_h_applerun",
@@ -28932,10 +30128,10 @@ __export(App_exports, {
   toastLines: () => toastLines
 });
 import os9 from "node:os";
-import path15 from "node:path";
+import path16 from "node:path";
 function projectFolder(cwd2, home = os9.homedir()) {
-  const dir = path15.resolve(cwd2);
-  return path15.parse(dir).root !== dir && normPath(dir) !== normPath(path15.resolve(home));
+  const dir = path16.resolve(cwd2);
+  return path16.parse(dir).root !== dir && normPath(dir) !== normPath(path16.resolve(home));
 }
 function shortPath(p, room) {
   const home = os9.homedir();
@@ -28974,7 +30170,7 @@ function noteTarget(s, here = process.cwd()) {
   }
   const [sid, pick3] = [...all].sort(([, a], [, b]) => Number(b.status !== "idle") - Number(a.status !== "idle") || b.lastAt - a.lastAt)[0];
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
-  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path15.basename(pick3.cwd) : void 0 };
+  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path16.basename(pick3.cwd) : void 0 };
 }
 function Help({ lang, width }) {
   const h = helpContent(lang);
@@ -29176,7 +30372,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
-        const dir = sig.cwd ? path15.basename(sig.cwd) : "";
+        const dir = sig.cwd ? path16.basename(sig.cwd) : "";
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
         const waiting = pendingCards(s).filter((c) => c.turn === sig.turn).length;
@@ -29812,7 +31008,7 @@ __export(report_exports, {
   reportHtml: () => reportHtml,
   reportMarkdown: () => reportMarkdown
 });
-import path16 from "node:path";
+import path17 from "node:path";
 function buildReport(s, days, now = Date.now()) {
   const list = [];
   const end = new Date(now);
@@ -29827,7 +31023,7 @@ function buildReport(s, days, now = Date.now()) {
   const row = (dir) => {
     let r = byDir.get(dir);
     if (!r) {
-      r = { name: path16.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
+      r = { name: path17.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
       byDir.set(dir, r);
     }
     return r;
@@ -30040,10 +31236,10 @@ init_store();
 init_state();
 init_economy();
 init_install();
-import fs15 from "node:fs";
+import fs16 from "node:fs";
 import os10 from "node:os";
-import path17 from "node:path";
-import { spawn as spawn4, spawnSync as spawnSync3 } from "node:child_process";
+import path18 from "node:path";
+import { spawn as spawn5, spawnSync as spawnSync3 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 // src/statusline.ts
@@ -30687,13 +31883,18 @@ ${t(lang, "not_tty_win")}` : ""));
     if (await panelOnce({ demo: true, fast: opts.fast, back: true }) === "closed") break;
     next = await panelOnce({});
   }
+  await letGoOfPhone();
   process.exit(0);
+}
+async function letGoOfPhone() {
+  const { letGoOfWindows: letGoOfWindows2 } = await Promise.resolve().then(() => (init_winctl(), winctl_exports));
+  await letGoOfWindows2();
 }
 async function panelOnce(opts) {
   const home = process.env.COWAIT_HOME;
   if (opts.demo) {
-    const demoHome = path17.join(dataDir(), "demo");
-    fs15.rmSync(demoHome, { recursive: true, force: true });
+    const demoHome = path18.join(dataDir(), "demo");
+    fs16.rmSync(demoHome, { recursive: true, force: true });
     ensureDir(demoHome);
     process.env.COWAIT_HOME = demoHome;
   }
@@ -30723,7 +31924,7 @@ async function panelOnce(opts) {
   }
   const refreshed = opts.demo ? [] : ["user", "project"].map((sc) => refreshHooks(sc)).filter((r) => r !== null);
   const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
-  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs15.existsSync(paths.events());
+  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs16.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
   const [{ render: render2 }, React24, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
   let stopDemo;
@@ -30776,7 +31977,7 @@ async function panelOnce(opts) {
     }
     stopDemo?.();
     restore();
-    process.exit(128 + (os10.constants.signals[sig] ?? 1));
+    void letGoOfPhone().finally(() => process.exit(128 + (os10.constants.signals[sig] ?? 1)));
   };
   for (const sig of signals) process.on(sig, onSignal);
   try {
@@ -30787,6 +31988,7 @@ async function panelOnce(opts) {
     console.error(`${e?.stack ?? e}
 
 ${t(lang, "crashed")}`);
+    await letGoOfPhone();
     process.exit(1);
   } finally {
     for (const sig of signals) process.off(sig, onSignal);
@@ -30801,7 +32003,7 @@ ${t(lang, "crashed")}`);
   return result2;
 }
 async function checkUpdateCached(lang) {
-  const file = path17.join(dataDir(), "update.json");
+  const file = path18.join(dataDir(), "update.json");
   const cache3 = readJson(file, {});
   let latest = cache3.latest ?? null;
   if (!cache3.at || Date.now() - cache3.at > 24 * 60 * 60 * 1e3) {
@@ -30827,9 +32029,9 @@ ${r.from} \u2013 ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} 
   );
   const md = flag(args, "--md");
   const body2 = md ? reportMarkdown2(r, lang, version()) : reportHtml2(r, lang, version());
-  const out = opt(args, "--out") ?? path17.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
-  ensureDir(path17.dirname(out));
-  fs15.writeFileSync(out, body2);
+  const out = opt(args, "--out") ?? path18.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
+  ensureDir(path18.dirname(out));
+  fs16.writeFileSync(out, body2);
   ok(zh ? `\u62A5\u544A\u5DF2\u4FDD\u5B58\uFF1A${out}` : `Report saved: ${out}`);
   console.log("");
 }
@@ -30848,7 +32050,7 @@ async function cmdInstall(args, lang) {
   const file = claudeSettingsPath(scope);
   const statusline = flag(args, "--statusline");
   console.log(zh ? "\ncowait install \u5C06\u4F1A\uFF1A" : "\ncowait install will:");
-  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs15.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
+  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs16.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
   info(
     zh ? "\u6DFB\u52A0 6 \u6761 hooks\uFF08UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd\uFF09\uFF0C" + (scope === "user" ? "\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 Claude Code \u751F\u6548" : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : "add 6 hooks (UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd), " + (scope === "user" ? "for every project on this machine" : "for this project only")
   );
@@ -30905,17 +32107,17 @@ function cmdUninstall(args, lang) {
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 function smokeTest(exec3) {
-  const tmp = fs15.mkdtempSync(path17.join(os10.tmpdir(), "cowait-doctor-"));
+  const tmp = fs16.mkdtempSync(path18.join(os10.tmpdir(), "cowait-doctor-"));
   const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "doctor", cwd: process.cwd(), prompt: "doctor" });
   const t0 = Date.now();
   const r = spawnSync3(exec3.command, exec3.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
   const ms = Date.now() - t0;
   let logged = false;
   try {
-    logged = fs15.readFileSync(path17.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
+    logged = fs16.readFileSync(path18.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
   } catch {
   }
-  fs15.rmSync(tmp, { recursive: true, force: true });
+  fs16.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: "" };
   const detail = (r.stderr ?? "").toString().trim() || r.error?.message || (r.status === 0 ? "it ran but logged no event" : `exit ${r.status}`);
   return { ok: false, ms, detail: detail.slice(0, 300) };
@@ -30930,8 +32132,8 @@ async function cmdDoctor(lang) {
   } else {
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : bad)(`Node ${process.version} ${zh ? "\uFF08\u9700\u8981 \u2265 20\uFF09" : "(need \u2265 20)"}`);
-    const hookJs = path17.join(packageRoot(), "dist", "hook.js");
-    (fs15.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
+    const hookJs = path18.join(packageRoot(), "dist", "hook.js");
+    (fs16.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
   }
   let hook = null;
   let outdated2 = null;
@@ -30988,13 +32190,13 @@ async function cmdDoctor(lang) {
     );
   try {
     ensureDir(dataDir());
-    fs15.accessSync(dataDir(), fs15.constants.W_OK);
+    fs16.accessSync(dataDir(), fs16.constants.W_OK);
     ok(`${zh ? "\u6570\u636E\u76EE\u5F55\u53EF\u5199" : "data folder writable"}: ${dataDir()}`);
   } catch {
     bad(`${zh ? "\u6570\u636E\u76EE\u5F55\u4E0D\u53EF\u5199" : "data folder not writable"}: ${dataDir()}`);
   }
   try {
-    const m = fs15.statSync(paths.events()).mtimeMs;
+    const m = fs16.statSync(paths.events()).mtimeMs;
     info(`${zh ? "\u6700\u8FD1\u4E00\u6B21\u6536\u5230 Claude Code \u7684\u4E8B\u4EF6" : "last event from Claude Code"}: ${t(zh ? "zh" : "en", "rv_ago", { t: fmtAgo(Date.now() - m, zh ? "zh" : "en") })}`);
   } catch {
     info(
@@ -31069,7 +32271,7 @@ function spawnDetached(bin, args, env2) {
       resolve(e);
     };
     try {
-      const child = spawn4(bin, args, { detached: true, stdio: "ignore", env: env2 });
+      const child = spawn5(bin, args, { detached: true, stdio: "ignore", env: env2 });
       child.once("spawn", () => done(null));
       child.once("error", (e) => done(e));
       child.unref();
@@ -31083,7 +32285,7 @@ function runningPanel() {
   const holder = lockHolder();
   if (holder) return holder;
   const home = process.env.COWAIT_HOME;
-  process.env.COWAIT_HOME = path17.join(dataDir(), "demo");
+  process.env.COWAIT_HOME = path18.join(dataDir(), "demo");
   const demo = lockHolder();
   if (!demo) {
     if (home === void 0) delete process.env.COWAIT_HOME;
@@ -31123,7 +32325,7 @@ async function cmdSplit(lang) {
   const env2 = process.env;
   let procVersion = "";
   try {
-    if (process.platform === "linux") procVersion = fs15.readFileSync("/proc/version", "utf8");
+    if (process.platform === "linux") procVersion = fs16.readFileSync("/proc/version", "utf8");
   } catch {
   }
   const ctx = {
