@@ -15,7 +15,16 @@
 - A one-line tip the first time you open each tab; it goes away on your first key or click.
 - The help screen is shorter and fits a 60×26 pane.
 
+**Changes made by commands reach Review**
+- Claude often changes files with a Bash or PowerShell command (`sed -i`, a script, a generator, `npm version`) instead of its Edit tool. Those changes never reached the panel: Review stayed empty and the alert said "changed 0 files". Now, after a command that may write, the hook asks git which files changed while it ran and adds a card for each, with the diff against the last commit (a new file is shown whole). Read-only commands (`ls`, `cat`, `grep`, `git status`, `Get-Content` …) skip the check. Needs a git repository; one where `git status` takes over 1.2 s is skipped for a day.
+
 **Fixes**
+- Test runs that print node:test, TAP or bun summaries (`ℹ pass 12`, `# fail 1`, ` 3 pass`) now count as passed or failed.
+- A note written while no Claude session is running keeps the project it was written for (the last turn's folder); it used to be offered to any project.
+- The "Claude finished" alert starts with ✓ instead of ✔, which Windows Terminal draws two cells wide and pushed the line out of the box.
+- A Code Sprint round that sets no record says why (accuracy under 90%, or faster than 250 WPM) instead of only "no record".
+- Debug Dungeon starts a run with Enter, as the other games do (it took only **n**).
+- `dist/` is marked as generated in `.gitattributes`, so diffs and GitHub's language stats skip the bundles.
 - **Windows: the hooks now run when Claude Code uses PowerShell for them** (it does when Git Bash isn't installed, and on some machines even when it is). The old hook was one command line starting with a quoted path, which PowerShell reads as a string: no hook ran, the panel never saw a change and notes were never delivered. Hooks are now written as a program and its arguments, which Claude Code (2.1.139 or newer) starts without any shell. Opening the panel updates hooks written by older versions in place (a backup goes to Cowait's `backups` folder); `cowait doctor` flags old hooks and a Claude Code that is too old. The optional status line is written so PowerShell and Git Bash both run it.
 - A key pressed right after closing an alert or the help screen (Tab, say) is no longer swallowed.
 - The footer no longer shows the previous tab's keys for a moment after switching; a new Claude turn no longer pulls you off the Phone tab in auto mode.

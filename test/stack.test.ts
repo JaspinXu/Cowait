@@ -132,11 +132,15 @@ describe('Stack Puzzle: generation', () => {
     for (const d of LEVELS) {
       const spec = DIFFICULTY[d];
       const pars = new Set<number>();
+      let total = 0;
       for (let seed = 0; seed < 200; seed++) {
         const t0 = performance.now();
         const p = generatePuzzle(seed * 2654435761, d);
         const ms = performance.now() - t0;
-        expect(ms).toBeLessThan(150);
+        total += ms;
+        // The panel makes the daily puzzle as you open it: never a visible stall. One slow call while
+        // other test files keep the machine busy is not one; the average below holds the real line.
+        expect(ms).toBeLessThan(500);
 
         expect(p.difficulty).toBe(d);
         expect(p.buttons).toHaveLength(spec.buttons);
@@ -164,8 +168,9 @@ describe('Stack Puzzle: generation', () => {
       }
       // Both ends of the par range turn up.
       expect(pars.size).toBe(spec.par[1] - spec.par[0] + 1);
+      expect(total / 200).toBeLessThan(50);
     }
-  }, 30_000); // 600 puzzles; each must still take under 150 ms
+  }, 30_000); // 600 puzzles: 50 ms each on average, none over 500 ms
 
   it('par agrees with a plain, unpruned BFS', () => {
     for (const d of LEVELS) {

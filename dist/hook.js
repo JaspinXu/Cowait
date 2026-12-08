@@ -2,24 +2,43 @@
 import { createRequire as __cowaitRequire } from 'node:module'; const require = __cowaitRequire(import.meta.url);
 
 // src/exepath.ts
+import fs from "node:fs";
+import path from "node:path";
 function blockCwdPrograms(env = process.env, platform = process.platform) {
   if (platform === "win32") env.NoDefaultCurrentDirectoryInExePath = "1";
 }
 blockCwdPrograms();
+function onPath(name, env = process.env, platform = process.platform) {
+  const win = platform === "win32";
+  const p = win ? path.win32 : path.posix;
+  const exts = win && !p.extname(name) ? (env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [""];
+  for (const entry of (env.PATH ?? env.Path ?? "").split(p.delimiter)) {
+    const dir = entry.replace(/^"(.*)"$/, "$1");
+    if (!dir || !p.isAbsolute(dir)) continue;
+    for (const ext of exts) {
+      const file = p.join(dir, name + ext);
+      try {
+        if (!fs.lstatSync(file).isDirectory()) return file;
+      } catch {
+      }
+    }
+  }
+  return void 0;
+}
 
 // src/hook.ts
-import fs3 from "node:fs";
+import fs5 from "node:fs";
 import { pathToFileURL } from "node:url";
 
 // src/paths.ts
 import os from "node:os";
-import path2 from "node:path";
+import path3 from "node:path";
 
 // src/runtime.ts
-import path from "node:path";
+import path2 from "node:path";
 import { fileURLToPath } from "node:url";
 function packageRoot() {
-  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  return path2.resolve(path2.dirname(fileURLToPath(import.meta.url)), "..");
 }
 var BUNFS = /^\/?(?:\$bunfs[\\/]|b:[\\/]~bun[\\/])/i;
 function isBunfsPath(p) {
@@ -44,10 +63,10 @@ function isCompiled() {
 // src/paths.ts
 function dataDir() {
   if (process.env.COWAIT_HOME) return process.env.COWAIT_HOME;
-  if (isCompiled()) return path2.join(os.homedir(), ".cowait");
+  if (isCompiled()) return path3.join(os.homedir(), ".cowait");
   const root = packageRoot();
-  if (!root.split(path2.sep).includes("node_modules")) return path2.join(root, "data");
-  return path2.join(os.homedir(), ".cowait");
+  if (!root.split(path3.sep).includes("node_modules")) return path3.join(root, "data");
+  return path3.join(os.homedir(), ".cowait");
 }
 function normPath(p) {
   const s = p.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -59,39 +78,39 @@ function within(dir, root) {
   return d === r || d.startsWith(r + "/");
 }
 var paths = {
-  events: () => path2.join(dataDir(), "events.jsonl"),
+  events: () => path3.join(dataDir(), "events.jsonl"),
   /** The previous log, kept once the hook started a new one past its size cap. */
-  eventsPrev: () => path2.join(dataDir(), "events.1.jsonl"),
-  state: () => path2.join(dataDir(), "state.json"),
-  config: () => path2.join(dataDir(), "config.json"),
-  feedback: () => path2.join(dataDir(), "feedback"),
-  decks: () => path2.join(dataDir(), "decks"),
-  lock: () => path2.join(dataDir(), "panel.lock")
+  eventsPrev: () => path3.join(dataDir(), "events.1.jsonl"),
+  state: () => path3.join(dataDir(), "state.json"),
+  config: () => path3.join(dataDir(), "config.json"),
+  feedback: () => path3.join(dataDir(), "feedback"),
+  decks: () => path3.join(dataDir(), "decks"),
+  lock: () => path3.join(dataDir(), "panel.lock")
 };
 
 // src/fsutil.ts
-import fs from "node:fs";
-import path3 from "node:path";
+import fs2 from "node:fs";
+import path4 from "node:path";
 function privateMode(p, kind, platform = process.platform) {
   if (platform === "win32" || !within(p, dataDir())) return void 0;
   return kind === "dir" ? 448 : 384;
 }
 function ensureDir(dir) {
-  fs.mkdirSync(dir, { recursive: true, mode: privateMode(dir, "dir") });
+  fs2.mkdirSync(dir, { recursive: true, mode: privateMode(dir, "dir") });
 }
 function parseJson(text) {
   return JSON.parse(text.charCodeAt(0) === 65279 ? text.slice(1) : text);
 }
 function readJson(file, fallback) {
   try {
-    return parseJson(fs.readFileSync(file, "utf8"));
+    return parseJson(fs2.readFileSync(file, "utf8"));
   } catch {
     return fallback;
   }
 }
 function appendLine(file, line) {
-  ensureDir(path3.dirname(file));
-  fs.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
+  ensureDir(path4.dirname(file));
+  fs2.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
 }
 
 // src/testdetect.ts
@@ -156,7 +175,11 @@ var FAIL_PATTERNS = [
   /\bFAILED\s*\((failures|errors)=/,
   /^FAILED\b/m,
   /Tests?:\s+[^\n]*\b[1-9]\d* failed/i,
-  /BUILD FAILURE/
+  /BUILD FAILURE/,
+  // node --test: `ℹ fail 1` (spec reporter) or `# fail 1` (TAP, when the output is piped).
+  /^\s*[ℹ#]\s*fail\s+[1-9]\d*\s*$/m,
+  // bun test: ` 1 fail`
+  /^\s*[1-9]\d*\s+fail\s*$/m
 ];
 var PASS_PATTERNS = [
   /\b\d+\s+(passed|passing)\b/i,
@@ -166,7 +189,9 @@ var PASS_PATTERNS = [
   /^OK(\s*\(|\s*$)/m,
   /\ball tests passed\b/i,
   /BUILD SUCCESS/,
-  /Tests?:\s+\d+ passed/i
+  /Tests?:\s+\d+ passed/i,
+  /^\s*[ℹ#]\s*pass\s+[1-9]\d*\s*$/m,
+  /^\s*[1-9]\d*\s+pass\s*$/m
 ];
 function testOutcome(output) {
   if (!output) return "unknown";
@@ -334,39 +359,321 @@ function toEvent(p, now, opts = {}) {
   }
 }
 
+// src/shelledits.ts
+import fs3 from "node:fs";
+import path5 from "node:path";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+var MAX_SHELL_FILES = 40;
+var SLACK_MS = 1500;
+var GIT_TIMEOUT_MS = 1200;
+var SLOW_FOR_MS = 24 * 36e5;
+var MAX_STATUS = 2e3;
+var MAX_NEW_BYTES = 256 * 1024;
+var READERS = new Set(
+  [
+    "ls",
+    "dir",
+    "cat",
+    "type",
+    "head",
+    "tail",
+    "less",
+    "more",
+    "grep",
+    "egrep",
+    "fgrep",
+    "rg",
+    "ag",
+    "ack",
+    "fd",
+    "wc",
+    "echo",
+    "printf",
+    "pwd",
+    "cd",
+    "pushd",
+    "popd",
+    "which",
+    "where",
+    "whoami",
+    "hostname",
+    "date",
+    "env",
+    "printenv",
+    "tree",
+    "stat",
+    "file",
+    "du",
+    "df",
+    "sort",
+    "uniq",
+    "cut",
+    "tr",
+    "jq",
+    "diff",
+    "cmp",
+    "sleep",
+    "true",
+    "false",
+    "test",
+    "[",
+    "basename",
+    "dirname",
+    "realpath",
+    "readlink",
+    "nl",
+    "column",
+    "od",
+    "xxd",
+    "hexdump",
+    "md5sum",
+    "sha1sum",
+    "sha256sum",
+    "ps",
+    "tasklist",
+    "uname",
+    "id",
+    "exit",
+    // PowerShell
+    "get-childitem",
+    "gci",
+    "get-content",
+    "gc",
+    "select-string",
+    "sls",
+    "test-path",
+    "get-item",
+    "gi",
+    "get-location",
+    "gl",
+    "write-output",
+    "write-host",
+    "measure-object",
+    "select-object",
+    "where-object",
+    "sort-object",
+    "format-table",
+    "format-list",
+    "out-string",
+    "resolve-path",
+    "get-command",
+    "gcm",
+    "get-process",
+    "gps",
+    "get-date",
+    "set-location",
+    "sl",
+    "get-filehash",
+    "get-itemproperty",
+    "split-path",
+    "join-path",
+    "out-null",
+    "out-host",
+    "foreach-object",
+    "%",
+    "?"
+  ].map((x) => x.toLowerCase())
+);
+var GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
+var HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
+function readOnlyCommand(command) {
+  const cmd = command.replace(HARMLESS_REDIRECT, " ");
+  if (!cmd.trim() || /[>`]|\$\(/.test(cmd)) return false;
+  for (const part of cmd.split(/&&|\|\||;|\||\n/)) {
+    const words = part.trim().split(/\s+/).filter(Boolean);
+    while (words.length && (/^\w+=/.test(words[0]) || words[0] === "command" || words[0] === "time")) words.shift();
+    if (!words.length) continue;
+    const [w0, ...rest] = words;
+    const name = w0.toLowerCase().replace(/^.*[\\/]/, "").replace(/\.exe$/, "");
+    if (name === "git") {
+      const sub = rest.find((w) => !w.startsWith("-"));
+      if (!sub || !GIT_READERS.has(sub)) return false;
+      continue;
+    }
+    if (name === "sed") {
+      if (rest.some((w) => /^-[a-z]*i/i.test(w) || w === "--in-place")) return false;
+      continue;
+    }
+    if (name === "find") {
+      if (rest.some((w) => /^-(delete|exec|execdir|ok|fprint)/.test(w))) return false;
+      continue;
+    }
+    if (!READERS.has(name)) return false;
+  }
+  return true;
+}
+function gitRoot(dir) {
+  let d = path5.resolve(dir);
+  for (; ; ) {
+    if (fs3.existsSync(path5.join(d, ".git"))) return d;
+    const up = path5.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+}
+function gitCommand() {
+  if (process.platform !== "win32") return "git";
+  const exe = onPath("git");
+  return exe && /\.(exe|com)$/i.test(exe) ? exe : null;
+}
+function parseStatus(out) {
+  const list = [];
+  for (const e of out.split("\0")) {
+    if (e.length < 4) continue;
+    const xy = e.slice(0, 2);
+    if (xy.includes("D")) continue;
+    list.push({ rel: e.slice(3), untracked: xy === "??" });
+  }
+  return list;
+}
+function diffPath(line) {
+  let p = line.slice(4).trim();
+  if (p.startsWith('"') && p.endsWith('"')) p = p.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  return p.replace(/^b\//, "");
+}
+function parseDiff(out) {
+  const files = /* @__PURE__ */ new Map();
+  let hunks = null;
+  let cur = null;
+  for (const raw of out.split("\n")) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    if (line.startsWith("diff --git ")) {
+      hunks = null;
+      cur = null;
+      continue;
+    }
+    if (!cur && line.startsWith("+++ ")) {
+      if (line.startsWith("+++ /dev/null")) continue;
+      hunks = [];
+      files.set(diffPath(line), hunks);
+      continue;
+    }
+    const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (h && hunks) {
+      cur = { oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] };
+      hunks.push(cur);
+      continue;
+    }
+    if (cur && /^[ +\-\\]/.test(line)) cur.lines.push(line);
+  }
+  return files;
+}
+function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_MS) {
+  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return null;
+  if (readOnlyCommand(command)) return [];
+  const root = gitRoot(cwd);
+  const git = root && gitCommand();
+  if (!root || !git) return null;
+  const slow = path5.join(dataDir(), "slowgit", createHash("sha1").update(path5.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+  try {
+    if (now - fs3.statSync(slow).mtimeMs < SLOW_FOR_MS) return null;
+  } catch {
+  }
+  const run = (args) => spawnSync(git, ["-c", "core.quotepath=off", ...args], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: timeoutMs,
+    windowsHide: true,
+    maxBuffer: 16 << 20,
+    // Never take index.lock: Claude may be running git at the same moment.
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" }
+  });
+  const st = run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
+  if (st.error || st.signal) {
+    try {
+      fs3.mkdirSync(path5.dirname(slow), { recursive: true });
+      fs3.writeFileSync(slow, root);
+    } catch {
+    }
+    return null;
+  }
+  if (st.status !== 0 || typeof st.stdout !== "string") return null;
+  const since = now - durationMs - SLACK_MS;
+  const changed = [];
+  for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
+    try {
+      const m = fs3.statSync(path5.join(root, s.rel));
+      if (m.isFile() && m.mtimeMs >= since && m.mtimeMs <= now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
+    } catch {
+    }
+  }
+  if (!changed.length) return [];
+  changed.sort((a, b) => b.mtime - a.mtime);
+  const shown = changed.slice(0, MAX_SHELL_FILES);
+  const tracked = shown.filter((c) => !c.untracked);
+  let diffs = /* @__PURE__ */ new Map();
+  let noHead = false;
+  if (tracked.length) {
+    const d = run(["diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U3", "HEAD", "--", ...tracked.map((c) => c.rel)]);
+    if (d.status === 0 && typeof d.stdout === "string") diffs = parseDiff(d.stdout);
+    else noHead = true;
+  }
+  const edits = [];
+  for (const c of shown) {
+    const file = safeText(path5.join(root, c.rel));
+    const cut = { add: 0, del: 0 };
+    let info;
+    if (c.untracked || noHead) {
+      if (c.size > MAX_NEW_BYTES) {
+        info = { file, kind: "shell", created: true };
+      } else {
+        let text;
+        try {
+          text = fs3.readFileSync(path5.join(root, c.rel), "utf8");
+        } catch {
+          continue;
+        }
+        if (text.includes("\0")) continue;
+        const lines = text.split(/\r?\n/);
+        if (lines.length && lines[lines.length - 1] === "") lines.pop();
+        const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }] }, cut);
+        info = { file, kind: "shell", created: true, patch };
+      }
+    } else {
+      const hunks = diffs.get(c.rel);
+      if (!hunks?.length) continue;
+      info = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
+    }
+    if (cut.add || cut.del) info.clip = cut;
+    edits.push(info);
+  }
+  return edits;
+}
+
 // src/feedback.ts
-import fs2 from "node:fs";
-import path4 from "node:path";
+import fs4 from "node:fs";
+import path6 from "node:path";
 var NOTE_WAIT_MS = 30 * 60 * 1e3;
 var STALE_CLAIM_MS = 60 * 1e3;
 var ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
-var endedDir = () => path4.join(dataDir(), "ended");
-var endedFile = (sid) => path4.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
+var endedDir = () => path6.join(dataDir(), "ended");
+var endedFile = (sid) => path6.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
 function sessionEnded(sid, now = Date.now()) {
   ensureDir(endedDir());
-  fs2.writeFileSync(endedFile(sid), "");
-  for (const f of fs2.readdirSync(endedDir())) {
+  fs4.writeFileSync(endedFile(sid), "");
+  for (const f of fs4.readdirSync(endedDir())) {
     try {
-      const file = path4.join(endedDir(), f);
-      if (now - fs2.statSync(file).mtimeMs > ENDED_KEEP_MS) fs2.unlinkSync(file);
+      const file = path6.join(endedDir(), f);
+      if (now - fs4.statSync(file).mtimeMs > ENDED_KEEP_MS) fs4.unlinkSync(file);
     } catch {
     }
   }
 }
 function sessionActive(sid) {
-  fs2.rmSync(endedFile(sid), { force: true });
+  fs4.rmSync(endedFile(sid), { force: true });
 }
 function isFor(note, cwd, sid, now) {
   if (note.sid && sid) {
     if (note.sid === sid) return true;
-    if (now - note.t < NOTE_WAIT_MS && !fs2.existsSync(endedFile(note.sid))) return false;
+    if (now - note.t < NOTE_WAIT_MS && !fs4.existsSync(endedFile(note.sid))) return false;
   }
   if (!note.cwd || !cwd) return true;
   return within(cwd, note.cwd);
 }
 function noteFiles() {
   try {
-    return fs2.readdirSync(paths.feedback()).filter((f) => f.endsWith(".json")).sort();
+    return fs4.readdirSync(paths.feedback()).filter((f) => f.endsWith(".json")).sort();
   } catch {
     return [];
   }
@@ -375,44 +682,44 @@ function takeClaim(src) {
   const claim = `${src}.claim`;
   const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   try {
-    fs2.writeFileSync(claim, token, { flag: "wx" });
+    fs4.writeFileSync(claim, token, { flag: "wx" });
     return true;
   } catch (e) {
     if (e?.code !== "EEXIST") return false;
   }
   try {
-    const old = fs2.readFileSync(claim, "utf8").replace(/[^\w-]/g, "").slice(0, 40);
-    if (Date.now() - fs2.statSync(claim).mtimeMs < STALE_CLAIM_MS) return false;
-    fs2.writeFileSync(`${claim}.${old || "empty"}`, "", { flag: "wx" });
-    fs2.writeFileSync(claim, token);
+    const old = fs4.readFileSync(claim, "utf8").replace(/[^\w-]/g, "").slice(0, 40);
+    if (Date.now() - fs4.statSync(claim).mtimeMs < STALE_CLAIM_MS) return false;
+    fs4.writeFileSync(`${claim}.${old || "empty"}`, "", { flag: "wx" });
+    fs4.writeFileSync(claim, token);
     return true;
   } catch {
     return false;
   }
 }
 function removeNote(dir, f) {
-  fs2.rmSync(path4.join(dir, f), { force: true });
-  for (const x of fs2.readdirSync(dir)) if (x.startsWith(`${f}.claim`)) fs2.rmSync(path4.join(dir, x), { force: true });
+  fs4.rmSync(path6.join(dir, f), { force: true });
+  for (const x of fs4.readdirSync(dir)) if (x.startsWith(`${f}.claim`)) fs4.rmSync(path6.join(dir, x), { force: true });
 }
 function takeNotes(cwd, sid, now = Date.now()) {
   const dir = paths.feedback();
   const notes = [];
   const files = [];
   for (const f of noteFiles()) {
-    const src = path4.join(dir, f);
+    const src = path6.join(dir, f);
     let note = null;
     try {
-      note = parseJson(fs2.readFileSync(src, "utf8"));
+      note = parseJson(fs4.readFileSync(src, "utf8"));
     } catch {
     }
     if (note && typeof note.text === "string" && !isFor(note, cwd, sid, now)) continue;
     if (!takeClaim(src)) continue;
     let text;
     try {
-      text = fs2.readFileSync(src, "utf8");
+      text = fs4.readFileSync(src, "utf8");
     } catch (e) {
       if (e?.code === "ENOENT") removeNote(dir, f);
-      else fs2.rmSync(`${src}.claim`, { force: true });
+      else fs4.rmSync(`${src}.claim`, { force: true });
       continue;
     }
     try {
@@ -422,10 +729,10 @@ function takeNotes(cwd, sid, now = Date.now()) {
       files.push(f);
     } catch {
       try {
-        fs2.renameSync(src, `${src}.unreadable`);
+        fs4.renameSync(src, `${src}.unreadable`);
       } catch {
       }
-      fs2.rmSync(`${src}.claim`, { force: true });
+      fs4.rmSync(`${src}.claim`, { force: true });
     }
   }
   let open = true;
@@ -442,7 +749,7 @@ function takeNotes(cwd, sid, now = Date.now()) {
   return {
     notes,
     done: () => finish((f) => removeNote(dir, f)),
-    release: () => finish((f) => fs2.rmSync(path4.join(dir, `${f}.claim`), { force: true }))
+    release: () => finish((f) => fs4.rmSync(path6.join(dir, `${f}.claim`), { force: true }))
   };
 }
 function formatNotes(notes) {
@@ -460,7 +767,7 @@ function log(ev) {
   try {
     const file = paths.events();
     appendLine(file, JSON.stringify(ev));
-    if (fs3.statSync(file).size > LOG_CAP) fs3.renameSync(file, paths.eventsPrev());
+    if (fs5.statSync(file).size > LOG_CAP) fs5.renameSync(file, paths.eventsPrev());
   } catch {
   }
 }
@@ -494,6 +801,12 @@ function hookReply(raw, now = Date.now()) {
   const inSubagent = typeof p?.agent_id === "string" && p.agent_id !== "";
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
+  if (ev?.k === "tool" && name === "PostToolUse" && SHELL_TOOLS.has(ev.tool) && cwd) {
+    tryTo(() => {
+      const edits = shellEdits(cwd, p.duration_ms, now, typeof p.tool_input?.command === "string" ? p.tool_input.command : "");
+      if (edits?.length) ev.edits = edits;
+    });
+  }
   if (!inSubagent && typeof p?.session_id === "string") {
     if (name === "SessionEnd") tryTo(() => sessionEnded(sid, now));
     else if (name === "UserPromptSubmit") tryTo(() => sessionActive(sid));

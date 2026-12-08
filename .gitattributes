@@ -2,3 +2,5 @@
 * text=auto eol=lf
 *.png binary
 *.gif binary
+# Built bundles: review src/, not these (git diff, GitHub and Cowait's own review cards skip them).
+dist/** linguist-generated -diff

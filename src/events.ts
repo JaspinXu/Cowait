@@ -18,7 +18,8 @@ export interface PatchHunk {
 
 export interface EditInfo {
   file: string;
-  kind: 'edit' | 'write' | 'multiedit' | 'notebook';
+  /** `shell`: a file a Bash or PowerShell command changed, compared with the last commit (see shelledits.ts). */
+  kind: 'edit' | 'write' | 'multiedit' | 'notebook' | 'shell';
   /** Raw before/after text (Edit / MultiEdit / new files). */
   hunks?: Hunk[];
   /** Real unified-diff hunks with line numbers, when Claude Code provides them. */
@@ -42,7 +43,8 @@ export interface BashInfo {
 export type IEvent =
   /** `p`: the first line of your message, shortened: the turn's title in the review tab. Stays local. */
   | { t: number; k: 'prompt'; sid: string; cwd: string; p?: string; sys?: boolean }
-  | { t: number; k: 'tool'; sid: string; cwd: string; tool: string; edit?: EditInfo; bash?: BashInfo }
+  /** `edits`: the files a shell command changed (Bash, PowerShell). */
+  | { t: number; k: 'tool'; sid: string; cwd: string; tool: string; edit?: EditInfo; edits?: EditInfo[]; bash?: BashInfo }
   /**
    * `err`: the turn ended on an API error (StopFailure): its type, e.g. rate_limit. `why`: the error
    * line Claude Code showed, e.g. "API Error: Rate limit reached" (an error string, not Claude's words).
@@ -125,7 +127,7 @@ export function promptTitle(prompt: unknown): string | undefined {
 type Cut = { add: number; del: number };
 
 /** Claude Code's patch, up to MAX_PATCH_LINES lines; the added and removed lines past that go into `cut`. */
-function readPatch(resp: any, cut: Cut): PatchHunk[] | undefined {
+export function readPatch(resp: any, cut: Cut): PatchHunk[] | undefined {
   const sp = resp?.structuredPatch;
   if (!Array.isArray(sp) || sp.length === 0) return undefined;
   const out: PatchHunk[] = [];
@@ -219,7 +221,7 @@ export function asksForYou(type: string | undefined): boolean {
 }
 
 /** Claude's shell tools: Bash, and PowerShell on Windows (the only one when Git Bash is missing). Same input and output fields. */
-const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
+export const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
 /** Turn a Claude Code hook payload into a compact log event (or null to ignore it). */
 export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): IEvent | null {

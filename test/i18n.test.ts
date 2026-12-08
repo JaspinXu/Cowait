@@ -19,6 +19,17 @@ describe('help: how to select text while the mouse is on', () => {
   });
 });
 
+describe('symbols that terminals draw wider than they say', () => {
+  it('the "Claude finished" alert uses a check mark one cell wide', () => {
+    // ✔ (U+2714) has an emoji form: Windows Terminal draws it two cells wide over the next letter.
+    for (const lang of ['en', 'zh'] as Lang[]) {
+      const s = t(lang, 'done', { t: '18s' });
+      expect(s, lang).not.toContain('✔');
+      expect(s.startsWith('✓ '), lang).toBe(true);
+    }
+  });
+});
+
 describe('English counts', () => {
   it('say "1 file", "1 turn", "1 line", "1 change" in the singular', () => {
     expect(t('en', 'rv_files', { n: 1 })).toBe('1 file');

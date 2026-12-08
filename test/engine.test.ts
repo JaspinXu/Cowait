@@ -253,6 +253,14 @@ describe('test detection', () => {
     ['test result: ok. 3 passed; 0 failed', 'pass'],
     ['Ran 4 tests in 0.001s\n\nOK', 'pass'],
     ['0 failed, 3 passed', 'pass'],
+    // node --test: the spec reporter in a terminal, TAP when piped (as Claude's Bash tool does).
+    ['✔ adds up (0.9ms)\nℹ tests 4\nℹ suites 0\nℹ pass 4\nℹ fail 0\nℹ cancelled 0', 'pass'],
+    ['✖ test\\cart.test.js (81ms)\nℹ tests 1\nℹ pass 0\nℹ fail 1', 'fail'],
+    ['# tests 3\n# suites 0\n# pass 3\n# fail 0\n# cancelled 0', 'pass'],
+    ['not ok 2 - totals\n# tests 3\n# pass 2\n# fail 1', 'fail'],
+    // bun test
+    [' 4 pass\n 0 fail\n 6 expect() calls\nRan 4 tests across 1 file. [21.00ms]', 'pass'],
+    ['(fail) cart > totals [0.40ms]\n 3 pass\n 1 fail\nRan 4 tests across 1 file.', 'fail'],
     ['something else', 'unknown'],
   ])('%s → %s', (out, expected) => expect(testOutcome(out)).toBe(expected));
 });

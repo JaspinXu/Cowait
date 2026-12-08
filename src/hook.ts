@@ -17,7 +17,8 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { paths } from './paths.js';
 import { appendLine, readJson } from './fsutil.js';
-import { toEvent, type IEvent } from './events.js';
+import { SHELL_TOOLS, toEvent, type IEvent } from './events.js';
+import { shellEdits } from './shelledits.js';
 import { formatNotes, sessionActive, sessionEnded, takeNotes, type Claim } from './feedback.js';
 
 /** Past this size the log moves to events.1.jsonl (replacing the one before) and a new file starts. */
@@ -92,6 +93,13 @@ export function hookReply(raw: string, now = Date.now()): HookReply {
   const inSubagent = typeof p?.agent_id === 'string' && p.agent_id !== '';
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
+  // Files a shell command changed: Claude Code does not say which, so look (shelledits.ts).
+  if (ev?.k === 'tool' && name === 'PostToolUse' && SHELL_TOOLS.has(ev.tool) && cwd) {
+    tryTo(() => {
+      const edits = shellEdits(cwd, p.duration_ms, now, typeof p.tool_input?.command === 'string' ? p.tool_input.command : '');
+      if (edits?.length) ev.edits = edits;
+    });
+  }
   // Notes written for a session that has ended go to the next session in its project.
   if (!inSubagent && typeof p?.session_id === 'string') {
     if (name === 'SessionEnd') tryTo(() => sessionEnded(sid, now));

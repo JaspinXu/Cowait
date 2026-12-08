@@ -109,9 +109,17 @@ function useSize() {
 }
 
 /** Where a free-form note should go: the session Claude is working in now, else the last active one. */
-function noteTarget(s: State): { sid?: string; cwd?: string; dir?: string } {
+/**
+ * Who a note from the bar is for: the busiest live session; once Claude has quit (`claude -p`
+ * ends its session at once), the project of its last turn; before any turn, the folder the panel
+ * runs in. Never no project at all: a note without one would go to Claude in any project.
+ */
+export function noteTarget(s: State, here = process.cwd()): { sid?: string; cwd?: string; dir?: string } {
   const all = Object.entries(s.sessions);
-  if (!all.length) return {};
+  if (!all.length) {
+    const last = s.turns.reduce<State['turns'][number] | undefined>((a, m) => (!a || m.start > a.start ? m : a), undefined);
+    return { cwd: last?.cwd || here };
+  }
   const [sid, pick] = [...all].sort(([, a], [, b]) => Number(b.status !== 'idle') - Number(a.status !== 'idle') || b.lastAt - a.lastAt)[0];
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
   return { sid, cwd: pick.cwd || undefined, dir: many && pick.cwd ? path.basename(pick.cwd) : undefined };

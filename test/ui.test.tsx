@@ -114,7 +114,7 @@ describe('panel', () => {
 
     // Claude finishes → alert with what the turn did.
     emit({ t: t + 5000, k: 'stop', sid: 's', cwd: '/proj' });
-    await sleep(120);
+    await until(() => (app.lastFrame() ?? '').includes('Claude finished'));
     f = app.lastFrame()!;
     expect(f).toContain('Claude finished');
     expect(f).toContain('2 files changed');
@@ -128,7 +128,7 @@ describe('panel', () => {
     // screen (press), and every state change for the saved state: fixed sleeps flake on slow CI.
     await press(app, '\t', 'Stack Puzzle');
     expect(app.lastFrame()).toContain('Friday Ship');
-    await press(app, '2', 'Debug Dungeon');
+    await press(app, '2', 'gear shop'); // not 'Debug Dungeon': the list shows that too
     const before = loadState().energy;
     await press(app, 'n', 'Floor 1/6');
     expect(app.lastFrame()).toContain('Hand');
@@ -201,11 +201,11 @@ describe('panel', () => {
     await sleep(30);
     app.stdin.write('ke');
     emit({ t: t + 9000, k: 'stop', sid: 's', cwd: '/p' }); // Claude finishes mid-sentence
-    await sleep(100);
+    await until(() => (app.lastFrame() ?? '').includes('Claude finished'));
     expect(app.lastFrame()).toContain('Claude finished');
     for (const ch of 'ep 200') app.stdin.write(ch);
     app.stdin.write('\r');
-    await sleep(60);
+    await until(() => pendingNotes().length > 0);
     expect(pendingNotes().map((n) => n.text)).toEqual(['keep 200']);
     // Once the note is sent, the next key dismisses the alert as usual.
     app.stdin.write('x');
@@ -918,6 +918,45 @@ describe('games', () => {
     expect(f).toContain('WPM');
     expect(loadState().totals.sprints).toBe(1);
     expect(loadState().sprint).toBeNull();
+    app.unmount();
+  });
+
+  it('Enter starts a Debug Dungeon run, as it starts every other game', async () => {
+    const app = render(<App cfg={{ ...cfgEn, autoMode: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await sleep(60);
+    await press(app, '\t', 'Stack Puzzle');
+    await press(app, '2', 'gear shop');
+    expect(app.lastFrame()).toContain('Enter new run');
+    const before = loadState().energy;
+    await press(app, '\r', 'Floor 1/6');
+    expect(loadState().energy).toBe(before - 3);
+    app.unmount();
+  });
+
+  it('a sloppy Code Sprint round says why it set no record', async () => {
+    const app = render(<App cfg={{ ...cfgEn, autoMode: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await sleep(60);
+    await press(app, '\t', 'Stack Puzzle');
+    await press(app, '4', 'Enter start a round');
+    app.stdin.write('\r');
+    await until(() => !!loadState().sprint);
+    const lines: string[] = loadState().sprint.lines;
+    for (const line of lines) {
+      // Ten wrong keys, each taken back: well under 90% accuracy.
+      for (let i = 0; i < 10; i++) {
+        app.stdin.write('#');
+        await sleep(15);
+        app.stdin.write('\b');
+        await sleep(15);
+      }
+      for (const ch of line) app.stdin.write(ch);
+      await sleep(40);
+    }
+    await until(() => loadState().totals.sprints === 1, 10_000);
+    const f = app.lastFrame()!;
+    expect(f).toContain('WPM');
+    expect(f).toContain('Records need 90% accuracy');
+    expect(f).not.toContain('best 0 WPM');
     app.unmount();
   });
 });

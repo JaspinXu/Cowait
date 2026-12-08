@@ -6,6 +6,7 @@ import { handleHook, hookReply } from '../src/hook.js';
 import { addNote, pendingNotes } from '../src/feedback.js';
 import { applyEvents } from '../src/engine/reducer.js';
 import { newState, recordNote, waitingNotes } from '../src/engine/state.js';
+import { noteTarget } from '../src/ui/App.js';
 import { readEvents, tempHome } from './helpers.js';
 
 let home: string;
@@ -191,6 +192,27 @@ describe('note tracking in the panel', () => {
     const sig = applyEvents(s, [{ t: 5, k: 'delivered', sid: 's', ids: ['n2'] }]);
     expect(sig).toContainEqual({ type: 'delivered', t: 5, count: 1 });
     expect(waitingNotes(s).map((n) => n.id)).toEqual(['n1']);
+  });
+
+  it('sends a note to the live session, and to the last project once Claude has quit', () => {
+    const s = newState();
+    applyEvents(s, [
+      { t: 1, k: 'prompt', sid: 'a', cwd: '/work/shop', p: 'add a discount' },
+      { t: 2, k: 'tool', sid: 'a', cwd: '/work/shop', tool: 'Edit', edit: { file: '/work/shop/cart.js', kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } },
+    ]);
+    expect(noteTarget(s, '/elsewhere')).toMatchObject({ sid: 'a', cwd: '/work/shop' });
+    // `claude -p` ends its session at once, and so does quitting Claude Code: the note is still for that project.
+    applyEvents(s, [
+      { t: 3, k: 'stop', sid: 'a', cwd: '/work/shop' },
+      { t: 4, k: 'end', sid: 'a' },
+    ]);
+    const after = noteTarget(s, '/elsewhere');
+    expect(after.cwd).toBe('/work/shop');
+    expect(after.sid).toBeUndefined();
+  });
+
+  it('sends a note to the folder the panel runs in before Claude has done anything', () => {
+    expect(noteTarget(newState(), '/work/fresh').cwd).toBe('/work/fresh');
   });
 
   it('keeps only the most recent notes', () => {

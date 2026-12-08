@@ -72,6 +72,10 @@ const FAIL_PATTERNS: RegExp[] = [
   /^FAILED\b/m,
   /Tests?:\s+[^\n]*\b[1-9]\d* failed/i,
   /BUILD FAILURE/,
+  // node --test: `ℹ fail 1` (spec reporter) or `# fail 1` (TAP, when the output is piped).
+  /^\s*[ℹ#]\s*fail\s+[1-9]\d*\s*$/m,
+  // bun test: ` 1 fail`
+  /^\s*[1-9]\d*\s+fail\s*$/m,
 ];
 
 const PASS_PATTERNS: RegExp[] = [
@@ -83,6 +87,8 @@ const PASS_PATTERNS: RegExp[] = [
   /\ball tests passed\b/i,
   /BUILD SUCCESS/,
   /Tests?:\s+\d+ passed/i,
+  /^\s*[ℹ#]\s*pass\s+[1-9]\d*\s*$/m,
+  /^\s*[1-9]\d*\s+pass\s*$/m,
 ];
 
 export type TestResult = 'pass' | 'fail' | 'unknown';

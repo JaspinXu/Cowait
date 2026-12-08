@@ -74,6 +74,15 @@ function closeTurn(s: State, sid: string, x: Session): void {
 
 /** Add an edit to a card, keeping the latest MAX_PARTS (older ones are counted, not shown). */
 function addPart(card: ReviewCard, edit: EditInfo): void {
+  if (edit.kind === 'shell') {
+    // A command's change is the file's whole difference from the last commit: it stands in for the
+    // ones an earlier command in this turn left, instead of showing the same lines twice.
+    if (card.more) card.more = card.more.filter((p) => p.kind !== 'shell');
+    if (card.kind === 'shell') {
+      Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined }, edit, { file: card.file });
+      return;
+    }
+  }
   const more = (card.more ??= []);
   more.push(edit);
   if (more.length < MAX_PARTS) return;
@@ -142,13 +151,13 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
           if (e.bash.result === 'pass') x.pass = true;
           else if (e.bash.result === 'fail') x.fail = true;
         }
-        if (e.edit) {
+        // `edits`: the files a shell command changed, each like an edit of its own.
+        for (const edit of [...(e.edit ? [e.edit] : []), ...(Array.isArray(e.edits) ? e.edits : [])]) {
           x.edits++;
           newCards++;
           lastEdit = e.t;
           // Claude often edits one file many times in a turn: one file per turn is one card, one
           // decision, all the context. Changed again after you decided on it: it waits again.
-          const edit = e.edit;
           const file = normPath(edit.file);
           const turn = turnOf(s, e.sid, x, e.t);
           let card: ReviewCard | undefined;

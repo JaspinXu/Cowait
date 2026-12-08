@@ -3,6 +3,8 @@ import { Box, Text, useInput } from 'ink';
 import { ECON } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
 import {
+  PB_MAX_WPM,
+  PB_MIN_ACCURACY,
   SNIPPETS,
   accuracy,
   backspace,
@@ -17,11 +19,17 @@ import {
   wpm,
   type Sprint as SprintRun,
 } from '../game/sprint.js';
-import { t } from '../i18n.js';
+import { t, type Lang } from '../i18n.js';
 import { Para, useHint, type ModeProps } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 
 type Done = { wpm: number; acc: number; best: boolean; prevBest: number; source: SprintRun['source'] };
+
+/** Under a round that set no record: why not, when it was not about speed, and the best so far. */
+function noRecord(lang: Lang, d: Done): string {
+  const why = d.acc < PB_MIN_ACCURACY ? t(lang, 'sp_need_acc', { n: Math.round(PB_MIN_ACCURACY * 100) }) : d.wpm > PB_MAX_WPM ? t(lang, 'sp_too_fast') : '';
+  return [why, d.prevBest ? t(lang, 'sp_best_was', { n: d.prevBest }) : ''].filter(Boolean).join(' · ');
+}
 
 /**
  * Code Sprint. While a round is on, every key belongs to it (the panel's own shortcuts are
@@ -201,7 +209,7 @@ export function Sprint({ st, update, lang, active, blocked, width, setTyping, se
           <Text bold color="green">
             {t(lang, 'sp_result', { wpm: done.wpm, acc: `${Math.round(done.acc * 100)}%` })}
           </Text>
-          <Text color={done.best ? 'yellow' : 'gray'}>{done.best ? t(lang, 'sp_best') : t(lang, 'sp_best_was', { n: done.prevBest })}</Text>
+          <Text color={done.best ? 'yellow' : 'gray'}>{done.best ? t(lang, 'sp_best') : noRecord(lang, done)}</Text>
           <Text color="gray">{t(lang, done.source === 'changes' ? 'sp_from_changes' : 'sp_from_builtin')}</Text>
         </>
       ) : (

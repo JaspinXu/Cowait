@@ -19,7 +19,7 @@ import { ECON } from '../engine/economy.js';
 import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Bar, Para, useHint, type ModeProps } from './common.js';
-import { Click, pressKey } from './mouse.js';
+import { Click, KEY, pressKey } from './mouse.js';
 
 function intentText(it: Intent, lang: Lang): string {
   switch (it.kind) {
@@ -101,7 +101,8 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
         if (n >= 1 && n <= (run.reward?.length ?? 0) + 1) act((s) => void chooseReward(s.game!, n - 1, s.relics));
         return;
       }
-      if (input === 'n') startRun();
+      // Enter, as in every other game; n still works for those who learned it.
+      if (key.return || input === 'n') startRun();
       else if (input === 'o') startRun(true);
       else if (input === 's') {
         setScreen('shop');
@@ -311,7 +312,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
       <Text color="gray">{t(lang, 'gm_record', { w: st.totals.wins, f: st.totals.bestFloor, r: st.totals.runs })}</Text>
       <Text> </Text>
       <Box>
-        <Click flexShrink={0} onClick={() => pressKey('n')}>
+        <Click flexShrink={0} onClick={() => pressKey(KEY.enter)}>
           <Text color={st.energy >= cfg.runCost ? 'cyan' : 'gray'} bold>
             {t(lang, 'gm_new', { c: cfg.runCost })}
           </Text>
