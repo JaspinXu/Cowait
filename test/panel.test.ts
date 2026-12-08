@@ -81,8 +81,9 @@ function startPanel(opts: { env?: Record<string, string>; state?: object; args?:
   const child = spawn(process.execPath, [...nodeArgs, ...(opts.args ?? [])], { cwd: proj, env: env({ T_SIGNAL_FILE: trigger, ...opts.env }), stdio: ['pipe', fd, fd] });
   fs.closeSync(fd);
   const done = new Promise<number | null>((res) => child.on('exit', (code) => res(code)));
-  // Its exit code, or 'still running' after 15 s (a red run must fail, not hang the test).
-  const exited = Promise.race([done, sleep(15000).then(() => 'still running' as const)]);
+  // Its exit code, or 'still running' 15 s after the test starts waiting (a red run must fail, not hang the test).
+  // Counted from the wait, not the spawn: on a loaded machine starting the panel alone can take most of 15 s.
+  let exited: Promise<number | null | 'still running'> | undefined;
   const out = () => fs.readFileSync(outFile, 'utf8');
   const waitFor = async (pred: () => boolean, ms = 15000) => {
     const end = Date.now() + ms;
@@ -92,7 +93,16 @@ function startPanel(opts: { env?: Record<string, string>; state?: object; args?:
     }
     return pred();
   };
-  return { child, home, out, waitFor, exited, signal: (sig) => fs.writeFileSync(trigger, sig) };
+  return {
+    child,
+    home,
+    out,
+    waitFor,
+    get exited() {
+      return (exited ??= Promise.race([done, sleep(15000).then(() => 'still running' as const)]));
+    },
+    signal: (sig) => fs.writeFileSync(trigger, sig),
+  };
 }
 
 /** Stop a panel a test left running (a red run of a test that expected it to quit). */

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 · 2026-12-08
 
 **Your phone, next to the panel** (a fifth tab, Phone)
 - Pick iPhone or Android once; the tab shows a checklist for your computer and ticks off what it can check by itself (the driver, the app, a connected device). Every step that needs a download has an [Open] or [Copy command] button.
