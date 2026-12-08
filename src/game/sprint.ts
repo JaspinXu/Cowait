@@ -124,6 +124,8 @@ export const SNIPPETS: string[] = [
 
 /** Structural subset of `ReviewCard` / `EditInfo` that `linesFromChanges` reads. */
 export interface ChangeLike {
+  /** The changed file: lines added to prose (Markdown, plain text) are not code to type. */
+  file?: string;
   hunks?: { old: string; new: string }[];
   patch?: { lines: string[] }[];
   more?: ChangeLike[];
@@ -131,6 +133,7 @@ export interface ChangeLike {
 
 const PRINTABLE = /^[\x20-\x7e]+$/;
 const COMMENT = /^(\/\/|#|\/\*|\*|--|<!--)/;
+const PROSE = /\.(md|markdown|mdown|txt|text|rst|adoc|asciidoc|org)$/i;
 
 function usable(line: string): boolean {
   return (
@@ -164,13 +167,14 @@ function addedLines(edit: ChangeLike): string[] {
 /**
  * Typeable lines Claude added, oldest first (cards in queue order, each card's folded-in `more`
  * edits after it). Tabs become two spaces, ends are trimmed, and only printable-ASCII lines of
- * 16–64 chars with at least 4 letters that are not comments survive. A repeated line keeps its
+ * 16–64 chars with at least 4 letters that are not comments, from files that are not prose, survive. A repeated line keeps its
  * newest position. Returns the newest `max`.
  */
 export function linesFromChanges(cards: ChangeLike[], max = 20): string[] {
   if (max <= 0) return [];
   const all: string[] = [];
   for (const card of cards) {
+    if (card.file && PROSE.test(card.file)) continue;
     for (const edit of [card, ...(card.more ?? [])]) {
       for (const raw of addedLines(edit)) {
         const line = raw.replace(/\t/g, '  ').trim();

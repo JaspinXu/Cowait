@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-611%20passing-2ea44f" alt="611 tests passing">
+<img src="https://img.shields.io/badge/tests-615%20passing-2ea44f" alt="615 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -332,7 +332,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 611 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 615 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)

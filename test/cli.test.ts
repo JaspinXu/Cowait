@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { hookStatus, HOOK_MARK } from '../src/install.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { tempDir } from './helpers.js';
@@ -73,6 +75,19 @@ describe('cowait doctor', () => {
     const r = cowait(['doctor']);
     expect(r.out).toMatch(new RegExp(`✗.*"disableAllHooks": true.*${path.join(proj, '.claude', 'settings.json').replace(/[\\.]/g, '\\$&')}`));
     expect(r.out).toContain('hooks configured (6/6)');
+  });
+
+  it('prints no colour codes into a pipe or a file, unless FORCE_COLOR asks for them', () => {
+    expect(cowait(['doctor'], { NO_COLOR: '', FORCE_COLOR: '' }).out).not.toContain('\x1b[');
+    expect(cowait(['doctor'], { NO_COLOR: '', FORCE_COLOR: '1' }).out).toContain('\x1b[32m✓');
+  });
+
+  it('says how long ago the last event came in words, not as a clock', () => {
+    const ev = path.join(home, 'events.jsonl');
+    fs.writeFileSync(ev, '');
+    const t = (Date.now() - 124_000) / 1000;
+    fs.utimesSync(ev, t, t);
+    expect(cowait(['doctor']).out).toMatch(/last event from Claude Code: 2m ago/);
   });
 
   it('says to run cowait install when the configured hook’s node is gone, in words you can read', () => {
@@ -228,5 +243,39 @@ describe('cowait install', () => {
     expect(r.status).toBe(0);
     expect(r.out).not.toContain('claude update');
     expect(read(userFile()).hooks.Stop[0].hooks[0].args).toContain(HOOK_MARK);
+  });
+});
+
+describe('cowait learn', () => {
+  it('says which model writes the cards', async () => {
+    const text = JSON.stringify([
+      { q: 'What does a closure keep?', a: 'The variables in scope where it was made.' },
+      { q: 'When is it made?', a: 'Each time the function is created.' },
+      { q: 'What can it leak?', a: 'Memory, if it holds large objects.' },
+    ]);
+    const server = http.createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ type: 'message', role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text }] }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address() as AddressInfo;
+    fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en', llm: 'anthropic' }));
+    // Not spawnSync: the stand-in API runs in this process and must keep answering.
+    const out = await new Promise<string>((resolve) => {
+      const child = spawn(process.execPath, [cliJs, 'learn', 'closures', '-n', '3'], {
+        cwd: proj,
+        env: { ...process.env, COWAIT_HOME: home, CLAUDE_CONFIG_DIR: cfg, HOME: userHome, USERPROFILE: userHome, NO_COLOR: '1', ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}` },
+      });
+      let s = '';
+      child.stdout.on('data', (d) => (s += d));
+      child.stderr.on('data', (d) => (s += d));
+      child.on('close', () => resolve(s));
+    });
+    server.close();
+    expect(out).toMatch(/Writing 3 cards on "closures" \(API · claude-[^)]+\)/);
+    expect(out).toContain('Done: 3 cards');
   });
 });

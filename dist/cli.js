@@ -26380,6 +26380,7 @@ function linesFromChanges(cards, max = 20) {
   if (max <= 0) return [];
   const all = [];
   for (const card2 of cards) {
+    if (card2.file && PROSE.test(card2.file)) continue;
     for (const edit of [card2, ...card2.more ?? []]) {
       for (const raw of addedLines(edit)) {
         const line = raw.replace(/\t/g, "  ").trim();
@@ -26501,7 +26502,7 @@ function isPersonalBest(prevBestWpm, sp) {
   const w = wpm(sp);
   return w > prevBestWpm && w <= PB_MAX_WPM;
 }
-var PAUSE_CAP_MS, OVERFLOW2, PB_MIN_ACCURACY, PB_MAX_WPM, CHANGE_MIN, CHANGE_MAX, SNIPPETS, PRINTABLE, COMMENT;
+var PAUSE_CAP_MS, OVERFLOW2, PB_MIN_ACCURACY, PB_MAX_WPM, CHANGE_MIN, CHANGE_MAX, SNIPPETS, PRINTABLE, COMMENT, PROSE;
 var init_sprint = __esm({
   "src/game/sprint.ts"() {
     "use strict";
@@ -26609,6 +26610,7 @@ var init_sprint = __esm({
     ];
     PRINTABLE = /^[\x20-\x7e]+$/;
     COMMENT = /^(\/\/|#|\/\*|\*|--|<!--)/;
+    PROSE = /\.(md|markdown|mdown|txt|text|rst|adoc|asciidoc|org)$/i;
   }
 });
 
@@ -30482,9 +30484,14 @@ function opt(args, name) {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : void 0;
 }
-var ok = (s) => console.log(`  \x1B[32m\u2713\x1B[0m ${s}`);
-var bad = (s) => console.log(`  \x1B[31m\u2717\x1B[0m ${s}`);
-var info = (s) => console.log(`  \x1B[90m\u2022\x1B[0m ${s}`);
+var paint = (code, s) => {
+  const force = process.env.FORCE_COLOR;
+  const on = force ? force !== "0" : process.stdout.isTTY === true && !process.env.NO_COLOR;
+  return on ? `\x1B[${code}m${s}\x1B[0m` : s;
+};
+var ok = (s) => console.log(`  ${paint(32, "\u2713")} ${s}`);
+var bad = (s) => console.log(`  ${paint(31, "\u2717")} ${s}`);
+var info = (s) => console.log(`  ${paint(90, "\u2022")} ${s}`);
 function hooksOffMessage(off, zh) {
   if (off.key === "allowManagedHooksOnly")
     return zh ? `\u4F60\u7684\u7EC4\u7EC7\u53EA\u5141\u8BB8\u5B83\u4E0B\u53D1\u7684 hooks\uFF08${off.file} \u91CC\u7684 allowManagedHooksOnly\uFF09\uFF0CClaude Code \u4E0D\u4F1A\u8FD0\u884C Cowait \u7684 hooks \u2014\u2014 \u8BF7\u8054\u7CFB\u7BA1\u7406\u5458` : `Your organization allows only its own hooks (allowManagedHooksOnly in ${off.file}), so Claude Code will not run Cowait's \u2014 ask your administrator`;
@@ -30809,7 +30816,7 @@ async function cmdDoctor(lang) {
   }
   try {
     const m = fs15.statSync(paths.events()).mtimeMs;
-    info(`${zh ? "\u6700\u8FD1\u4E00\u6B21\u6536\u5230 Claude Code \u7684\u4E8B\u4EF6" : "last event from Claude Code"}: ${fmtDur(Date.now() - m)} ${zh ? "\u524D" : "ago"}`);
+    info(`${zh ? "\u6700\u8FD1\u4E00\u6B21\u6536\u5230 Claude Code \u7684\u4E8B\u4EF6" : "last event from Claude Code"}: ${t(zh ? "zh" : "en", "rv_ago", { t: fmtAgo(Date.now() - m, zh ? "zh" : "en") })}`);
   } catch {
     info(
       zh ? "\u8FD8\u6CA1\u6536\u5230\u8FC7 Claude Code \u7684\u4E8B\u4EF6\uFF08\u7ED9 Claude Code \u53D1\u4E00\u6761\u6D88\u606F\u8BD5\u8BD5\uFF1B\u6CA1\u53CD\u5E94\u5C31\u91CD\u5F00\u4E00\u4E2A\u4F1A\u8BDD\uFF09" : "No events from Claude Code yet (send Claude Code a message; if nothing arrives, open a new session)"
@@ -30835,12 +30842,12 @@ function cmdStats(lang) {
   \u6539\u52A8\u5361\u7247 ${T2.cards} \xB7 \u4F60\u5BA1\u8FC7 ${T2.reviewed + T2.flagged}\uFF08\u5176\u4E2D\u6807\u51FA\u95EE\u9898 ${T2.flagged}\uFF09\xB7 \u626B\u4E00\u773C\u5C31\u8FC7 ${T2.skimmed} \xB7 \u8DF3\u8FC7 ${T2.skipped} \xB7 \u5F85\u5BA1 ${pendingCards(s).length}
   AI \u4EE3\u7801\u4EBA\u5DE5\u5BA1\u9605\u8986\u76D6\u7387 ${cov === null ? "\u2014" : Math.round(cov * 100) + "%"}\uFF08\u626B\u4E00\u773C\u5C31\u8FC7\u7684\u4E0D\u7B97\uFF09
   \u8F6C\u8FBE\u7ED9 Claude \u7684\u7559\u8A00 ${T2.delivered} \u6761
-  \u5237\u5361 ${T2.learned} \u5F20 \xB7 \u6349\u866B\u5730\u7262 ${T2.runs} \u5C40\uFF0C\u901A\u5173 ${T2.wins} \u6B21\uFF0C\u6700\u6DF1\u7B2C ${T2.bestFloor} \u5C42 \xB7 \u6808\u673A\u8C1C\u9898 ${T2.puzzles} \u9053 \xB7 \u4EE3\u7801\u901F\u6253 ${T2.sprints} \u8F6E\uFF08\u6700\u5FEB ${s.best.wpm} WPM\uFF09
+  \u5237\u5361 ${T2.learned} \u5F20 \xB7 \u6349\u866B\u5730\u7262 ${T2.runs} \u5C40\uFF0C\u901A\u5173 ${T2.wins} \u6B21\uFF0C\u6700\u6DF1\u7B2C ${T2.bestFloor} \u5C42 \xB7 \u6808\u673A\u8C1C\u9898 ${T2.puzzles} \u9053 \xB7 \u4EE3\u7801\u901F\u6253 ${T2.sprints} \u8F6E${s.best.wpm ? `\uFF08\u6700\u5FEB ${s.best.wpm} WPM\uFF09` : ""}
   \u6210\u5C31 ${Object.keys(s.achievements).length} \u4E2A \xB7 \u8BE6\u7EC6\u62A5\u544A\uFF1Acowait report` : `  Claude turns ${T2.turns} \xB7 turns with passing tests ${T2.testsPassed}
   Change cards ${T2.cards} \xB7 reviewed ${T2.reviewed + T2.flagged} (${T2.flagged} flagged) \xB7 skimmed ${T2.skimmed} \xB7 skipped ${T2.skipped} \xB7 pending ${pendingCards(s).length}
   Human review coverage of AI code ${cov === null ? "\u2014" : Math.round(cov * 100) + "%"} (skims don't count)
   Notes relayed to Claude ${T2.delivered}
-  Flashcards ${T2.learned} \xB7 Debug Dungeon runs ${T2.runs}, wins ${T2.wins}, deepest floor ${T2.bestFloor} \xB7 Stack Puzzles ${T2.puzzles} \xB7 Code Sprints ${T2.sprints} (best ${s.best.wpm} WPM)
+  Flashcards ${T2.learned} \xB7 Debug Dungeon runs ${T2.runs}, wins ${T2.wins}, deepest floor ${T2.bestFloor} \xB7 Stack Puzzles ${T2.puzzles} \xB7 Code Sprints ${T2.sprints}${s.best.wpm ? ` (best ${s.best.wpm} WPM)` : ""}
   Achievements ${Object.keys(s.achievements).length} \xB7 Full report: cowait report`
   );
   console.log("");
@@ -30854,11 +30861,13 @@ async function cmdLearn(args, lang) {
   }
   const n = Math.max(3, Math.min(30, Number(opt(args, "-n") ?? 12) || 12));
   const cfg = loadConfig();
-  if (!await detectProvider(cfg)) {
+  const provider = await detectProvider(cfg);
+  if (!provider) {
     console.log(t(lang, "ln_no_provider"));
     process.exit(1);
   }
-  console.log(zh ? `\u6B63\u5728\u4E3A\u300C${topic}\u300D\u51FA ${n} \u5F20\u5361\u2026\u2026` : `Writing ${n} cards on "${topic}"\u2026`);
+  const via = providerLabel(provider, cfg);
+  console.log(zh ? `\u6B63\u5728\u4E3A\u300C${topic}\u300D\u51FA ${n} \u5F20\u5361\uFF08${via}\uFF09\u2026\u2026` : `Writing ${n} cards on "${topic}" (${via})\u2026`);
   const { generateTopicDeck: generateTopicDeck2 } = await Promise.resolve().then(() => (init_generate(), generate_exports));
   const { saveDeck: saveDeck2 } = await Promise.resolve().then(() => (init_decks(), decks_exports));
   let d;

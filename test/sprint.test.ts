@@ -49,6 +49,16 @@ describe('SNIPPETS', () => {
 });
 
 describe('linesFromChanges', () => {
+  it('leaves out prose: lines added to Markdown and text files are not code to type', () => {
+    // Real play: "Assets live in assets/." from README.md came up in a Code Sprint round.
+    const cards = [
+      card({ file: 'README.md', hunks: [{ old: '', new: 'Assets live in assets/ and docs.' }] }),
+      card({ file: 'NOTES.txt', hunks: [{ old: '', new: 'Remember to bump the version' }] }),
+      card({ file: 'src/money.js', hunks: [{ old: '', new: 'const rest = String(abs % 100);' }] }),
+    ];
+    expect(linesFromChanges(cards)).toEqual(['const rest = String(abs % 100);']);
+  });
+
   it("takes '+' patch lines and ignores removed and context lines", () => {
     const cards = [
       card({

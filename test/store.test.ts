@@ -96,7 +96,10 @@ describe('stats and report while the panel is closed', () => {
     fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ lang: 'en' }));
     fs.writeFileSync(path.join(home, 'events.jsonl'), hookEvents(Date.now() - 60_000));
     const run = (...args: string[]) => spawnSync(process.execPath, [cli, ...args], { env: { ...process.env, COWAIT_HOME: home }, encoding: 'utf8' }).stdout;
-    expect(run('stats')).toContain('Claude turns 1');
+    const stats = run('stats');
+    expect(stats).toContain('Claude turns 1');
+    // No Code Sprint record yet: no "best 0 WPM".
+    expect(stats).toMatch(/Code Sprints 0\r?\n/);
     expect(run('report', '--md', '--out', path.join(home, 'r.md'))).toContain('Claude worked 1 turns and changed 1 files');
     expect(fs.existsSync(path.join(home, 'state.json'))).toBe(false);
   });

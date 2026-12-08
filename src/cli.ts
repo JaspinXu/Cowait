@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, type Config } from './config.js';
-import { resolveLang, t, fmtDur, type Lang } from './i18n.js';
+import { resolveLang, t, fmtAgo, type Lang } from './i18n.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, chooseDeck, currentState, LOCK_BEAT_MS, loadState, lockHolder, openState, releaseLock, saveState, touchLock } from './engine/store.js';
@@ -33,7 +33,7 @@ import {
   type Scope,
 } from './install.js';
 import { statusLine } from './statusline.js';
-import { aiErrorText, apiHost, detectProvider } from './learn/llm.js';
+import { aiErrorText, apiHost, detectProvider, providerLabel } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
 import { appVersion, isCompiled, isWsl, selfCommand, splitPlan } from './runtime.js';
 import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
@@ -50,9 +50,15 @@ function opt(args: string[], name: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-const ok = (s: string) => console.log(`  \x1b[32m✓\x1b[0m ${s}`);
-const bad = (s: string) => console.log(`  \x1b[31m✗\x1b[0m ${s}`);
-const info = (s: string) => console.log(`  \x1b[90m•\x1b[0m ${s}`);
+/** Colour for a terminal only: piped into a file or a CI log the escape codes are noise. NO_COLOR turns it off. */
+const paint = (code: number, s: string) => {
+  const force = process.env.FORCE_COLOR;
+  const on = force ? force !== '0' : process.stdout.isTTY === true && !process.env.NO_COLOR;
+  return on ? `\x1b[${code}m${s}\x1b[0m` : s;
+};
+const ok = (s: string) => console.log(`  ${paint(32, '✓')} ${s}`);
+const bad = (s: string) => console.log(`  ${paint(31, '✗')} ${s}`);
+const info = (s: string) => console.log(`  ${paint(90, '•')} ${s}`);
 
 /** Why Claude Code will not run the hooks, and what to do about it (see hooksOff). */
 function hooksOffMessage(off: HooksOff, zh: boolean): string {
@@ -466,7 +472,7 @@ async function cmdDoctor(lang: Lang): Promise<void> {
   }
   try {
     const m = fs.statSync(paths.events()).mtimeMs;
-    info(`${zh ? '最近一次收到 Claude Code 的事件' : 'last event from Claude Code'}: ${fmtDur(Date.now() - m)} ${zh ? '前' : 'ago'}`);
+    info(`${zh ? '最近一次收到 Claude Code 的事件' : 'last event from Claude Code'}: ${t(zh ? 'zh' : 'en', 'rv_ago', { t: fmtAgo(Date.now() - m, zh ? 'zh' : 'en') })}`);
   } catch {
     info(
       zh
@@ -497,8 +503,8 @@ function cmdStats(lang: Lang): void {
   console.log(`  Lv.${lv.level} ${levelTitle(lv.level)[lang]} (${lv.into}/${lv.need} XP) · 🔥 ${sk.days} (${zh ? '最长' : 'best'} ${s.bestStreak}) · ⚡ ${s.energy} · 💰 ${s.coins}`);
   console.log(
     zh
-      ? `  Claude 干活的轮次 ${T.turns} · 测试通过的轮次 ${T.testsPassed}\n  改动卡片 ${T.cards} · 你审过 ${T.reviewed + T.flagged}（其中标出问题 ${T.flagged}）· 扫一眼就过 ${T.skimmed} · 跳过 ${T.skipped} · 待审 ${pendingCards(s).length}\n  AI 代码人工审阅覆盖率 ${cov === null ? '—' : Math.round(cov * 100) + '%'}（扫一眼就过的不算）\n  转达给 Claude 的留言 ${T.delivered} 条\n  刷卡 ${T.learned} 张 · 捉虫地牢 ${T.runs} 局，通关 ${T.wins} 次，最深第 ${T.bestFloor} 层 · 栈机谜题 ${T.puzzles} 道 · 代码速打 ${T.sprints} 轮（最快 ${s.best.wpm} WPM）\n  成就 ${Object.keys(s.achievements).length} 个 · 详细报告：cowait report`
-      : `  Claude turns ${T.turns} · turns with passing tests ${T.testsPassed}\n  Change cards ${T.cards} · reviewed ${T.reviewed + T.flagged} (${T.flagged} flagged) · skimmed ${T.skimmed} · skipped ${T.skipped} · pending ${pendingCards(s).length}\n  Human review coverage of AI code ${cov === null ? '—' : Math.round(cov * 100) + '%'} (skims don't count)\n  Notes relayed to Claude ${T.delivered}\n  Flashcards ${T.learned} · Debug Dungeon runs ${T.runs}, wins ${T.wins}, deepest floor ${T.bestFloor} · Stack Puzzles ${T.puzzles} · Code Sprints ${T.sprints} (best ${s.best.wpm} WPM)\n  Achievements ${Object.keys(s.achievements).length} · Full report: cowait report`,
+      ? `  Claude 干活的轮次 ${T.turns} · 测试通过的轮次 ${T.testsPassed}\n  改动卡片 ${T.cards} · 你审过 ${T.reviewed + T.flagged}（其中标出问题 ${T.flagged}）· 扫一眼就过 ${T.skimmed} · 跳过 ${T.skipped} · 待审 ${pendingCards(s).length}\n  AI 代码人工审阅覆盖率 ${cov === null ? '—' : Math.round(cov * 100) + '%'}（扫一眼就过的不算）\n  转达给 Claude 的留言 ${T.delivered} 条\n  刷卡 ${T.learned} 张 · 捉虫地牢 ${T.runs} 局，通关 ${T.wins} 次，最深第 ${T.bestFloor} 层 · 栈机谜题 ${T.puzzles} 道 · 代码速打 ${T.sprints} 轮${s.best.wpm ? `（最快 ${s.best.wpm} WPM）` : ''}\n  成就 ${Object.keys(s.achievements).length} 个 · 详细报告：cowait report`
+      : `  Claude turns ${T.turns} · turns with passing tests ${T.testsPassed}\n  Change cards ${T.cards} · reviewed ${T.reviewed + T.flagged} (${T.flagged} flagged) · skimmed ${T.skimmed} · skipped ${T.skipped} · pending ${pendingCards(s).length}\n  Human review coverage of AI code ${cov === null ? '—' : Math.round(cov * 100) + '%'} (skims don't count)\n  Notes relayed to Claude ${T.delivered}\n  Flashcards ${T.learned} · Debug Dungeon runs ${T.runs}, wins ${T.wins}, deepest floor ${T.bestFloor} · Stack Puzzles ${T.puzzles} · Code Sprints ${T.sprints}${s.best.wpm ? ` (best ${s.best.wpm} WPM)` : ''}\n  Achievements ${Object.keys(s.achievements).length} · Full report: cowait report`,
   );
   console.log('');
 }
@@ -512,11 +518,14 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
   }
   const n = Math.max(3, Math.min(30, Number(opt(args, '-n') ?? 12) || 12));
   const cfg = loadConfig();
-  if (!(await detectProvider(cfg))) {
+  const provider = await detectProvider(cfg);
+  if (!provider) {
     console.log(t(lang, 'ln_no_provider'));
     process.exit(1);
   }
-  console.log(zh ? `正在为「${topic}」出 ${n} 张卡……` : `Writing ${n} cards on "${topic}"…`);
+  // Say which model writes them: the API is paid per use, claude -p counts against the plan.
+  const via = providerLabel(provider, cfg);
+  console.log(zh ? `正在为「${topic}」出 ${n} 张卡（${via}）……` : `Writing ${n} cards on "${topic}" (${via})…`);
   const { generateTopicDeck } = await import('./learn/generate.js');
   const { saveDeck } = await import('./learn/decks.js');
   let d;

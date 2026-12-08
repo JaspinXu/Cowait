@@ -18,7 +18,6 @@
 **Changes made by commands reach Review**
 - Claude often changes files with a Bash or PowerShell command (`sed -i`, a script, a generator, `npm version`) instead of its Edit tool. Those changes never reached the panel: Review stayed empty and the alert said "changed 0 files". Now, after a command that may write, the hook asks git which files changed while it ran and adds a card for each, with the diff against the last commit (a new file is shown whole). Read-only commands (`ls`, `cat`, `grep`, `git status`, `Get-Content` …) skip the check. Binary files get a card that says so (including ones with no zero byte that git would diff as text, like the random bytes Claude wrote in a real run; no "+0 -0" line count on them), and a repository inside the project (not a submodule) is looked into too. Needs a git repository; one where `git status` takes over 2.5 s twice within an hour is skipped until the hour is up (one slow moment on a busy machine no longer turns it off for a day).
 
-**Fixes**
 **Measured on the real thing, then improved** (real Claude Code, real test runners, the Anthropic API)
 - AI flashcards are shorter and stick to what is in the change: a question in one sentence, an answer in at most two (answers went from 4.4 to 3.0 lines in a 60-column pane, and none runs past 9), no guessing at intent, no two cards on the same idea. In a judged comparison the "recent changes" decks went from 3.9 to 4.4 of 5 for accuracy, and `claude -p` decks are written in half the time (10 s instead of 19 s).
 - A model answer with a stray bracket before the cards, a trailing comma, a line break inside a string or an answer cut off partway no longer loses the whole deck: the cards that came through are kept. Names in backticks are drawn in a colour instead of between backticks.
@@ -27,9 +26,13 @@
 - A note waiting for your next message is now introduced as written before that message, so if the two disagree Claude follows the message. Notes that arrive while Claude works keep their wording: Claude followed them in every run, even against a prompt that said MUST.
 - Friday Ship ignores Enter and Space for a moment when the week's ending appears, and again when a shift's title card comes up: pressing Enter through the dialogue no longer skips the ending unread or starts another (paid) week.
 - A file written with Write no longer shows an extra empty "+" line for its last line break (and counts one line fewer); a new file a command made gets the same "new file" header.
-- Learn says which model is writing a deck (`API · claude-haiku-…` or `claude -p · …`), so you know what is being used and paid for.
+- Learn and `cowait learn` say which model is writing a deck (`API · claude-haiku-…` or `claude -p · …`), so you know what is being used and paid for.
+- Code Sprint no longer asks you to type sentences Claude added to a README or a text file: only lines from code files.
+- `cowait doctor` says the last event came "2m ago" instead of "2:04 ago"; `cowait stats` leaves out "best 0 WPM" before there is a Code Sprint record; `doctor`, `install` and the other commands print no colour codes into a pipe or a file (and follow `NO_COLOR`).
 - The Debug Dungeon reward screen says which keys choose a card.
 - Debug Dungeon in a 60-column pane: the end-of-turn damage warning gets its own line instead of being cut to "⚠ ending turn co…", and an attack your block stops says "fully blocked" instead of "you lose 0 HP".
+
+**Fixes**
 - Test runs that print node:test, TAP or bun summaries (`ℹ pass 12`, `# fail 1`, ` 3 pass`) now count as passed or failed.
 - A note written while no Claude session is running keeps the project it was written for (the last turn's folder); it used to be offered to any project.
 - The "Claude finished" alert starts with ✓ instead of ✔, which Windows Terminal draws two cells wide and pushed the line out of the box.
