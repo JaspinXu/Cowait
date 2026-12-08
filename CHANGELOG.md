@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **`/cowait` in Claude Code.** A small Claude Code plugin in this repository (`/plugin install cowait --marketplace JaspinXu/Cowait`): `/cowait` opens the panel in a split beside Claude Code and `/cowait close` quits it. It runs your `cowait` command directly, with no turn of the model, and works while Claude is busy. When the command is missing it says how to install Cowait.
-- **`cowait close`** quits the running panel from any terminal, exactly as `q` in it does (it saves first). With no panel running it says so and leaves nothing behind. The "already running" message of `cowait split` now mentions it.
+- **`cowait close`** quits the running panel from any terminal, exactly as `q` in it does (it saves first), the demo included. It says "closed" only once the panel has taken the request and let go of its lock. With no panel running it says so and leaves nothing behind. The "already running" message of `cowait split` now mentions it.
 - **Friday Ship draws its cast in any panel size.** The portrait used to need 54 columns, so the default split of a laptop-sized window (40–50 columns) showed nobody. Now it goes above the words in a narrow panel, and when even that does not fit, a half-size portrait (shrunk so eyes and mouths survive) sits beside them. The four meters drop to three cells each when five do not fit, instead of cutting off Trust.
 - **`cowait split` run from inside Claude Code** (Claude opening the panel for you, or `! cowait split`): the new pane no longer inherits the `NO_COLOR=1` and session markers Claude Code puts in its shells, so Friday Ship draws its portraits again, flashcards show code names in colour, and the panel's own `claude -p` (AI decks) is not tied to that session.
 

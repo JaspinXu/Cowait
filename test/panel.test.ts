@@ -142,6 +142,51 @@ describe('cowait close', () => {
     }
   }, 30000);
 
+  it('closes the demo too (cowait demo keeps its own data folder)', async () => {
+    const p = startPanel({ args: ['demo', '--fast'] });
+    try {
+      expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
+      const r = p.cli(['close']);
+      expect(String(r.stdout) + String(r.stderr)).toMatch(/Closed the Cowait panel/);
+      expect(await p.exited).toBe(0);
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+
+  it('closes a demo opened from the welcome screen, and the real panel does not come back', async () => {
+    const p = startPanel();
+    try {
+      expect(await p.waitFor(() => p.out().includes('Cowait gives you something to do')), p.out()).toBe(true);
+      await sleep(300);
+      p.child.stdin.write('d');
+      expect(await p.waitFor(() => fs.existsSync(path.join(p.home, 'demo', 'panel.lock'))), p.out()).toBe(true);
+      const r = p.cli(['close']);
+      expect(String(r.stdout) + String(r.stderr)).toMatch(/Closed the Cowait panel/);
+      expect(await p.exited).toBe(0);
+      expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(false);
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+
+  it('never says closed when the panel did not take the request, and leaves no request behind', async () => {
+    const { home, proj, env } = sandbox();
+    const lock = path.join(home, 'panel.lock');
+    // Holds the lock, then lets it go without ever reading the request: a panel switching to the demo,
+    // or one too busy to answer. Only a panel that took the request and quit counts as closed.
+    const other = spawn(process.execPath, ['-e', 'setTimeout(() => require("fs").rmSync(process.argv[1], { force: true }), 1000); setTimeout(() => {}, 60000)', lock]);
+    try {
+      fs.writeFileSync(lock, JSON.stringify({ pid: other.pid, t: Date.now() }));
+      const r = spawnSync(process.execPath, [cliJs, 'close'], { cwd: proj, env: env(), encoding: 'utf8', timeout: 20000 });
+      expect(r.stdout).toMatch(/did not answer/);
+      expect(r.status).toBe(1);
+      expect(fs.readdirSync(home)).not.toContain('panel.quit');
+    } finally {
+      other.kill();
+    }
+  }, 30000);
+
   it('says so when no panel is running, and leaves no request behind for the next one', () => {
     const { home, proj, env } = sandbox();
     const r = spawnSync(process.execPath, [cliJs, 'close'], { cwd: proj, env: env(), encoding: 'utf8', timeout: 20000 });

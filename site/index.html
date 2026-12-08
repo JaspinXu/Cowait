@@ -271,7 +271,7 @@ footer .grow { flex: 1; }
           <p class="note" id="cmdnote"><span lang="zh-CN">需要 Node.js 20 或更新版本。</span><span lang="en">Needs Node.js 20 or newer.</span></p>
         </div>
       </div>
-      <p class="after"><span lang="zh-CN">然后在项目里运行</span><span lang="en">Then, in your project, run</span> <code translate="no">cowait split</code><span lang="zh-CN">，按一下 Enter 就接入好了。</span><span lang="en"> and press Enter once to hook it up.</span></p>
+      <p class="after"><span lang="zh-CN">然后在项目里运行</span><span lang="en">Then, in your project, run</span> <code translate="no">cowait split</code><span lang="zh-CN">，按一下 Enter 就接入好了。装上 Claude Code 插件后，在 Claude Code 里输入 </span><span lang="en"> and press Enter once to hook it up. With the Claude Code plugin, typing </span><code translate="no">/cowait</code><span lang="zh-CN"> 也能打开。</span><span lang="en"> in Claude Code opens it too.</span></p>
     </div>
     <div>
       <!-- Only the shown language's GIF loads (lazy skips a hidden image). A still for reduced motion, and a pause button: it loops for 44 s. -->
@@ -438,6 +438,11 @@ footer .grow { flex: 1; }
       <summary><span lang="zh-CN">支持哪些终端和系统？</span><span lang="en">Which terminals and systems?</span></summary>
       <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏；别的终端自己开一个窗格运行 <code translate="no">cowait</code> 就行。</p>
       <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2; elsewhere, open a pane and run <code translate="no">cowait</code>.</p>
+    </details>
+    <details>
+      <summary><span lang="zh-CN">能在 Claude Code 里用斜杠命令打开吗？</span><span lang="en">Can I open it with a slash command in Claude Code?</span></summary>
+      <p lang="zh-CN">能。在 Claude Code 里装一次插件：<code translate="no">/plugin install cowait --marketplace JaspinXu/Cowait</code>，之后输入 <code translate="no">/cowait</code> 就在旁边分屏打开面板，<code translate="no">/cowait close</code> 关掉它。它直接运行你装的 <code translate="no">cowait</code> 命令，不经过模型、不花 token，Claude 正在干活时也能用。</p>
+      <p lang="en">Yes. Add the plugin once, in Claude Code: <code translate="no">/plugin install cowait --marketplace JaspinXu/Cowait</code>. Then <code translate="no">/cowait</code> opens the panel in a split beside it and <code translate="no">/cowait close</code> quits it. It runs your <code translate="no">cowait</code> command directly: no turn of the model, no tokens, and it works while Claude is busy.</p>
     </details>
     <details>
       <summary><span lang="zh-CN">怎么卸载？</span><span lang="en">How do I uninstall it?</span></summary>

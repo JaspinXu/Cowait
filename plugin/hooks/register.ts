@@ -41,7 +41,9 @@ export const register: Register = (on) => {
   on('command.run', { command: 'cowait' }, async ($, e) => {
     // Its text is for the person alone: opening a pane is no business of the model's.
     const say = (text: string) => ({ text, isTextDisplayOnly: true as const })
-    const sub = SUBCOMMANDS[(e.args ?? '').trim().toLowerCase()]
+    const word = (e.args ?? '').trim().toLowerCase()
+    // Own keys only: `constructor` or `__proto__` would otherwise find something on every object.
+    const sub = Object.hasOwn(SUBCOMMANDS, word) ? SUBCOMMANDS[word] : undefined
     if (!sub) return say(USAGE)
     const { platform } = await $.session.info()
     let argv: string[]

@@ -56,8 +56,9 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
       if (!was && r.solved) {
         const n = stars(r.puzzle, r.prog.length, r.hints);
         s.totals.puzzles++;
-        // A daily counts for its own day, also when it is finished after midnight.
-        if (r.mode === 'daily' && r.day && (r.day === localDay(Date.now()) || r.day === dayBefore(localDay(Date.now())))) track(s, 'puzzle', noonOf(r.day), n);
+        // A daily counts for its own day, also when it is finished after midnight. The panel's clock, not
+        // Date.now(): the rest of this tab reads `now`, and a test that sets the time must not depend on the real date.
+        if (r.mode === 'daily' && r.day && (r.day === today || r.day === dayBefore(today))) track(s, 'puzzle', noonOf(r.day), n);
         else track(s, 'practice');
         if (n === 3) unlock(s, 'puzzle_perfect');
       }

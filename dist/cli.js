@@ -2987,6 +2987,9 @@ function rotateIfLarge(offset) {
 function requestQuit(pid) {
   writeJsonAtomic(quitRequest(), { pid });
 }
+function quitRequested() {
+  return fs4.existsSync(quitRequest());
+}
 function dropQuitRequest() {
   fs4.rmSync(quitRequest(), { force: true });
 }
@@ -26243,7 +26246,7 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
     if (!was && r.solved) {
       const n = stars(r.puzzle, r.prog.length, r.hints);
       s.totals.puzzles++;
-      if (r.mode === "daily" && r.day && (r.day === localDay(Date.now()) || r.day === dayBefore(localDay(Date.now())))) track(s, "puzzle", noonOf(r.day), n);
+      if (r.mode === "daily" && r.day && (r.day === today || r.day === dayBefore(today))) track(s, "puzzle", noonOf(r.day), n);
       else track(s, "practice");
       if (n === 3) unlock(s, "puzzle_perfect");
     }
@@ -29034,7 +29037,7 @@ function RecapView({ r, lang, width }) {
     /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
   ] });
 }
-function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, notice }) {
+function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, onClose, notice }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
   const narrowRef = (0, import_react41.useRef)(false);
@@ -29213,6 +29216,11 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     return () => clearTimeout(toastTimer.current);
   }, []);
   const tick2 = () => {
+    if (takeQuitRequest()) {
+      onClose?.();
+      exit();
+      return;
+    }
     const t0 = Date.now();
     const cur = ref.current;
     let s = null;
@@ -29251,10 +29259,6 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const dropped = sigs.reduce((n, x) => n + (x.type === "dropped" ? x.count : 0), 0);
     if (dropped) pushToast({ text: t(lang, "dropped", { n: dropped }), color: "yellow", kind: "reward" });
     if (evs.length) celebrate(evs);
-    if (takeQuitRequest()) {
-      exit();
-      return;
-    }
     const deck2 = takeDeckRequest();
     if (deck2) {
       update((x) => {
@@ -30667,7 +30671,7 @@ ${t(lang, "not_tty_win")}` : ""));
   }
   let next = await panelOnce(opts);
   while (next === "demo") {
-    await panelOnce({ demo: true, fast: opts.fast, back: true });
+    if (await panelOnce({ demo: true, fast: opts.fast, back: true }) === "closed") break;
     next = await panelOnce({});
   }
   process.exit(0);
@@ -30746,6 +30750,7 @@ async function panelOnce(opts) {
       cwd: process.cwd(),
       demo: opts.demo ? opts.back ? "back" : "quit" : void 0,
       onDemo: opts.demo ? void 0 : () => result2 = "demo",
+      onClose: () => result2 = "closed",
       checkUpdate: opts.demo ? void 0 : () => checkUpdateCached(lang)
     }),
     { exitOnCtrlC: true }
@@ -31060,10 +31065,22 @@ function spawnDetached(bin, args, env2) {
     }
   });
 }
-var CLOSE_WAIT_MS = 5e3;
+var CLOSE_WAIT_MS = 8e3;
+function runningPanel() {
+  const holder = lockHolder();
+  if (holder) return holder;
+  const home = process.env.COWAIT_HOME;
+  process.env.COWAIT_HOME = path17.join(dataDir(), "demo");
+  const demo = lockHolder();
+  if (!demo) {
+    if (home === void 0) delete process.env.COWAIT_HOME;
+    else process.env.COWAIT_HOME = home;
+  }
+  return demo;
+}
 async function cmdClose(lang) {
   const zh = lang === "zh";
-  const holder = lockHolder();
+  const holder = runningPanel();
   if (!holder) {
     info(zh ? "\u6CA1\u6709\u6B63\u5728\u8FD0\u884C\u7684 Cowait \u9762\u677F" : "No Cowait panel is running");
     return;
@@ -31072,8 +31089,7 @@ async function cmdClose(lang) {
   const until = Date.now() + CLOSE_WAIT_MS;
   while (Date.now() < until) {
     await new Promise((r) => setTimeout(r, 100));
-    if (lockHolder() !== holder) {
-      dropQuitRequest();
+    if (!quitRequested() && lockHolder() !== holder) {
       ok(zh ? "\u5DF2\u5173\u95ED Cowait \u9762\u677F" : "Closed the Cowait panel");
       return;
     }

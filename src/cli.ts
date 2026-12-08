@@ -11,7 +11,7 @@ import { resolveLang, t, fmtAgo, type Lang } from './i18n.js';
 import { colorAllowed } from './text.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
-import { acquireLock, chooseDeck, currentState, dropQuitRequest, LOCK_BEAT_MS, loadState, lockHolder, openState, releaseLock, requestQuit, saveState, touchLock } from './engine/store.js';
+import { acquireLock, chooseDeck, currentState, dropQuitRequest, LOCK_BEAT_MS, loadState, lockHolder, openState, quitRequested, releaseLock, requestQuit, saveState, touchLock } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import {
@@ -86,14 +86,15 @@ async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<
   // The welcome screen can open the demo; quitting the demo comes back to the real panel.
   let next = await panelOnce(opts);
   while (next === 'demo') {
-    await panelOnce({ demo: true, fast: opts.fast, back: true });
+    // `cowait close` during that demo closes the panel, rather than bringing the real one back.
+    if ((await panelOnce({ demo: true, fast: opts.fast, back: true })) === 'closed') break;
     next = await panelOnce({});
   }
   process.exit(0);
 }
 
 /** One panel, from load to quit. Resolves to 'demo' when the welcome screen asked to see the demo first. */
-async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean }): Promise<'quit' | 'demo'> {
+async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean }): Promise<'quit' | 'demo' | 'closed'> {
   const home = process.env.COWAIT_HOME;
   if (opts.demo) {
     const demoHome = path.join(dataDir(), 'demo');
@@ -169,7 +170,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
     releaseLock();
   };
   process.on('exit', restore);
-  let result: 'quit' | 'demo' = 'quit';
+  let result: 'quit' | 'demo' | 'closed' = 'quit';
   const app = render(
     React.createElement(App, {
       cfg,
@@ -183,6 +184,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
       cwd: process.cwd(),
       demo: opts.demo ? (opts.back ? 'back' : 'quit') : undefined,
       onDemo: opts.demo ? undefined : () => (result = 'demo'),
+      onClose: () => (result = 'closed'),
       checkUpdate: opts.demo ? undefined : () => checkUpdateCached(lang),
     }),
     { exitOnCtrlC: true },
@@ -563,13 +565,30 @@ function spawnDetached(bin: string, args: string[], env: NodeJS.ProcessEnv): Pro
   });
 }
 
-/** How long `cowait close` waits for the panel: it looks every 400 ms, and saves before it quits. */
-const CLOSE_WAIT_MS = 5000;
+/** How long `cowait close` waits for the panel: it looks every 400 ms once it is up, and saves before it quits. */
+const CLOSE_WAIT_MS = 8000;
+
+/**
+ * PID of the running panel, and the data folder it uses from now on: the real one, else the demo's
+ * (`cowait demo`, or d on the welcome screen), which keeps its own lock under `<data>/demo`.
+ */
+function runningPanel(): number | null {
+  const holder = lockHolder();
+  if (holder) return holder;
+  const home = process.env.COWAIT_HOME;
+  process.env.COWAIT_HOME = path.join(dataDir(), 'demo');
+  const demo = lockHolder();
+  if (!demo) {
+    if (home === undefined) delete process.env.COWAIT_HOME;
+    else process.env.COWAIT_HOME = home;
+  }
+  return demo;
+}
 
 /** Quits the running panel from anywhere (another terminal, Claude Code's /cowait close), as q in it would. */
 async function cmdClose(lang: Lang): Promise<void> {
   const zh = lang === 'zh';
-  const holder = lockHolder();
+  const holder = runningPanel();
   if (!holder) {
     info(zh ? '没有正在运行的 Cowait 面板' : 'No Cowait panel is running');
     return;
@@ -578,8 +597,9 @@ async function cmdClose(lang: Lang): Promise<void> {
   const until = Date.now() + CLOSE_WAIT_MS;
   while (Date.now() < until) {
     await new Promise((r) => setTimeout(r, 100));
-    if (lockHolder() !== holder) {
-      dropQuitRequest();
+    // Closed only when the panel took the request and gave its lock back: a lock that merely went away
+    // (a panel switching to the demo) or went stale (a stalled panel) is not a panel that quit.
+    if (!quitRequested() && lockHolder() !== holder) {
       ok(zh ? '已关闭 Cowait 面板' : 'Closed the Cowait panel');
       return;
     }

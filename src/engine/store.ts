@@ -286,6 +286,11 @@ export function requestQuit(pid: number): void {
   writeJsonAtomic(quitRequest(), { pid });
 }
 
+/** Whether a quit request is still waiting for the panel to take it. */
+export function quitRequested(): boolean {
+  return fs.existsSync(quitRequest());
+}
+
 /** `cowait close` gave up waiting, or was never needed: no request is left for a later panel. */
 export function dropQuitRequest(): void {
   fs.rmSync(quitRequest(), { force: true });

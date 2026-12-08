@@ -1,6 +1,6 @@
 {
   "name": "cowait",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "/cowait opens the Cowait panel in a split beside Claude Code, and /cowait close quits it, without a turn of the model",
   "author": {
     "name": "Zhaobin Xu",

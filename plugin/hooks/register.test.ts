@@ -58,6 +58,11 @@ test('anything else shows what /cowait takes, and runs nothing', async ($, on) =
   const r = await run($, 'rm -rf /')
   expect(ran).toHaveLength(0)
   expect(r.text).toContain('/cowait close')
+  // Names every object has are not commands either.
+  for (const word of ['constructor', '__proto__', 'toString']) {
+    expect((await run($, word)).text).toContain('/cowait close')
+  }
+  expect(ran).toHaveLength(0)
 })
 
 test('on Windows goes through cmd.exe by its full path (the npm shim is cowait.cmd), never finding cowait in the current folder', async ($, on) => {

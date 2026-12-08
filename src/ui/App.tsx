@@ -91,6 +91,8 @@ export interface AppProps {
   demo?: 'quit' | 'back';
   /** The welcome screen asked to see the demo first: called just before the panel exits. */
   onDemo?: () => void;
+  /** `cowait close` asked it to quit: called just before the panel exits, so a demo does not hand back to the real panel. */
+  onClose?: () => void;
   /** What the panel did on start that the user should hear about (hooks brought up to date, progress restored): one toast each. */
   notice?: string | string[];
 }
@@ -247,7 +249,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   );
 }
 
-export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, notice }: AppProps) {
+export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, onClose, notice }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
   // Too narrow to draw: only a message shows, so keys must not act unseen (q still quits).
@@ -468,6 +470,12 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // Poll the event log the hook appends to. The timer calls the latest render's tick, so a setting
   // changed while the panel runs (follow, bell, language) applies to the next signal.
   const tick = () => {
+    // `cowait close` (or /cowait close in Claude Code): leave exactly as q does. First, so nothing below can stop it.
+    if (takeQuitRequest()) {
+      onClose?.();
+      exit();
+      return;
+    }
     const t0 = Date.now();
     const cur = ref.current;
     let s: State | null = null;
@@ -508,11 +516,6 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const dropped = sigs.reduce((n, x) => n + (x.type === 'dropped' ? x.count : 0), 0);
     if (dropped) pushToast({ text: t(lang, 'dropped', { n: dropped }), color: 'yellow', kind: 'reward' });
     if (evs.length) celebrate(evs);
-    // `cowait close` (or /cowait close in Claude Code): leave exactly as q does.
-    if (takeQuitRequest()) {
-      exit();
-      return;
-    }
     // `cowait learn` in another terminal made a deck: it becomes the current one here.
     const deck = takeDeckRequest();
     if (deck) {

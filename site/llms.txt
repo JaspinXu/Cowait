@@ -6,6 +6,7 @@ Key facts:
 
 - Install: `npm install -g cowait-cli` (the command is `cowait`); Node.js 20 or newer. Or from source: `git clone https://github.com/JaspinXu/Cowait.git`, then `npm install -g .` inside it.
 - First run: `cowait split` opens the panel in a pane next to Claude Code (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2); a welcome screen hooks up the current project with one key (`cowait install --project` does the same).
+- Slash command: a small Claude Code plugin in the repository adds `/cowait` (opens the panel in a split) and `/cowait close` (quits it). Install it in Claude Code with `/plugin install cowait --marketplace JaspinXu/Cowait`. It runs the local `cowait` command directly, without a model turn.
 - Works on Windows, macOS and Linux. Interface in English and Chinese.
 - Runs locally: no account, no telemetry. Network use is optional: a daily npm version check, and the topic or recent diffs when the user asks an AI model (Haiku) to write flashcards.
 - Design choices: rewards come from reviewing and from Claude's results (a working turn, passing tests), never from time spent waiting; quick approvals of unread changes do not count toward review coverage.
