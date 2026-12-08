@@ -327,7 +327,7 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number): EditInfo[] | null {
 
 /** A card for a new file: all of it, or why it is not shown. Null if it is gone again. */
 function newFileEdit(root: string, c: Changed): EditInfo | null {
-  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const, created: true };
+  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const, created: true, mtime: Math.floor(c.mtime) };
   if (c.size > MAX_NEW_BYTES) return { ...base, noText: 'large' };
   let buf: Buffer;
   try {
@@ -343,14 +343,14 @@ function newFileEdit(root: string, c: Changed): EditInfo | null {
 
 /** A card for a tracked file, from its diff against the last commit. Null if it is back to that. */
 function changedFileEdit(root: string, c: Changed, hunks: DiffHunk[] | 'binary' | undefined): EditInfo | null {
-  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const };
+  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const, mtime: Math.floor(c.mtime) };
   // git calls a file binary only for a NUL byte: random bytes or an image without one come out as text.
   if (hunks === 'binary' || (hunks?.length && headIsBinary(path.join(root, c.rel)))) return { ...base, noText: 'binary' };
   return hunks?.length ? withPatch(base, hunks) : null;
 }
 
 /** The card with its patch, saying how much of it was cut to keep the log small. */
-function withPatch(base: Pick<EditInfo, 'file' | 'kind' | 'created'>, hunks: DiffHunk[]): EditInfo {
+function withPatch(base: Pick<EditInfo, 'file' | 'kind' | 'created' | 'mtime'>, hunks: DiffHunk[]): EditInfo {
   const cut = { add: 0, del: 0 };
   const info: EditInfo = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
   if (cut.add || cut.del) info.clip = cut;

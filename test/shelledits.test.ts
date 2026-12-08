@@ -232,6 +232,21 @@ describe('review cards from a shell command', () => {
     expect(cardDiff(card).map((l) => l.text)).toContain('one and two');
   });
 
+  it('leaves out a file the command did not touch: written by Write just before it, not changed since', () => {
+    // Real play: Write made money.test.js, a command started within a second, and the card showed the
+    // whole new file twice (the command looks a little before its start for coarse file times).
+    const s = newState();
+    const write = { t: 2000, k: 'tool' as const, sid: 's', cwd: '/p', tool: 'Write', edit: { file: '/p/t.js', kind: 'write' as const, created: true, hunks: [{ old: '', new: 'x\n' }] } };
+    applyEvents(s, [{ t: 1, k: 'prompt', sid: 's', cwd: '/p' }, write, ev(3000, [{ ...shell('/p/t.js', 'x'), created: true, mtime: 1990 }])]);
+    let card = pendingCards(s)[0];
+    expect(card.kind).toBe('write');
+    expect(card.more ?? []).toHaveLength(0);
+    // Changed by a later command: that change is shown.
+    applyEvents(s, [ev(4000, [{ ...shell('/p/t.js', 'y'), mtime: 3900 }])]);
+    card = pendingCards(s)[0];
+    expect(card.more?.map((p) => p.kind)).toEqual(['shell']);
+  });
+
   it('keeps an Edit made with the Edit tool next to a command diff of the same file', () => {
     const s = newState();
     applyEvents(s, [

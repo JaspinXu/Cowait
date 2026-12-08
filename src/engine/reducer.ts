@@ -153,15 +153,18 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
         }
         // `edits`: the files a shell command changed, each like an edit of its own.
         for (const edit of [...(e.edit ? [e.edit] : []), ...(Array.isArray(e.edits) ? e.edits : [])]) {
-          x.edits++;
-          newCards++;
-          lastEdit = e.t;
           // Claude often edits one file many times in a turn: one file per turn is one card, one
           // decision, all the context. Changed again after you decided on it: it waits again.
           const file = normPath(edit.file);
           const turn = turnOf(s, e.sid, x, e.t);
           let card: ReviewCard | undefined;
           for (let i = s.review.length - 1; i >= 0 && !card; i--) if (s.review[i].turn === turn.key && normPath(s.review[i].file) === file) card = s.review[i];
+          // A command lists files modified a little before it started: one last changed no later than
+          // this card's latest edit was logged is that edit, not a change the command made.
+          if (edit.kind === 'shell' && card && typeof edit.mtime === 'number' && edit.mtime <= (card.last ?? card.t)) continue;
+          x.edits++;
+          newCards++;
+          lastEdit = e.t;
           if (card) {
             reopenCard(s, card, e.t);
             addPart(card, edit);

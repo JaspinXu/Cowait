@@ -32,6 +32,11 @@ export interface EditInfo {
   clip?: { add: number; del: number };
   /** Shown without its text (only a command's changes): a binary file, or a new file too large to log. */
   noText?: 'binary' | 'large';
+  /**
+   * A command's change only: when the file was last modified. Not after the time an Edit or Write of
+   * the same file was logged means the command did not touch it (it was only near the command's start).
+   */
+  mtime?: number;
 }
 
 /** A shell command (Bash or PowerShell tool): was it a test run, and how did it go. */

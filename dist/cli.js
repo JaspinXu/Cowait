@@ -2684,13 +2684,14 @@ function applyEvents(s, events) {
           else if (e.bash.result === "fail") x.fail = true;
         }
         for (const edit of [...e.edit ? [e.edit] : [], ...Array.isArray(e.edits) ? e.edits : []]) {
-          x.edits++;
-          newCards++;
-          lastEdit = e.t;
           const file = normPath(edit.file);
           const turn = turnOf(s, e.sid, x, e.t);
           let card2;
           for (let i = s.review.length - 1; i >= 0 && !card2; i--) if (s.review[i].turn === turn.key && normPath(s.review[i].file) === file) card2 = s.review[i];
+          if (edit.kind === "shell" && card2 && typeof edit.mtime === "number" && edit.mtime <= (card2.last ?? card2.t)) continue;
+          x.edits++;
+          newCards++;
+          lastEdit = e.t;
           if (card2) {
             reopenCard(s, card2, e.t);
             addPart(card2, edit);
@@ -30238,7 +30239,7 @@ function editsIn(ctx, root, nestedMax) {
   return edits;
 }
 function newFileEdit(root, c) {
-  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell", created: true };
+  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell", created: true, mtime: Math.floor(c.mtime) };
   if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
   let buf;
   try {
@@ -30252,7 +30253,7 @@ function newFileEdit(root, c) {
   return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }]);
 }
 function changedFileEdit(root, c, hunks) {
-  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell" };
+  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) };
   if (hunks === "binary" || hunks?.length && headIsBinary(path9.join(root, c.rel))) return { ...base, noText: "binary" };
   return hunks?.length ? withPatch(base, hunks) : null;
 }

@@ -754,7 +754,7 @@ function editsIn(ctx, root, nestedMax) {
   return edits;
 }
 function newFileEdit(root, c) {
-  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell", created: true };
+  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell", created: true, mtime: Math.floor(c.mtime) };
   if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
   let buf;
   try {
@@ -768,7 +768,7 @@ function newFileEdit(root, c) {
   return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }]);
 }
 function changedFileEdit(root, c, hunks) {
-  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell" };
+  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) };
   if (hunks === "binary" || hunks?.length && headIsBinary(path5.join(root, c.rel))) return { ...base, noText: "binary" };
   return hunks?.length ? withPatch(base, hunks) : null;
 }
