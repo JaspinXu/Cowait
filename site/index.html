@@ -3,6 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f6f9">
+<script>
+// The language is picked before anything is drawn: no flash of the other one, and only its demo is downloaded.
+(function () {
+  var l = null;
+  try { l = localStorage.getItem('cowait-lang'); } catch (e) {}
+  var langs = navigator.languages || [navigator.language || ''];
+  for (var i = 0; i < langs.length && l !== 'zh' && l !== 'en'; i++) {
+    var x = String(langs[i]).toLowerCase();
+    l = x.indexOf('zh') === 0 ? 'zh' : x.indexOf('en') === 0 ? 'en' : null;
+  }
+  if (l !== 'zh' && l !== 'en') l = 'en';
+  document.documentElement.setAttribute('data-lang', l);
+  document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+  // The demo is the largest thing on screen: fetch it first. Its <img> is lazy so the hidden language's never loads.
+  if (!window.matchMedia || !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var pre = document.createElement('link');
+    pre.rel = 'preload';
+    pre.as = 'image';
+    pre.href = 'media/demo-' + l + '.gif';
+    pre.setAttribute('fetchpriority', 'high');
+    document.head.appendChild(pre);
+  }
+})();
+</script>
 <meta name="google-site-verification" content="byNBwNOHkV8MMrtGnlXgkOYgme-PBO9kOPEEpE0LF-w">
 <title>Cowait for Claude Code: review what Claude changed while you wait</title>
 <meta name="description" content="Cowait for Claude Code is a free, open-source terminal side panel: it lists the files each Claude Code turn changed, relays one-line notes to Claude without interrupting it, and fills the wait with a pixel-art visual novel, a daily puzzle, a card game or flashcards. Cowait 是 Claude Code 旁边的开源小面板：按轮看改动、一句话让 Claude 改，等待时玩一段像素视觉小说、一局游戏或刷卡。">
@@ -66,8 +91,13 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.7 va
 img { max-width: 100%; display: block; }
 a { color: var(--teal); text-underline-offset: 3px; }
 a:hover { color: var(--ink); }
+a, button, summary { touch-action: manipulation; -webkit-tap-highlight-color: rgba(11, 122, 131, 0.15); }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+.skip { position: absolute; left: 16px; top: -60px; z-index: 1; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px; text-decoration: none; }
+.skip:focus { top: 12px; color: #fff; }
 
 /* language switch: everything exists in both languages */
 [data-lang="zh"] [lang="en"]:not(html), [data-lang="en"] [lang="zh-CN"]:not(html) { display: none !important; }
@@ -93,9 +123,11 @@ h1 .line { display: block; white-space: nowrap; }
 .lede strong { color: var(--ink); font-weight: 500; }
 
 .install { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; max-width: 560px; }
-.install [role="tablist"] { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.install [role="tab"] { font: 500 14px var(--sans); color: var(--muted); background: none; border: 0; padding: 12px 16px; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+/* The rule under the tabs is a shadow, so the chosen tab's line covers it without sticking out (a scrollbar on Windows). */
+.install [role="tablist"] { display: flex; box-shadow: inset 0 -1px var(--line); overflow-x: auto; overflow-y: hidden; }
+.install [role="tab"] { font: 500 14px var(--sans); color: var(--muted); background: none; border: 0; padding: 12px 16px; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; }
 .install [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--teal); }
+.install [role="tab"]:focus-visible { outline-offset: -3px; } /* the scrolling tab row would cut an outline outside it */
 .cmd { display: flex; align-items: center; gap: 12px; padding: 16px 16px 16px 20px; }
 .cmd code { flex: 1; min-width: 0; font: 400 14.5px/1.5 var(--mono); overflow-x: auto; white-space: nowrap; }
 .cmd code::before { content: "$ "; color: var(--muted); }
@@ -108,6 +140,10 @@ h1 .line { display: block; white-space: nowrap; }
 
 .screen { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(24, 33, 44, 0.35); }
 .screen img { width: 100%; height: auto; }
+.pause { display: block; margin: 10px 0 0 auto; font: 500 13.5px var(--sans); color: var(--muted); background: none; border: 0; padding: 4px 6px; cursor: pointer; }
+.pause:hover { color: var(--ink); }
+.pause .play, .pause.paused .stop { display: none; }
+.pause.paused .play { display: inline; }
 
 /* ---------------------------------------------------------------- sections */
 section { padding: 72px 0; border-top: 1px solid var(--line); }
@@ -127,9 +163,15 @@ h2 { font: 700 clamp(28px, 3.4vw, 38px)/1.2 var(--sans); letter-spacing: -0.02em
 
 /* the five tabs, switched like the panel's own tab bar */
 .tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px; align-items: start; }
-.tabbar { display: inline-flex; gap: 4px; font-family: var(--mono); margin-bottom: 24px; flex-wrap: wrap; }
-.tabbar button { font: 600 16px var(--sans); padding: 6px 14px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+/* One row that scrolls on a narrow phone; the padding keeps focus outlines inside the scroll box. */
+.tabbar { display: flex; gap: 4px; font-family: var(--mono); max-width: 100%; width: max-content; overflow-x: auto; scrollbar-width: thin; padding: 6px; margin: -6px -6px 18px; }
+.tabbar button { flex: none; font: 600 16px var(--sans); padding: 6px 14px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
 .tabbar button[aria-selected="true"] { background: var(--teal); color: #fff; }
+@media (forced-colors: active) {
+  /* High contrast drops backgrounds: underline the chosen tab instead. */
+  .tabbar button[aria-selected="true"] { text-decoration: underline 3px; text-underline-offset: 5px; }
+}
+@media (max-width: 420px) { .tabbar button { padding: 6px 10px; } }
 .tabbar button:hover:not([aria-selected="true"]) { color: var(--ink); }
 .tabtext h3 { font: 700 22px/1.3 var(--sans); margin: 0 0 12px; }
 .tabtext p { margin: 0 0 14px; }
@@ -192,9 +234,10 @@ footer .grow { flex: 1; }
 </style>
 </head>
 <body>
+<a class="skip" href="#main"><span lang="zh-CN">跳到正文</span><span lang="en">Skip to content</span></a>
 <div class="wrap">
   <nav>
-    <a class="mark" href="#top" aria-label="Cowait">
+    <a class="mark" href="#top" aria-label="Cowait" translate="no">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="5" width="17" height="22" rx="3" fill="none" stroke="#18212C" stroke-width="2.5"/><rect x="21" y="5" width="9" height="22" rx="2.5" fill="#0B7A83"/></svg>
       Cowait
     </a>
@@ -205,7 +248,10 @@ footer .grow { flex: 1; }
     <a class="plain" href="https://github.com/JaspinXu/Cowait">GitHub</a>
     <button class="langbtn" type="button" id="lang"><span lang="zh-CN">English</span><span lang="en">中文</span></button>
   </nav>
+</div>
 
+<main id="main">
+<div class="wrap">
   <header class="hero" id="top">
     <div>
       <h1 lang="zh-CN"><span class="line">等 Claude 的时候，</span><span class="line">看看它在写什么<span class="cursor" aria-hidden="true"></span></span></h1>
@@ -215,19 +261,25 @@ footer .grow { flex: 1; }
 
       <div class="install">
         <div role="tablist" aria-label="Install">
-          <button role="tab" aria-selected="true" data-cmd="npm">npm</button>
-          <button role="tab" aria-selected="false" data-cmd="sh">macOS / Linux</button>
-          <button role="tab" aria-selected="false" data-cmd="ps">Windows</button>
-          <button role="tab" aria-selected="false" data-cmd="src"><span lang="zh-CN">从源码</span><span lang="en">From source</span></button>
+          <button role="tab" type="button" aria-selected="true" data-cmd="npm">npm</button>
+          <button role="tab" type="button" aria-selected="false" tabindex="-1" data-cmd="sh">macOS / Linux</button>
+          <button role="tab" type="button" aria-selected="false" tabindex="-1" data-cmd="ps">Windows</button>
+          <button role="tab" type="button" aria-selected="false" tabindex="-1" data-cmd="src"><span lang="zh-CN">从源码</span><span lang="en">From source</span></button>
         </div>
-        <div class="cmd" id="cmdbox"><code id="cmd">npm install -g cowait-cli</code><button class="copy" type="button" id="copy"><span lang="zh-CN">复制</span><span lang="en">Copy</span></button></div>
-        <p class="note" id="cmdnote"><span lang="zh-CN">需要 Node.js 20 或更新版本。</span><span lang="en">Needs Node.js 20 or newer.</span></p>
+        <div role="tabpanel" id="cmdpanel" aria-label="Install">
+          <div class="cmd" id="cmdbox"><code id="cmd" translate="no">npm install -g cowait-cli</code><button class="copy" type="button" id="copy" aria-live="polite"><span lang="zh-CN">复制</span><span lang="en">Copy</span></button></div>
+          <p class="note" id="cmdnote"><span lang="zh-CN">需要 Node.js 20 或更新版本。</span><span lang="en">Needs Node.js 20 or newer.</span></p>
+        </div>
       </div>
-      <p class="after"><span lang="zh-CN">然后在项目里运行</span><span lang="en">Then, in your project, run</span> <code>cowait split</code><span lang="zh-CN">，按一下 Enter 就接入好了。</span><span lang="en"> and press Enter once to hook it up.</span></p>
+      <p class="after"><span lang="zh-CN">然后在项目里运行</span><span lang="en">Then, in your project, run</span> <code translate="no">cowait split</code><span lang="zh-CN">，按一下 Enter 就接入好了。</span><span lang="en"> and press Enter once to hook it up.</span></p>
     </div>
-    <div class="screen">
-      <img lang="zh-CN" src="media/demo-zh.gif" width="814" height="681" alt="Cowait 面板的演示：一轮改动按文件列出，给 Claude 的留言在它下一步送达，完成提醒，整轮通过，「周五上线」一周的第一场戏">
-      <img lang="en" src="media/demo-en.gif" width="814" height="681" alt="Cowait panel demo: a turn's files, a note Claude receives on its next step, the finished alert, approving the turn, the first scene of a Friday Ship week">
+    <div>
+      <!-- Only the shown language's GIF loads (lazy skips a hidden image). A still for reduced motion, and a pause button: it loops for 44 s. -->
+      <div class="screen">
+        <picture lang="zh-CN"><source media="(prefers-reduced-motion: reduce)" srcset="media/review-zh.png" width="1556" height="1202"><img src="media/demo-zh.gif" width="814" height="681" loading="lazy" alt="Cowait 面板的演示：一轮改动按文件列出，给 Claude 的留言在它下一步送达，完成提醒，整轮通过，「周五上线」一周的第一场戏"></picture>
+        <picture lang="en"><source media="(prefers-reduced-motion: reduce)" srcset="media/review-en.png" width="1556" height="1202"><img src="media/demo-en.gif" width="814" height="681" loading="lazy" alt="Cowait panel demo: a turn's files, a note Claude receives on its next step, the finished alert, approving the turn, the first scene of a Friday Ship week"></picture>
+      </div>
+      <button class="pause" type="button" id="pause"><span class="stop"><span lang="zh-CN">❚❚ 暂停演示</span><span lang="en">❚❚ Pause the demo</span></span><span class="play"><span lang="zh-CN">▶ 播放演示</span><span lang="en">▶ Play the demo</span></span></button>
     </div>
   </header>
 </div>
@@ -238,19 +290,19 @@ footer .grow { flex: 1; }
     <p class="intro" lang="zh-CN">这是 Claude Code 一天要来回几十次的那段时间。别的工具让你在这段时间里走开，Cowait 让你留在工作里。</p>
     <p class="intro" lang="en">The stretch of time you sit through dozens of times a day. Other tools pull you away from it; Cowait keeps you in the work.</p>
     <ol class="timeline">
-      <li class="tick"><time>0:00</time>
+      <li class="tick"><time datetime="PT0S">0:00</time>
         <p lang="zh-CN">你给 Claude 派了个活。面板开了新的一轮，<b>标题就是你说的那句话</b>。</p>
         <p lang="en">You give Claude a task. The panel starts a new turn, <b>titled with what you asked</b>.</p></li>
-      <li class="tick"><time>0:20</time>
-        <p lang="zh-CN">Claude 改了 <code>orders.ts</code>，它马上出现在面板里。<b>你开始看</b>。</p>
-        <p lang="en">Claude edits <code>orders.ts</code> and it shows up at once. <b>You start reading.</b></p></li>
-      <li class="tick"><time>0:45</time>
+      <li class="tick"><time datetime="PT20S">0:20</time>
+        <p lang="zh-CN">Claude 改了 <code translate="no">orders.ts</code>，它马上出现在面板里。<b>你开始看</b>。</p>
+        <p lang="en">Claude edits <code translate="no">orders.ts</code> and it shows up at once. <b>You start reading.</b></p></li>
+      <li class="tick"><time datetime="PT45S">0:45</time>
         <p lang="zh-CN">你发现一个问题，<b>写了一句话</b>。Claude 下一步就看到，不用按 Esc。</p>
         <p lang="en">You spot a problem and <b>write one line</b>. Claude sees it on its next step; no Esc needed.</p></li>
-      <li class="tick"><time>1:50</time>
+      <li class="tick"><time datetime="PT1M50S">1:50</time>
         <p lang="zh-CN">Claude 干完了，<b>面板响铃</b>：改了 3 个文件、测试通过。按 Enter 看剩下的。</p>
         <p lang="en">Claude is done and <b>the panel rings</b>: 3 files, tests passed. Enter shows the rest.</p></li>
-      <li class="tick"><time>2:10</time>
+      <li class="tick"><time datetime="PT2M10S">2:10</time>
         <p lang="zh-CN">都看过了。<b>上一班「周五上线」</b>：AI 搭档 Pip 想自己合并 PR，你答应吗？顺便想想下一句话。</p>
         <p lang="en">All read. <b>Work a Friday Ship shift</b>: Pip, the AI coding agent, wants to merge its own pull requests. Do you let it? Meanwhile, think of your next message.</p></li>
     </ol>
@@ -262,26 +314,26 @@ footer .grow { flex: 1; }
     <div>
       <h2><span lang="zh-CN">五个页面</span><span lang="en">Five tabs</span></h2>
       <div class="tabbar" role="tablist" aria-label="Tabs">
-        <button role="tab" aria-selected="true" data-tab="review"><span lang="zh-CN">审阅</span><span lang="en">Review</span></button>
-        <button role="tab" aria-selected="false" data-tab="friday"><span lang="zh-CN">游戏</span><span lang="en">Play</span></button>
-        <button role="tab" aria-selected="false" data-tab="learn"><span lang="zh-CN">学习</span><span lang="en">Learn</span></button>
-        <button role="tab" aria-selected="false" data-tab="phone"><span lang="zh-CN">手机</span><span lang="en">Phone</span></button>
-        <button role="tab" aria-selected="false" data-tab="me"><span lang="zh-CN">我</span><span lang="en">Me</span></button>
+        <button role="tab" type="button" id="tab-review" aria-selected="true" data-tab="review"><span lang="zh-CN">审阅</span><span lang="en">Review</span></button>
+        <button role="tab" type="button" id="tab-friday" aria-selected="false" tabindex="-1" data-tab="friday"><span lang="zh-CN">游戏</span><span lang="en">Play</span></button>
+        <button role="tab" type="button" id="tab-learn" aria-selected="false" tabindex="-1" data-tab="learn"><span lang="zh-CN">学习</span><span lang="en">Learn</span></button>
+        <button role="tab" type="button" id="tab-phone" aria-selected="false" tabindex="-1" data-tab="phone"><span lang="zh-CN">手机</span><span lang="en">Phone</span></button>
+        <button role="tab" type="button" id="tab-me" aria-selected="false" tabindex="-1" data-tab="me"><span lang="zh-CN">我</span><span lang="en">Me</span></button>
       </div>
-      <div class="tabtext" data-panel="review">
+      <div class="tabtext" role="tabpanel" id="panel-review" aria-labelledby="tab-review" data-panel="review" tabindex="0">
         <h3 lang="zh-CN">按轮看 Claude 改了什么</h3>
         <h3 lang="en">See what Claude changed, turn by turn</h3>
         <p lang="zh-CN">每一轮一组：你当时说的话、用时、测试结果，下面是这一轮改过的文件。同一个文件改了几次就合在一起看。<b>只有在屏幕上停留够久的改动才算审过</b>，所以覆盖率这个数是可信的。</p>
         <p lang="en">One group per turn: what you asked, how long it took, whether tests passed, then its files. Several edits to one file are read together. <b>Only changes that stayed on screen long enough count as reviewed</b>, so the coverage number means something.</p>
         <ul class="keys">
-          <li><kbd>y</kbd><span lang="zh-CN">没问题</span><span lang="en">looks fine</span></li>
-          <li><kbd>n</kbd><span lang="zh-CN">写一句话给 Claude</span><span lang="en">write Claude a line</span></li>
-          <li><kbd>Y</kbd><span lang="zh-CN">整轮通过</span><span lang="en">approve the whole turn</span></li>
+          <li><kbd translate="no">y</kbd><span lang="zh-CN">没问题</span><span lang="en">looks fine</span></li>
+          <li><kbd translate="no">n</kbd><span lang="zh-CN">写一句话给 Claude</span><span lang="en">write Claude a line</span></li>
+          <li><kbd translate="no">Y</kbd><span lang="zh-CN">整轮通过</span><span lang="en">approve the whole turn</span></li>
         </ul>
         <p lang="zh-CN">不想记键也行：页签、卡片、按钮和底栏的按键提示都能用鼠标点。</p>
         <p lang="en">No keys to learn if you'd rather not: tabs, cards, buttons and the key hints at the bottom all take a mouse click.</p>
       </div>
-      <div class="tabtext" data-panel="friday" hidden>
+      <div class="tabtext" role="tabpanel" id="panel-friday" aria-labelledby="tab-friday" data-panel="friday" hidden="until-found">
         <h3 lang="zh-CN">四个为等待设计的游戏</h3>
         <h3 lang="en">Four games built for waiting</h3>
         <p lang="zh-CN"><b>周五上线</b>：像素风视觉小说。你是创业公司新来的工程师，周五要上线，一周里同事和 AI 搭档 Pip 带着事来找你，选择会过几天才回来找你，10 个结局。每天第一班免费。</p>
@@ -291,13 +343,13 @@ footer .grow { flex: 1; }
         <p lang="zh-CN">一个键（或点一下）一步，随时能停。开游戏的能量，靠认真审代码来赚。</p>
         <p lang="en">One key (or click) per step, stop any time. The energy to play is earned by actually reviewing.</p>
       </div>
-      <div class="tabtext" data-panel="learn" hidden>
+      <div class="tabtext" role="tabpanel" id="panel-learn" aria-labelledby="tab-learn" data-panel="learn" hidden="until-found">
         <h3 lang="zh-CN">看懂 Claude 刚写的代码</h3>
         <h3 lang="en">Understand what Claude just wrote</h3>
         <p lang="zh-CN">间隔重复的抽认卡：内置 Git、网络、并发、LLM、系统设计五个卡组；也可以让 AI 按任意主题出题，或者直接拿 Claude 刚改的代码考你。</p>
         <p lang="en">Spaced-repetition flashcards: five built-in decks on Git, networking, concurrency, LLMs and system design, AI decks on any topic, or a quiz on the code Claude just changed.</p>
       </div>
-      <div class="tabtext" data-panel="phone" hidden>
+      <div class="tabtext" role="tabpanel" id="panel-phone" aria-labelledby="tab-phone" data-panel="phone" hidden="until-found">
         <h3 lang="zh-CN">反正要刷手机，就刷屏幕上这台</h3>
         <h3 lang="en">Reaching for your phone? Use this one</h3>
         <p lang="zh-CN">等 Claude 时很多人会拿起手机。手机页把 iPhone 或 Android 的画面投到电脑上、摆在面板旁边。打开“跟着 Claude”：Claude 开工时手机弹出来，<b>干完了手机自动让开、面板叫你回来审</b>。</p>
@@ -305,7 +357,7 @@ footer .grow { flex: 1; }
         <p lang="zh-CN">Windows + iPhone 用开源的 Pane，Mac + iPhone 用系统自带的 iPhone 镜像，Android 用 scrcpy。页面上有一份清单，能自己检查的会自动打勾。</p>
         <p lang="en">Windows with an iPhone uses the open-source Pane, a Mac uses its built-in iPhone Mirroring, and Android uses scrcpy. The tab shows a checklist and ticks off what it can check by itself.</p>
       </div>
-      <div class="tabtext" data-panel="me" hidden>
+      <div class="tabtext" role="tabpanel" id="panel-me" aria-labelledby="tab-me" data-panel="me" hidden="until-found">
         <h3 lang="zh-CN">等级、连续天数、今日任务</h3>
         <h3 lang="en">Level, streak, today's quests</h3>
         <p lang="zh-CN">经验只来自有用的事：审过的文件、标出的问题、刷过的卡、解出的谜题、上完的班。设置也都在这里，不用记命令。</p>
@@ -360,11 +412,11 @@ footer .grow { flex: 1; }
         <span lang="zh-CN">开一个 <a href="https://github.com/JaspinXu/Cowait/issues">issue</a>，说说当时在做什么、期望发生什么。</span>
         <span lang="en">Open an <a href="https://github.com/JaspinXu/Cowait/issues">issue</a>: what you were doing and what you expected.</span></li>
       <li><b lang="zh-CN">想直接改代码</b><b lang="en">Want to change the code</b>
-        <span lang="zh-CN">跑一遍 <code>npm test</code> 再提 PR。界面改动请在 60 列的窄分屏里看一眼中英文。</span>
-        <span lang="en">Run <code>npm test</code>, then send a PR. For UI changes, check both languages in a 60-column pane.</span></li>
+        <span lang="zh-CN">跑一遍 <code translate="no">npm test</code> 再提 PR。界面改动请在 60 列的窄分屏里看一眼中英文。</span>
+        <span lang="en">Run <code translate="no">npm test</code>, then send a PR. For UI changes, check both languages in a 60-column pane.</span></li>
       <li><b lang="zh-CN">用 AI agent 开发</b><b lang="en">Working with an AI agent</b>
-        <span lang="zh-CN">让它先读 <code>AGENTS.md</code>：约定、架构、踩过的坑都在里面。</span>
-        <span lang="en">Point it at <code>AGENTS.md</code> first: conventions, architecture, known pitfalls.</span></li>
+        <span lang="zh-CN">让它先读 <code translate="no">AGENTS.md</code>：约定、架构、踩过的坑都在里面。</span>
+        <span lang="en">Point it at <code translate="no">AGENTS.md</code> first: conventions, architecture, known pitfalls.</span></li>
     </ul>
   </div>
 </section>
@@ -384,16 +436,17 @@ footer .grow { flex: 1; }
     </details>
     <details>
       <summary><span lang="zh-CN">支持哪些终端和系统？</span><span lang="en">Which terminals and systems?</span></summary>
-      <p lang="zh-CN">Windows、macOS、Linux。<code>cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏；别的终端自己开一个窗格运行 <code>cowait</code> 就行。</p>
-      <p lang="en">Windows, macOS and Linux. <code>cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2; elsewhere, open a pane and run <code>cowait</code>.</p>
+      <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏；别的终端自己开一个窗格运行 <code translate="no">cowait</code> 就行。</p>
+      <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2; elsewhere, open a pane and run <code translate="no">cowait</code>.</p>
     </details>
     <details>
       <summary><span lang="zh-CN">怎么卸载？</span><span lang="en">How do I uninstall it?</span></summary>
-      <p lang="zh-CN"><code>cowait uninstall</code> 只删 Cowait 自己加的 hooks，其他配置原样保留；安装时也会先备份 <code>settings.json</code>。</p>
-      <p lang="en"><code>cowait uninstall</code> removes only the hooks Cowait added and leaves everything else alone; installing backs up <code>settings.json</code> first, too.</p>
+      <p lang="zh-CN"><code translate="no">cowait uninstall</code> 只删 Cowait 自己加的 hooks，其他配置原样保留；安装时也会先备份 <code translate="no">settings.json</code>。</p>
+      <p lang="en"><code translate="no">cowait uninstall</code> removes only the hooks Cowait added and leaves everything else alone; installing backs up <code translate="no">settings.json</code> first, too.</p>
     </details>
   </div>
 </section>
+</main>
 
 <div class="wrap">
   <footer>
@@ -410,15 +463,33 @@ footer .grow { flex: 1; }
 <script>
 (function () {
   var root = document.documentElement;
-  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lang() { return root.getAttribute('data-lang') === 'zh' ? 'zh' : 'en'; }
 
-  function setLang(l) {
-    root.setAttribute('data-lang', l);
-    root.setAttribute('lang', l === 'zh' ? 'zh-CN' : 'en');
-    set('cowait-lang', l);
-    updateCmd();
+  // Tabs as the ARIA pattern has them: only the chosen tab is in the Tab order, arrows and Home/End move between them.
+  function tablist(buttons, choose) {
+    function pick(b) {
+      buttons.forEach(function (x) {
+        x.setAttribute('aria-selected', String(x === b));
+        x.tabIndex = x === b ? 0 : -1;
+      });
+      // A row that scrolls on a phone: bring the chosen tab into view, without scrolling the page.
+      b.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+      choose(b);
+    }
+    buttons.forEach(function (b, i) {
+      b.addEventListener('click', function () { pick(b); });
+      b.addEventListener('keydown', function (e) {
+        var n = buttons.length;
+        var j = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+        if (j === undefined) return;
+        e.preventDefault();
+        buttons[j].focus();
+        pick(buttons[j]);
+      });
+    });
+    return pick;
   }
+
   // Install tabs. From source uses semicolons: Windows PowerShell 5.1 has no &&, and ; works everywhere.
   var CMDS = {
     npm: { cmd: 'npm install -g cowait-cli', zh: '需要 Node.js 20 或更新版本。装好后命令是 cowait。', en: 'Needs Node.js 20 or newer. The command is cowait.' },
@@ -427,53 +498,75 @@ footer .grow { flex: 1; }
     src: { cmd: 'git clone https://github.com/JaspinXu/Cowait.git; cd Cowait; npm install -g .', zh: '需要 Node.js 20 或更新版本。仓库里已经打包好，不用再装依赖。', en: 'Needs Node.js 20 or newer. The build is in the repository; nothing else to install.' }
   };
   var current = 'npm';
-  var tabs = document.querySelectorAll('.install [role="tab"]');
   function updateCmd() {
     var c = CMDS[current];
     document.getElementById('cmd').textContent = c.cmd;
-    document.getElementById('cmdbox').className = 'cmd';
-    var l = root.getAttribute('data-lang');
-    document.getElementById('cmdnote').textContent = c[l === 'zh' ? 'zh' : 'en'];
+    document.getElementById('cmdbox').className = current === 'ps' ? 'cmd ps' : 'cmd';
+    document.getElementById('cmdnote').textContent = c[lang()];
   }
-  tabs.forEach(function (b) {
-    b.addEventListener('click', function () {
-      tabs.forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
-      current = b.getAttribute('data-cmd');
-      updateCmd();
-    });
+  tablist(Array.prototype.slice.call(document.querySelectorAll('.install [role="tab"]')), function (b) {
+    current = b.getAttribute('data-cmd');
+    updateCmd();
   });
-  document.getElementById('copy').addEventListener('click', function () {
-    var btn = this;
-    var text = CMDS[current].cmd;
-    var done = function () {
-      var l = root.getAttribute('data-lang');
-      var old = btn.innerHTML;
-      btn.textContent = l === 'zh' ? '已复制' : 'Copied';
-      setTimeout(function () { btn.innerHTML = old; }, 1600);
+
+  var copy = document.getElementById('copy');
+  var copyLabel = copy.innerHTML;
+  var copyTimer = 0;
+  copy.addEventListener('click', function () {
+    var shown = function () {
+      copy.textContent = lang() === 'zh' ? '已复制' : 'Copied';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(function () { copy.innerHTML = copyLabel; }, 1600);
     };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    // No clipboard (plain http, an old browser, permission refused): select the command for Ctrl+C instead.
+    var select = function () {
+      var r = document.createRange();
+      r.selectNodeContents(document.getElementById('cmd'));
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(CMDS[current].cmd).then(shown, select);
+    else select();
   });
 
-  // Five tabs
-  var tabBtns = document.querySelectorAll('.tabbar [role="tab"]');
-  tabBtns.forEach(function (b) {
-    b.addEventListener('click', function () {
-      var id = b.getAttribute('data-tab');
-      tabBtns.forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
-      document.querySelectorAll('.tabtext').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== id; });
-      document.querySelectorAll('#tabshot img').forEach(function (img) {
-        var shot = img.getAttribute('data-shot');
-        img.src = 'media/' + id + '-' + shot + '.png';
-        img.alt = b.querySelector('[lang="' + (shot === 'zh' ? 'zh-CN' : 'en') + '"]').textContent;
-      });
+  // The demo loops for 44 s: it can be paused, and it starts paused (a still) for reduced motion.
+  var pause = document.getElementById('pause');
+  function play(on) {
+    document.querySelectorAll('.screen source').forEach(function (s) { s.media = on ? 'not all' : 'all'; });
+    pause.classList.toggle('paused', !on);
+  }
+  play(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  pause.addEventListener('click', function () { play(pause.classList.contains('paused')); });
+
+  // Five tabs. Hidden panels are hidden="until-found": find in page still reaches them, and opens their tab.
+  var pickTab = tablist(Array.prototype.slice.call(document.querySelectorAll('.tabbar [role="tab"]')), function (b) {
+    var id = b.getAttribute('data-tab');
+    document.querySelectorAll('.tabtext').forEach(function (p) {
+      var on = p.getAttribute('data-panel') === id;
+      p.hidden = on ? false : 'until-found'; // a browser without until-found takes it as plain hidden
+      if (on) p.tabIndex = 0;
+      else p.removeAttribute('tabindex');
+    });
+    document.querySelectorAll('#tabshot img').forEach(function (img) {
+      var shot = img.getAttribute('data-shot');
+      img.src = 'media/' + id + '-' + shot + '.png';
+      img.alt = b.querySelector('[lang="' + (shot === 'zh' ? 'zh-CN' : 'en') + '"]').textContent;
     });
   });
+  document.querySelector('.tabs').addEventListener('beforematch', function (e) {
+    var panel = e.target.closest('.tabtext');
+    if (panel) pickTab(document.getElementById('tab-' + panel.getAttribute('data-panel')));
+  });
 
-  // Language last: setLang fills in the install command, so CMDS has to exist by now.
-  var saved = get('cowait-lang');
-  setLang(saved || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en'));
+  // The language was picked in <head>; the button switches it and remembers the choice.
+  updateCmd();
   document.getElementById('lang').addEventListener('click', function () {
-    setLang(root.getAttribute('data-lang') === 'zh' ? 'en' : 'zh');
+    var l = lang() === 'zh' ? 'en' : 'zh';
+    root.setAttribute('data-lang', l);
+    root.lang = l === 'zh' ? 'zh-CN' : 'en';
+    try { localStorage.setItem('cowait-lang', l); } catch (e) {}
+    updateCmd();
   });
 })();
 </script>
