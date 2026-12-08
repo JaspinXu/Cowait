@@ -47,8 +47,9 @@ type Term = { stdin: { write: (s: string) => void }; lastFrame: () => string | u
  * mounted the next tab would reach the old one, so tests must not race ahead of the render.
  */
 const press = async (app: Term, key: string, shows: string) => {
-  // The last line holds toasts, which come and go on their own (an achievement, say).
-  const screen = () => (app.lastFrame() ?? '').split('\n').slice(0, -1).join('\n');
+  // The header ticks ("working 3s") and the last line holds toasts, which come and go on their
+  // own (an achievement, say): neither says whether the key arrived.
+  const screen = () => (app.lastFrame() ?? '').split('\n').slice(1, -1).join('\n');
   const before = screen();
   app.stdin.write(key);
   await until(() => (app.lastFrame() ?? '').includes(shows), 1500);
@@ -773,14 +774,12 @@ describe('reviewing', () => {
   it('time spent reading a change still counts after a look at the help screen', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     emit(editEv(Date.now(), '/proj/a.ts', 'a', 'b'));
+    await until(() => (app.lastFrame() ?? '').includes('a.ts'));
     await sleep(1000); // read it
-    app.stdin.write('?');
-    await sleep(40);
-    app.stdin.write('x'); // close help
-    await sleep(40);
-    app.stdin.write('y');
-    await sleep(60);
-    expect(app.lastFrame()).toContain('✓ +1⚡');
+    await press(app, '?', 'press any key to close help');
+    await press(app, 'x', 'y fine'); // close help: the review keys are back
+    // Slow CI machines (macOS) took the y before Review listened again (pitfall 17): press waits.
+    await press(app, 'y', '✓ +1⚡');
     expect(loadState().totals).toMatchObject({ reviewed: 1, skimmed: 0 });
     app.unmount();
   });
