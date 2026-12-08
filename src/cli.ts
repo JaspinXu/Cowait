@@ -36,7 +36,7 @@ import {
 import { statusLine } from './statusline.js';
 import { aiErrorText, apiHost, detectProvider, providerLabel } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
-import { appVersion, isCompiled, isWsl, selfCommand, splitPlan } from './runtime.js';
+import { appVersion, isCompiled, isWsl, panelEnv, selfCommand, splitPlan } from './runtime.js';
 import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
 import { levelInfo, levelTitle, streak } from './engine/progress.js';
 
@@ -544,7 +544,7 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
 const SPLIT_NAMES = { tmux: 'tmux', zellij: 'zellij', wezterm: 'WezTerm', kitty: 'kitty', iterm2: 'iTerm2', 'windows-terminal': 'Windows Terminal' };
 
 /** Start a launcher that keeps running (wt.exe hands off and exits): resolves once it has started, or with its error. */
-function spawnDetached(bin: string, args: string[]): Promise<Error | null> {
+function spawnDetached(bin: string, args: string[], env: NodeJS.ProcessEnv): Promise<Error | null> {
   return new Promise((resolve) => {
     // Neither event within 3 s (a runtime that never says): assume it started, as before.
     const timer = setTimeout(() => resolve(null), 3000);
@@ -553,7 +553,7 @@ function spawnDetached(bin: string, args: string[]): Promise<Error | null> {
       resolve(e);
     };
     try {
-      const child = spawn(bin, args, { detached: true, stdio: 'ignore' });
+      const child = spawn(bin, args, { detached: true, stdio: 'ignore', env });
       child.once('spawn', () => done(null));
       child.once('error', (e) => done(e));
       child.unref();
@@ -611,14 +611,14 @@ async function cmdSplit(lang: Lang): Promise<void> {
   let failure: string;
   if (!bin) failure = zh ? `PATH 里找不到 ${plan.bin}` : `${plan.bin} is not on PATH`;
   else if (plan.detached) {
-    const err = await spawnDetached(bin, plan.args);
+    const err = await spawnDetached(bin, plan.args, panelEnv(env));
     if (!err) {
       opened();
       return;
     }
     failure = err.message;
   } else {
-    const r = spawnSync(bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000 });
+    const r = spawnSync(bin, plan.args, { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 15000, env: panelEnv(env) });
     if (r.status === 0) {
       opened();
       return;

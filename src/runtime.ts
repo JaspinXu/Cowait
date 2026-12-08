@@ -138,6 +138,23 @@ export function isWsl(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, procVer
 /** An IDE's built-in terminal: a WT_SESSION there was inherited from the tab that started the IDE. */
 const ideTerminal = (env: NodeJS.ProcessEnv) => env.TERM_PROGRAM === 'vscode' || /^JetBrains/i.test(env.TERMINAL_EMULATOR ?? '');
 
+/** Session markers Claude Code puts in the shells it runs commands in (seen on 2.1.337). */
+const CLAUDE_SHELL_MARKER = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_SESSION_.*|CLAUDE_CODE_CHILD_.*)$/;
+
+/**
+ * The environment for the panel `cowait split` opens. Run from inside Claude Code (Claude ran it, or `! cowait split`),
+ * the shell has NO_COLOR=1 and Claude Code's session markers, and Windows Terminal hands the new pane that environment:
+ * Friday Ship drew no portraits, flashcards showed their backticks, and the panel's own `claude -p` (AI decks) looked
+ * like part of the session. Claude Code always sets NO_COLOR there, so it says nothing about the user; outside Claude
+ * Code it is kept.
+ */
+export function panelEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (!env.CLAUDECODE) return env;
+  const out: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(env)) if (k !== 'NO_COLOR' && !CLAUDE_SHELL_MARKER.test(k)) out[k] = v;
+  return out;
+}
+
 /**
  * How to open the panel in a split next to the current pane, or null when no supported
  * terminal is detected. Multiplexers come first: tmux inside WezTerm should split the tmux window.

@@ -104,8 +104,9 @@ export function wrapText(text: string, width: number): string[] {
 }
 
 /**
- * Colours allowed by the environment, the way Ink's colour library decides: FORCE_COLOR=0 never,
- * NO_COLOR (set at all) unless FORCE_COLOR asks for colour, and never on a dumb terminal.
+ * Colours allowed by the environment for what Cowait decides itself (pixel art, code spans, CLI output):
+ * FORCE_COLOR=0 never, NO_COLOR (set at all) unless FORCE_COLOR asks for colour, and never on a dumb terminal.
+ * Ink's own colours (chalk 5) ignore NO_COLOR, so under NO_COLOR the panel's text keeps its colours.
  */
 export function colorAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.FORCE_COLOR === '0') return false;

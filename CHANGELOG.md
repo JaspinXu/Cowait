@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`cowait split` run from inside Claude Code** (Claude opening the panel for you, or `! cowait split`): the new pane no longer inherits the `NO_COLOR=1` and session markers Claude Code puts in its shells, so Friday Ship draws its portraits again, flashcards show code names in colour, and the panel's own `claude -p` (AI decks) is not tied to that session.
+
 ## 1.2.0 · 2026-12-08
 
 **Your phone, next to the panel** (a fifth tab, Phone)

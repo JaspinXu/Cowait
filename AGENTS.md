@@ -28,7 +28,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 版本 | **1.2.0**（2026-12-08：鼠标、新欢迎页、手机页，以及发布前加固：hooks 不经 shell、留言只送一次且送对会话、Windows 不从当前目录启动程序等几十项修复）；之前是 1.1.0（2026-12-07，周五上线）、1.0.0（2026-11-01）。之后的改动写进 `CHANGELOG.md` 的 Unreleased，用户没说发就不发 |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.2.0 已于 2026-12-08 发布**（用户本人两步验证；和 `v1.2.0` 标签逐字节一致，sha1 `5640da52…`；从 npm 装到干净目录实测 `--version`、hook、`doctor` 都通过）；1.1.0 是 2026-12-07，1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步，1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 641 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
+| 测试 | 643 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.2.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0、1.2.0 都是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -150,7 +150,7 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 641 个测试
+npm test              # 先打包再跑 643 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png
@@ -189,6 +189,7 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 26. **等画面要等新画面独有的字**：UI 测试 `press`/`until` 等的文字如果旧画面上已经有（游戏列表里就有“Debug Dungeon”），会立刻满足、下一个键就送错了页面。等新画面才有的词（如“gear shop”）；用 `until` 等条件，别用固定 `sleep`。
 27. **Ink 的 `useInput` 每次渲染都重新订阅（在 `useEffect` 里）**：渲染之后、effect 跑之前到的键，交给的是上一次渲染的处理函数，读到的是旧 state。2026-12-08 起所有页面用 `common.tsx` 的 `useKeys` 代替 `useInput`：它在 layout effect 里记下最新的处理函数和 isActive，按键总是交给最新一次提交的渲染（订阅顺序和以前一样）。新页面也要用 `useKeys`。新挂载的页面在 effect 跑之前仍然收不到键（坑 17）。
 28. **玩家会一路狂按 Enter**：对话类界面在重要画面（结局、新一班的标题卡）出现时要有一小段冷静期（`Friday.tsx` 的 `CALM_MS = 700`），否则连按的 Enter 会直接跳过结局、开始下一周（第二班起要花能量）。
+29. **从 Claude Code 里开的面板会带上 Claude Code 的环境变量**：它的命令窗口里有 `NO_COLOR=1`、`CLAUDECODE=1` 和会话标记（`CLAUDE_PID`、`CLAUDE_CODE_SESSION_*`、`CLAUDE_CODE_CHILD_*`），Windows Terminal 开新分屏时把调用者的环境原样带过去。2026-12-08 实测：这样开的面板立绘一个都不画（Ink 的文字颜色不受影响，chalk 不读 `NO_COLOR`，只有 Cowait 自己的 `colorAllowed` 读）。`cowait split` 用 `runtime.ts` 的 `panelEnv` 去掉这些再启动。验证某个进程实际拿到的环境变量，要读它的 PEB（`NtQueryInformationProcess` → `ProcessParameters` 偏移 0x80 是环境块、0x3F0 是长度），只打印变量名或白名单里的值。
 
 ## 8. 路线图 / 还没做的
 

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { appVersion, isBunfsPath, isCompiled, isWsl, packageRoot, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
+import { appVersion, isBunfsPath, isCompiled, isWsl, packageRoot, panelEnv, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
 import { dataDir } from '../src/paths.js';
 import { hookExec, hookStatus, install, stableNode, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
 import { addNote } from '../src/feedback.js';
@@ -154,6 +154,32 @@ describe('cowait hook (subcommand of the CLI bundle)', () => {
 describe('cowait split', () => {
   const cmd = ['/opt/cowait/bin/cowait'];
   const cwd = '/home/me/my project';
+
+  it('leaves out what Claude Code sets in the shells it runs commands in', () => {
+    // Claude ran `cowait split` (or the user typed `! cowait split`): Windows Terminal hands the new pane this environment.
+    // With NO_COLOR, Friday Ship drew no portraits (seen in a real Windows Terminal); the session markers would make the
+    // panel's own `claude -p` (AI decks) look like part of that session.
+    const shell = {
+      PATH: '/bin',
+      WT_SESSION: 'w',
+      NO_COLOR: '1',
+      CLAUDECODE: '1',
+      CLAUDE_PID: '42',
+      CLAUDE_CODE_SESSION_ID: 's',
+      CLAUDE_CODE_SESSION_ATTENDED: '1',
+      CLAUDE_CODE_CHILD_SESSION: '1',
+      CLAUDE_CODE_CHILD_NOTES_DIR: '/n',
+      CLAUDE_CODE_USE_BEDROCK: '1', // the user's own setting, which AI decks still need
+      ANTHROPIC_API_KEY: 'k',
+    };
+    expect(panelEnv(shell)).toEqual({ PATH: '/bin', WT_SESSION: 'w', CLAUDE_CODE_USE_BEDROCK: '1', ANTHROPIC_API_KEY: 'k' });
+    expect(shell.NO_COLOR).toBe('1'); // a copy: cowait's own process keeps its environment
+  });
+
+  it("keeps NO_COLOR from the user's own shell", () => {
+    const env = { PATH: '/bin', NO_COLOR: '1', WT_SESSION: 'w' };
+    expect(panelEnv(env)).toEqual(env);
+  });
 
   it('finds no terminal it can split', () => {
     expect(splitPlan(cmd, cwd, {})).toBeNull();

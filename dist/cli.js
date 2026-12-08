@@ -144,6 +144,12 @@ function tmuxTakesPercentL(version2) {
 function isWsl(env2, platform2, procVersion) {
   return platform2 === "linux" && (!!env2.WSL_DISTRO_NAME || /microsoft/i.test(procVersion));
 }
+function panelEnv(env2) {
+  if (!env2.CLAUDECODE) return env2;
+  const out = {};
+  for (const [k, v] of Object.entries(env2)) if (k !== "NO_COLOR" && !CLAUDE_SHELL_MARKER.test(k)) out[k] = v;
+  return out;
+}
 function splitPlan(cmd, cwd2, env2 = process.env, ctx = {}) {
   const pct3 = splitPercent(ctx.cols);
   if (env2.TMUX) {
@@ -160,7 +166,7 @@ function splitPlan(cmd, cwd2, env2 = process.env, ctx = {}) {
     return { via: "windows-terminal", bin: "wt.exe", args: ["-w", "0", "sp", "-V", "-s", String(pct3 / 100), "-d", cwd2, ...cmd], detached: true };
   return null;
 }
-var BUNFS, compiledOverride, ITERM_SCRIPT, PANEL_MIN_COLS, ideTerminal;
+var BUNFS, compiledOverride, ITERM_SCRIPT, PANEL_MIN_COLS, ideTerminal, CLAUDE_SHELL_MARKER;
 var init_runtime = __esm({
   "src/runtime.ts"() {
     "use strict";
@@ -182,6 +188,7 @@ var init_runtime = __esm({
     ];
     PANEL_MIN_COLS = 40;
     ideTerminal = (env2) => env2.TERM_PROGRAM === "vscode" || /^JetBrains/i.test(env2.TERMINAL_EMULATOR ?? "");
+    CLAUDE_SHELL_MARKER = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_SESSION_.*|CLAUDE_CODE_CHILD_.*)$/;
   }
 });
 
@@ -30941,7 +30948,7 @@ async function cmdLearn(args, lang) {
   ok(zh ? `\u597D\u4E86\uFF0C\u5171 ${d.cards.length} \u5F20\uFF0C\u5DF2\u8BBE\u4E3A\u5F53\u524D\u5361\u7EC4` : `Done: ${d.cards.length} cards, set as the current deck`);
 }
 var SPLIT_NAMES = { tmux: "tmux", zellij: "zellij", wezterm: "WezTerm", kitty: "kitty", iterm2: "iTerm2", "windows-terminal": "Windows Terminal" };
-function spawnDetached(bin, args) {
+function spawnDetached(bin, args, env2) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), 3e3);
     const done = (e) => {
@@ -30949,7 +30956,7 @@ function spawnDetached(bin, args) {
       resolve(e);
     };
     try {
-      const child = spawn4(bin, args, { detached: true, stdio: "ignore" });
+      const child = spawn4(bin, args, { detached: true, stdio: "ignore", env: env2 });
       child.once("spawn", () => done(null));
       child.once("error", (e) => done(e));
       child.unref();
@@ -30998,14 +31005,14 @@ async function cmdSplit(lang) {
   let failure;
   if (!bin) failure = zh ? `PATH \u91CC\u627E\u4E0D\u5230 ${plan.bin}` : `${plan.bin} is not on PATH`;
   else if (plan.detached) {
-    const err = await spawnDetached(bin, plan.args);
+    const err = await spawnDetached(bin, plan.args, panelEnv(env2));
     if (!err) {
       opened();
       return;
     }
     failure = err.message;
   } else {
-    const r = spawnSync3(bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3 });
+    const r = spawnSync3(bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3, env: panelEnv(env2) });
     if (r.status === 0) {
       opened();
       return;
