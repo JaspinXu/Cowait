@@ -607,6 +607,8 @@ var init_i18n = __esm({
         rv_files: "{n} \u4E2A\u6587\u4EF6",
         rv_ago: "{t}\u524D",
         rv_new_file: "\u65B0\u6587\u4EF6",
+        rv_binary: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6253\u5F00\u6587\u4EF6\u770B\uFF09",
+        rv_large: "\u6587\u4EF6\u592A\u5927\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6253\u5F00\u6587\u4EF6\u770B\uFF09",
         rv_parts: "{n} \u5904\u4FEE\u6539",
         rv_part: "\u2500\u2500 \u7B2C {n} \u5904 \u2500\u2500",
         kind_edit: "\u4FEE\u6539",
@@ -684,6 +686,7 @@ var init_i18n = __esm({
         ln_generated: "\u2713 \u65B0\u5361\u7EC4\u300C{t}\u300D\u597D\u4E86\uFF0C\u5171 {n} \u5F20\uFF0C\u5DF2\u5207\u6362\u8FC7\u53BB",
         ln_failed: "\u51FA\u9898\u5931\u8D25\uFF1A{e}",
         ln_busy_gen: "\u4E0A\u4E00\u5957\u8FD8\u5728\u51FA\uFF0C\u7B49\u5B83\u597D\u4E86\u518D\u6765",
+        ln_same_changes: "\u8FD9\u6279\u6539\u52A8\u5DF2\u7ECF\u51FA\u8FC7\u9898\u4E86\uFF0C\u5207\u5230\u300C{t}\u300D\u3002Claude \u6539\u4E86\u65B0\u4EE3\u7801\u518D\u6309 g",
         ln_no_provider: "\u8981 AI \u51FA\u9898\uFF0C\u9700\u8981\u8BBE\u7F6E ANTHROPIC_API_KEY\uFF0C\u6216\u8005\u88C5\u597D\u5E76\u767B\u5F55 claude \u547D\u4EE4",
         ln_no_changes: "Claude \u8FD8\u6CA1\u6539\u8FC7\u4EE3\u7801\uFF0C\u5148\u53BB\u5E72\u70B9\u6D3B\u5427",
         ln_topic: "\u60F3\u5B66\u4EC0\u4E48\u4E3B\u9898\uFF1A",
@@ -1017,6 +1020,8 @@ var init_i18n = __esm({
         rv_files: "{n} {n:file|files}",
         rv_ago: "{t} ago",
         rv_new_file: "new file",
+        rv_binary: "binary file: contents not shown (open the file)",
+        rv_large: "too large to show here (open the file)",
         rv_parts: "{n} edits",
         rv_part: "\u2500\u2500 edit {n} \u2500\u2500",
         kind_edit: "edit",
@@ -1092,6 +1097,7 @@ var init_i18n = __esm({
         ln_generated: '\u2713 New deck "{t}" with {n} {n:card|cards}, switched to it',
         ln_failed: "Could not generate: {e}",
         ln_busy_gen: "Already writing a deck: wait for it to finish",
+        ln_same_changes: 'These changes already have a deck: switched to "{t}". Press g again once Claude changes more code',
         ln_no_provider: "AI decks need ANTHROPIC_API_KEY or a signed-in claude CLI",
         ln_no_changes: "Claude has not changed any code yet",
         ln_topic: "Topic to learn: ",
@@ -1522,11 +1528,11 @@ var init_state = __esm({
 });
 
 // src/testdetect.ts
-function positional(words, valueFlags) {
+function positional(words2, valueFlags) {
   const out = [];
-  for (let i = 0; i < words.length; i++) {
-    if (!words[i].startsWith("-")) out.push(words[i]);
-    else if (valueFlags?.has(words[i])) i++;
+  for (let i = 0; i < words2.length; i++) {
+    if (!words2[i].startsWith("-")) out.push(words2[i]);
+    else if (valueFlags?.has(words2[i])) i++;
   }
   return out;
 }
@@ -1534,7 +1540,10 @@ function segmentIsTest(segment) {
   const w = segment.trim().split(/\s+/).filter(Boolean);
   for (let guard = 0; guard < 6 && w.length; guard++) {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || WRAPPERS.has(w[0])) w.shift();
-    else if (RUN_WRAPPERS.has(w[0]) && w[1] === "run") w.splice(0, 2);
+    else if (w[0] === "timeout") {
+      w.shift();
+      while (w.length && (w[0].startsWith("-") || /^\d+(\.\d+)?[smhd]?$/.test(w[0]))) w.shift();
+    } else if (RUN_WRAPPERS.has(w[0]) && w[1] === "run") w.splice(0, 2);
     else if ((w[0] === "pnpm" || w[0] === "yarn") && (w[1] === "exec" || w[1] === "dlx")) w.splice(0, 2);
     else if (w[0] === "bundle" && w[1] === "exec") w.splice(0, 2);
     else if (PYTHON.test(w[0]) && w[1] === "-m") w.splice(0, 2);
@@ -1544,6 +1553,11 @@ function segmentIsTest(segment) {
   const cmd = w[0].split(/[\\/]/).pop().replace(/\.(cmd|exe|bat)$/i, "");
   const args = w.slice(1).filter((a) => !a.startsWith("-"));
   if (RUNNERS.has(cmd)) return true;
+  if (cmd === "node") {
+    const args2 = w.slice(1);
+    const script = args2.findIndex((a) => !a.startsWith("-"));
+    return (script === -1 ? args2 : args2.slice(0, script)).includes("--test");
+  }
   if (cmd === "playwright") return args[0] === "test";
   if (["npm", "pnpm", "yarn", "bun"].includes(cmd)) {
     const a = positional(w.slice(1), VALUE_FLAGS[cmd]);
@@ -1566,6 +1580,11 @@ function isTestCommand(command) {
 function testOutcome(output) {
   if (!output) return "unknown";
   if (FAIL_PATTERNS.some((r) => r.test(output))) return "fail";
+  const ran = /^Ran (\d+) tests? in/m.exec(output);
+  if (ran) {
+    const skipped = /^OK \(skipped=(\d+)\)/m.exec(output);
+    if (ran[1] === "0" || skipped && skipped[1] === ran[1]) return "unknown";
+  }
   if (PASS_PATTERNS.some((r) => r.test(output))) return "pass";
   return "unknown";
 }
@@ -1590,6 +1609,12 @@ var init_testdetect = __esm({
       /^\s*FAIL\b/m,
       /^--- FAIL/m,
       /test result: FAILED/,
+      // TAP (node --test-reporter=tap, vitest/mocha --reporter tap)
+      /^\s*not ok\b/m,
+      // mocha: a file that throws while loading prints no summary line
+      /Exception during run:/,
+      // node --test-reporter=dot (no counts, only a "Failed tests:" section)
+      /^Failed tests:/m,
       /\bFAILED\s*\((failures|errors)=/,
       /^FAILED\b/m,
       /Tests?:\s+[^\n]*\b[1-9]\d* failed/i,
@@ -1600,14 +1625,16 @@ var init_testdetect = __esm({
       /^\s*[1-9]\d*\s+fail\s*$/m
     ];
     PASS_PATTERNS = [
-      /\b\d+\s+(passed|passing)\b/i,
+      /\b[1-9]\d*\s+(passed|passing)\b/i,
       /test result: ok\b/,
       /^ok\s+\S+/m,
       /^\s*PASS\b/m,
       /^OK(\s*\(|\s*$)/m,
       /\ball tests passed\b/i,
       /BUILD SUCCESS/,
-      /Tests?:\s+\d+ passed/i,
+      /Tests?:\s+[1-9]\d* passed/i,
+      // pytest -qq: only the progress line, `..s.  [100%]`
+      /^[.sx]*\.[.sx]*\s+\[100%\]\s*$/m,
       /^\s*[ℹ#]\s*pass\s+[1-9]\d*\s*$/m,
       /^\s*[1-9]\d*\s+pass\s*$/m
     ];
@@ -2223,7 +2250,7 @@ function addPart(card2, edit) {
   if (edit.kind === "shell") {
     if (card2.more) card2.more = card2.more.filter((p) => p.kind !== "shell");
     if (card2.kind === "shell") {
-      Object.assign(card2, { hunks: void 0, patch: void 0, created: void 0, clip: void 0 }, edit, { file: card2.file });
+      Object.assign(card2, { hunks: void 0, patch: void 0, created: void 0, clip: void 0, noText: void 0 }, edit, { file: card2.file });
       return;
     }
   }
@@ -3328,13 +3355,16 @@ function claimNotes(cwd2, sid, now = Date.now()) {
   c.done();
   return c.notes;
 }
-function formatNotes(notes) {
+function formatNotes(notes, when = "working") {
   const lines = notes.map((n) => `- ${n.file ? `${n.file}: ` : ""}"${n.text.replace(/\s+/g, " ").trim()}"`);
-  return [
+  const head = when === "working" ? [
     "[Cowait] While you were working, the user reviewed your recent changes in a side panel and left these notes.",
-    "Take them into account now: fix what they point out, or briefly explain why not.",
-    ...lines
-  ].join("\n");
+    "Take them into account now: fix what they point out, or briefly explain why not."
+  ] : [
+    "[Cowait] Before sending this message, the user reviewed your recent changes in a side panel and left these notes.",
+    "Take them into account along with the message: fix what they point out, or briefly explain why not. Where a note conflicts with the message, follow the message: it is newer."
+  ];
+  return [...head, ...lines].join("\n");
 }
 var NOTE_WAIT_MS, STALE_CLAIM_MS, ENDED_KEEP_MS, endedDir, endedFile;
 var init_feedback = __esm({
@@ -6494,18 +6524,18 @@ var init_wrap_ansi = __esm({
       }
     };
     stringVisibleTrimSpacesRight = (string) => {
-      const words = string.split(" ");
-      let last2 = words.length;
+      const words2 = string.split(" ");
+      let last2 = words2.length;
       while (last2 > 0) {
-        if (stringWidth(words[last2 - 1]) > 0) {
+        if (stringWidth(words2[last2 - 1]) > 0) {
           break;
         }
         last2--;
       }
-      if (last2 === words.length) {
+      if (last2 === words2.length) {
         return string;
       }
-      return words.slice(0, last2).join(" ") + words.slice(last2).join("");
+      return words2.slice(0, last2).join(" ") + words2.slice(last2).join("");
     };
     exec = (string, columns, options = {}) => {
       if (options.trim !== false && string.trim() === "") {
@@ -22498,6 +22528,7 @@ function cardDiff(card2) {
 }
 function editDiff(card2) {
   const out = shownDiff(card2);
+  if (card2.noText) out.push({ type: "notext", text: card2.noText });
   const c = card2.clip;
   if (c && c.add + c.del > 0) out.push({ type: "cut", text: "", no: c.add + c.del, hidden: { add: c.add, del: c.del } });
   return out;
@@ -22526,7 +22557,7 @@ function shownDiff(card2) {
 function diffRows(lines, width) {
   const out = [];
   for (const d of lines) {
-    if (d.type === "hunk" || d.type === "sep" || d.type === "cut") {
+    if (d.type === "hunk" || d.type === "sep" || d.type === "cut" || d.type === "notext") {
       out.push({ type: d.type, text: d.text, no: d.no });
       continue;
     }
@@ -22560,6 +22591,11 @@ function diffText(file, lines, maxChars) {
     }
     if (d.type === "cut") {
       s += `\u2026 ${d.no} more changed lines not shown
+`;
+      continue;
+    }
+    if (d.type === "notext") {
+      s += `(${d.text === "binary" ? "binary file" : "file too large to show"})
 `;
       continue;
     }
@@ -22654,12 +22690,20 @@ function Bar({ value, max, width, color }) {
 function Para({ text, width, ...style }) {
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { ...style, children: wrapText2(text, width).join("\n") });
 }
-function Labeled({ label, text, width, labelColor }) {
+function codeSpans(text, color = "yellow", env2 = process.env) {
+  const parts2 = text.split("`");
+  const noColor = env2.FORCE_COLOR === "0" || "NO_COLOR" in env2 && !env2.FORCE_COLOR;
+  if (parts2.length < 3 || parts2.length % 2 === 0 || noColor) return text;
+  return parts2.map(
+    (p, i) => i % 2 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color, children: p }, i) : p
+  );
+}
+function Labeled({ label, text, width, labelColor, code }) {
   const body2 = wrapText2(label + text, width).join("\n");
   const cut = body2.startsWith(label) ? label.length : label.trimEnd().length;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: labelColor, bold: true, children: body2.slice(0, cut) }),
-    body2.slice(cut)
+    code ? codeSpans(body2.slice(cut)) : body2.slice(cut)
   ] });
 }
 function fit(options, width) {
@@ -23348,6 +23392,8 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
       if (r.type === "sep")
         return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_part", { n: r.no ?? 0 }) }, k);
+      if (r.type === "notext")
+        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, r.text === "binary" ? "rv_binary" : "rv_large") }, k);
       if (r.type === "cut")
         return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "yellow", wrap: "truncate-end", children: t(lang, "rv_cut", { n: r.no ?? 0 }) }, k);
       const color = r.type === "add" ? "green" : r.type === "del" ? "red" : void 0;
@@ -23813,21 +23859,57 @@ var init_srs = __esm({
 // src/learn/generate.ts
 var generate_exports = {};
 __export(generate_exports, {
+  changesKey: () => changesKey,
   describeChanges: () => describeChanges,
   generateCodebaseDeck: () => generateCodebaseDeck,
   generateTopicDeck: () => generateTopicDeck,
   parseCards: () => parseCards,
+  tidy: () => tidy,
   wholeCards: () => wholeCards
 });
+function fixControlChars(text) {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (const ch of text) {
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      else if (ch === "\n") {
+        out += "\\n";
+        continue;
+      } else if (ch === "\r") continue;
+      else if (ch === "	") {
+        out += "\\t";
+        continue;
+      }
+    } else if (ch === '"') inString = true;
+    out += ch;
+  }
+  return out;
+}
 function parseCards(text) {
-  const start = text.indexOf("[");
   const end = text.lastIndexOf("]");
-  if (start < 0 || end <= start) throw new Error("No JSON array in model output");
-  const arr = JSON.parse(text.slice(start, end + 1));
-  if (!Array.isArray(arr)) throw new Error("Model output is not an array");
-  const cards = usable(arr);
-  if (!cards.length) throw new Error("Model returned no usable cards");
-  return cards;
+  let last2 = new Error("No JSON array in model output");
+  for (let start = text.indexOf("["); start >= 0 && start < end; start = text.indexOf("[", start + 1)) {
+    if (!/^\[\s*[{\]]/.test(text.slice(start, start + 20))) continue;
+    const body2 = text.slice(start, end + 1);
+    for (const candidate of [body2, fixControlChars(body2).replace(/,(\s*[\]}])/g, "$1")]) {
+      try {
+        const arr = JSON.parse(candidate);
+        if (!Array.isArray(arr)) throw new Error("Model output is not an array");
+        const cards = usable(arr);
+        if (cards.length) return cards;
+        last2 = new Error("Model returned no usable cards");
+      } catch (e) {
+        last2 = e;
+      }
+    }
+  }
+  const rescued = wholeCards(fixControlChars(text));
+  if (rescued.length) return rescued;
+  throw last2 instanceof Error ? last2 : new Error(String(last2));
 }
 function wholeCards(text) {
   const start = text.indexOf("[");
@@ -23863,6 +23945,18 @@ function cardsFrom(reply) {
   if (!cards.length) throw new AiError("cut");
   return cards;
 }
+function tidy(cards, n) {
+  const plain = (x) => {
+    const s = x.replace(/```[a-z]*\n?/g, "").replace(/\*\*([^*]+)\*\*/g, "$1");
+    return (s.split("`").length % 2 === 1 ? s : s.replace(/`/g, "")).replace(/\s+/g, " ").trim();
+  };
+  const out = [];
+  for (const c of cards) {
+    const card2 = { q: plain(c.q), a: plain(c.a) };
+    if (card2.q && card2.a && !out.some((o) => similar(o.q, card2.q))) out.push(card2);
+  }
+  return out.slice(0, n);
+}
 function slug(s) {
   const base = s.toLowerCase().replace(/[^a-z0-9一-鿿]+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
   return base || "deck";
@@ -23875,10 +23969,11 @@ async function generateTopicDeck(topic, n, lang, cfg) {
     "You write flashcards for a software developer who studies in short bursts (30 seconds to 3 minutes) while waiting for an AI coding agent to finish.",
     `Topic: "${topic}"`,
     `Write ${n} flashcards in ${LANG_NAME[lang]}. Order them from fundamentals to deeper ideas.`,
-    "Each question must be answerable in one breath; each answer is 1-3 accurate, concrete sentences. No numbering, no markdown.",
+    "One idea per card, no two cards on the same idea. If the topic is ambiguous, read it as a software-development topic.",
+    `${LIMITS[lang]} ${STYLE}`,
     FORMAT
   ].join("\n");
-  const cards = cardsFrom(await complete(prompt, cfg));
+  const cards = tidy(cardsFrom(await complete(prompt, cfg)), n);
   return toDeck(`topic-${slug(topic)}-${Date.now().toString(36)}`, topic, cards);
 }
 function describeChanges(cards, budget) {
@@ -23893,25 +23988,30 @@ function describeChanges(cards, budget) {
   }
   return out.trimEnd();
 }
+function changesKey(cards) {
+  return cards.map((c) => `${c.id}:${1 + (c.more?.length ?? 0)}`).join("|");
+}
 async function generateCodebaseDeck(recent, n, lang, cfg) {
   if (!recent.length) throw new Error("NO_CHANGES");
   const changes = describeChanges(recent.slice(-8), 9e3);
   const prompt = [
     "Below are code changes an AI coding agent just made in a developer's project.",
-    `Write ${n} flashcards in ${LANG_NAME[lang]} that help the developer genuinely understand these changes: what changed, why it was likely needed, the concepts and APIs involved, and risks worth checking.`,
-    "Questions must be answerable from the changes shown plus general programming knowledge. Refer to file and function names where it helps. Answers: 1-3 sentences.",
+    `Write up to ${n} flashcards in ${LANG_NAME[lang]} that help the developer understand what changed and why it matters.`,
+    "Pick the few changes that matter most (behavior, design decisions, concepts and APIs involved, risks or edge cases a reviewer should check) and ask about the idea behind each one, not the line-by-line edit. Skip tests, scripts, config, translations, renames and formatting unless they teach something. Fewer good cards beat padding: never write two cards about the same change.",
+    "Use only names (files, functions, constants) that appear in the changes; never invent one. Everything in an answer must be visible in the diff or be general programming knowledge. Never guess the developer intent: if the why is not visible, ask about the mechanism or the risk instead.",
+    `${LIMITS[lang]} ${STYLE}`,
     "<changes>",
     changes.trim(),
     "</changes>",
     FORMAT
   ].join("\n");
-  const cards = cardsFrom(await complete(prompt, cfg));
+  const cards = tidy(cardsFrom(await complete(prompt, cfg)), n);
   const d = /* @__PURE__ */ new Date();
   const day = `${localDay(d.getTime())} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   const title = lang === "zh" ? `\u770B\u61C2\u6700\u8FD1\u7684\u6539\u52A8 \xB7 ${day}` : `Recent changes \xB7 ${day}`;
-  return toDeck(`changes-${Date.now().toString(36)}`, title, cards);
+  return { ...toDeck(`changes-${Date.now().toString(36)}`, title, cards), source: changesKey(recent) };
 }
-var LANG_NAME, usable, FORMAT;
+var LANG_NAME, usable, words, similar, LIMITS, STYLE, FORMAT;
 var init_generate = __esm({
   "src/learn/generate.ts"() {
     "use strict";
@@ -23921,6 +24021,19 @@ var init_generate = __esm({
     init_events();
     LANG_NAME = { zh: "Simplified Chinese", en: "English" };
     usable = (arr) => arr.filter((c) => c && typeof c.q === "string" && typeof c.a === "string" && c.q.trim() && c.a.trim()).map((c) => ({ q: safeText(c.q.trim(), true), a: safeText(c.a.trim(), true) }));
+    words = (s) => new Set(s.toLowerCase().match(/[a-z0-9_]+|[一-鿿]/g) ?? []);
+    similar = (a, b) => {
+      const A = words(a);
+      const B = words(b);
+      let shared = 0;
+      for (const w of A) if (B.has(w)) shared++;
+      return shared / (A.size + B.size - shared || 1) > 0.6;
+    };
+    LIMITS = {
+      zh: "Question: one sentence, at most 40 Chinese characters. Answer: at most 2 sentences and 80 Chinese characters.",
+      en: "Question: one sentence, at most 18 words. Answer: at most 2 sentences and 35 words."
+    };
+    STYLE = 'Plain text only: no markdown except backticks around code names (files, functions, variables, commands); no bold, no numbering, no bullet lists. Never write "presumably", "probably" or "likely": say only what you are sure of.';
     FORMAT = 'Respond with ONLY a JSON array, no prose before or after: [{"q": "question", "a": "answer"}]';
   }
 });
@@ -23933,6 +24046,8 @@ function setWriting(busy, msg) {
 function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }) {
   const [reload, setReload] = (0, import_react32.useState)(0);
   const decks = (0, import_react32.useMemo)(() => allDecks(), [reload, st.learnDeck]);
+  const decksRef = (0, import_react32.useRef)(decks);
+  decksRef.current = decks;
   const deckId = st.learnDeck === "all" || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : "all";
   const pool = deckId === "all" ? decks : decks.filter((d) => d.id === deckId);
   const cards = (0, import_react32.useMemo)(() => {
@@ -24044,7 +24159,16 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
       }
       if (input === "g") {
         if (!st.review.length) return setMsg(t(lang, "ln_no_changes"));
-        return void run(() => generateCodebaseDeck(st.review.slice(-8), 8, lang, cfg));
+        const recent = st.review.slice(-8);
+        const same = !writing.busy && decksRef.current.find((d) => d.source === changesKey(recent));
+        if (same) {
+          update((s) => {
+            s.learnDeck = same.id;
+          });
+          setCur(null);
+          return setMsg(t(lang, "ln_same_changes", { t: tx(same.title, lang) }));
+        }
+        return void run(() => generateCodebaseDeck(recent, 8, lang, cfg));
       }
       if (!curRef.current) return;
       if (!flippedRef.current && (input === " " || key2.return)) {
@@ -24090,10 +24214,10 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
           " \xB7 ",
           cur.isNew ? t(lang, "ln_new") : t(lang, "ln_review")
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.q, lang), true), width: inner, labelColor: "cyan" }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.q, lang), true), width: inner, labelColor: "cyan", code: true }),
         flipped ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.a, lang), true), width: inner, labelColor: "green" })
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.a, lang), true), width: inner, labelColor: "green", code: true })
         ] }) : null
       ] })
     ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
@@ -24401,7 +24525,7 @@ function endTurn(run, relics) {
   if (intent.kind === "attack") {
     let lost = 0;
     for (let i = 0; i < intent.times && run.hp > 0; i++) lost += hitPlayer(run, intent.dmg);
-    say(run, l2(`${name.zh} \u653B\u51FB\uFF0C\u4F60\u5931\u53BB ${lost} \u751F\u547D`, `${name.en} attacks: you lose ${lost} HP`));
+    say(run, lost > 0 ? l2(`${name.zh} \u653B\u51FB\uFF0C\u4F60\u5931\u53BB ${lost} \u751F\u547D`, `${name.en} attacks: you lose ${lost} HP`) : l2(`${name.zh} \u653B\u51FB\uFF0C\u5168\u88AB\u4F60\u6321\u4F4F\u4E86`, `${name.en} attacks: fully blocked`));
     if (e.id === "stackoverflow") e.depth += 1;
   } else if (intent.kind === "block") {
     e.block += intent.amt;
@@ -25630,9 +25754,9 @@ function checkRun(run) {
   if (run.phase === "ending") return endingById(run.ending) ? { run, fixed: null } : { run: null, fixed: "dropped" };
   const today = Array.isArray(run.today) ? run.today : [];
   const lists = [run.used, run.queue, run.deck];
-  const tidy = lists.every(Array.isArray) && run.used.every(known) && run.queue.every((q2) => known(q2?.card)) && run.deck.every(known);
+  const tidy2 = lists.every(Array.isArray) && run.used.every(known) && run.queue.every((q2) => known(q2?.card)) && run.deck.every(known);
   const shiftOk = run.phase === "intro" || run.phase === "report" && today.every(pickOk) || (run.phase === "card" || run.phase === "react") && known(run.card) && today.every(pickOk) && (run.phase === "card" || run.choice !== null && !!STORY.cards[run.card].options[run.choice]);
-  if (tidy && shiftOk && Array.isArray(run.today)) return { run, fixed: null };
+  if (tidy2 && shiftOk && Array.isArray(run.today)) return { run, fixed: null };
   const r = structuredClone(run);
   r.used = (Array.isArray(r.used) ? r.used : []).filter(known);
   r.queue = (Array.isArray(r.queue) ? r.queue : []).filter((q2) => known(q2?.card));
@@ -25875,7 +25999,12 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     const e = b.enemy;
     const def = ENEMIES[e.id];
     const inc = incoming(run);
-    const logRoom = Math.max(1, height - 13 - b.hand.length);
+    const warn = inc === null ? null : inc > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_incoming", { n: inc }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_safe") });
+    const rowW = stringWidth2(
+      `${t(lang, "gm_you")} HP ${run.hp}/${run.maxHp} ${" ".repeat(12)} ${t(lang, "gm_block")} ${b.block} \u25C6\u25C6\u25C6${b.double ? " \xD72" : ""}${b.observed ? ` [${t(lang, "gm_observed")}]` : ""}  ` + (inc === null ? "" : inc > 0 ? t(lang, "gm_incoming", { n: inc }) : t(lang, "gm_safe"))
+    );
+    const warnBelow = warn !== null && rowW > width;
+    const logRoom = Math.max(1, height - 13 - b.hand.length - (warnBelow ? 1 : 0));
     const boxW = Math.min(width - 2, 72);
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
@@ -25941,9 +26070,12 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
           t(lang, "gm_observed"),
           "]"
         ] }) : null,
-        "  ",
-        inc === null ? null : inc > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_incoming", { n: inc }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_safe") })
+        warnBelow ? null : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
+          "  ",
+          warn
+        ] })
       ] }),
+      warnBelow ? warn : null,
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "gm_hand") }),
       b.hand.map((id, i) => {
         const c = CARDS[id];
@@ -26028,6 +26160,7 @@ var init_Dungeon = __esm({
     init_i18n();
     await init_common();
     await init_mouse();
+    init_string_width2();
     import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
   }
 });
@@ -27159,7 +27292,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       used += rows.length;
       past.unshift({ name, color: sp?.color ?? "gray", rows });
     }
-    const words = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width: textW, children: [
+    const words2 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width: textW, children: [
       past.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: p.color, dimColor: true, children: p.rows[0].slice(0, p.name.length) }),
         p.rows[0].slice(p.name.length),
@@ -27181,8 +27314,8 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.space), children: pix ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, rows: pr }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { marginLeft: 2, children: words })
-      ] }) : words }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { marginLeft: 2, children: words2 })
+      ] }) : words2 }),
       below2
     ] });
   };
@@ -29762,8 +29895,10 @@ import { spawnSync as spawnSync2 } from "node:child_process";
 import { createHash } from "node:crypto";
 var MAX_SHELL_FILES = 40;
 var SLACK_MS = 1500;
-var GIT_TIMEOUT_MS = 1200;
-var SLOW_FOR_MS = 24 * 36e5;
+var GIT_TIMEOUT_MS = 2500;
+var GIT_BUDGET_MS = 3200;
+var SLOW_WINDOW_MS = 36e5;
+var MAX_NESTED = 3;
 var MAX_STATUS = 2e3;
 var MAX_NEW_BYTES = 256 * 1024;
 var READERS = new Set(
@@ -29877,10 +30012,10 @@ function readOnlyCommand(command) {
   const cmd = command.replace(HARMLESS_REDIRECT, " ");
   if (!cmd.trim() || /[>`]|\$\(/.test(cmd)) return false;
   for (const part of cmd.split(/&&|\|\||;|\||\n/)) {
-    const words = part.trim().split(/\s+/).filter(Boolean);
-    while (words.length && (/^\w+=/.test(words[0]) || words[0] === "command" || words[0] === "time")) words.shift();
-    if (!words.length) continue;
-    const [w0, ...rest] = words;
+    const words2 = part.trim().split(/\s+/).filter(Boolean);
+    while (words2.length && (/^\w+=/.test(words2[0]) || words2[0] === "command" || words2[0] === "time")) words2.shift();
+    if (!words2.length) continue;
+    const [w0, ...rest] = words2;
     const name = w0.toLowerCase().replace(/^.*[\\/]/, "").replace(/\.exe$/, "");
     if (name === "git") {
       const sub = rest.find((w) => !w.startsWith("-"));
@@ -29939,6 +30074,11 @@ function parseDiff(out) {
       cur = null;
       continue;
     }
+    const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
+    if (bin && !hunks) {
+      files.set(bin[1].replace(/\\(["\\])/g, "$1"), "binary");
+      continue;
+    }
     if (!cur && line.startsWith("+++ ")) {
       if (line.startsWith("+++ /dev/null")) continue;
       hunks = [];
@@ -29961,40 +30101,56 @@ function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT
   const root = gitRoot(cwd2);
   const git = root && gitCommand();
   if (!root || !git) return null;
-  const slow = path9.join(dataDir(), "slowgit", createHash("sha1").update(path9.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+  const end = Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs);
+  const found = editsIn(git, root, now - durationMs - SLACK_MS, now, timeoutMs, end, true);
+  return found && found.slice(0, MAX_SHELL_FILES);
+}
+function slowMarker(root) {
+  return path9.join(dataDir(), "slowgit", createHash("sha1").update(path9.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+}
+function slowTimes(file, now) {
   try {
-    if (now - fs7.statSync(slow).mtimeMs < SLOW_FOR_MS) return null;
+    return fs7.readFileSync(file, "utf8").split(/\s+/).map(Number).filter((t2) => Number.isFinite(t2) && t2 > 1e12 && now - t2 < SLOW_WINDOW_MS);
   } catch {
+    return [];
   }
-  const run = (args) => spawnSync2(git, ["-c", "core.quotepath=off", ...args], {
+}
+function editsIn(git, root, since, now, timeoutMs, end, top) {
+  const slow = slowMarker(root);
+  if (slowTimes(slow, now).length >= 2) return null;
+  const run = (args, limit = timeoutMs) => spawnSync2(git, ["-c", "core.quotepath=off", ...args], {
     cwd: root,
     encoding: "utf8",
-    timeout: timeoutMs,
+    timeout: Math.max(1, Math.min(limit, end - Date.now())),
     windowsHide: true,
     maxBuffer: 16 << 20,
     // Never take index.lock: Claude may be running git at the same moment.
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" }
   });
+  if (end - Date.now() < 100) return null;
   const st = run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
   if (st.error || st.signal) {
     try {
       fs7.mkdirSync(path9.dirname(slow), { recursive: true });
-      fs7.writeFileSync(slow, root);
+      fs7.writeFileSync(slow, [...slowTimes(slow, now), now].join("\n"));
     } catch {
     }
     return null;
   }
   if (st.status !== 0 || typeof st.stdout !== "string") return null;
-  const since = now - durationMs - SLACK_MS;
   const changed = [];
+  const nested = [];
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
+    if (s.untracked && s.rel.endsWith("/")) {
+      if (top && nested.length < MAX_NESTED && fs7.existsSync(path9.join(root, s.rel, ".git"))) nested.push(path9.join(root, s.rel));
+      continue;
+    }
     try {
       const m = fs7.statSync(path9.join(root, s.rel));
       if (m.isFile() && m.mtimeMs >= since && m.mtimeMs <= now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
     }
   }
-  if (!changed.length) return [];
   changed.sort((a, b) => b.mtime - a.mtime);
   const shown = changed.slice(0, MAX_SHELL_FILES);
   const tracked = shown.filter((c) => !c.untracked);
@@ -30012,7 +30168,7 @@ function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT
     let info2;
     if (c.untracked || noHead) {
       if (c.size > MAX_NEW_BYTES) {
-        info2 = { file, kind: "shell", created: true };
+        info2 = { file, kind: "shell", created: true, noText: "large" };
       } else {
         let text;
         try {
@@ -30020,19 +30176,26 @@ function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT
         } catch {
           continue;
         }
-        if (text.includes("\0")) continue;
-        const lines = text.split(/\r?\n/);
-        if (lines.length && lines[lines.length - 1] === "") lines.pop();
-        const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }] }, cut);
-        info2 = { file, kind: "shell", created: true, patch };
+        if (text.includes("\0")) info2 = { file, kind: "shell", created: true, noText: "binary" };
+        else {
+          const lines = text.split(/\r?\n/);
+          if (lines.length && lines[lines.length - 1] === "") lines.pop();
+          const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }] }, cut);
+          info2 = { file, kind: "shell", created: true, patch };
+        }
       }
     } else {
       const hunks = diffs.get(c.rel);
-      if (!hunks?.length) continue;
-      info2 = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
+      if (hunks === "binary") info2 = { file, kind: "shell", noText: "binary" };
+      else if (!hunks?.length) continue;
+      else info2 = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
     }
     if (cut.add || cut.del) info2.clip = cut;
     edits.push(info2);
+  }
+  for (const dir of nested) {
+    if (edits.length >= MAX_SHELL_FILES) break;
+    edits.push(...editsIn(git, dir, since, now, timeoutMs, end, false) ?? []);
   }
   return edits;
 }
@@ -30106,7 +30269,7 @@ function hookReply(raw, now = Date.now()) {
   if (ev) log(ev);
   if (relay && (name === "PostToolUse" || name === "UserPromptSubmit")) {
     const claim = takeNotes(cwd2, sid, now);
-    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes) } }));
+    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes, name === "UserPromptSubmit" ? "prompt" : "working") } }));
     claim.release();
   }
   return nothing();

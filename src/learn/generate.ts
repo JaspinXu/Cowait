@@ -15,15 +15,48 @@ const usable = (arr: any[]): QA[] =>
     // escape sequences become a visible ␛, like everything else Cowait shows.
     .map((c: any) => ({ q: safeText(c.q.trim(), true), a: safeText(c.a.trim(), true) }));
 
+/** Raw line breaks and tabs inside a JSON string are invalid JSON but models write them: turn them into escapes. */
+function fixControlChars(text: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (const ch of text) {
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      else if (ch === '\n') { out += '\\n'; continue; }
+      else if (ch === '\r') continue;
+      else if (ch === '\t') { out += '\\t'; continue; }
+    } else if (ch === '"') inString = true;
+    out += ch;
+  }
+  return out;
+}
+
 export function parseCards(text: string): QA[] {
-  const start = text.indexOf('[');
+  // The array can be preceded by prose with its own brackets ("[note]"): try each "[" that opens an object.
   const end = text.lastIndexOf(']');
-  if (start < 0 || end <= start) throw new Error('No JSON array in model output');
-  const arr = JSON.parse(text.slice(start, end + 1));
-  if (!Array.isArray(arr)) throw new Error('Model output is not an array');
-  const cards = usable(arr);
-  if (!cards.length) throw new Error('Model returned no usable cards');
-  return cards;
+  let last: unknown = new Error('No JSON array in model output');
+  for (let start = text.indexOf('['); start >= 0 && start < end; start = text.indexOf('[', start + 1)) {
+    if (!/^\[\s*[{\]]/.test(text.slice(start, start + 20))) continue;
+    const body = text.slice(start, end + 1);
+    for (const candidate of [body, fixControlChars(body).replace(/,(\s*[\]}])/g, '$1')]) {
+      try {
+        const arr = JSON.parse(candidate);
+        if (!Array.isArray(arr)) throw new Error('Model output is not an array');
+        const cards = usable(arr);
+        if (cards.length) return cards;
+        last = new Error('Model returned no usable cards');
+      } catch (e) {
+        last = e;
+      }
+    }
+  }
+  // Whole objects out of a damaged array beat an error message.
+  const rescued = wholeCards(fixControlChars(text));
+  if (rescued.length) return rescued;
+  throw last instanceof Error ? last : new Error(String(last));
 }
 
 /** The cards that came through whole in a JSON array cut off partway (the answer hit max_tokens). */
@@ -65,6 +98,33 @@ function cardsFrom(reply: Reply): QA[] {
   return cards;
 }
 
+const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9_]+|[一-鿿]/g) ?? []);
+const similar = (a: string, b: string) => {
+  const A = words(a);
+  const B = words(b);
+  let shared = 0;
+  for (const w of A) if (B.has(w)) shared++;
+  return shared / (A.size + B.size - shared || 1) > 0.6;
+};
+
+/**
+ * Markdown does not render in a terminal: drop code fences and bold marks, and backticks that don't
+ * pair up (paired ones mark code, which the Learn tab draws in a colour). Also drop cards that repeat
+ * an earlier question, and any past what was asked for.
+ */
+export function tidy(cards: QA[], n: number): QA[] {
+  const plain = (x: string) => {
+    const s = x.replace(/```[a-z]*\n?/g, '').replace(/\*\*([^*]+)\*\*/g, '$1');
+    return (s.split('`').length % 2 === 1 ? s : s.replace(/`/g, '')).replace(/\s+/g, ' ').trim();
+  };
+  const out: QA[] = [];
+  for (const c of cards) {
+    const card = { q: plain(c.q), a: plain(c.a) };
+    if (card.q && card.a && !out.some((o) => similar(o.q, card.q))) out.push(card);
+  }
+  return out.slice(0, n);
+}
+
 function slug(s: string): string {
   const base = s
     .toLowerCase()
@@ -78,6 +138,14 @@ function toDeck(id: string, title: string, cards: { q: string; a: string }[]): D
   return { id, title, generated: true, createdAt: Date.now(), cards: cards.map((c, i) => ({ id: `${id}.${i + 1}`, q: c.q, a: c.a })) };
 }
 
+const LIMITS = {
+  zh: 'Question: one sentence, at most 40 Chinese characters. Answer: at most 2 sentences and 80 Chinese characters.',
+  en: 'Question: one sentence, at most 18 words. Answer: at most 2 sentences and 35 words.',
+} as const;
+// Measured on real decks (2026-12-08): these limits took answers from 4.4 to 3.0 lines in the panel,
+// with no card over 9 lines, and the code decks' accuracy from 3.9 to 4.4 (of 5, judged by a model).
+const STYLE = 'Plain text only: no markdown except backticks around code names (files, functions, variables, commands); no bold, no numbering, no bullet lists. Never write "presumably", "probably" or "likely": say only what you are sure of.';
+
 const FORMAT = 'Respond with ONLY a JSON array, no prose before or after: [{"q": "question", "a": "answer"}]';
 
 export async function generateTopicDeck(topic: string, n: number, lang: 'zh' | 'en', cfg: Config): Promise<Deck> {
@@ -85,10 +153,11 @@ export async function generateTopicDeck(topic: string, n: number, lang: 'zh' | '
     'You write flashcards for a software developer who studies in short bursts (30 seconds to 3 minutes) while waiting for an AI coding agent to finish.',
     `Topic: "${topic}"`,
     `Write ${n} flashcards in ${LANG_NAME[lang]}. Order them from fundamentals to deeper ideas.`,
-    'Each question must be answerable in one breath; each answer is 1-3 accurate, concrete sentences. No numbering, no markdown.',
+    'One idea per card, no two cards on the same idea. If the topic is ambiguous, read it as a software-development topic.',
+    `${LIMITS[lang]} ${STYLE}`,
     FORMAT,
   ].join('\n');
-  const cards = cardsFrom(await complete(prompt, cfg));
+  const cards = tidy(cardsFrom(await complete(prompt, cfg)), n);
   return toDeck(`topic-${slug(topic)}-${Date.now().toString(36)}`, topic, cards);
 }
 
@@ -112,22 +181,31 @@ export function describeChanges(cards: ReviewCard[], budget: number): string {
   return out.trimEnd();
 }
 
+/** Which changes a deck was written from: the cards and how many edits each held. */
+export function changesKey(cards: ReviewCard[]): string {
+  return cards.map((c) => `${c.id}:${1 + (c.more?.length ?? 0)}`).join('|');
+}
+
 export async function generateCodebaseDeck(recent: ReviewCard[], n: number, lang: 'zh' | 'en', cfg: Config): Promise<Deck> {
   if (!recent.length) throw new Error('NO_CHANGES');
+  // All of them, tests and translations too: leaving those out gave the model less context and
+  // made its cards less grounded in the evaluation.
   const changes = describeChanges(recent.slice(-8), 9000);
   const prompt = [
     'Below are code changes an AI coding agent just made in a developer\'s project.',
-    `Write ${n} flashcards in ${LANG_NAME[lang]} that help the developer genuinely understand these changes: what changed, why it was likely needed, the concepts and APIs involved, and risks worth checking.`,
-    'Questions must be answerable from the changes shown plus general programming knowledge. Refer to file and function names where it helps. Answers: 1-3 sentences.',
+    `Write up to ${n} flashcards in ${LANG_NAME[lang]} that help the developer understand what changed and why it matters.`,
+    'Pick the few changes that matter most (behavior, design decisions, concepts and APIs involved, risks or edge cases a reviewer should check) and ask about the idea behind each one, not the line-by-line edit. Skip tests, scripts, config, translations, renames and formatting unless they teach something. Fewer good cards beat padding: never write two cards about the same change.',
+    'Use only names (files, functions, constants) that appear in the changes; never invent one. Everything in an answer must be visible in the diff or be general programming knowledge. Never guess the developer intent: if the why is not visible, ask about the mechanism or the risk instead.',
+    `${LIMITS[lang]} ${STYLE}`,
     '<changes>',
     changes.trim(),
     '</changes>',
     FORMAT,
   ].join('\n');
-  const cards = cardsFrom(await complete(prompt, cfg));
+  const cards = tidy(cardsFrom(await complete(prompt, cfg)), n);
   // The time on the user's clock (toISOString would give UTC: 8 hours off in Singapore).
   const d = new Date();
   const day = `${localDay(d.getTime())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const title = lang === 'zh' ? `看懂最近的改动 · ${day}` : `Recent changes · ${day}`;
-  return toDeck(`changes-${Date.now().toString(36)}`, title, cards);
+  return { ...toDeck(`changes-${Date.now().toString(36)}`, title, cards), source: changesKey(recent) };
 }

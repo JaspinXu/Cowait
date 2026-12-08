@@ -20,6 +20,7 @@ import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Bar, Para, useHint, type ModeProps } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
+import stringWidth from 'string-width';
 
 function intentText(it: Intent, lang: Lang): string {
   switch (it.kind) {
@@ -181,7 +182,14 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
     const e = b.enemy;
     const def = ENEMIES[e.id];
     const inc = incoming(run);
-    const logRoom = Math.max(1, height - 13 - b.hand.length);
+    const warn = inc === null ? null : inc > 0 ? <Text color="red">{t(lang, 'gm_incoming', { n: inc })}</Text> : <Text color="green">{t(lang, 'gm_safe')}</Text>;
+    // The warning is what decides the turn: in a narrow pane it gets a line of its own instead of being cut.
+    const rowW = stringWidth(
+      `${t(lang, 'gm_you')} HP ${run.hp}/${run.maxHp} ${' '.repeat(12)} ${t(lang, 'gm_block')} ${b.block} ◆◆◆${b.double ? ' ×2' : ''}${b.observed ? ` [${t(lang, 'gm_observed')}]` : ''}  ` +
+        (inc === null ? '' : inc > 0 ? t(lang, 'gm_incoming', { n: inc }) : t(lang, 'gm_safe')),
+    );
+    const warnBelow = warn !== null && rowW > width;
+    const logRoom = Math.max(1, height - 13 - b.hand.length - (warnBelow ? 1 : 0));
     const boxW = Math.min(width - 2, 72);
     return (
       <Box flexDirection="column">
@@ -215,9 +223,9 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
           <Text color="gray">{'◇'.repeat(Math.max(0, 3 - b.focus))}</Text>
           {b.double ? <Text color="yellow"> ×2</Text> : null}
           {b.observed ? <Text color="gray"> [{t(lang, 'gm_observed')}]</Text> : null}
-          {'  '}
-          {inc === null ? null : inc > 0 ? <Text color="red">{t(lang, 'gm_incoming', { n: inc })}</Text> : <Text color="green">{t(lang, 'gm_safe')}</Text>}
+          {warnBelow ? null : <Text>{'  '}{warn}</Text>}
         </Text>
+        {warnBelow ? warn : null}
         <Text color="gray">{t(lang, 'gm_hand')}</Text>
         {b.hand.map((id, i) => {
           const c = CARDS[id];

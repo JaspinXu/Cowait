@@ -18,6 +18,8 @@ export interface Deck {
   cards: Flashcard[];
   generated?: boolean;
   createdAt?: number;
+  /** For a deck about Claude's changes: which changes (see changesKey), so the same ones aren't asked about twice. */
+  source?: string;
 }
 
 export function tx(t: Text, lang: 'zh' | 'en'): string {

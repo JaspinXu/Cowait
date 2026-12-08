@@ -6,9 +6,10 @@ import { splitByWidth } from '../text.js';
 export interface DiffLine {
   /**
    * `sep` starts the next edit on a card that holds several edits to one file. `cut` ends an edit
-   * too large to log whole: `no` lines of it are not shown.
+   * too large to log whole: `no` lines of it are not shown. `notext` stands for a file shown without
+   * its text; `text` says why ('binary' or 'large').
    */
-  type: 'add' | 'del' | 'ctx' | 'hunk' | 'sep' | 'cut';
+  type: 'add' | 'del' | 'ctx' | 'hunk' | 'sep' | 'cut' | 'notext';
   text: string;
   /** Line number in the new file (or old file for deletions), when known. For `sep`: the edit's number. */
   no?: number;
@@ -51,6 +52,7 @@ export function cardDiff(card: EditInfo & { more?: EditInfo[]; older?: number })
 /** An edit's lines; one too large to log whole ends with a `cut` line. */
 function editDiff(card: EditInfo): DiffLine[] {
   const out = shownDiff(card);
+  if (card.noText) out.push({ type: 'notext', text: card.noText });
   const c = card.clip;
   if (c && c.add + c.del > 0) out.push({ type: 'cut', text: '', no: c.add + c.del, hidden: { add: c.add, del: c.del } });
   return out;
@@ -96,7 +98,7 @@ export interface DiffRow {
 export function diffRows(lines: DiffLine[], width: number): DiffRow[] {
   const out: DiffRow[] = [];
   for (const d of lines) {
-    if (d.type === 'hunk' || d.type === 'sep' || d.type === 'cut') {
+    if (d.type === 'hunk' || d.type === 'sep' || d.type === 'cut' || d.type === 'notext') {
       out.push({ type: d.type, text: d.text, no: d.no });
       continue;
     }
@@ -132,6 +134,10 @@ export function diffText(file: string, lines: DiffLine[], maxChars: number): str
     }
     if (d.type === 'cut') {
       s += `… ${d.no} more changed lines not shown\n`;
+      continue;
+    }
+    if (d.type === 'notext') {
+      s += `(${d.text === 'binary' ? 'binary file' : 'file too large to show'})\n`;
       continue;
     }
     const prefix = d.type === 'add' ? '+' : d.type === 'del' ? '-' : d.type === 'hunk' ? '' : ' ';

@@ -106,6 +106,7 @@ describe('hook', () => {
     const json = JSON.parse(out!);
     expect(json.hookSpecificOutput.hookEventName).toBe('PostToolUse');
     expect(json.hookSpecificOutput.additionalContext).toContain('src/auth.ts: "don’t drop the token refresh"');
+    expect(json.hookSpecificOutput.additionalContext).toContain('While you were working');
     expect(pendingNotes()).toHaveLength(0);
     expect(readEvents(home).at(-1)).toEqual({ t: 10, k: 'delivered', sid: 's1', ids: ['n1'] });
     expect(handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Read' }), 11)).toBeNull();
@@ -116,6 +117,10 @@ describe('hook', () => {
     const json = JSON.parse(handleHook(JSON.stringify({ ...base, hook_event_name: 'UserPromptSubmit', prompt: 'go on' }), 10)!);
     expect(json.hookSpecificOutput).toMatchObject({ hookEventName: 'UserPromptSubmit' });
     expect(json.hookSpecificOutput.additionalContext).toContain('"rename this"');
+    // Written before this message (Claude was idle): the message is newer and wins a conflict.
+    expect(json.hookSpecificOutput.additionalContext).toContain('Before sending this message');
+    expect(json.hookSpecificOutput.additionalContext).toContain('follow the message');
+    expect(json.hookSpecificOutput.additionalContext).not.toContain('While you were working');
   });
 
   it('blocks Stop once to let Claude address notes, and never loops', () => {
@@ -123,6 +128,7 @@ describe('hook', () => {
     const out = JSON.parse(handleHook(JSON.stringify({ ...base, hook_event_name: 'Stop', stop_hook_active: false }), 10)!);
     expect(out.decision).toBe('block');
     expect(out.reason).toContain('"add a test"');
+    expect(out.reason).toContain('While you were working');
     // The turn is not over, so no stop event yet.
     expect(readEvents(home).map((e) => e.k)).toEqual(['delivered']);
 

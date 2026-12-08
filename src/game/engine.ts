@@ -473,7 +473,7 @@ export function endTurn(run: Run, relics: string[]): void {
   if (intent.kind === 'attack') {
     let lost = 0;
     for (let i = 0; i < intent.times && run.hp > 0; i++) lost += hitPlayer(run, intent.dmg);
-    say(run, l(`${name.zh} 攻击，你失去 ${lost} 生命`, `${name.en} attacks: you lose ${lost} HP`));
+    say(run, lost > 0 ? l(`${name.zh} 攻击，你失去 ${lost} 生命`, `${name.en} attacks: you lose ${lost} HP`) : l(`${name.zh} 攻击，全被你挡住了`, `${name.en} attacks: fully blocked`));
     if (e.id === 'stackoverflow') e.depth += 1;
   } else if (intent.kind === 'block') {
     e.block += intent.amt;

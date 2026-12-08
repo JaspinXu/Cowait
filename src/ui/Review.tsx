@@ -476,6 +476,12 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
                 {t(lang, 'rv_part', { n: r.no ?? 0 })}
               </Text>
             );
+          if (r.type === 'notext')
+            return (
+              <Text key={k} color="gray" wrap="truncate-end">
+                {t(lang, r.text === 'binary' ? 'rv_binary' : 'rv_large')}
+              </Text>
+            );
           if (r.type === 'cut')
             return (
               <Text key={k} color="yellow" wrap="truncate-end">

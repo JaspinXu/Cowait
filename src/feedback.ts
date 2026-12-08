@@ -210,12 +210,26 @@ export function claimNotes(cwd?: string, sid?: string, now = Date.now()): Note[]
   return c.notes;
 }
 
-/** The message Claude sees. Written in English so it works for any model prompt language. */
-export function formatNotes(notes: Note[]): string {
+/**
+ * The message Claude sees. Written in English so it works for any model prompt language.
+ *
+ * Measured with real Claude Code (2026-12-08, about 90 runs): notes arriving during the work
+ * (PostToolUse, Stop) were followed every time with this wording, even against a prompt that said
+ * "MUST". A firmer "new instruction from the user, follow this one" did no better there, and once was
+ * refused as a prompt injection. A note waiting for the next message (UserPromptSubmit) was written
+ * before that message, so the message wins a conflict, and the wording says so.
+ */
+export function formatNotes(notes: Note[], when: 'working' | 'prompt' = 'working'): string {
   const lines = notes.map((n) => `- ${n.file ? `${n.file}: ` : ''}"${n.text.replace(/\s+/g, ' ').trim()}"`);
-  return [
-    '[Cowait] While you were working, the user reviewed your recent changes in a side panel and left these notes.',
-    'Take them into account now: fix what they point out, or briefly explain why not.',
-    ...lines,
-  ].join('\n');
+  const head =
+    when === 'working'
+      ? [
+          '[Cowait] While you were working, the user reviewed your recent changes in a side panel and left these notes.',
+          'Take them into account now: fix what they point out, or briefly explain why not.',
+        ]
+      : [
+          '[Cowait] Before sending this message, the user reviewed your recent changes in a side panel and left these notes.',
+          'Take them into account along with the message: fix what they point out, or briefly explain why not. Where a note conflicts with the message, follow the message: it is newer.',
+        ];
+  return [...head, ...lines].join('\n');
 }

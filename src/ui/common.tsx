@@ -86,8 +86,27 @@ export function Para({ text, width, ...style }: { text: string; width: number } 
   return <Text {...style}>{wrapText(text, width).join('\n')}</Text>;
 }
 
+/**
+ * `code` spans (model-written flashcards use them for names and paths) drawn in a colour instead of
+ * between backticks. Left as typed when the backticks don't pair up, or when there are no colours.
+ */
+export function codeSpans(text: string, color = 'yellow', env: NodeJS.ProcessEnv = process.env): React.ReactNode {
+  const parts = text.split('`');
+  const noColor = env.FORCE_COLOR === '0' || ('NO_COLOR' in env && !env.FORCE_COLOR);
+  if (parts.length < 3 || parts.length % 2 === 0 || noColor) return text;
+  return parts.map((p, i) =>
+    i % 2 ? (
+      <Text key={i} color={color}>
+        {p}
+      </Text>
+    ) : (
+      p
+    ),
+  );
+}
+
 /** A label (styled) followed by text, wrapped together so the text continues on the label's line. */
-export function Labeled({ label, text, width, labelColor }: { label: string; text: string; width: number; labelColor: string }) {
+export function Labeled({ label, text, width, labelColor, code }: { label: string; text: string; width: number; labelColor: string; code?: boolean }) {
   const body = wrapText(label + text, width).join('\n');
   // The label always opens the first line (its trailing space may have been trimmed at a break).
   const cut = body.startsWith(label) ? label.length : label.trimEnd().length;
@@ -96,7 +115,7 @@ export function Labeled({ label, text, width, labelColor }: { label: string; tex
       <Text color={labelColor} bold>
         {body.slice(0, cut)}
       </Text>
-      {body.slice(cut)}
+      {code ? codeSpans(body.slice(cut)) : body.slice(cut)}
     </Text>
   );
 }

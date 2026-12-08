@@ -262,7 +262,32 @@ describe('test detection', () => {
     [' 4 pass\n 0 fail\n 6 expect() calls\nRan 4 tests across 1 file. [21.00ms]', 'pass'],
     ['(fail) cart > totals [0.40ms]\n 3 pass\n 1 fail\nRan 4 tests across 1 file.', 'fail'],
     ['something else', 'unknown'],
+    // From real runners (2026-12-08 evaluation): skipped-only or empty runs passed nothing.
+    ['  0 passing (2ms)\n  1 pending', 'unknown'],
+    ['Ran 1 test in 0.000s\n\nOK (skipped=1)', 'unknown'],
+    ['Ran 0 tests in 0.000s\n\nOK', 'unknown'],
+    ['Ran 3 tests in 0.001s\n\nOK (skipped=1)', 'pass'],
+    // TAP from vitest or mocha, a mocha file that throws while loading, node's dot reporter.
+    ['TAP version 13\n1..2\nok 1 - adds\nnot ok 2 - totals', 'fail'],
+    ['Error: Cannot find module ./cart\nException during run: Error: Cannot find module', 'fail'],
+    ['..X\nFailed tests:\n\n✖ totals (1ms)', 'fail'],
+    // pytest -qq prints only the progress line.
+    ['..s.                                                    [100%]', 'pass'],
   ])('%s → %s', (out, expected) => expect(testOutcome(out)).toBe(expected));
+
+  it.each([
+    // node's built-in runner, recognised only by node's own --test flag.
+    ['node --test', true],
+    ['node --test test/', true],
+    ['node --test-reporter=spec --test tests/cart.test.js', true],
+    ['node --test 2>&1 | tail -5', true],
+    ['node script.js --test', false],
+    ['node build.js', false],
+    // A time limit in front of a runner.
+    ['timeout 8 npx vitest --watch', true],
+    ['timeout 30s npm test', true],
+    ['timeout 5 node server.js', false],
+  ])('%s → %s', (cmd, expected) => expect(isTestCommand(cmd)).toBe(expected));
 });
 
 describe('spaced repetition', () => {
@@ -286,5 +311,37 @@ describe('AI deck parsing', () => {
     const out = 'Sure! Here you go:\n```json\n[{"q":"What is X?","a":"X is Y."},{"q":"","a":"skip me"}]\n```';
     expect(parseCards(out)).toEqual([{ q: 'What is X?', a: 'X is Y.' }]);
     expect(() => parseCards('no cards')).toThrow();
+  });
+
+  // Ways models were seen to break the JSON (2026-12-08 evaluation): each used to fail the whole deck.
+  it.each([
+    ['prose with its own brackets first', 'See note [3] below.\n[{"q":"A?","a":"a."},{"q":"B?","a":"b."}]'],
+    ['a trailing comma', '[{"q":"A?","a":"a."},{"q":"B?","a":"b."},]'],
+    ['a raw line break inside an answer', '[{"q":"A?","a":"first line\nsecond line"},{"q":"B?","a":"b."}]'],
+    ['brackets inside a question', '[{"q":"What is arr[0]?","a":"a."},{"q":"B?","a":"b."}]'],
+    ['an answer cut off by the model (claude -p cannot say so)', '[{"q":"A?","a":"a."},{"q":"B?","a":"b."},{"q":"C?","a":"unfini'],
+  ])('reads the cards despite %s', (_why, text) => {
+    const cards = parseCards(text);
+    expect(cards.length).toBeGreaterThanOrEqual(2);
+    expect(cards[0].q).toMatch(/A\?|arr\[0\]/);
+  });
+
+  it('tidies the cards: no bold or fences, paired backticks kept for code, repeats and extras dropped', async () => {
+    const { tidy } = await import('../src/learn/generate.js');
+    const out = tidy(
+      [
+        { q: 'What does **`retry`** do?', a: 'It calls `fn` again.' },
+        { q: 'What does `retry` do?', a: 'Same question again.' },
+        { q: 'Why `x?', a: 'An unpaired ` is dropped.' },
+        { q: 'Third?', a: 'c.' },
+        { q: 'Fourth?', a: 'd.' },
+      ],
+      3,
+    );
+    expect(out).toEqual([
+      { q: 'What does `retry` do?', a: 'It calls `fn` again.' },
+      { q: 'Why x?', a: 'An unpaired is dropped.' },
+      { q: 'Third?', a: 'c.' },
+    ]);
   });
 });

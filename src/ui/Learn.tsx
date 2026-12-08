@@ -6,7 +6,7 @@ import { localDay } from '../engine/state.js';
 import { ECON } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
 import { aiErrorText, detectProvider } from '../learn/llm.js';
-import { generateCodebaseDeck, generateTopicDeck } from '../learn/generate.js';
+import { changesKey, generateCodebaseDeck, generateTopicDeck } from '../learn/generate.js';
 // Decks saved by older versions (or edited by hand) are drawn through the same filter as new ones.
 import { safeText } from '../events.js';
 import { t } from '../i18n.js';
@@ -31,6 +31,8 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
   const [reload, setReload] = useState(0);
   // Read again when the deck changes: `cowait learn` may have just written a new one.
   const decks = useMemo(() => allDecks(), [reload, st.learnDeck]);
+  const decksRef = useRef(decks);
+  decksRef.current = decks;
   const deckId = st.learnDeck === 'all' || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : 'all';
   const pool: Deck[] = deckId === 'all' ? decks : decks.filter((d) => d.id === deckId);
   const cards = useMemo(() => {
@@ -157,7 +159,18 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
       }
       if (input === 'g') {
         if (!st.review.length) return setMsg(t(lang, 'ln_no_changes'));
-        return void run(() => generateCodebaseDeck(st.review.slice(-8), 8, lang, cfg));
+        const recent = st.review.slice(-8);
+        // The same changes again would only give the same questions in other words.
+        // From the ref: a deck finished a moment ago is in it even before this handler is replaced.
+        const same = !writing.busy && decksRef.current.find((d) => d.source === changesKey(recent));
+        if (same) {
+          update((s) => {
+            s.learnDeck = same.id;
+          });
+          setCur(null);
+          return setMsg(t(lang, 'ln_same_changes', { t: tx(same.title, lang) }));
+        }
+        return void run(() => generateCodebaseDeck(recent, 8, lang, cfg));
       }
       if (!curRef.current) return;
       if (!flippedRef.current && (input === ' ' || key.return)) {
@@ -207,11 +220,11 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
           <Text color="gray" wrap="truncate-end">
             {safeText(tx(item.deck.title, lang))} · {cur!.isNew ? t(lang, 'ln_new') : t(lang, 'ln_review')}
           </Text>
-          <Labeled label={t(lang, 'ln_q') + (lang === 'zh' ? '：' : ': ')} text={safeText(tx(item.card.q, lang), true)} width={inner} labelColor="cyan" />
+          <Labeled label={t(lang, 'ln_q') + (lang === 'zh' ? '：' : ': ')} text={safeText(tx(item.card.q, lang), true)} width={inner} labelColor="cyan" code />
           {flipped ? (
             <>
               <Text> </Text>
-              <Labeled label={t(lang, 'ln_a') + (lang === 'zh' ? '：' : ': ')} text={safeText(tx(item.card.a, lang), true)} width={inner} labelColor="green" />
+              <Labeled label={t(lang, 'ln_a') + (lang === 'zh' ? '：' : ': ')} text={safeText(tx(item.card.a, lang), true)} width={inner} labelColor="green" code />
             </>
           ) : null}
         </Click>

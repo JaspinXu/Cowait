@@ -60,3 +60,26 @@ describe('a pane narrower than the panel needs', () => {
     app.unmount();
   });
 });
+
+describe('Debug Dungeon in a 60-column pane', () => {
+  // Real play at 60 columns: with "[observed]" on the status row, "⚠ ending turn costs 5 HP" was cut to
+  // "⚠ ending turn co…", the one number that decides whether to end the turn.
+  for (const lang of ['en', 'zh'] as const)
+    it(`shows the whole end-of-turn warning (${lang})`, async () => {
+      const { newRun, startBattle } = await import('../src/game/engine.js');
+      const run = newRun(7, []);
+      startBattle(run, []);
+      run.battle!.observed = true;
+      run.battle!.enemy.intent = { kind: 'attack', dmg: 5, times: 1 };
+      const cfg = { ...DEFAULT_CONFIG, bell: false, lang, autoMode: false };
+      const app = renderSized(<App cfg={cfg} lang={lang} initial={{ ...ready(), game: run, arcade: 'dungeon' } as State} daily={0} pollMs={30} />, 60, 26);
+      const want = lang === 'zh' ? '结束回合会受到 5 伤害' : 'ending turn costs 5 HP';
+      await sleep(60);
+      app.stdin.write('	');
+      await until(() => app.lastFrame()!.includes(want));
+      const frame = app.lastFrame()!;
+      expect(frame, frame).toContain(want);
+      expect(widest(frame), frame).toBeLessThanOrEqual(60);
+      app.unmount();
+    });
+});

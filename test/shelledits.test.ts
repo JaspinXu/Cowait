@@ -74,7 +74,8 @@ describe('reading git diff output', () => {
       '',
     ].join('\n');
     const d = parseDiff(out);
-    expect([...d.keys()]).toEqual(['src/cart.js', 'dir/na"me.txt']);
+    expect([...d.keys()]).toEqual(['src/cart.js', 'logo.png', 'dir/na"me.txt']);
+    expect(d.get('logo.png')).toBe('binary');
     expect(d.get('src/cart.js')).toEqual([
       { oldStart: 3, newStart: 3, lines: ['   return sum;', ' }', '+', '+export function applyDiscount(total, code) {', "+  return code === 'SAVE10' ? total * 0.9 : total;", '+}'] },
     ]);
@@ -142,6 +143,42 @@ describe.skipIf(!hasGit)('a shell command that changed files', () => {
     bash(dir, 'cat src/cart.js && git status', 300);
     expect(edits()).toEqual([]);
     expect(readEvents(home)).toHaveLength(1);
+  });
+
+  it('shows a binary file as changed, without its contents', () => {
+    // Real Claude Code (2026-12-08): a command that rewrote an image and made a new one gave no card at all.
+    const dir = repo();
+    fs.writeFileSync(path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'logo');
+    fs.writeFileSync(path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 9, 9]));
+    fs.writeFileSync(path.join(dir, 'icon.bin'), Buffer.from([0, 1, 2, 3]));
+    bash(dir, 'python make_icons.py', 500);
+    const got = edits();
+    expect(got.map((e) => [path.basename(e.file), e.noText, !!e.created]).sort()).toEqual([
+      ['icon.bin', 'binary', true],
+      ['logo.png', 'binary', false],
+    ]);
+    const st = newState();
+    applyEvents(st, readEvents(home) as IEvent[]);
+    const card = pendingCards(st).find((c) => c.file.endsWith('logo.png'))!;
+    expect(cardDiff(card)).toEqual([{ type: 'notext', text: 'binary' }]);
+  });
+
+  it('looks into a repository inside the one Claude works in', () => {
+    // git status lists a nested repository only as "?? inner/": its files were never seen.
+    const dir = repo();
+    const inner = path.join(dir, 'inner');
+    fs.mkdirSync(inner);
+    git(inner, 'init', '-q');
+    fs.writeFileSync(path.join(inner, 'lib.js'), 'export const a = 1;\n');
+    git(inner, 'add', '-A');
+    git(inner, 'commit', '-qm', 'init');
+    fs.writeFileSync(path.join(inner, 'lib.js'), 'export const a = 2;\n');
+    bash(dir, "sed -i 's/1/2/' inner/lib.js", 500);
+    const got = edits();
+    expect(got.map((e) => path.relative(dir, e.file).replace(/\\/g, '/'))).toEqual(['inner/lib.js']);
+    expect(got[0].patch!.flatMap((h) => h.lines)).toEqual(['-export const a = 1;', '+export const a = 2;']);
   });
 
   it('works for the PowerShell tool too', () => {
@@ -229,15 +266,20 @@ describe('the review tab', () => {
 });
 
 describe.skipIf(!hasGit)('a repository where git is too slow', () => {
-  it('is left alone for a while after git status timed out, so commands do not keep waiting', async () => {
+  it('is left alone for a while after git status timed out twice, so commands do not keep waiting', async () => {
     const { shellEdits } = await import('../src/shelledits.js');
     const dir = tempDir('cowait-slow-');
     spawnSync('git', ['init', '-q'], { cwd: dir });
     fs.writeFileSync(path.join(dir, 'a.txt'), 'new\n');
-    expect(shellEdits(dir, 500, Date.now(), 'node x.js', 1)).toBeNull(); // git cannot answer in 1 ms
+    const now = Date.now();
+    expect(shellEdits(dir, 500, now, 'node x.js', 1)).toBeNull(); // git cannot answer in 1 ms
     expect(fs.readdirSync(path.join(home, 'slowgit'))).toHaveLength(1);
-    expect(shellEdits(dir, 500, Date.now(), 'node x.js')).toBeNull();
-    // A day later it is tried again.
-    expect(shellEdits(dir, 500, Date.now() + 25 * 3600_000, 'node x.js')).not.toBeNull();
+    // Once is a busy moment (real use: 18 sessions at once timed out a cold git), so it is tried again.
+    expect(shellEdits(dir, 500, now + 1000, 'node x.js')).not.toBeNull();
+    expect(shellEdits(dir, 500, now + 2000, 'node x.js', 1)).toBeNull();
+    // Twice within the hour: left alone.
+    expect(shellEdits(dir, 500, now + 3000, 'node x.js')).toBeNull();
+    // An hour after the first timeout it is tried again.
+    expect(shellEdits(dir, 500, now + 3600_000 + 1500, 'node x.js')).not.toBeNull();
   });
 });

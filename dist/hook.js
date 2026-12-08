@@ -137,7 +137,10 @@ function segmentIsTest(segment) {
   const w = segment.trim().split(/\s+/).filter(Boolean);
   for (let guard = 0; guard < 6 && w.length; guard++) {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || WRAPPERS.has(w[0])) w.shift();
-    else if (RUN_WRAPPERS.has(w[0]) && w[1] === "run") w.splice(0, 2);
+    else if (w[0] === "timeout") {
+      w.shift();
+      while (w.length && (w[0].startsWith("-") || /^\d+(\.\d+)?[smhd]?$/.test(w[0]))) w.shift();
+    } else if (RUN_WRAPPERS.has(w[0]) && w[1] === "run") w.splice(0, 2);
     else if ((w[0] === "pnpm" || w[0] === "yarn") && (w[1] === "exec" || w[1] === "dlx")) w.splice(0, 2);
     else if (w[0] === "bundle" && w[1] === "exec") w.splice(0, 2);
     else if (PYTHON.test(w[0]) && w[1] === "-m") w.splice(0, 2);
@@ -147,6 +150,11 @@ function segmentIsTest(segment) {
   const cmd = w[0].split(/[\\/]/).pop().replace(/\.(cmd|exe|bat)$/i, "");
   const args = w.slice(1).filter((a) => !a.startsWith("-"));
   if (RUNNERS.has(cmd)) return true;
+  if (cmd === "node") {
+    const args2 = w.slice(1);
+    const script = args2.findIndex((a) => !a.startsWith("-"));
+    return (script === -1 ? args2 : args2.slice(0, script)).includes("--test");
+  }
   if (cmd === "playwright") return args[0] === "test";
   if (["npm", "pnpm", "yarn", "bun"].includes(cmd)) {
     const a = positional(w.slice(1), VALUE_FLAGS[cmd]);
@@ -172,6 +180,12 @@ var FAIL_PATTERNS = [
   /^\s*FAIL\b/m,
   /^--- FAIL/m,
   /test result: FAILED/,
+  // TAP (node --test-reporter=tap, vitest/mocha --reporter tap)
+  /^\s*not ok\b/m,
+  // mocha: a file that throws while loading prints no summary line
+  /Exception during run:/,
+  // node --test-reporter=dot (no counts, only a "Failed tests:" section)
+  /^Failed tests:/m,
   /\bFAILED\s*\((failures|errors)=/,
   /^FAILED\b/m,
   /Tests?:\s+[^\n]*\b[1-9]\d* failed/i,
@@ -182,20 +196,27 @@ var FAIL_PATTERNS = [
   /^\s*[1-9]\d*\s+fail\s*$/m
 ];
 var PASS_PATTERNS = [
-  /\b\d+\s+(passed|passing)\b/i,
+  /\b[1-9]\d*\s+(passed|passing)\b/i,
   /test result: ok\b/,
   /^ok\s+\S+/m,
   /^\s*PASS\b/m,
   /^OK(\s*\(|\s*$)/m,
   /\ball tests passed\b/i,
   /BUILD SUCCESS/,
-  /Tests?:\s+\d+ passed/i,
+  /Tests?:\s+[1-9]\d* passed/i,
+  // pytest -qq: only the progress line, `..s.  [100%]`
+  /^[.sx]*\.[.sx]*\s+\[100%\]\s*$/m,
   /^\s*[ℹ#]\s*pass\s+[1-9]\d*\s*$/m,
   /^\s*[1-9]\d*\s+pass\s*$/m
 ];
 function testOutcome(output) {
   if (!output) return "unknown";
   if (FAIL_PATTERNS.some((r) => r.test(output))) return "fail";
+  const ran = /^Ran (\d+) tests? in/m.exec(output);
+  if (ran) {
+    const skipped = /^OK \(skipped=(\d+)\)/m.exec(output);
+    if (ran[1] === "0" || skipped && skipped[1] === ran[1]) return "unknown";
+  }
   if (PASS_PATTERNS.some((r) => r.test(output))) return "pass";
   return "unknown";
 }
@@ -366,8 +387,10 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 var MAX_SHELL_FILES = 40;
 var SLACK_MS = 1500;
-var GIT_TIMEOUT_MS = 1200;
-var SLOW_FOR_MS = 24 * 36e5;
+var GIT_TIMEOUT_MS = 2500;
+var GIT_BUDGET_MS = 3200;
+var SLOW_WINDOW_MS = 36e5;
+var MAX_NESTED = 3;
 var MAX_STATUS = 2e3;
 var MAX_NEW_BYTES = 256 * 1024;
 var READERS = new Set(
@@ -543,6 +566,11 @@ function parseDiff(out) {
       cur = null;
       continue;
     }
+    const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
+    if (bin && !hunks) {
+      files.set(bin[1].replace(/\\(["\\])/g, "$1"), "binary");
+      continue;
+    }
     if (!cur && line.startsWith("+++ ")) {
       if (line.startsWith("+++ /dev/null")) continue;
       hunks = [];
@@ -565,40 +593,56 @@ function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_
   const root = gitRoot(cwd);
   const git = root && gitCommand();
   if (!root || !git) return null;
-  const slow = path5.join(dataDir(), "slowgit", createHash("sha1").update(path5.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+  const end = Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs);
+  const found = editsIn(git, root, now - durationMs - SLACK_MS, now, timeoutMs, end, true);
+  return found && found.slice(0, MAX_SHELL_FILES);
+}
+function slowMarker(root) {
+  return path5.join(dataDir(), "slowgit", createHash("sha1").update(path5.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+}
+function slowTimes(file, now) {
   try {
-    if (now - fs3.statSync(slow).mtimeMs < SLOW_FOR_MS) return null;
+    return fs3.readFileSync(file, "utf8").split(/\s+/).map(Number).filter((t) => Number.isFinite(t) && t > 1e12 && now - t < SLOW_WINDOW_MS);
   } catch {
+    return [];
   }
-  const run = (args) => spawnSync(git, ["-c", "core.quotepath=off", ...args], {
+}
+function editsIn(git, root, since, now, timeoutMs, end, top) {
+  const slow = slowMarker(root);
+  if (slowTimes(slow, now).length >= 2) return null;
+  const run = (args, limit = timeoutMs) => spawnSync(git, ["-c", "core.quotepath=off", ...args], {
     cwd: root,
     encoding: "utf8",
-    timeout: timeoutMs,
+    timeout: Math.max(1, Math.min(limit, end - Date.now())),
     windowsHide: true,
     maxBuffer: 16 << 20,
     // Never take index.lock: Claude may be running git at the same moment.
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" }
   });
+  if (end - Date.now() < 100) return null;
   const st = run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
   if (st.error || st.signal) {
     try {
       fs3.mkdirSync(path5.dirname(slow), { recursive: true });
-      fs3.writeFileSync(slow, root);
+      fs3.writeFileSync(slow, [...slowTimes(slow, now), now].join("\n"));
     } catch {
     }
     return null;
   }
   if (st.status !== 0 || typeof st.stdout !== "string") return null;
-  const since = now - durationMs - SLACK_MS;
   const changed = [];
+  const nested = [];
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
+    if (s.untracked && s.rel.endsWith("/")) {
+      if (top && nested.length < MAX_NESTED && fs3.existsSync(path5.join(root, s.rel, ".git"))) nested.push(path5.join(root, s.rel));
+      continue;
+    }
     try {
       const m = fs3.statSync(path5.join(root, s.rel));
       if (m.isFile() && m.mtimeMs >= since && m.mtimeMs <= now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
     }
   }
-  if (!changed.length) return [];
   changed.sort((a, b) => b.mtime - a.mtime);
   const shown = changed.slice(0, MAX_SHELL_FILES);
   const tracked = shown.filter((c) => !c.untracked);
@@ -616,7 +660,7 @@ function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_
     let info;
     if (c.untracked || noHead) {
       if (c.size > MAX_NEW_BYTES) {
-        info = { file, kind: "shell", created: true };
+        info = { file, kind: "shell", created: true, noText: "large" };
       } else {
         let text;
         try {
@@ -624,19 +668,26 @@ function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_
         } catch {
           continue;
         }
-        if (text.includes("\0")) continue;
-        const lines = text.split(/\r?\n/);
-        if (lines.length && lines[lines.length - 1] === "") lines.pop();
-        const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }] }, cut);
-        info = { file, kind: "shell", created: true, patch };
+        if (text.includes("\0")) info = { file, kind: "shell", created: true, noText: "binary" };
+        else {
+          const lines = text.split(/\r?\n/);
+          if (lines.length && lines[lines.length - 1] === "") lines.pop();
+          const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }] }, cut);
+          info = { file, kind: "shell", created: true, patch };
+        }
       }
     } else {
       const hunks = diffs.get(c.rel);
-      if (!hunks?.length) continue;
-      info = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
+      if (hunks === "binary") info = { file, kind: "shell", noText: "binary" };
+      else if (!hunks?.length) continue;
+      else info = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
     }
     if (cut.add || cut.del) info.clip = cut;
     edits.push(info);
+  }
+  for (const dir of nested) {
+    if (edits.length >= MAX_SHELL_FILES) break;
+    edits.push(...editsIn(git, dir, since, now, timeoutMs, end, false) ?? []);
   }
   return edits;
 }
@@ -752,13 +803,16 @@ function takeNotes(cwd, sid, now = Date.now()) {
     release: () => finish((f) => fs4.rmSync(path6.join(dir, `${f}.claim`), { force: true }))
   };
 }
-function formatNotes(notes) {
+function formatNotes(notes, when = "working") {
   const lines = notes.map((n) => `- ${n.file ? `${n.file}: ` : ""}"${n.text.replace(/\s+/g, " ").trim()}"`);
-  return [
+  const head = when === "working" ? [
     "[Cowait] While you were working, the user reviewed your recent changes in a side panel and left these notes.",
-    "Take them into account now: fix what they point out, or briefly explain why not.",
-    ...lines
-  ].join("\n");
+    "Take them into account now: fix what they point out, or briefly explain why not."
+  ] : [
+    "[Cowait] Before sending this message, the user reviewed your recent changes in a side panel and left these notes.",
+    "Take them into account along with the message: fix what they point out, or briefly explain why not. Where a note conflicts with the message, follow the message: it is newer."
+  ];
+  return [...head, ...lines].join("\n");
 }
 
 // src/hook.ts
@@ -834,7 +888,7 @@ function hookReply(raw, now = Date.now()) {
   if (ev) log(ev);
   if (relay && (name === "PostToolUse" || name === "UserPromptSubmit")) {
     const claim = takeNotes(cwd, sid, now);
-    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes) } }));
+    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes, name === "UserPromptSubmit" ? "prompt" : "working") } }));
     claim.release();
   }
   return nothing();

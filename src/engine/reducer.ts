@@ -79,7 +79,7 @@ function addPart(card: ReviewCard, edit: EditInfo): void {
     // ones an earlier command in this turn left, instead of showing the same lines twice.
     if (card.more) card.more = card.more.filter((p) => p.kind !== 'shell');
     if (card.kind === 'shell') {
-      Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined }, edit, { file: card.file });
+      Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined, noText: undefined }, edit, { file: card.file });
       return;
     }
   }

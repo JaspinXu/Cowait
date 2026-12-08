@@ -30,6 +30,8 @@ export interface EditInfo {
    * MultiEdit's later edits, the end of a long text). The panel says so and counts them.
    */
   clip?: { add: number; del: number };
+  /** Shown without its text (only a command's changes): a binary file, or a new file too large to log. */
+  noText?: 'binary' | 'large';
 }
 
 /** A shell command (Bash or PowerShell tool): was it a test run, and how did it go. */

@@ -136,7 +136,7 @@ export function hookReply(raw: string, now = Date.now()): HookReply {
 
   if (relay && (name === 'PostToolUse' || name === 'UserPromptSubmit')) {
     const claim = takeNotes(cwd, sid, now);
-    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes) } }));
+    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes, name === 'UserPromptSubmit' ? 'prompt' : 'working') } }));
     claim.release();
   }
   return nothing();

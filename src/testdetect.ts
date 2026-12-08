@@ -29,6 +29,11 @@ function segmentIsTest(segment: string): boolean {
   // Drop leading env assignments and wrappers: `CI=1 npx vitest`, `uv run pytest`, `python -m pytest`.
   for (let guard = 0; guard < 6 && w.length; guard++) {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || WRAPPERS.has(w[0])) w.shift();
+    // `timeout 8 npx vitest --watch`: drop the wrapper, its options and the duration.
+    else if (w[0] === 'timeout') {
+      w.shift();
+      while (w.length && (w[0].startsWith('-') || /^\d+(\.\d+)?[smhd]?$/.test(w[0]))) w.shift();
+    }
     else if (RUN_WRAPPERS.has(w[0]) && w[1] === 'run') w.splice(0, 2);
     else if ((w[0] === 'pnpm' || w[0] === 'yarn') && (w[1] === 'exec' || w[1] === 'dlx')) w.splice(0, 2);
     else if (w[0] === 'bundle' && w[1] === 'exec') w.splice(0, 2);
@@ -39,6 +44,13 @@ function segmentIsTest(segment: string): boolean {
   const cmd = w[0].split(/[\\/]/).pop()!.replace(/\.(cmd|exe|bat)$/i, '');
   const args = w.slice(1).filter((a) => !a.startsWith('-'));
   if (RUNNERS.has(cmd)) return true;
+  // Node's built-in runner: `node --test`, `node --test-reporter=spec --test dir`.
+  // Only node's own options count: in `node script.js --test` the flag belongs to the script.
+  if (cmd === 'node') {
+    const args = w.slice(1);
+    const script = args.findIndex((a) => !a.startsWith('-'));
+    return (script === -1 ? args : args.slice(0, script)).includes('--test');
+  }
   if (cmd === 'playwright') return args[0] === 'test';
   if (['npm', 'pnpm', 'yarn', 'bun'].includes(cmd)) {
     const a = positional(w.slice(1), VALUE_FLAGS[cmd]);
@@ -68,6 +80,12 @@ const FAIL_PATTERNS: RegExp[] = [
   /^\s*FAIL\b/m,
   /^--- FAIL/m,
   /test result: FAILED/,
+  // TAP (node --test-reporter=tap, vitest/mocha --reporter tap)
+  /^\s*not ok\b/m,
+  // mocha: a file that throws while loading prints no summary line
+  /Exception during run:/,
+  // node --test-reporter=dot (no counts, only a "Failed tests:" section)
+  /^Failed tests:/m,
   /\bFAILED\s*\((failures|errors)=/,
   /^FAILED\b/m,
   /Tests?:\s+[^\n]*\b[1-9]\d* failed/i,
@@ -79,14 +97,16 @@ const FAIL_PATTERNS: RegExp[] = [
 ];
 
 const PASS_PATTERNS: RegExp[] = [
-  /\b\d+\s+(passed|passing)\b/i,
+  /\b[1-9]\d*\s+(passed|passing)\b/i,
   /test result: ok\b/,
   /^ok\s+\S+/m,
   /^\s*PASS\b/m,
   /^OK(\s*\(|\s*$)/m,
   /\ball tests passed\b/i,
   /BUILD SUCCESS/,
-  /Tests?:\s+\d+ passed/i,
+  /Tests?:\s+[1-9]\d* passed/i,
+  // pytest -qq: only the progress line, `..s.  [100%]`
+  /^[.sx]*\.[.sx]*\s+\[100%\]\s*$/m,
   /^\s*[ℹ#]\s*pass\s+[1-9]\d*\s*$/m,
   /^\s*[1-9]\d*\s+pass\s*$/m,
 ];
@@ -96,6 +116,12 @@ export type TestResult = 'pass' | 'fail' | 'unknown';
 export function testOutcome(output: string): TestResult {
   if (!output) return 'unknown';
   if (FAIL_PATTERNS.some((r) => r.test(output))) return 'fail';
+  // unittest: `Ran 0 tests` or every test skipped still ends in `OK`.
+  const ran = /^Ran (\d+) tests? in/m.exec(output);
+  if (ran) {
+    const skipped = /^OK \(skipped=(\d+)\)/m.exec(output);
+    if (ran[1] === '0' || (skipped && skipped[1] === ran[1])) return 'unknown';
+  }
   if (PASS_PATTERNS.some((r) => r.test(output))) return 'pass';
   return 'unknown';
 }
