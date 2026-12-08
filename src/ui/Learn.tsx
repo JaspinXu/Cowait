@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import { allDecks, saveDeck, tx, type Deck, type Flashcard } from '../learn/decks.js';
 import { nextCard, rate, dueCount, lastRated, type Rating } from '../learn/srs.js';
 import { localDay } from '../engine/state.js';
@@ -10,7 +10,7 @@ import { changesKey, generateCodebaseDeck, generateTopicDeck } from '../learn/ge
 // Decks saved by older versions (or edited by hand) are drawn through the same filter as new ones.
 import { safeText } from '../events.js';
 import { t } from '../i18n.js';
-import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps } from './common.js';
+import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 
 /**
@@ -31,8 +31,6 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
   const [reload, setReload] = useState(0);
   // Read again when the deck changes: `cowait learn` may have just written a new one.
   const decks = useMemo(() => allDecks(), [reload, st.learnDeck]);
-  const decksRef = useRef(decks);
-  decksRef.current = decks;
   const deckId = st.learnDeck === 'all' || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : 'all';
   const pool: Deck[] = deckId === 'all' ? decks : decks.filter((d) => d.id === deckId);
   const cards = useMemo(() => {
@@ -138,7 +136,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
     }
   };
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       if (topic.isOpen()) {
@@ -165,7 +163,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
         const recent = st.review.slice(-8);
         // The same changes again would only give the same questions in other words.
         // From the ref: a deck finished a moment ago is in it even before this handler is replaced.
-        const same = !writing.busy && decksRef.current.find((d) => d.source === changesKey(recent));
+        const same = !writing.busy && decks.find((d) => d.source === changesKey(recent));
         if (same) {
           update((s) => {
             s.learnDeck = same.id;

@@ -291,7 +291,20 @@ describe.skipIf(!hasGit)('a repository where git is too slow', () => {
 });
 
 describe('telling binary files from text', () => {
-  it('calls bytes binary for a NUL or for anything that is not UTF-8, and leaves text alone', async () => {
+  it('keeps a text file in another encoding as text: a few non-UTF-8 characters are not a binary file', async () => {
+    const { looksBinary } = await import('../src/shelledits.js');
+    // Latin-1: é and à are single bytes that are not UTF-8.
+    expect(looksBinary(Buffer.from('const name = "café"; // déjà vu\nexport default name;\n', 'latin1'))).toBe(false);
+    // GBK: a Chinese comment in a C file (中文注释), common in older projects on Chinese Windows.
+    const gbk = Buffer.concat([
+      Buffer.from('#include <stdio.h>\nint main(void) {\n  int total = 0; // '),
+      Buffer.from([0xd6, 0xd0, 0xce, 0xc4, 0xd7, 0xa2, 0xca, 0xcd]),
+      Buffer.from('\n  return total;\n}\n'),
+    ]);
+    expect(looksBinary(gbk)).toBe(false);
+  });
+
+  it('calls bytes binary for a NUL or for mostly not UTF-8, and leaves text alone', async () => {
     const { looksBinary } = await import('../src/shelledits.js');
     expect(looksBinary(Buffer.from('plain text\nwith 中文 and emoji 🎉\n'))).toBe(false);
     expect(looksBinary(Buffer.from([0x61, 0, 0x62]))).toBe(true);

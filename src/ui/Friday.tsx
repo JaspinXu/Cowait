@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import stringWidth from 'string-width';
 import {
   CAST_INFO,
@@ -27,7 +27,7 @@ import { settleFriday } from '../game/meta.js';
 import { ECON } from '../engine/economy.js';
 import { localDay, type State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
-import { Para, fit, useHint, useRefState, type ModeProps } from './common.js';
+import { Para, fit, useHint, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 import { Portrait, SPRITE_H, SPRITE_W, canDrawPixels } from './Pixel.js';
 import { wrapText } from '../text.js';
@@ -249,7 +249,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
     return 'end' as const;
   };
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       if (key.escape) return onExit();

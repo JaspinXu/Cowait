@@ -1351,6 +1351,373 @@ var init_i18n = __esm({
   }
 });
 
+// node_modules/ansi-regex/index.js
+function ansiRegex({ onlyFirst = false } = {}) {
+  const ST = String.raw`(?:\u0007|\u001B\u005C|\u009C)`;
+  const osc = String.raw`(?:(?:\u001B\]|\u009D)[^\u0007\u001B\u009C\u009D]*${ST})`;
+  const csi = String.raw`[\u001B\u009B][[\]()#;?]*(?:\d{1,4}(?:[;:]\d{0,4})*)?[A-PR-TZcf-nq-uy=><~]`;
+  const csiPrivate = String.raw`(?:\u001B\[|\u009B)[<=>][0-9;:]*[A-PR-TZcf-nq-uy~]`;
+  const pattern = `${osc}|${csiPrivate}|${csi}`;
+  return new RegExp(pattern, onlyFirst ? void 0 : "g");
+}
+var init_ansi_regex = __esm({
+  "node_modules/ansi-regex/index.js"() {
+  }
+});
+
+// node_modules/strip-ansi/index.js
+function stripAnsi(string) {
+  if (typeof string !== "string") {
+    throw new TypeError(`Expected a \`string\`, got \`${typeof string}\``);
+  }
+  if (!string.includes("\x1B") && !string.includes("\x9B")) {
+    return string;
+  }
+  return string.replace(regex, "");
+}
+var regex;
+var init_strip_ansi = __esm({
+  "node_modules/strip-ansi/index.js"() {
+    init_ansi_regex();
+    regex = ansiRegex();
+  }
+});
+
+// node_modules/get-east-asian-width/lookup-data.js
+var ambiguousMinimalCodePoint, ambiguousMaximumCodePoint, ambiguousRanges, fullwidthMinimalCodePoint, fullwidthMaximumCodePoint, fullwidthRanges, wideMinimalCodePoint, wideMaximumCodePoint, wideRanges;
+var init_lookup_data = __esm({
+  "node_modules/get-east-asian-width/lookup-data.js"() {
+    ambiguousMinimalCodePoint = 161;
+    ambiguousMaximumCodePoint = 1114109;
+    ambiguousRanges = [161, 161, 164, 164, 167, 168, 170, 170, 173, 174, 176, 180, 182, 186, 188, 191, 198, 198, 208, 208, 215, 216, 222, 225, 230, 230, 232, 234, 236, 237, 240, 240, 242, 243, 247, 250, 252, 252, 254, 254, 257, 257, 273, 273, 275, 275, 283, 283, 294, 295, 299, 299, 305, 307, 312, 312, 319, 322, 324, 324, 328, 331, 333, 333, 338, 339, 358, 359, 363, 363, 462, 462, 464, 464, 466, 466, 468, 468, 470, 470, 472, 472, 474, 474, 476, 476, 593, 593, 609, 609, 708, 708, 711, 711, 713, 715, 717, 717, 720, 720, 728, 731, 733, 733, 735, 735, 768, 879, 913, 929, 931, 937, 945, 961, 963, 969, 1025, 1025, 1040, 1103, 1105, 1105, 8208, 8208, 8211, 8214, 8216, 8217, 8220, 8221, 8224, 8226, 8228, 8231, 8240, 8240, 8242, 8243, 8245, 8245, 8251, 8251, 8254, 8254, 8308, 8308, 8319, 8319, 8321, 8324, 8364, 8364, 8451, 8451, 8453, 8453, 8457, 8457, 8467, 8467, 8470, 8470, 8481, 8482, 8486, 8486, 8491, 8491, 8531, 8532, 8539, 8542, 8544, 8555, 8560, 8569, 8585, 8585, 8592, 8601, 8632, 8633, 8658, 8658, 8660, 8660, 8679, 8679, 8704, 8704, 8706, 8707, 8711, 8712, 8715, 8715, 8719, 8719, 8721, 8721, 8725, 8725, 8730, 8730, 8733, 8736, 8739, 8739, 8741, 8741, 8743, 8748, 8750, 8750, 8756, 8759, 8764, 8765, 8776, 8776, 8780, 8780, 8786, 8786, 8800, 8801, 8804, 8807, 8810, 8811, 8814, 8815, 8834, 8835, 8838, 8839, 8853, 8853, 8857, 8857, 8869, 8869, 8895, 8895, 8978, 8978, 9312, 9449, 9451, 9547, 9552, 9587, 9600, 9615, 9618, 9621, 9632, 9633, 9635, 9641, 9650, 9651, 9654, 9655, 9660, 9661, 9664, 9665, 9670, 9672, 9675, 9675, 9678, 9681, 9698, 9701, 9711, 9711, 9733, 9734, 9737, 9737, 9742, 9743, 9756, 9756, 9758, 9758, 9792, 9792, 9794, 9794, 9824, 9825, 9827, 9829, 9831, 9834, 9836, 9837, 9839, 9839, 9886, 9887, 9919, 9919, 9926, 9933, 9935, 9939, 9941, 9953, 9955, 9955, 9960, 9961, 9963, 9969, 9972, 9972, 9974, 9977, 9979, 9980, 9982, 9983, 10045, 10045, 10102, 10111, 11094, 11097, 12872, 12879, 57344, 63743, 65024, 65039, 65533, 65533, 127232, 127242, 127248, 127277, 127280, 127337, 127344, 127373, 127375, 127376, 127387, 127404, 917760, 917999, 983040, 1048573, 1048576, 1114109];
+    fullwidthMinimalCodePoint = 12288;
+    fullwidthMaximumCodePoint = 65510;
+    fullwidthRanges = [12288, 12288, 65281, 65376, 65504, 65510];
+    wideMinimalCodePoint = 4352;
+    wideMaximumCodePoint = 262141;
+    wideRanges = [4352, 4447, 8986, 8987, 9001, 9002, 9193, 9196, 9200, 9200, 9203, 9203, 9725, 9726, 9748, 9749, 9776, 9783, 9800, 9811, 9855, 9855, 9866, 9871, 9875, 9875, 9889, 9889, 9898, 9899, 9917, 9918, 9924, 9925, 9934, 9934, 9940, 9940, 9962, 9962, 9970, 9971, 9973, 9973, 9978, 9978, 9981, 9981, 9989, 9989, 9994, 9995, 10024, 10024, 10060, 10060, 10062, 10062, 10067, 10069, 10071, 10071, 10133, 10135, 10160, 10160, 10175, 10175, 11035, 11036, 11088, 11088, 11093, 11093, 11904, 11929, 11931, 12019, 12032, 12245, 12272, 12287, 12289, 12350, 12353, 12438, 12441, 12543, 12549, 12591, 12593, 12686, 12688, 12773, 12783, 12830, 12832, 12871, 12880, 42124, 42128, 42182, 43360, 43388, 44032, 55203, 63744, 64255, 65040, 65049, 65072, 65106, 65108, 65126, 65128, 65131, 94176, 94180, 94192, 94198, 94208, 101594, 101631, 101664, 101760, 101874, 101888, 102801, 102816, 102866, 110576, 110579, 110581, 110587, 110589, 110590, 110592, 110888, 110898, 110898, 110928, 110930, 110933, 110933, 110948, 110952, 110960, 111355, 119552, 119638, 119648, 119670, 126980, 126980, 127183, 127183, 127374, 127374, 127377, 127386, 127406, 127406, 127488, 127490, 127504, 127547, 127552, 127560, 127568, 127569, 127584, 127589, 127744, 127776, 127789, 127797, 127799, 127868, 127870, 127891, 127904, 127946, 127951, 127955, 127968, 127984, 127988, 127988, 127992, 128062, 128064, 128064, 128066, 128252, 128255, 128317, 128331, 128334, 128336, 128359, 128378, 128378, 128405, 128406, 128420, 128420, 128507, 128591, 128640, 128709, 128716, 128716, 128720, 128722, 128725, 128729, 128732, 128735, 128747, 128748, 128756, 128764, 128986, 128986, 128992, 129003, 129008, 129008, 129292, 129338, 129340, 129349, 129351, 129535, 129648, 129660, 129664, 129734, 129736, 129736, 129740, 129757, 129759, 129771, 129775, 129786, 131072, 196605, 196608, 262141];
+  }
+});
+
+// node_modules/get-east-asian-width/utilities.js
+var isInRange;
+var init_utilities = __esm({
+  "node_modules/get-east-asian-width/utilities.js"() {
+    isInRange = (ranges, codePoint) => {
+      let low = 0;
+      let high = Math.floor(ranges.length / 2) - 1;
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        const i = mid * 2;
+        if (codePoint < ranges[i]) {
+          high = mid - 1;
+        } else if (codePoint > ranges[i + 1]) {
+          low = mid + 1;
+        } else {
+          return true;
+        }
+      }
+      return false;
+    };
+  }
+});
+
+// node_modules/get-east-asian-width/lookup.js
+function findWideFastPathRange(ranges) {
+  let fastPathStart = ranges[0];
+  let fastPathEnd = ranges[1];
+  for (let index = 0; index < ranges.length; index += 2) {
+    const start = ranges[index];
+    const end = ranges[index + 1];
+    if (commonCjkCodePoint >= start && commonCjkCodePoint <= end) {
+      return [start, end];
+    }
+    if (end - start > fastPathEnd - fastPathStart) {
+      fastPathStart = start;
+      fastPathEnd = end;
+    }
+  }
+  return [fastPathStart, fastPathEnd];
+}
+var commonCjkCodePoint, wideFastPathStart, wideFastPathEnd, isAmbiguous, isFullwidth, isWide;
+var init_lookup = __esm({
+  "node_modules/get-east-asian-width/lookup.js"() {
+    init_lookup_data();
+    init_utilities();
+    commonCjkCodePoint = 19968;
+    [wideFastPathStart, wideFastPathEnd] = /* @__PURE__ */ findWideFastPathRange(wideRanges);
+    isAmbiguous = (codePoint) => {
+      if (codePoint < ambiguousMinimalCodePoint || codePoint > ambiguousMaximumCodePoint) {
+        return false;
+      }
+      return isInRange(ambiguousRanges, codePoint);
+    };
+    isFullwidth = (codePoint) => {
+      if (codePoint < fullwidthMinimalCodePoint || codePoint > fullwidthMaximumCodePoint) {
+        return false;
+      }
+      return isInRange(fullwidthRanges, codePoint);
+    };
+    isWide = (codePoint) => {
+      if (codePoint >= wideFastPathStart && codePoint <= wideFastPathEnd) {
+        return true;
+      }
+      if (codePoint < wideMinimalCodePoint || codePoint > wideMaximumCodePoint) {
+        return false;
+      }
+      return isInRange(wideRanges, codePoint);
+    };
+  }
+});
+
+// node_modules/get-east-asian-width/index.js
+function validate(codePoint) {
+  if (!Number.isSafeInteger(codePoint)) {
+    throw new TypeError(`Expected a code point, got \`${typeof codePoint}\`.`);
+  }
+}
+function eastAsianWidth(codePoint, { ambiguousAsWide = false } = {}) {
+  validate(codePoint);
+  if (isFullwidth(codePoint) || isWide(codePoint) || ambiguousAsWide && isAmbiguous(codePoint)) {
+    return 2;
+  }
+  return 1;
+}
+var init_get_east_asian_width = __esm({
+  "node_modules/get-east-asian-width/index.js"() {
+    init_lookup();
+    init_lookup();
+  }
+});
+
+// node_modules/string-width/index.js
+function isDoubleWidthNonRgiEmojiSequence(segment) {
+  if (segment.length > 50) {
+    return false;
+  }
+  if (unqualifiedKeycapRegex.test(segment)) {
+    return true;
+  }
+  if (segment.includes("\u200D")) {
+    const pictographics = segment.match(extendedPictographicRegex);
+    return pictographics !== null && pictographics.length >= 2;
+  }
+  return false;
+}
+function baseVisible(segment) {
+  const index = segment.search(visibleCharacterRegex);
+  return index === -1 ? void 0 : segment.slice(index);
+}
+function isHangulLeadingJamo(codePoint) {
+  return codePoint >= 4352 && codePoint <= 4447 || codePoint >= 43360 && codePoint <= 43388;
+}
+function isHangulVowelJamo(codePoint) {
+  return codePoint >= 4448 && codePoint <= 4519 || codePoint >= 55216 && codePoint <= 55238;
+}
+function isHangulTrailingJamo(codePoint) {
+  return codePoint >= 4520 && codePoint <= 4607 || codePoint >= 55243 && codePoint <= 55291;
+}
+function isHangulJamo(codePoint) {
+  return isHangulLeadingJamo(codePoint) || isHangulVowelJamo(codePoint) || isHangulTrailingJamo(codePoint);
+}
+function hangulClusterWidth(visibleSegment, eastAsianWidthOptions) {
+  const codePoints = [];
+  for (const character of visibleSegment) {
+    if (!visibleCharacterRegex.test(character)) {
+      continue;
+    }
+    codePoints.push(character.codePointAt(0));
+  }
+  if (codePoints.length === 0) {
+    return void 0;
+  }
+  let width = 0;
+  for (let index = 0; index < codePoints.length; index++) {
+    const codePoint = codePoints[index];
+    if (!isHangulJamo(codePoint)) {
+      if (width === 0) {
+        return void 0;
+      }
+      for (let remaining = index; remaining < codePoints.length; remaining++) {
+        width += eastAsianWidth(codePoints[remaining], eastAsianWidthOptions);
+      }
+      return width;
+    }
+    if (isHangulLeadingJamo(codePoint) && isHangulVowelJamo(codePoints[index + 1])) {
+      width += 2;
+      index += isHangulTrailingJamo(codePoints[index + 2]) ? 2 : 1;
+      continue;
+    }
+    width += eastAsianWidth(codePoint, eastAsianWidthOptions);
+  }
+  return width;
+}
+function trailingWidth(visibleSegment, eastAsianWidthOptions) {
+  let extra = 0;
+  let first2 = true;
+  for (const character of visibleSegment) {
+    if (first2) {
+      first2 = false;
+      continue;
+    }
+    if (spacingMarkRegex.test(character) || character >= "\uFF00" && character <= "\uFFEF") {
+      extra += eastAsianWidth(character.codePointAt(0), eastAsianWidthOptions);
+    }
+  }
+  return extra;
+}
+function stringWidth(input, options = {}) {
+  if (typeof input !== "string" || input.length === 0) {
+    return 0;
+  }
+  const {
+    ambiguousIsNarrow = true,
+    countAnsiEscapeCodes = false
+  } = options;
+  let string = input;
+  if (!countAnsiEscapeCodes && (string.includes("\x1B") || string.includes("\x9B"))) {
+    string = stripAnsi(string);
+  }
+  if (string.length === 0) {
+    return 0;
+  }
+  if (/^[\u0020-\u007E]*$/.test(string)) {
+    return string.length;
+  }
+  let width = 0;
+  const eastAsianWidthOptions = { ambiguousAsWide: !ambiguousIsNarrow };
+  for (const { segment } of segmenter.segment(string)) {
+    const visibleSegment = baseVisible(segment);
+    if (visibleSegment === void 0) {
+      continue;
+    }
+    if (rgiEmojiRegex.test(segment) || isDoubleWidthNonRgiEmojiSequence(segment)) {
+      width += 2;
+      continue;
+    }
+    const hangulWidth = hangulClusterWidth(visibleSegment, eastAsianWidthOptions);
+    if (hangulWidth !== void 0) {
+      width += hangulWidth;
+      continue;
+    }
+    const codePoint = visibleSegment.codePointAt(0);
+    width += eastAsianWidth(codePoint, eastAsianWidthOptions);
+    width += trailingWidth(visibleSegment, eastAsianWidthOptions);
+  }
+  return width;
+}
+var segmenter, visibleCharacterRegex, spacingMarkRegex, rgiEmojiRegex, unqualifiedKeycapRegex, extendedPictographicRegex;
+var init_string_width = __esm({
+  "node_modules/string-width/index.js"() {
+    init_strip_ansi();
+    init_get_east_asian_width();
+    segmenter = new Intl.Segmenter();
+    visibleCharacterRegex = new RegExp("[^\\p{Default_Ignorable_Code_Point}\\p{Control}\\p{Format}\\p{Nonspacing_Mark}\\p{Enclosing_Mark}\\p{Surrogate}]", "v");
+    spacingMarkRegex = new RegExp("\\p{Spacing_Mark}", "v");
+    rgiEmojiRegex = new RegExp("^\\p{RGI_Emoji}$", "v");
+    unqualifiedKeycapRegex = /^[\d#*]\u20E3$/;
+    extendedPictographicRegex = new RegExp("\\p{Extended_Pictographic}", "gu");
+  }
+});
+
+// src/text.ts
+function splitByWidth(text, width) {
+  const w = Math.max(1, Math.floor(width));
+  const out = [];
+  let chunk = "";
+  let used = 0;
+  for (const { segment: g } of graphemes.segment(text)) {
+    const gw = stringWidth(g);
+    if (used + gw > w && used > 0) {
+      out.push(chunk);
+      chunk = "";
+      used = 0;
+    }
+    chunk += g;
+    used += gw;
+  }
+  out.push(chunk);
+  return out;
+}
+function units(text) {
+  const raw = [];
+  let word = "";
+  const flush = () => {
+    if (word) raw.push(word);
+    word = "";
+  };
+  for (const { segment: g } of graphemes.segment(text)) {
+    if (g === " ") {
+      flush();
+      raw.push(" ");
+    } else if (stringWidth(g) >= 2) {
+      flush();
+      raw.push(g);
+    } else word += g;
+  }
+  flush();
+  const glued = [];
+  for (const u of raw) {
+    const prev = glued.at(-1);
+    if (prev !== void 0 && prev !== " " && CLOSE.has(first(u))) glued[glued.length - 1] = prev + u;
+    else glued.push(u);
+  }
+  const out = [];
+  for (let i = 0; i < glued.length; i++) {
+    let u = glued[i];
+    while (OPEN.has(last(u)) && i + 1 < glued.length && glued[i + 1] !== " ") u += glued[++i];
+    out.push(u);
+  }
+  return out;
+}
+function wrapText(text, width) {
+  const w = Math.max(1, Math.floor(width));
+  const lines = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    let used = 0;
+    for (const u of units(para)) {
+      if (u === " ") {
+        if (used > 0 && used < w) {
+          line += " ";
+          used += 1;
+        }
+        continue;
+      }
+      const uw = stringWidth(u);
+      if (used + uw <= w) {
+        line += u;
+        used += uw;
+        continue;
+      }
+      if (used > 0) lines.push(line.trimEnd());
+      const pieces = uw <= w ? [u] : splitByWidth(u, w);
+      lines.push(...pieces.slice(0, -1));
+      line = pieces[pieces.length - 1];
+      used = stringWidth(line);
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+function colorAllowed(env2 = process.env) {
+  if (env2.FORCE_COLOR === "0") return false;
+  if ("NO_COLOR" in env2 && !env2.FORCE_COLOR) return false;
+  return env2.TERM !== "dumb";
+}
+var graphemes, CLOSE, OPEN, first, last;
+var init_text = __esm({
+  "src/text.ts"() {
+    "use strict";
+    init_string_width();
+    graphemes = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+    CLOSE = new Set(Array.from("\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF1F\uFF01\uFF09\u300B\u300D\u300F\u3011\u3015\u3009\u2026\u2019\u201D"));
+    OPEN = new Set(Array.from("\uFF08\u300A\u300C\u300E\u3010\u3014\u3008\u2018\u201C"));
+    first = (s) => Array.from(s)[0] ?? "";
+    last = (s) => Array.from(s).at(-1) ?? "";
+  }
+});
+
 // src/engine/state.ts
 function newState() {
   return {
@@ -6073,145 +6440,6 @@ var init_src = __esm({
   }
 });
 
-// node_modules/ansi-regex/index.js
-function ansiRegex({ onlyFirst = false } = {}) {
-  const ST = String.raw`(?:\u0007|\u001B\u005C|\u009C)`;
-  const osc = String.raw`(?:(?:\u001B\]|\u009D)[^\u0007\u001B\u009C\u009D]*${ST})`;
-  const csi = String.raw`[\u001B\u009B][[\]()#;?]*(?:\d{1,4}(?:[;:]\d{0,4})*)?[A-PR-TZcf-nq-uy=><~]`;
-  const csiPrivate = String.raw`(?:\u001B\[|\u009B)[<=>][0-9;:]*[A-PR-TZcf-nq-uy~]`;
-  const pattern = `${osc}|${csiPrivate}|${csi}`;
-  return new RegExp(pattern, onlyFirst ? void 0 : "g");
-}
-var init_ansi_regex = __esm({
-  "node_modules/ansi-regex/index.js"() {
-  }
-});
-
-// node_modules/strip-ansi/index.js
-function stripAnsi(string) {
-  if (typeof string !== "string") {
-    throw new TypeError(`Expected a \`string\`, got \`${typeof string}\``);
-  }
-  if (!string.includes("\x1B") && !string.includes("\x9B")) {
-    return string;
-  }
-  return string.replace(regex, "");
-}
-var regex;
-var init_strip_ansi = __esm({
-  "node_modules/strip-ansi/index.js"() {
-    init_ansi_regex();
-    regex = ansiRegex();
-  }
-});
-
-// node_modules/get-east-asian-width/lookup-data.js
-var ambiguousMinimalCodePoint, ambiguousMaximumCodePoint, ambiguousRanges, fullwidthMinimalCodePoint, fullwidthMaximumCodePoint, fullwidthRanges, wideMinimalCodePoint, wideMaximumCodePoint, wideRanges;
-var init_lookup_data = __esm({
-  "node_modules/get-east-asian-width/lookup-data.js"() {
-    ambiguousMinimalCodePoint = 161;
-    ambiguousMaximumCodePoint = 1114109;
-    ambiguousRanges = [161, 161, 164, 164, 167, 168, 170, 170, 173, 174, 176, 180, 182, 186, 188, 191, 198, 198, 208, 208, 215, 216, 222, 225, 230, 230, 232, 234, 236, 237, 240, 240, 242, 243, 247, 250, 252, 252, 254, 254, 257, 257, 273, 273, 275, 275, 283, 283, 294, 295, 299, 299, 305, 307, 312, 312, 319, 322, 324, 324, 328, 331, 333, 333, 338, 339, 358, 359, 363, 363, 462, 462, 464, 464, 466, 466, 468, 468, 470, 470, 472, 472, 474, 474, 476, 476, 593, 593, 609, 609, 708, 708, 711, 711, 713, 715, 717, 717, 720, 720, 728, 731, 733, 733, 735, 735, 768, 879, 913, 929, 931, 937, 945, 961, 963, 969, 1025, 1025, 1040, 1103, 1105, 1105, 8208, 8208, 8211, 8214, 8216, 8217, 8220, 8221, 8224, 8226, 8228, 8231, 8240, 8240, 8242, 8243, 8245, 8245, 8251, 8251, 8254, 8254, 8308, 8308, 8319, 8319, 8321, 8324, 8364, 8364, 8451, 8451, 8453, 8453, 8457, 8457, 8467, 8467, 8470, 8470, 8481, 8482, 8486, 8486, 8491, 8491, 8531, 8532, 8539, 8542, 8544, 8555, 8560, 8569, 8585, 8585, 8592, 8601, 8632, 8633, 8658, 8658, 8660, 8660, 8679, 8679, 8704, 8704, 8706, 8707, 8711, 8712, 8715, 8715, 8719, 8719, 8721, 8721, 8725, 8725, 8730, 8730, 8733, 8736, 8739, 8739, 8741, 8741, 8743, 8748, 8750, 8750, 8756, 8759, 8764, 8765, 8776, 8776, 8780, 8780, 8786, 8786, 8800, 8801, 8804, 8807, 8810, 8811, 8814, 8815, 8834, 8835, 8838, 8839, 8853, 8853, 8857, 8857, 8869, 8869, 8895, 8895, 8978, 8978, 9312, 9449, 9451, 9547, 9552, 9587, 9600, 9615, 9618, 9621, 9632, 9633, 9635, 9641, 9650, 9651, 9654, 9655, 9660, 9661, 9664, 9665, 9670, 9672, 9675, 9675, 9678, 9681, 9698, 9701, 9711, 9711, 9733, 9734, 9737, 9737, 9742, 9743, 9756, 9756, 9758, 9758, 9792, 9792, 9794, 9794, 9824, 9825, 9827, 9829, 9831, 9834, 9836, 9837, 9839, 9839, 9886, 9887, 9919, 9919, 9926, 9933, 9935, 9939, 9941, 9953, 9955, 9955, 9960, 9961, 9963, 9969, 9972, 9972, 9974, 9977, 9979, 9980, 9982, 9983, 10045, 10045, 10102, 10111, 11094, 11097, 12872, 12879, 57344, 63743, 65024, 65039, 65533, 65533, 127232, 127242, 127248, 127277, 127280, 127337, 127344, 127373, 127375, 127376, 127387, 127404, 917760, 917999, 983040, 1048573, 1048576, 1114109];
-    fullwidthMinimalCodePoint = 12288;
-    fullwidthMaximumCodePoint = 65510;
-    fullwidthRanges = [12288, 12288, 65281, 65376, 65504, 65510];
-    wideMinimalCodePoint = 4352;
-    wideMaximumCodePoint = 262141;
-    wideRanges = [4352, 4447, 8986, 8987, 9001, 9002, 9193, 9196, 9200, 9200, 9203, 9203, 9725, 9726, 9748, 9749, 9776, 9783, 9800, 9811, 9855, 9855, 9866, 9871, 9875, 9875, 9889, 9889, 9898, 9899, 9917, 9918, 9924, 9925, 9934, 9934, 9940, 9940, 9962, 9962, 9970, 9971, 9973, 9973, 9978, 9978, 9981, 9981, 9989, 9989, 9994, 9995, 10024, 10024, 10060, 10060, 10062, 10062, 10067, 10069, 10071, 10071, 10133, 10135, 10160, 10160, 10175, 10175, 11035, 11036, 11088, 11088, 11093, 11093, 11904, 11929, 11931, 12019, 12032, 12245, 12272, 12287, 12289, 12350, 12353, 12438, 12441, 12543, 12549, 12591, 12593, 12686, 12688, 12773, 12783, 12830, 12832, 12871, 12880, 42124, 42128, 42182, 43360, 43388, 44032, 55203, 63744, 64255, 65040, 65049, 65072, 65106, 65108, 65126, 65128, 65131, 94176, 94180, 94192, 94198, 94208, 101594, 101631, 101664, 101760, 101874, 101888, 102801, 102816, 102866, 110576, 110579, 110581, 110587, 110589, 110590, 110592, 110888, 110898, 110898, 110928, 110930, 110933, 110933, 110948, 110952, 110960, 111355, 119552, 119638, 119648, 119670, 126980, 126980, 127183, 127183, 127374, 127374, 127377, 127386, 127406, 127406, 127488, 127490, 127504, 127547, 127552, 127560, 127568, 127569, 127584, 127589, 127744, 127776, 127789, 127797, 127799, 127868, 127870, 127891, 127904, 127946, 127951, 127955, 127968, 127984, 127988, 127988, 127992, 128062, 128064, 128064, 128066, 128252, 128255, 128317, 128331, 128334, 128336, 128359, 128378, 128378, 128405, 128406, 128420, 128420, 128507, 128591, 128640, 128709, 128716, 128716, 128720, 128722, 128725, 128729, 128732, 128735, 128747, 128748, 128756, 128764, 128986, 128986, 128992, 129003, 129008, 129008, 129292, 129338, 129340, 129349, 129351, 129535, 129648, 129660, 129664, 129734, 129736, 129736, 129740, 129757, 129759, 129771, 129775, 129786, 131072, 196605, 196608, 262141];
-  }
-});
-
-// node_modules/get-east-asian-width/utilities.js
-var isInRange;
-var init_utilities = __esm({
-  "node_modules/get-east-asian-width/utilities.js"() {
-    isInRange = (ranges, codePoint) => {
-      let low = 0;
-      let high = Math.floor(ranges.length / 2) - 1;
-      while (low <= high) {
-        const mid = Math.floor((low + high) / 2);
-        const i = mid * 2;
-        if (codePoint < ranges[i]) {
-          high = mid - 1;
-        } else if (codePoint > ranges[i + 1]) {
-          low = mid + 1;
-        } else {
-          return true;
-        }
-      }
-      return false;
-    };
-  }
-});
-
-// node_modules/get-east-asian-width/lookup.js
-function findWideFastPathRange(ranges) {
-  let fastPathStart = ranges[0];
-  let fastPathEnd = ranges[1];
-  for (let index = 0; index < ranges.length; index += 2) {
-    const start = ranges[index];
-    const end = ranges[index + 1];
-    if (commonCjkCodePoint >= start && commonCjkCodePoint <= end) {
-      return [start, end];
-    }
-    if (end - start > fastPathEnd - fastPathStart) {
-      fastPathStart = start;
-      fastPathEnd = end;
-    }
-  }
-  return [fastPathStart, fastPathEnd];
-}
-var commonCjkCodePoint, wideFastPathStart, wideFastPathEnd, isAmbiguous, isFullwidth, isWide;
-var init_lookup = __esm({
-  "node_modules/get-east-asian-width/lookup.js"() {
-    init_lookup_data();
-    init_utilities();
-    commonCjkCodePoint = 19968;
-    [wideFastPathStart, wideFastPathEnd] = /* @__PURE__ */ findWideFastPathRange(wideRanges);
-    isAmbiguous = (codePoint) => {
-      if (codePoint < ambiguousMinimalCodePoint || codePoint > ambiguousMaximumCodePoint) {
-        return false;
-      }
-      return isInRange(ambiguousRanges, codePoint);
-    };
-    isFullwidth = (codePoint) => {
-      if (codePoint < fullwidthMinimalCodePoint || codePoint > fullwidthMaximumCodePoint) {
-        return false;
-      }
-      return isInRange(fullwidthRanges, codePoint);
-    };
-    isWide = (codePoint) => {
-      if (codePoint >= wideFastPathStart && codePoint <= wideFastPathEnd) {
-        return true;
-      }
-      if (codePoint < wideMinimalCodePoint || codePoint > wideMaximumCodePoint) {
-        return false;
-      }
-      return isInRange(wideRanges, codePoint);
-    };
-  }
-});
-
-// node_modules/get-east-asian-width/index.js
-function validate(codePoint) {
-  if (!Number.isSafeInteger(codePoint)) {
-    throw new TypeError(`Expected a code point, got \`${typeof codePoint}\`.`);
-  }
-}
-function eastAsianWidth(codePoint, { ambiguousAsWide = false } = {}) {
-  validate(codePoint);
-  if (isFullwidth(codePoint) || isWide(codePoint) || ambiguousAsWide && isAmbiguous(codePoint)) {
-    return 2;
-  }
-  return 1;
-}
-var init_get_east_asian_width = __esm({
-  "node_modules/get-east-asian-width/index.js"() {
-    init_lookup();
-    init_lookup();
-  }
-});
-
 // node_modules/emoji-regex/index.js
 var require_emoji_regex = __commonJS({
   "node_modules/emoji-regex/index.js"(exports, module) {
@@ -6222,7 +6450,7 @@ var require_emoji_regex = __commonJS({
 });
 
 // node_modules/wrap-ansi/node_modules/string-width/index.js
-function stringWidth(string, options = {}) {
+function stringWidth2(string, options = {}) {
   if (typeof string !== "string" || string.length === 0) {
     return 0;
   }
@@ -6238,7 +6466,7 @@ function stringWidth(string, options = {}) {
   }
   let width = 0;
   const eastAsianWidthOptions = { ambiguousAsWide: !ambiguousIsNarrow };
-  for (const { segment: character } of segmenter.segment(string)) {
+  for (const { segment: character } of segmenter2.segment(string)) {
     const codePoint = character.codePointAt(0);
     if (codePoint <= 31 || codePoint >= 127 && codePoint <= 159) {
       continue;
@@ -6266,13 +6494,13 @@ function stringWidth(string, options = {}) {
   }
   return width;
 }
-var import_emoji_regex, segmenter, defaultIgnorableCodePointRegex;
-var init_string_width = __esm({
+var import_emoji_regex, segmenter2, defaultIgnorableCodePointRegex;
+var init_string_width2 = __esm({
   "node_modules/wrap-ansi/node_modules/string-width/index.js"() {
     init_strip_ansi();
     init_get_east_asian_width();
     import_emoji_regex = __toESM(require_emoji_regex(), 1);
-    segmenter = new Intl.Segmenter();
+    segmenter2 = new Intl.Segmenter();
     defaultIgnorableCodePointRegex = new RegExp("^\\p{Default_Ignorable_Code_Point}$", "u");
   }
 });
@@ -6475,7 +6703,7 @@ function wrapAnsi(string, columns, options) {
 var ESCAPES, END_CODE, ANSI_ESCAPE_BELL, ANSI_CSI, ANSI_OSC, ANSI_SGR_TERMINATOR, ANSI_ESCAPE_LINK, wrapAnsiCode, wrapAnsiHyperlink, wordLengths, wrapWord, stringVisibleTrimSpacesRight, exec;
 var init_wrap_ansi = __esm({
   "node_modules/wrap-ansi/index.js"() {
-    init_string_width();
+    init_string_width2();
     init_strip_ansi();
     init_ansi_styles();
     ESCAPES = /* @__PURE__ */ new Set([
@@ -6490,14 +6718,14 @@ var init_wrap_ansi = __esm({
     ANSI_ESCAPE_LINK = `${ANSI_OSC}8;;`;
     wrapAnsiCode = (code) => `${ESCAPES.values().next().value}${ANSI_CSI}${code}${ANSI_SGR_TERMINATOR}`;
     wrapAnsiHyperlink = (url) => `${ESCAPES.values().next().value}${ANSI_ESCAPE_LINK}${url}${ANSI_ESCAPE_BELL}`;
-    wordLengths = (string) => string.split(" ").map((character) => stringWidth(character));
+    wordLengths = (string) => string.split(" ").map((character) => stringWidth2(character));
     wrapWord = (rows, word, columns) => {
       const characters = [...word];
       let isInsideEscape = false;
       let isInsideLinkEscape = false;
-      let visible = stringWidth(stripAnsi(rows.at(-1)));
+      let visible = stringWidth2(stripAnsi(rows.at(-1)));
       for (const [index, character] of characters.entries()) {
-        const characterLength = stringWidth(character);
+        const characterLength = stringWidth2(character);
         if (visible + characterLength <= columns) {
           rows[rows.length - 1] += character;
         } else {
@@ -6534,7 +6762,7 @@ var init_wrap_ansi = __esm({
       const words2 = string.split(" ");
       let last2 = words2.length;
       while (last2 > 0) {
-        if (stringWidth(words2[last2 - 1]) > 0) {
+        if (stringWidth2(words2[last2 - 1]) > 0) {
           break;
         }
         last2--;
@@ -6557,7 +6785,7 @@ var init_wrap_ansi = __esm({
         if (options.trim !== false) {
           rows[rows.length - 1] = rows.at(-1).trimStart();
         }
-        let rowLength = stringWidth(rows.at(-1));
+        let rowLength = stringWidth2(rows.at(-1));
         if (index !== 0) {
           if (rowLength >= columns && (options.wordWrap === false || options.trim === false)) {
             rows.push("");
@@ -15227,147 +15455,17 @@ var require_react_reconciler = __commonJS({
   }
 });
 
-// node_modules/string-width/index.js
-function isDoubleWidthNonRgiEmojiSequence(segment) {
-  if (segment.length > 50) {
-    return false;
-  }
-  if (unqualifiedKeycapRegex.test(segment)) {
-    return true;
-  }
-  if (segment.includes("\u200D")) {
-    const pictographics = segment.match(extendedPictographicRegex);
-    return pictographics !== null && pictographics.length >= 2;
-  }
-  return false;
-}
-function baseVisible(segment) {
-  const index = segment.search(visibleCharacterRegex);
-  return index === -1 ? void 0 : segment.slice(index);
-}
-function isHangulLeadingJamo(codePoint) {
-  return codePoint >= 4352 && codePoint <= 4447 || codePoint >= 43360 && codePoint <= 43388;
-}
-function isHangulVowelJamo(codePoint) {
-  return codePoint >= 4448 && codePoint <= 4519 || codePoint >= 55216 && codePoint <= 55238;
-}
-function isHangulTrailingJamo(codePoint) {
-  return codePoint >= 4520 && codePoint <= 4607 || codePoint >= 55243 && codePoint <= 55291;
-}
-function isHangulJamo(codePoint) {
-  return isHangulLeadingJamo(codePoint) || isHangulVowelJamo(codePoint) || isHangulTrailingJamo(codePoint);
-}
-function hangulClusterWidth(visibleSegment, eastAsianWidthOptions) {
-  const codePoints = [];
-  for (const character of visibleSegment) {
-    if (!visibleCharacterRegex.test(character)) {
-      continue;
-    }
-    codePoints.push(character.codePointAt(0));
-  }
-  if (codePoints.length === 0) {
-    return void 0;
-  }
-  let width = 0;
-  for (let index = 0; index < codePoints.length; index++) {
-    const codePoint = codePoints[index];
-    if (!isHangulJamo(codePoint)) {
-      if (width === 0) {
-        return void 0;
-      }
-      for (let remaining = index; remaining < codePoints.length; remaining++) {
-        width += eastAsianWidth(codePoints[remaining], eastAsianWidthOptions);
-      }
-      return width;
-    }
-    if (isHangulLeadingJamo(codePoint) && isHangulVowelJamo(codePoints[index + 1])) {
-      width += 2;
-      index += isHangulTrailingJamo(codePoints[index + 2]) ? 2 : 1;
-      continue;
-    }
-    width += eastAsianWidth(codePoint, eastAsianWidthOptions);
-  }
-  return width;
-}
-function trailingWidth(visibleSegment, eastAsianWidthOptions) {
-  let extra = 0;
-  let first2 = true;
-  for (const character of visibleSegment) {
-    if (first2) {
-      first2 = false;
-      continue;
-    }
-    if (spacingMarkRegex.test(character) || character >= "\uFF00" && character <= "\uFFEF") {
-      extra += eastAsianWidth(character.codePointAt(0), eastAsianWidthOptions);
-    }
-  }
-  return extra;
-}
-function stringWidth2(input, options = {}) {
-  if (typeof input !== "string" || input.length === 0) {
-    return 0;
-  }
-  const {
-    ambiguousIsNarrow = true,
-    countAnsiEscapeCodes = false
-  } = options;
-  let string = input;
-  if (!countAnsiEscapeCodes && (string.includes("\x1B") || string.includes("\x9B"))) {
-    string = stripAnsi(string);
-  }
-  if (string.length === 0) {
-    return 0;
-  }
-  if (/^[\u0020-\u007E]*$/.test(string)) {
-    return string.length;
-  }
-  let width = 0;
-  const eastAsianWidthOptions = { ambiguousAsWide: !ambiguousIsNarrow };
-  for (const { segment } of segmenter2.segment(string)) {
-    const visibleSegment = baseVisible(segment);
-    if (visibleSegment === void 0) {
-      continue;
-    }
-    if (rgiEmojiRegex.test(segment) || isDoubleWidthNonRgiEmojiSequence(segment)) {
-      width += 2;
-      continue;
-    }
-    const hangulWidth = hangulClusterWidth(visibleSegment, eastAsianWidthOptions);
-    if (hangulWidth !== void 0) {
-      width += hangulWidth;
-      continue;
-    }
-    const codePoint = visibleSegment.codePointAt(0);
-    width += eastAsianWidth(codePoint, eastAsianWidthOptions);
-    width += trailingWidth(visibleSegment, eastAsianWidthOptions);
-  }
-  return width;
-}
-var segmenter2, visibleCharacterRegex, spacingMarkRegex, rgiEmojiRegex, unqualifiedKeycapRegex, extendedPictographicRegex;
-var init_string_width2 = __esm({
-  "node_modules/string-width/index.js"() {
-    init_strip_ansi();
-    init_get_east_asian_width();
-    segmenter2 = new Intl.Segmenter();
-    visibleCharacterRegex = new RegExp("[^\\p{Default_Ignorable_Code_Point}\\p{Control}\\p{Format}\\p{Nonspacing_Mark}\\p{Enclosing_Mark}\\p{Surrogate}]", "v");
-    spacingMarkRegex = new RegExp("\\p{Spacing_Mark}", "v");
-    rgiEmojiRegex = new RegExp("^\\p{RGI_Emoji}$", "v");
-    unqualifiedKeycapRegex = /^[\d#*]\u20E3$/;
-    extendedPictographicRegex = new RegExp("\\p{Extended_Pictographic}", "gu");
-  }
-});
-
 // node_modules/widest-line/index.js
 function widestLine(string) {
   let lineWidth = 0;
   for (const line of string.split("\n")) {
-    lineWidth = Math.max(lineWidth, stringWidth2(line));
+    lineWidth = Math.max(lineWidth, stringWidth(line));
   }
   return lineWidth;
 }
 var init_widest_line = __esm({
   "node_modules/widest-line/index.js"() {
-    init_string_width2();
+    init_string_width();
   }
 });
 
@@ -16263,7 +16361,7 @@ function cliTruncate(text, columns, options = {}) {
   if (columns < 1) {
     return "";
   }
-  const length = stringWidth2(text);
+  const length = stringWidth(text);
   if (length <= columns) {
     return text;
   }
@@ -16329,7 +16427,7 @@ function cliTruncate(text, columns, options = {}) {
     if (space) {
       truncationCharacter += " ";
     }
-    const right = sliceAnsi(text, length - columns + stringWidth2(truncationCharacter), length);
+    const right = sliceAnsi(text, length - columns + stringWidth(truncationCharacter), length);
     return prependWithInheritedStyleFromStart(truncationCharacter, right);
   }
   if (position === "middle") {
@@ -16342,7 +16440,7 @@ function cliTruncate(text, columns, options = {}) {
       const spaceNearSecondBreakPoint = getIndexOfNearestSpace(text, length - (columns - half) + 1, true);
       return sliceAnsi(text, 0, spaceNearFirstBreakPoint) + truncationCharacter + sliceAnsi(text, spaceNearSecondBreakPoint, length).trim();
     }
-    return sliceAnsi(text, 0, half) + truncationCharacter + sliceAnsi(text, length - (columns - half) + stringWidth2(truncationCharacter), length);
+    return sliceAnsi(text, 0, half) + truncationCharacter + sliceAnsi(text, length - (columns - half) + stringWidth(truncationCharacter), length);
   }
   if (position === "end") {
     if (preferTruncationOnSpace) {
@@ -16353,7 +16451,7 @@ function cliTruncate(text, columns, options = {}) {
     if (space) {
       truncationCharacter = ` ${truncationCharacter}`;
     }
-    const left = sliceAnsi(text, 0, columns - stringWidth2(truncationCharacter));
+    const left = sliceAnsi(text, 0, columns - stringWidth(truncationCharacter));
     return appendWithInheritedStyleFromEnd(left, truncationCharacter);
   }
   throw new Error(`Expected \`options.position\` to be either \`start\`, \`middle\` or \`end\`, got ${position}`);
@@ -16361,18 +16459,18 @@ function cliTruncate(text, columns, options = {}) {
 var init_cli_truncate = __esm({
   "node_modules/cli-truncate/index.js"() {
     init_slice_ansi();
-    init_string_width2();
+    init_string_width();
   }
 });
 
 // node_modules/ink/build/wrap-text.js
-var cache2, wrapText, wrap_text_default;
+var cache2, wrapText2, wrap_text_default;
 var init_wrap_text = __esm({
   "node_modules/ink/build/wrap-text.js"() {
     init_wrap_ansi();
     init_cli_truncate();
     cache2 = {};
-    wrapText = (text, maxWidth, wrapType) => {
+    wrapText2 = (text, maxWidth, wrapType) => {
       const cacheKey = text + String(maxWidth) + String(wrapType);
       const cachedText = cache2[cacheKey];
       if (cachedText) {
@@ -16398,7 +16496,7 @@ var init_wrap_text = __esm({
       cache2[cacheKey] = wrappedText;
       return wrappedText;
     };
-    wrap_text_default = wrapText;
+    wrap_text_default = wrapText2;
   }
 });
 
@@ -18647,7 +18745,7 @@ var OutputCaches, Output;
 var init_output = __esm({
   "node_modules/ink/build/output.js"() {
     init_slice_ansi();
-    init_string_width2();
+    init_string_width();
     init_build();
     OutputCaches = class {
       widths = /* @__PURE__ */ new Map();
@@ -18664,7 +18762,7 @@ var init_output = __esm({
       getStringWidth(text) {
         let cached = this.widths.get(text);
         if (cached === void 0) {
-          cached = stringWidth2(text);
+          cached = stringWidth(text);
           this.widths.set(text, cached);
         }
         return cached;
@@ -22413,99 +22511,6 @@ var init_libesm = __esm({
   }
 });
 
-// src/text.ts
-function splitByWidth(text, width) {
-  const w = Math.max(1, Math.floor(width));
-  const out = [];
-  let chunk = "";
-  let used = 0;
-  for (const { segment: g } of graphemes.segment(text)) {
-    const gw = stringWidth2(g);
-    if (used + gw > w && used > 0) {
-      out.push(chunk);
-      chunk = "";
-      used = 0;
-    }
-    chunk += g;
-    used += gw;
-  }
-  out.push(chunk);
-  return out;
-}
-function units(text) {
-  const raw = [];
-  let word = "";
-  const flush = () => {
-    if (word) raw.push(word);
-    word = "";
-  };
-  for (const { segment: g } of graphemes.segment(text)) {
-    if (g === " ") {
-      flush();
-      raw.push(" ");
-    } else if (stringWidth2(g) >= 2) {
-      flush();
-      raw.push(g);
-    } else word += g;
-  }
-  flush();
-  const glued = [];
-  for (const u of raw) {
-    const prev = glued.at(-1);
-    if (prev !== void 0 && prev !== " " && CLOSE.has(first(u))) glued[glued.length - 1] = prev + u;
-    else glued.push(u);
-  }
-  const out = [];
-  for (let i = 0; i < glued.length; i++) {
-    let u = glued[i];
-    while (OPEN.has(last(u)) && i + 1 < glued.length && glued[i + 1] !== " ") u += glued[++i];
-    out.push(u);
-  }
-  return out;
-}
-function wrapText2(text, width) {
-  const w = Math.max(1, Math.floor(width));
-  const lines = [];
-  for (const para of text.split("\n")) {
-    let line = "";
-    let used = 0;
-    for (const u of units(para)) {
-      if (u === " ") {
-        if (used > 0 && used < w) {
-          line += " ";
-          used += 1;
-        }
-        continue;
-      }
-      const uw = stringWidth2(u);
-      if (used + uw <= w) {
-        line += u;
-        used += uw;
-        continue;
-      }
-      if (used > 0) lines.push(line.trimEnd());
-      const pieces = uw <= w ? [u] : splitByWidth(u, w);
-      lines.push(...pieces.slice(0, -1));
-      line = pieces[pieces.length - 1];
-      used = stringWidth2(line);
-    }
-    lines.push(line.trimEnd());
-  }
-  return lines;
-}
-var graphemes, CLOSE, OPEN, first, last;
-var init_text = __esm({
-  "src/text.ts"() {
-    "use strict";
-    init_string_width2();
-    graphemes = new Intl.Segmenter(void 0, { granularity: "grapheme" });
-    CLOSE = new Set(Array.from("\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF1F\uFF01\uFF09\u300B\u300D\u300F\u3011\u3015\u3009\u2026\u2019\u201D"));
-    OPEN = new Set(Array.from("\uFF08\u300A\u300C\u300E\u3010\u3014\u3008\u2018\u201C"));
-    first = (s) => Array.from(s)[0] ?? "";
-    last = (s) => Array.from(s).at(-1) ?? "";
-  }
-});
-
 // src/engine/diff.ts
 function fromPatchLines(oldStart, newStart, lines, out) {
   let o = oldStart;
@@ -22683,7 +22688,7 @@ function padTo(s, width) {
   let out = "";
   let w = 0;
   for (const ch of s) {
-    const cw = stringWidth2(ch);
+    const cw = stringWidth(ch);
     if (w + cw > width) break;
     out += ch;
     w += cw;
@@ -22698,18 +22703,17 @@ function Bar({ value, max, width, color }) {
   ] });
 }
 function Para({ text, width, ...style }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { ...style, children: wrapText2(text, width).join("\n") });
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { ...style, children: wrapText(text, width).join("\n") });
 }
 function codeSpans(text, color = "yellow", env2 = process.env) {
   const parts2 = text.split("`");
-  const noColor = env2.FORCE_COLOR === "0" || "NO_COLOR" in env2 && !env2.FORCE_COLOR;
-  if (parts2.length < 3 || parts2.length % 2 === 0 || noColor) return text;
+  if (parts2.length < 3 || parts2.length % 2 === 0 || !colorAllowed(env2)) return text;
   return parts2.map(
     (p, i) => i % 2 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color, children: p }, i) : p
   );
 }
 function Labeled({ label, text, width, labelColor, code }) {
-  const body2 = wrapText2(label + text, width).join("\n");
+  const body2 = wrapText(label + text, width).join("\n");
   const cut = body2.startsWith(label) ? label.length : label.trimEnd().length;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: labelColor, bold: true, children: body2.slice(0, cut) }),
@@ -22717,7 +22721,7 @@ function Labeled({ label, text, width, labelColor, code }) {
   ] });
 }
 function fit(options, width) {
-  return options.find((o) => stringWidth2(o) <= width) ?? options[options.length - 1];
+  return options.find((o) => stringWidth(o) <= width) ?? options[options.length - 1];
 }
 function newNoteId() {
   return Math.random().toString(36).slice(2, 10);
@@ -22760,13 +22764,24 @@ function InputLine({ prompt, value }) {
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { inverse: true, children: " " })
   ] });
 }
+function useKeys(handler, opts) {
+  const latest = (0, import_react29.useRef)(handler);
+  const active = (0, import_react29.useRef)(opts?.isActive !== false);
+  (0, import_react29.useLayoutEffect)(() => {
+    latest.current = handler;
+    active.current = opts?.isActive !== false;
+  });
+  use_input_default((input, key2) => {
+    if (active.current) latest.current(input, key2);
+  }, opts);
+}
 var import_react29, import_jsx_runtime;
 var init_common = __esm({
   async "src/ui/common.tsx"() {
     "use strict";
     import_react29 = __toESM(require_react(), 1);
     await init_build2();
-    init_string_width2();
+    init_string_width();
     init_text();
     import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
   }
@@ -23120,7 +23135,7 @@ function layoutChips(cards, width, maxLines) {
   let hidden = 0;
   for (const card2 of cards) {
     const label = baseName(card2.file);
-    const w = stringWidth2(label) + 4;
+    const w = stringWidth(label) + 4;
     if (used + w > width - 4 && lines[lines.length - 1].length) {
       if (lines.length >= maxLines) {
         hidden++;
@@ -23296,7 +23311,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     else toast(t(lang, soon ? "rv_queued_busy" : "rv_queued_idle", { n: gain }), "cyan");
     setScroll(0);
   };
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       if (line.isOpen()) {
@@ -23432,7 +23447,7 @@ var init_Review = __esm({
     "use strict";
     import_react31 = __toESM(require_react(), 1);
     await init_build2();
-    init_string_width2();
+    init_string_width();
     init_state();
     init_economy();
     init_diff2();
@@ -24058,8 +24073,6 @@ function setWriting(busy, msg) {
 function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }) {
   const [reload, setReload] = (0, import_react32.useState)(0);
   const decks = (0, import_react32.useMemo)(() => allDecks(), [reload, st.learnDeck]);
-  const decksRef = (0, import_react32.useRef)(decks);
-  decksRef.current = decks;
   const deckId = st.learnDeck === "all" || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : "all";
   const pool = deckId === "all" ? decks : decks.filter((d) => d.id === deckId);
   const cards = (0, import_react32.useMemo)(() => {
@@ -24149,7 +24162,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
       setWriting(false, t(lang, "ln_failed", { e: aiErrorText(e, lang) }));
     }
   };
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       if (topic.isOpen()) {
@@ -24174,7 +24187,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
       if (input === "g") {
         if (!st.review.length) return setMsg(t(lang, "ln_no_changes"));
         const recent = st.review.slice(-8);
-        const same = !writing.busy && decksRef.current.find((d) => d.source === changesKey(recent));
+        const same = !writing.busy && decks.find((d) => d.source === changesKey(recent));
         if (same) {
           update((s) => {
             s.learnDeck = same.id;
@@ -25925,7 +25938,7 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     });
     setMsg(t(lang, "gm_bought", { n: r.name[lang] }));
   };
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       if (key2.escape && screen !== "shop") return onExit();
@@ -26014,7 +26027,7 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     const def = ENEMIES[e.id];
     const inc = incoming(run);
     const warn = inc === null ? null : inc > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_incoming", { n: inc }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_safe") });
-    const rowW = stringWidth2(
+    const rowW = stringWidth(
       `${t(lang, "gm_you")} HP ${run.hp}/${run.maxHp} ${" ".repeat(12)} ${t(lang, "gm_block")} ${b.block} \u25C6\u25C6\u25C6${b.double ? " \xD72" : ""}${b.observed ? ` [${t(lang, "gm_observed")}]` : ""}  ` + (inc === null ? "" : inc > 0 ? t(lang, "gm_incoming", { n: inc }) : t(lang, "gm_safe"))
     );
     const warnBelow = warn !== null && rowW > width;
@@ -26174,7 +26187,7 @@ var init_Dungeon = __esm({
     init_i18n();
     await init_common();
     await init_mouse();
-    init_string_width2();
+    init_string_width();
     import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
   }
 });
@@ -26228,7 +26241,7 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
     });
     setMsg(null);
   };
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       if (key2.escape) return onExit();
@@ -26670,7 +26683,7 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
     setDone({ wpm: r.wpm, acc: r.accuracy, best, prevBest: prev, source: run.source });
     setTyping(false);
   };
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       const run = ref.current;
@@ -27016,11 +27029,6 @@ var init_fridayArt = __esm({
 });
 
 // src/ui/Pixel.tsx
-function canDrawPixels(env2 = process.env) {
-  if (env2.FORCE_COLOR === "0") return false;
-  if ("NO_COLOR" in env2 && !env2.FORCE_COLOR) return false;
-  return env2.TERM !== "dumb";
-}
 function pixelRows(rows, palette) {
   const out = [];
   for (let y = 0; y < rows.length; y += 2) {
@@ -27085,14 +27093,16 @@ function Portrait({ who, mood, talking, motion, rows = SPRITE_H / 2 }) {
   if (!s) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: SPRITE_W, height: rows, flexShrink: 0 });
   return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(PixelArt, { rows: frameOf(s, mood, talking, blink).slice(0, rows * 2), palette: s.palette });
 }
-var import_react36, import_jsx_runtime9, SPRITE_W, SPRITE_H;
+var import_react36, import_jsx_runtime9, canDrawPixels, SPRITE_W, SPRITE_H;
 var init_Pixel = __esm({
   async "src/ui/Pixel.tsx"() {
     "use strict";
     import_react36 = __toESM(require_react(), 1);
     await init_build2();
     init_fridayArt();
+    init_text();
     import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+    canDrawPixels = colorAllowed;
     SPRITE_W = 28;
     SPRITE_H = 28;
   }
@@ -27236,7 +27246,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     if (p.line < lines.length - 1) return setPos({ beat, line: p.line + 1, chars: motion ? 0 : Infinity });
     return "end";
   };
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       if (key2.escape) return onExit();
@@ -27306,14 +27316,14 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     const text = Array.from(full).slice(0, shownChars).join("");
     const talking = motion && !!line && shownChars < Array.from(full).length;
     const flap = talking && Math.floor(shownChars / (lang === "zh" ? 2 : 4)) % 2 === 0;
-    const curRows = (who ? 1 : 0) + wrapText2(full || " ", textW).length;
+    const curRows = (who ? 1 : 0) + wrapText(full || " ", textW).length;
     const past = [];
     let used = curRows;
     for (let i = at - 1; i >= 0; i--) {
       const l5 = said[i];
       const sp = speakerOf(l5, lang);
       const name = sp ? sp.name + (lang === "zh" ? "\uFF1A" : ": ") : "";
-      const rows = wrapText2(name + l5.text[lang], textW);
+      const rows = wrapText(name + l5.text[lang], textW);
       if (used + rows.length + 1 > room) break;
       used += rows.length;
       past.unshift({ name, color: sp?.color ?? "gray", rows });
@@ -27333,7 +27343,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
         ] })
       ] }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: who ? void 0 : "gray", italic: !who, children: [
-        wrapText2(text || " ", textW).join("\n"),
+        wrapText(text || " ", textW).join("\n"),
         !talking && line ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: " \u25BE" }) : null
       ] })
     ] });
@@ -27442,7 +27452,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
     const ms = optionMeters(run, card2.id, i);
     const tags = METERS.filter((m) => ms[m]).map((m) => ({ m, s: METER_NAME[m][lang] + (insight ? ms[m] > 0 ? "\u25B2" : "\u25BC" : "") }));
-    const tagW = tags.reduce((a, x) => a + stringWidth2(x.s) + 1, 0);
+    const tagW = tags.reduce((a, x) => a + stringWidth(x.s) + 1, 0);
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Click, { width: w, onClick: () => pressKey(String(i + 1)), children: [
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", bold: true, children: ` ${i + 1}` }) }),
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: o.label[lang] }) }),
@@ -27469,7 +27479,7 @@ var init_Friday = __esm({
     "use strict";
     import_react37 = __toESM(require_react(), 1);
     await init_build2();
-    init_string_width2();
+    init_string_width();
     init_friday();
     init_meta();
     init_economy();
@@ -27490,7 +27500,7 @@ var init_Friday = __esm({
 
 // src/ui/Game.tsx
 function GameCrashed({ lang, active, blocked, width, setHint, onExit }) {
-  use_input_default(
+  useKeys(
     (_input, key2) => {
       if (!blocked() && key2.escape) onExit();
     },
@@ -27510,7 +27520,7 @@ function Game(props) {
   const openGame = (id) => update((s) => {
     s.arcade = id;
   });
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked() || arcade) return;
       if (/^[1-9]$/.test(input) && Number(input) <= GAMES.length) return openGame(GAMES[Number(input) - 1].id);
@@ -27642,7 +27652,7 @@ function Me(props) {
   };
   const achRows = Math.max(3, height - 2);
   const unlocked = ACHIEVEMENTS.filter((a) => st.achievements[a.id]);
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       const sc = screenRef.current;
@@ -27666,8 +27676,8 @@ function Me(props) {
   useHint(setHint, hint2, active);
   const w = width - 1;
   if (screen === "settings") {
-    const valueW = Math.max(...toggles.map((x) => stringWidth2(x.value(cfg))));
-    const labelW = Math.max(8, Math.min(w - 2 - valueW, Math.max(...toggles.map((x) => stringWidth2(t(lang, x.label)))) + 2));
+    const valueW = Math.max(...toggles.map((x) => stringWidth(x.value(cfg))));
+    const labelW = Math.max(8, Math.min(w - 2 - valueW, Math.max(...toggles.map((x) => stringWidth(t(lang, x.label)))) + 2));
     return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
       /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
       /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
@@ -27737,7 +27747,7 @@ var init_Me = __esm({
     init_state();
     init_runtime();
     init_i18n();
-    init_string_width2();
+    init_string_width();
     await init_common();
     await init_mouse();
     await init_Today();
@@ -28664,7 +28674,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
     setCfg({ ...cfg, panePath: found.path });
     toast(t(lang, "ph_path_ok"), "green");
   };
-  use_input_default(
+  useKeys(
     (input, key2) => {
       if (blocked()) return;
       if (line.isOpen()) return line.handle(input, key2, submitPath, () => setTyping(false));
@@ -28735,7 +28745,7 @@ function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setTyping, 
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_tip_${tool}`), width: w, color: "gray" })
     ] });
   }
-  const actW = (s) => s.action && s.state !== "ok" ? stringWidth2(t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url")) + 3 : 0;
+  const actW = (s) => s.action && s.state !== "ok" ? stringWidth(t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url")) + 3 : 0;
   return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
     header,
     !env2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_checking") }) : list.map((s, i) => {
@@ -28772,7 +28782,7 @@ var init_Phone = __esm({
   async "src/ui/Phone.tsx"() {
     "use strict";
     import_react40 = __toESM(require_react(), 1);
-    init_string_width2();
+    init_string_width();
     await init_build2();
     init_i18n();
     init_phone();
@@ -28815,15 +28825,15 @@ function projectFolder(cwd2, home = os9.homedir()) {
 function shortPath(p, room) {
   const home = os9.homedir();
   const s = home && within(p, home) ? "~" + p.slice(home.length) : p;
-  if (stringWidth2(s) <= room) return s;
+  if (stringWidth(s) <= room) return s;
   if (room < 8) return "";
   const chars = Array.from(s);
   let tail = "";
-  for (let i = chars.length - 1; i >= 0 && stringWidth2(chars[i] + tail) <= room - 1; i--) tail = chars[i] + tail;
+  for (let i = chars.length - 1; i >= 0 && stringWidth(chars[i] + tail) <= room - 1; i--) tail = chars[i] + tail;
   return "\u2026" + tail;
 }
 function toastLines(text, width) {
-  const lines = wrapText2(text, width);
+  const lines = wrapText(text, width);
   if (lines.length <= TOAST_LINES) return lines;
   const kept = lines.slice(0, TOAST_LINES);
   kept[TOAST_LINES - 1] = splitByWidth(kept[TOAST_LINES - 1], width - 1)[0] + "\u2026";
@@ -28874,7 +28884,7 @@ function Welcome({ lang, width, height, hooked, cwd: cwd2, inProject }) {
   const labW = lang === "zh" ? 6 : 9;
   const keyW = 7;
   const here = t(lang, "wl_here");
-  const folder = shortPath(cwd2, width - keyW - stringWidth2(here) - 2);
+  const folder = shortPath(cwd2, width - keyW - stringWidth(here) - 2);
   const opts = hooked ? [["Enter", KEY.enter, t(lang, "wl_start"), void 0, true]] : inProject ? [
     ["Enter", KEY.enter, folder ? `${here}  ${folder}` : here, void 0, true],
     ["g", "g", t(lang, "wl_global"), "gray", false]
@@ -28886,7 +28896,7 @@ function Welcome({ lang, width, height, hooked, cwd: cwd2, inProject }) {
   if (!hooked) opts.push(["Esc", KEY.esc, t(lang, "wl_later"), "gray", false]);
   opts.push(["L", "L", t(lang, "wl_lang"), "gray", false]);
   const status = t(lang, hooked ? "wl_ready" : inProject ? "wl_connect" : "wl_home");
-  const lines = (s, w) => wrapText2(s, w).length;
+  const lines = (s, w) => wrapText(s, w).length;
   const introH = lines(t(lang, "wl_lead"), width) + 2 + stepsList.reduce((n, [, d]) => n + lines(d, width - labW), 0) + 1;
   const choicesH = lines(status, width) + lines(t(lang, "wl_mouse"), width) + opts.reduce((n, o) => n + lines(o[2], width - keyW), 0);
   const intro = 1 + introH + choicesH <= height;
@@ -29097,7 +29107,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     if (cfg.updateCheck && checkUpdate) {
       checkUpdate().then((u) => {
         if (!u) return;
-        const cmd = stringWidth2(u.command) <= 30 ? u.command : "cowait update";
+        const cmd = stringWidth(u.command) <= 30 ? u.command : "cowait update";
         pushToast({ text: t(lang, "update_avail", { v: u.version, cmd }), color: "magenta", kind: "reward" });
       }).catch(() => void 0);
     }
@@ -29243,7 +29253,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   (0, import_react41.useEffect)(() => {
     setMouseReporting(cfg.mouse !== false);
   }, [cfg.mouse]);
-  use_input_default((input, key2) => {
+  useKeys((input, key2) => {
     if (narrowRef.current) {
       if (input === "q") exit();
       return;
@@ -29365,7 +29375,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   }
   const width = cols;
   const autoTag = cfg.autoMode ? `${t(lang, "auto")} ` : "";
-  const switchHint = fit([`${autoTag}Tab \u21C4`, "Tab \u21C4", "\u21C4", ""], width - 2 - tabText.reduce((a, s) => a + stringWidth2(s), 0));
+  const switchHint = fit([`${autoTag}Tab \u21C4`, "Tab \u21C4", "\u21C4", ""], width - 2 - tabText.reduce((a, s) => a + stringWidth(s), 0));
   const noteOpen = note.value !== null;
   const alertLines = alert ? 4 : 0;
   const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
@@ -29374,7 +29384,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : void 0;
   const tipText = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : "";
   const closeW = lang === "zh" ? 10 : 9;
-  const tipLines = tipText ? wrapText2(tipText, width - 1 - closeW).length + 1 : 0;
+  const tipLines = tipText ? wrapText(tipText, width - 1 - closeW).length + 1 : 0;
   tipShown.current = tipText ? mode : null;
   const neverHeard = st.offset === 0 && Object.keys(st.sessions).length === 0 && st.totals.turns === 0 && st.totals.cards === 0;
   const setup = !neverHeard ? null : !hooked ? inProject ? "hook" : "home" : demo ? null : "wait";
@@ -29490,7 +29500,7 @@ var init_App2 = __esm({
   async "src/ui/App.tsx"() {
     "use strict";
     import_react41 = __toESM(require_react(), 1);
-    init_string_width2();
+    init_string_width();
     await init_build2();
     init_config();
     init_reducer();
@@ -29871,6 +29881,7 @@ var init_report = __esm({
 init_exepath();
 init_config();
 init_i18n();
+init_text();
 init_paths();
 init_fsutil();
 init_store();
@@ -29916,6 +29927,7 @@ import { pathToFileURL } from "node:url";
 init_exepath();
 init_events();
 init_paths();
+init_fsutil();
 import fs7 from "node:fs";
 import path9 from "node:path";
 import { spawnSync as spawnSync2 } from "node:child_process";
@@ -30085,9 +30097,10 @@ function parseStatus(out) {
   }
   return list;
 }
+var unquote = (p) => p.replace(/\\(["\\])/g, "$1");
 function diffPath(line) {
   let p = line.slice(4).trim();
-  if (p.startsWith('"') && p.endsWith('"')) p = p.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  if (p.startsWith('"') && p.endsWith('"')) p = unquote(p.slice(1, -1));
   return p.replace(/^b\//, "");
 }
 function parseDiff(out) {
@@ -30103,7 +30116,7 @@ function parseDiff(out) {
     }
     const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
     if (bin && !hunks) {
-      files.set(bin[1].replace(/\\(["\\])/g, "$1"), "binary");
+      files.set(unquote(bin[1]), "binary");
       continue;
     }
     if (!cur && line.startsWith("+++ ")) {
@@ -30122,25 +30135,43 @@ function parseDiff(out) {
   }
   return files;
 }
+var SNIFF_BYTES = 8192;
 function looksBinary(buf) {
   if (buf.includes(0)) return true;
-  try {
-    new TextDecoder("utf-8", { fatal: true }).decode(buf, { stream: true });
-    return false;
-  } catch {
-    return true;
+  const text = new TextDecoder("utf-8").decode(buf, { stream: true });
+  let chars = 0;
+  let bad2 = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0);
+    chars++;
+    if (c === 65533 || c === 127 || c < 32 && c !== 9 && c !== 10 && c !== 13) bad2++;
   }
+  return bad2 > chars * 0.3;
 }
 function headIsBinary(file) {
   let fd;
   try {
     fd = fs7.openSync(file, "r");
-    const buf = Buffer.alloc(8192);
+    const buf = Buffer.alloc(SNIFF_BYTES);
     return looksBinary(buf.subarray(0, fs7.readSync(fd, buf, 0, buf.length, 0)));
   } catch {
     return false;
   } finally {
     if (fd !== void 0) fs7.closeSync(fd);
+  }
+}
+function slowMarker(root) {
+  return path9.join(dataDir(), "slowgit", createHash("sha1").update(path9.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+}
+function recentTimeouts(root, now) {
+  const times = readJson(slowMarker(root), []);
+  return Array.isArray(times) ? times.filter((t2) => typeof t2 === "number" && now - t2 < SLOW_WINDOW_MS) : [];
+}
+var isSlow = (root, now) => recentTimeouts(root, now).length >= 2;
+function recordTimeout(root, now) {
+  try {
+    writeJsonAtomic(slowMarker(root), [...recentTimeouts(root, now), now]);
+  } catch {
   }
 }
 function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_MS) {
@@ -30149,53 +30180,39 @@ function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT
   const root = gitRoot(cwd2);
   const git = root && gitCommand();
   if (!root || !git) return null;
-  const end = Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs);
-  const found = editsIn(git, root, now - durationMs - SLACK_MS, now, timeoutMs, end, true);
+  const ctx = { git, since: now - durationMs - SLACK_MS, now, timeoutMs, end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs) };
+  const found = editsIn(ctx, root, MAX_NESTED);
   return found && found.slice(0, MAX_SHELL_FILES);
 }
-function slowMarker(root) {
-  return path9.join(dataDir(), "slowgit", createHash("sha1").update(path9.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
-}
-function slowTimes(file, now) {
-  try {
-    return fs7.readFileSync(file, "utf8").split(/\s+/).map(Number).filter((t2) => Number.isFinite(t2) && t2 > 1e12 && now - t2 < SLOW_WINDOW_MS);
-  } catch {
-    return [];
-  }
-}
-function editsIn(git, root, since, now, timeoutMs, end, top) {
-  const slow = slowMarker(root);
-  if (slowTimes(slow, now).length >= 2) return null;
-  const run = (args, limit = timeoutMs) => spawnSync2(git, ["-c", "core.quotepath=off", ...args], {
+function editsIn(ctx, root, nestedMax) {
+  if (isSlow(root, ctx.now)) return null;
+  const run = (args) => spawnSync2(ctx.git, ["-c", "core.quotepath=off", ...args], {
     cwd: root,
     encoding: "utf8",
-    timeout: Math.max(1, Math.min(limit, end - Date.now())),
+    timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
     windowsHide: true,
     maxBuffer: 16 << 20,
     // Never take index.lock: Claude may be running git at the same moment.
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" }
   });
-  if (end - Date.now() < 100) return null;
+  if (ctx.end - Date.now() < 100) return null;
   const st = run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
   if (st.error || st.signal) {
-    try {
-      fs7.mkdirSync(path9.dirname(slow), { recursive: true });
-      fs7.writeFileSync(slow, [...slowTimes(slow, now), now].join("\n"));
-    } catch {
-    }
+    recordTimeout(root, ctx.now);
     return null;
   }
   if (st.status !== 0 || typeof st.stdout !== "string") return null;
   const changed = [];
   const nested = [];
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
+    if (Date.now() > ctx.end) break;
     if (s.untracked && s.rel.endsWith("/")) {
-      if (top && nested.length < MAX_NESTED && fs7.existsSync(path9.join(root, s.rel, ".git"))) nested.push(path9.join(root, s.rel));
+      if (nested.length < nestedMax && fs7.existsSync(path9.join(root, s.rel, ".git"))) nested.push(path9.join(root, s.rel));
       continue;
     }
     try {
       const m = fs7.statSync(path9.join(root, s.rel));
-      if (m.isFile() && m.mtimeMs >= since && m.mtimeMs <= now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
+      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
     }
   }
@@ -30211,41 +30228,39 @@ function editsIn(git, root, since, now, timeoutMs, end, top) {
   }
   const edits = [];
   for (const c of shown) {
-    const file = safeText(path9.join(root, c.rel));
-    const cut = { add: 0, del: 0 };
-    let info2;
-    if (c.untracked || noHead) {
-      if (c.size > MAX_NEW_BYTES) {
-        info2 = { file, kind: "shell", created: true, noText: "large" };
-      } else {
-        let buf;
-        try {
-          buf = fs7.readFileSync(path9.join(root, c.rel));
-        } catch {
-          continue;
-        }
-        if (looksBinary(buf)) info2 = { file, kind: "shell", created: true, noText: "binary" };
-        else {
-          const lines = buf.toString("utf8").split(/\r?\n/);
-          if (lines.length && lines[lines.length - 1] === "") lines.pop();
-          const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }] }, cut);
-          info2 = { file, kind: "shell", created: true, patch };
-        }
-      }
-    } else {
-      const hunks = diffs.get(c.rel);
-      if (hunks === "binary" || hunks?.length && headIsBinary(path9.join(root, c.rel))) info2 = { file, kind: "shell", noText: "binary" };
-      else if (!hunks?.length) continue;
-      else info2 = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
-    }
-    if (cut.add || cut.del) info2.clip = cut;
-    edits.push(info2);
+    const info2 = c.untracked || noHead ? newFileEdit(root, c) : changedFileEdit(root, c, diffs.get(c.rel));
+    if (info2) edits.push(info2);
   }
   for (const dir of nested) {
     if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...editsIn(git, dir, since, now, timeoutMs, end, false) ?? []);
+    edits.push(...editsIn(ctx, dir, 0) ?? []);
   }
   return edits;
+}
+function newFileEdit(root, c) {
+  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell", created: true };
+  if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
+  let buf;
+  try {
+    buf = fs7.readFileSync(path9.join(root, c.rel));
+  } catch {
+    return null;
+  }
+  if (looksBinary(buf.subarray(0, SNIFF_BYTES))) return { ...base, noText: "binary" };
+  const lines = buf.toString("utf8").split(/\r?\n/);
+  if (lines.length && lines[lines.length - 1] === "") lines.pop();
+  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }]);
+}
+function changedFileEdit(root, c, hunks) {
+  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell" };
+  if (hunks === "binary" || hunks?.length && headIsBinary(path9.join(root, c.rel))) return { ...base, noText: "binary" };
+  return hunks?.length ? withPatch(base, hunks) : null;
+}
+function withPatch(base, hunks) {
+  const cut = { add: 0, del: 0 };
+  const info2 = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
+  if (cut.add || cut.del) info2.clip = cut;
+  return info2;
 }
 
 // src/hook.ts
@@ -30486,7 +30501,7 @@ function opt(args, name) {
 }
 var paint = (code, s) => {
   const force = process.env.FORCE_COLOR;
-  const on = force ? force !== "0" : process.stdout.isTTY === true && !process.env.NO_COLOR;
+  const on = colorAllowed() && (process.stdout.isTTY === true || !!force && force !== "0");
   return on ? `\x1B[${code}m${s}\x1B[0m` : s;
 };
 var ok = (s) => console.log(`  ${paint(32, "\u2713")} ${s}`);

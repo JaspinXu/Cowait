@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import type { Arcade } from '../engine/state.js';
 import { localDay } from '../engine/state.js';
 import { ECON } from '../engine/economy.js';
 import { FLOORS } from '../game/engine.js';
 import { puzzleNumber } from '../game/stack.js';
 import { t, type Key } from '../i18n.js';
-import { Para, useHint, type ModeProps } from './common.js';
+import { Para, useHint, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 import { Dungeon } from './Dungeon.js';
 import { Puzzle } from './Puzzle.js';
@@ -33,7 +33,7 @@ class GameGuard extends React.Component<{ fallback: React.ReactNode; children: R
 }
 
 function GameCrashed({ lang, active, blocked, width, setHint, onExit }: ModeProps & { onExit: () => void }) {
-  useInput(
+  useKeys(
     (_input, key) => {
       if (!blocked() && key.escape) onExit();
     },
@@ -62,7 +62,7 @@ export function Game(props: ModeProps) {
       s.arcade = id;
     });
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked() || arcade) return;
       if (/^[1-9]$/.test(input) && Number(input) <= GAMES.length) return openGame(GAMES[Number(input) - 1].id);

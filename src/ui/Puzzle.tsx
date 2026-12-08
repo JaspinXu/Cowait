@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import { ECON } from '../engine/economy.js';
 import { track, unlock } from '../engine/progress.js';
 import { localDay, type State } from '../engine/state.js';
@@ -18,7 +18,7 @@ import {
   type PuzzleRun,
 } from '../game/stack.js';
 import { t } from '../i18n.js';
-import { Para, padTo, useHint, type ModeProps } from './common.js';
+import { Para, padTo, useHint, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 
 const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -89,7 +89,7 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
     setMsg(null);
   };
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       if (key.escape) return onExit();

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Box, Text } from 'ink';
 import { SPRITES, type Sprite } from '../game/fridayArt.js';
 import type { Mood, Who } from '../game/friday.js';
+import { colorAllowed } from '../text.js';
 
 /**
  * Pixel art in a terminal: each cell is the half-block ▀, its foreground the upper pixel and its
@@ -10,11 +11,7 @@ import type { Mood, Who } from '../game/friday.js';
  */
 
 /** No colours (NO_COLOR, FORCE_COLOR=0, a dumb terminal): a portrait would be a grey silhouette, so none is drawn. */
-export function canDrawPixels(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.FORCE_COLOR === '0') return false;
-  if ('NO_COLOR' in env && !env.FORCE_COLOR) return false;
-  return env.TERM !== 'dumb';
-}
+export const canDrawPixels = colorAllowed;
 
 type Span = { text: string; fg?: string; bg?: string };
 

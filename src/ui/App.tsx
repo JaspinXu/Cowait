@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import stringWidth from 'string-width';
 import os from 'node:os';
 import path from 'node:path';
-import { Box, Text, useApp, useInput, useStdout } from 'ink';
+import { Box, Text, useApp, useStdout } from 'ink';
 import type { Config } from '../config.js';
 import { saveConfig } from '../config.js';
 import { applyEvents, sweep, type Signal } from '../engine/reducer.js';
@@ -21,7 +21,7 @@ import { Game } from './Game.js';
 import { Me } from './Me.js';
 import { Phone } from './Phone.js';
 import { phone } from '../phone.js';
-import { InputLine, Para, fit, newNoteId, useLine, useRefState, type ModeProps } from './common.js';
+import { InputLine, Para, fit, newNoteId, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { splitByWidth, wrapText } from '../text.js';
 import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
 
@@ -627,7 +627,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     setMouseReporting(cfg.mouse !== false);
   }, [cfg.mouse]);
 
-  useInput((input, key) => {
+  useKeys((input, key) => {
     if (narrowRef.current) {
       if (input === 'q') exit();
       return;

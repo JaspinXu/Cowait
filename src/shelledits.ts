@@ -15,9 +15,10 @@ import { createHash } from 'node:crypto';
 import { onPath } from './exepath.js';
 import { readPatch, safeText, type EditInfo } from './events.js';
 import { dataDir } from './paths.js';
+import { readJson, writeJsonAtomic } from './fsutil.js';
 
 /** Files of one command shown as cards; a formatter run over a whole repo shows its most recent ones. */
-export const MAX_SHELL_FILES = 40;
+const MAX_SHELL_FILES = 40;
 /** A file written just before the command was timed still counts (and file times can be coarse). */
 const SLACK_MS = 1500;
 /**
@@ -92,7 +93,7 @@ export function readOnlyCommand(command: string): boolean {
 // ------------------------------------------------------------------ git
 
 /** The working tree root of the git repository holding `dir`, or null. */
-export function gitRoot(dir: string): string | null {
+function gitRoot(dir: string): string | null {
   let d = path.resolve(dir);
   for (;;) {
     if (fs.existsSync(path.join(d, '.git'))) return d;
@@ -126,10 +127,13 @@ export function parseStatus(out: string): Status[] {
   return list;
 }
 
-/** The file a `diff --git` section is about, from its `+++ b/…` line (C-quoted when the name is unusual). */
+/** A path git C-quoted because the name is unusual (quotes, backslashes), as it really is. */
+const unquote = (p: string) => p.replace(/\\(["\\])/g, '$1');
+
+/** The file a `diff --git` section is about, from its `+++ b/…` line. */
 function diffPath(line: string): string {
   let p = line.slice(4).trim();
-  if (p.startsWith('"') && p.endsWith('"')) p = p.slice(1, -1).replace(/\\(["\\])/g, '$1');
+  if (p.startsWith('"') && p.endsWith('"')) p = unquote(p.slice(1, -1));
   return p.replace(/^b\//, '');
 }
 
@@ -149,7 +153,7 @@ export function parseDiff(out: string): Map<string, DiffHunk[] | 'binary'> {
     }
     const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
     if (bin && !hunks) {
-      files.set(bin[1].replace(/\\(["\\])/g, '$1'), 'binary');
+      files.set(unquote(bin[1]), 'binary');
       continue;
     }
     if (!cur && line.startsWith('+++ ')) {
@@ -169,20 +173,27 @@ export function parseDiff(out: string): Map<string, DiffHunk[] | 'binary'> {
   return files;
 }
 
+/** Bytes looked at to tell a binary file from text. */
+const SNIFF_BYTES = 8192;
+
 /**
- * Not text to show: a NUL byte, or bytes that are not UTF-8 (random bytes, most images). git looks
- * only for NUL, and 16 random bytes have none 94% of the time (real Claude Code made exactly such a
- * file, and its card showed garbage).
+ * Not text to show: a NUL byte, or mostly bytes that are not UTF-8 (random bytes, most images). git
+ * looks only for NUL, and 16 random bytes have none 94% of the time (real Claude Code made exactly
+ * such a file, and its card showed garbage). A text file in another encoding (Latin-1, GBK) is still
+ * text: its few non-UTF-8 characters show as �, the code around them stays readable.
  */
 export function looksBinary(buf: Uint8Array): boolean {
   if (buf.includes(0)) return true;
-  try {
-    // stream: a character cut off at the end of a partial read is not an error.
-    new TextDecoder('utf-8', { fatal: true }).decode(buf, { stream: true });
-    return false;
-  } catch {
-    return true;
+  // stream: a character cut off at the end of a partial read is not an error.
+  const text = new TextDecoder('utf-8').decode(buf, { stream: true });
+  let chars = 0;
+  let bad = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!;
+    chars++;
+    if (c === 0xfffd || c === 0x7f || (c < 0x20 && c !== 9 && c !== 10 && c !== 13)) bad++;
   }
+  return bad > chars * 0.3;
 }
 
 /** The start of a file on disk, judged by looksBinary. */
@@ -190,12 +201,35 @@ function headIsBinary(file: string): boolean {
   let fd: number | undefined;
   try {
     fd = fs.openSync(file, 'r');
-    const buf = Buffer.alloc(8192);
+    const buf = Buffer.alloc(SNIFF_BYTES);
     return looksBinary(buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, 0)));
   } catch {
     return false;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+// ------------------------------------------------------------------ slow repositories
+
+/** The file that records when git status timed out in this repository. */
+function slowMarker(root: string): string {
+  return path.join(dataDir(), 'slowgit', createHash('sha1').update(path.resolve(root).toLowerCase()).digest('hex').slice(0, 16));
+}
+
+/** When git status timed out here within the last SLOW_WINDOW_MS. */
+function recentTimeouts(root: string, now: number): number[] {
+  const times = readJson<unknown>(slowMarker(root), []);
+  return Array.isArray(times) ? times.filter((t): t is number => typeof t === 'number' && now - t < SLOW_WINDOW_MS) : [];
+}
+
+const isSlow = (root: string, now: number) => recentTimeouts(root, now).length >= 2;
+
+function recordTimeout(root: string, now: number): void {
+  try {
+    writeJsonAtomic(slowMarker(root), [...recentTimeouts(root, now), now]);
+  } catch {
+    /* next time, then */
   }
 }
 
@@ -211,68 +245,57 @@ export function shellEdits(cwd: string, durationMs: unknown, now: number, comman
   const root = gitRoot(cwd);
   const git = root && gitCommand();
   if (!root || !git) return null;
-  const end = Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs);
-  const found = editsIn(git, root, now - durationMs - SLACK_MS, now, timeoutMs, end, true);
+  // Every git call ends by `end`: the hook as a whole has 4 s, and Claude waits for it.
+  const ctx: Ctx = { git, since: now - durationMs - SLACK_MS, now, timeoutMs, end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs) };
+  const found = editsIn(ctx, root, MAX_NESTED);
   return found && found.slice(0, MAX_SHELL_FILES);
 }
 
-/** The file that records when git status timed out in this repository. */
-function slowMarker(root: string): string {
-  return path.join(dataDir(), 'slowgit', createHash('sha1').update(path.resolve(root).toLowerCase()).digest('hex').slice(0, 16));
+interface Ctx {
+  git: string;
+  /** Files modified in [since, now + SLACK_MS] count. */
+  since: number;
+  now: number;
+  timeoutMs: number;
+  end: number;
 }
 
-function slowTimes(file: string, now: number): number[] {
-  try {
-    return fs
-      .readFileSync(file, 'utf8')
-      .split(/\s+/)
-      .map(Number)
-      .filter((t) => Number.isFinite(t) && t > 1e12 && now - t < SLOW_WINDOW_MS);
-  } catch {
-    return [];
-  }
-}
+type Changed = Status & { mtime: number; size: number };
 
-/** Changed files of one repository (and, from the top one, of repositories inside it). */
-function editsIn(git: string, root: string, since: number, now: number, timeoutMs: number, end: number, top: boolean): EditInfo[] | null {
-  const slow = slowMarker(root);
-  if (slowTimes(slow, now).length >= 2) return null;
-  // Every git call ends by `end`: the hook as a whole has 4 s, and Claude waits for it.
-  const run = (args: string[], limit = timeoutMs) =>
-    spawnSync(git, ['-c', 'core.quotepath=off', ...args], {
+/** Changed files of one repository, and of up to `nestedMax` repositories inside it. */
+function editsIn(ctx: Ctx, root: string, nestedMax: number): EditInfo[] | null {
+  if (isSlow(root, ctx.now)) return null;
+  const run = (args: string[]) =>
+    spawnSync(ctx.git, ['-c', 'core.quotepath=off', ...args], {
       cwd: root,
       encoding: 'utf8',
-      timeout: Math.max(1, Math.min(limit, end - Date.now())),
+      timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
       windowsHide: true,
       maxBuffer: 16 << 20,
       // Never take index.lock: Claude may be running git at the same moment.
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
     });
-  if (end - Date.now() < 100) return null;
+  if (ctx.end - Date.now() < 100) return null;
   const st = run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
   if (st.error || st.signal) {
     // Too slow (a huge repository, or a busy machine): twice within an hour, and it is left alone a while.
-    try {
-      fs.mkdirSync(path.dirname(slow), { recursive: true });
-      fs.writeFileSync(slow, [...slowTimes(slow, now), now].join('\n'));
-    } catch {
-      /* next time, then */
-    }
+    recordTimeout(root, ctx.now);
     return null;
   }
   if (st.status !== 0 || typeof st.stdout !== 'string') return null;
 
-  const changed: (Status & { mtime: number; size: number })[] = [];
+  const changed: Changed[] = [];
   const nested: string[] = [];
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
+    if (Date.now() > ctx.end) break; // thousands of dirty files on a slow disk: show what was found
     // A repository inside this one shows as one untracked folder: git does not look into it.
     if (s.untracked && s.rel.endsWith('/')) {
-      if (top && nested.length < MAX_NESTED && fs.existsSync(path.join(root, s.rel, '.git'))) nested.push(path.join(root, s.rel));
+      if (nested.length < nestedMax && fs.existsSync(path.join(root, s.rel, '.git'))) nested.push(path.join(root, s.rel));
       continue;
     }
     try {
       const m = fs.statSync(path.join(root, s.rel));
-      if (m.isFile() && m.mtimeMs >= since && m.mtimeMs <= now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
+      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
       /* gone again */
     }
@@ -292,40 +315,44 @@ function editsIn(git: string, root: string, since: number, now: number, timeoutM
 
   const edits: EditInfo[] = [];
   for (const c of shown) {
-    const file = safeText(path.join(root, c.rel));
-    const cut = { add: 0, del: 0 };
-    let info: EditInfo;
-    if (c.untracked || noHead) {
-      if (c.size > MAX_NEW_BYTES) {
-        info = { file, kind: 'shell', created: true, noText: 'large' };
-      } else {
-        let buf: Buffer;
-        try {
-          buf = fs.readFileSync(path.join(root, c.rel));
-        } catch {
-          continue;
-        }
-        if (looksBinary(buf)) info = { file, kind: 'shell', created: true, noText: 'binary' };
-        else {
-          const lines = buf.toString('utf8').split(/\r?\n/);
-          if (lines.length && lines[lines.length - 1] === '') lines.pop();
-          const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l) => '+' + l) }] }, cut);
-          info = { file, kind: 'shell', created: true, patch };
-        }
-      }
-    } else {
-      const hunks = diffs.get(c.rel);
-      // git calls a file binary only for a NUL byte: random bytes or an image without one come out as text.
-      if (hunks === 'binary' || (hunks?.length && headIsBinary(path.join(root, c.rel)))) info = { file, kind: 'shell', noText: 'binary' };
-      else if (!hunks?.length) continue; // back to what was committed
-      else info = { file, kind: 'shell', patch: readPatch({ structuredPatch: hunks }, cut) };
-    }
-    if (cut.add || cut.del) info.clip = cut;
-    edits.push(info);
+    const info = c.untracked || noHead ? newFileEdit(root, c) : changedFileEdit(root, c, diffs.get(c.rel));
+    if (info) edits.push(info);
   }
   for (const dir of nested) {
     if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...(editsIn(git, dir, since, now, timeoutMs, end, false) ?? []));
+    edits.push(...(editsIn(ctx, dir, 0) ?? []));
   }
   return edits;
+}
+
+/** A card for a new file: all of it, or why it is not shown. Null if it is gone again. */
+function newFileEdit(root: string, c: Changed): EditInfo | null {
+  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const, created: true };
+  if (c.size > MAX_NEW_BYTES) return { ...base, noText: 'large' };
+  let buf: Buffer;
+  try {
+    buf = fs.readFileSync(path.join(root, c.rel));
+  } catch {
+    return null;
+  }
+  if (looksBinary(buf.subarray(0, SNIFF_BYTES))) return { ...base, noText: 'binary' };
+  const lines = buf.toString('utf8').split(/\r?\n/);
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => '+' + l) }]);
+}
+
+/** A card for a tracked file, from its diff against the last commit. Null if it is back to that. */
+function changedFileEdit(root: string, c: Changed, hunks: DiffHunk[] | 'binary' | undefined): EditInfo | null {
+  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const };
+  // git calls a file binary only for a NUL byte: random bytes or an image without one come out as text.
+  if (hunks === 'binary' || (hunks?.length && headIsBinary(path.join(root, c.rel)))) return { ...base, noText: 'binary' };
+  return hunks?.length ? withPatch(base, hunks) : null;
+}
+
+/** The card with its patch, saying how much of it was cut to keep the log small. */
+function withPatch(base: Pick<EditInfo, 'file' | 'kind' | 'created'>, hunks: DiffHunk[]): EditInfo {
+  const cut = { add: 0, del: 0 };
+  const info: EditInfo = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
+  if (cut.add || cut.del) info.clip = cut;
+  return info;
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import {
   CARDS,
   ENEMIES,
@@ -18,7 +18,7 @@ import { settleRun, snapshot } from '../game/meta.js';
 import { ECON } from '../engine/economy.js';
 import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
-import { Bar, Para, useHint, type ModeProps } from './common.js';
+import { Bar, Para, useHint, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 import stringWidth from 'string-width';
 
@@ -73,7 +73,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
     setMsg(t(lang, 'gm_bought', { n: r.name[lang] }));
   };
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       if (key.escape && screen !== 'shop') return onExit();

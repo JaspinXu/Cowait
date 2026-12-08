@@ -108,6 +108,69 @@ function readJson(file, fallback) {
     return fallback;
   }
 }
+function pause(ms) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+    }
+  }
+}
+var BUSY = /* @__PURE__ */ new Set(["EPERM", "EBUSY", "EACCES"]);
+var RENAME_TRIES_MS = 1e3;
+function renamePatiently(from, to) {
+  let waited = 0;
+  let step = 10;
+  for (; ; ) {
+    try {
+      fs2.renameSync(from, to);
+      return;
+    } catch (e) {
+      if (!BUSY.has(e?.code) || waited >= RENAME_TRIES_MS) throw e;
+      pause(step);
+      waited += step;
+      step = Math.min(step * 2, 200);
+    }
+  }
+}
+function existingMode(file) {
+  if (process.platform === "win32") return void 0;
+  try {
+    return fs2.statSync(file).mode & 511;
+  } catch {
+    return void 0;
+  }
+}
+function writeJsonAtomic(file, data, pretty = false, opts = {}) {
+  ensureDir(path4.dirname(file));
+  const body2 = pretty ? JSON.stringify(data, null, 2) + "\n" : JSON.stringify(data);
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    const fd = fs2.openSync(tmp, "w", privateMode(file, "file"));
+    try {
+      const keep = existingMode(file);
+      if (keep !== void 0) fs2.fchmodSync(fd, keep);
+      fs2.writeFileSync(fd, body2);
+      fs2.fsyncSync(fd);
+    } finally {
+      fs2.closeSync(fd);
+    }
+    if (opts.backup) {
+      try {
+        fs2.copyFileSync(file, opts.backup);
+      } catch {
+      }
+    }
+    renamePatiently(tmp, file);
+  } catch (e) {
+    try {
+      fs2.unlinkSync(tmp);
+    } catch {
+    }
+    throw e;
+  }
+}
 function appendLine(file, line) {
   ensureDir(path4.dirname(file));
   fs2.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
@@ -550,9 +613,10 @@ function parseStatus(out) {
   }
   return list;
 }
+var unquote = (p) => p.replace(/\\(["\\])/g, "$1");
 function diffPath(line) {
   let p = line.slice(4).trim();
-  if (p.startsWith('"') && p.endsWith('"')) p = p.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  if (p.startsWith('"') && p.endsWith('"')) p = unquote(p.slice(1, -1));
   return p.replace(/^b\//, "");
 }
 function parseDiff(out) {
@@ -568,7 +632,7 @@ function parseDiff(out) {
     }
     const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
     if (bin && !hunks) {
-      files.set(bin[1].replace(/\\(["\\])/g, "$1"), "binary");
+      files.set(unquote(bin[1]), "binary");
       continue;
     }
     if (!cur && line.startsWith("+++ ")) {
@@ -587,25 +651,43 @@ function parseDiff(out) {
   }
   return files;
 }
+var SNIFF_BYTES = 8192;
 function looksBinary(buf) {
   if (buf.includes(0)) return true;
-  try {
-    new TextDecoder("utf-8", { fatal: true }).decode(buf, { stream: true });
-    return false;
-  } catch {
-    return true;
+  const text = new TextDecoder("utf-8").decode(buf, { stream: true });
+  let chars = 0;
+  let bad = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0);
+    chars++;
+    if (c === 65533 || c === 127 || c < 32 && c !== 9 && c !== 10 && c !== 13) bad++;
   }
+  return bad > chars * 0.3;
 }
 function headIsBinary(file) {
   let fd;
   try {
     fd = fs3.openSync(file, "r");
-    const buf = Buffer.alloc(8192);
+    const buf = Buffer.alloc(SNIFF_BYTES);
     return looksBinary(buf.subarray(0, fs3.readSync(fd, buf, 0, buf.length, 0)));
   } catch {
     return false;
   } finally {
     if (fd !== void 0) fs3.closeSync(fd);
+  }
+}
+function slowMarker(root) {
+  return path5.join(dataDir(), "slowgit", createHash("sha1").update(path5.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+}
+function recentTimeouts(root, now) {
+  const times = readJson(slowMarker(root), []);
+  return Array.isArray(times) ? times.filter((t) => typeof t === "number" && now - t < SLOW_WINDOW_MS) : [];
+}
+var isSlow = (root, now) => recentTimeouts(root, now).length >= 2;
+function recordTimeout(root, now) {
+  try {
+    writeJsonAtomic(slowMarker(root), [...recentTimeouts(root, now), now]);
+  } catch {
   }
 }
 function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_MS) {
@@ -614,53 +696,39 @@ function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_
   const root = gitRoot(cwd);
   const git = root && gitCommand();
   if (!root || !git) return null;
-  const end = Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs);
-  const found = editsIn(git, root, now - durationMs - SLACK_MS, now, timeoutMs, end, true);
+  const ctx = { git, since: now - durationMs - SLACK_MS, now, timeoutMs, end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs) };
+  const found = editsIn(ctx, root, MAX_NESTED);
   return found && found.slice(0, MAX_SHELL_FILES);
 }
-function slowMarker(root) {
-  return path5.join(dataDir(), "slowgit", createHash("sha1").update(path5.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
-}
-function slowTimes(file, now) {
-  try {
-    return fs3.readFileSync(file, "utf8").split(/\s+/).map(Number).filter((t) => Number.isFinite(t) && t > 1e12 && now - t < SLOW_WINDOW_MS);
-  } catch {
-    return [];
-  }
-}
-function editsIn(git, root, since, now, timeoutMs, end, top) {
-  const slow = slowMarker(root);
-  if (slowTimes(slow, now).length >= 2) return null;
-  const run = (args, limit = timeoutMs) => spawnSync(git, ["-c", "core.quotepath=off", ...args], {
+function editsIn(ctx, root, nestedMax) {
+  if (isSlow(root, ctx.now)) return null;
+  const run = (args) => spawnSync(ctx.git, ["-c", "core.quotepath=off", ...args], {
     cwd: root,
     encoding: "utf8",
-    timeout: Math.max(1, Math.min(limit, end - Date.now())),
+    timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
     windowsHide: true,
     maxBuffer: 16 << 20,
     // Never take index.lock: Claude may be running git at the same moment.
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" }
   });
-  if (end - Date.now() < 100) return null;
+  if (ctx.end - Date.now() < 100) return null;
   const st = run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
   if (st.error || st.signal) {
-    try {
-      fs3.mkdirSync(path5.dirname(slow), { recursive: true });
-      fs3.writeFileSync(slow, [...slowTimes(slow, now), now].join("\n"));
-    } catch {
-    }
+    recordTimeout(root, ctx.now);
     return null;
   }
   if (st.status !== 0 || typeof st.stdout !== "string") return null;
   const changed = [];
   const nested = [];
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
+    if (Date.now() > ctx.end) break;
     if (s.untracked && s.rel.endsWith("/")) {
-      if (top && nested.length < MAX_NESTED && fs3.existsSync(path5.join(root, s.rel, ".git"))) nested.push(path5.join(root, s.rel));
+      if (nested.length < nestedMax && fs3.existsSync(path5.join(root, s.rel, ".git"))) nested.push(path5.join(root, s.rel));
       continue;
     }
     try {
       const m = fs3.statSync(path5.join(root, s.rel));
-      if (m.isFile() && m.mtimeMs >= since && m.mtimeMs <= now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
+      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
     }
   }
@@ -676,41 +744,39 @@ function editsIn(git, root, since, now, timeoutMs, end, top) {
   }
   const edits = [];
   for (const c of shown) {
-    const file = safeText(path5.join(root, c.rel));
-    const cut = { add: 0, del: 0 };
-    let info;
-    if (c.untracked || noHead) {
-      if (c.size > MAX_NEW_BYTES) {
-        info = { file, kind: "shell", created: true, noText: "large" };
-      } else {
-        let buf;
-        try {
-          buf = fs3.readFileSync(path5.join(root, c.rel));
-        } catch {
-          continue;
-        }
-        if (looksBinary(buf)) info = { file, kind: "shell", created: true, noText: "binary" };
-        else {
-          const lines = buf.toString("utf8").split(/\r?\n/);
-          if (lines.length && lines[lines.length - 1] === "") lines.pop();
-          const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }] }, cut);
-          info = { file, kind: "shell", created: true, patch };
-        }
-      }
-    } else {
-      const hunks = diffs.get(c.rel);
-      if (hunks === "binary" || hunks?.length && headIsBinary(path5.join(root, c.rel))) info = { file, kind: "shell", noText: "binary" };
-      else if (!hunks?.length) continue;
-      else info = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
-    }
-    if (cut.add || cut.del) info.clip = cut;
-    edits.push(info);
+    const info = c.untracked || noHead ? newFileEdit(root, c) : changedFileEdit(root, c, diffs.get(c.rel));
+    if (info) edits.push(info);
   }
   for (const dir of nested) {
     if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...editsIn(git, dir, since, now, timeoutMs, end, false) ?? []);
+    edits.push(...editsIn(ctx, dir, 0) ?? []);
   }
   return edits;
+}
+function newFileEdit(root, c) {
+  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell", created: true };
+  if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
+  let buf;
+  try {
+    buf = fs3.readFileSync(path5.join(root, c.rel));
+  } catch {
+    return null;
+  }
+  if (looksBinary(buf.subarray(0, SNIFF_BYTES))) return { ...base, noText: "binary" };
+  const lines = buf.toString("utf8").split(/\r?\n/);
+  if (lines.length && lines[lines.length - 1] === "") lines.pop();
+  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }]);
+}
+function changedFileEdit(root, c, hunks) {
+  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell" };
+  if (hunks === "binary" || hunks?.length && headIsBinary(path5.join(root, c.rel))) return { ...base, noText: "binary" };
+  return hunks?.length ? withPatch(base, hunks) : null;
+}
+function withPatch(base, hunks) {
+  const cut = { add: 0, del: 0 };
+  const info = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
+  if (cut.add || cut.del) info.clip = cut;
+  return info;
 }
 
 // src/feedback.ts

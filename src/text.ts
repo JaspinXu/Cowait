@@ -102,3 +102,13 @@ export function wrapText(text: string, width: number): string[] {
   }
   return lines;
 }
+
+/**
+ * Colours allowed by the environment, the way Ink's colour library decides: FORCE_COLOR=0 never,
+ * NO_COLOR (set at all) unless FORCE_COLOR asks for colour, and never on a dumb terminal.
+ */
+export function colorAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.FORCE_COLOR === '0') return false;
+  if ('NO_COLOR' in env && !env.FORCE_COLOR) return false;
+  return env.TERM !== 'dumb';
+}

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import path from 'node:path';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import stringWidth from 'string-width';
 import { pendingCards, recordNote, turnByKey, type ReviewCard, type State, type TurnMeta } from '../engine/state.js';
 import { applyVerdict, isSkim } from '../engine/economy.js';
@@ -9,7 +9,7 @@ import { addNote } from '../feedback.js';
 import { safeText } from '../events.js';
 import { normPath } from '../paths.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
-import { InputLine, Para, fit, newNoteId, useHint, useLine, useRefState, type ModeProps } from './common.js';
+import { InputLine, Para, fit, newNoteId, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 import { Today } from './Today.js';
 
@@ -321,7 +321,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     setScroll(0);
   };
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       if (line.isOpen()) {

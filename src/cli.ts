@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, type Config } from './config.js';
 import { resolveLang, t, fmtAgo, type Lang } from './i18n.js';
+import { colorAllowed } from './text.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, chooseDeck, currentState, LOCK_BEAT_MS, loadState, lockHolder, openState, releaseLock, saveState, touchLock } from './engine/store.js';
@@ -50,10 +51,10 @@ function opt(args: string[], name: string): string | undefined {
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-/** Colour for a terminal only: piped into a file or a CI log the escape codes are noise. NO_COLOR turns it off. */
+/** Colour for a terminal only (piped into a file or a CI log the escape codes are noise), unless FORCE_COLOR asks. */
 const paint = (code: number, s: string) => {
   const force = process.env.FORCE_COLOR;
-  const on = force ? force !== '0' : process.stdout.isTTY === true && !process.env.NO_COLOR;
+  const on = colorAllowed() && (process.stdout.isTTY === true || (!!force && force !== '0'));
   return on ? `\x1b[${code}m${s}\x1b[0m` : s;
 };
 const ok = (s: string) => console.log(`  ${paint(32, '✓')} ${s}`);

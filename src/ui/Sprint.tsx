@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import { ECON } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
 import {
@@ -20,7 +20,7 @@ import {
   type Sprint as SprintRun,
 } from '../game/sprint.js';
 import { t, type Lang } from '../i18n.js';
-import { Para, useHint, type ModeProps } from './common.js';
+import { Para, useHint, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 
 type Done = { wpm: number; acc: number; best: boolean; prevBest: number; source: SprintRun['source'] };
@@ -96,7 +96,7 @@ export function Sprint({ st, update, lang, active, blocked, width, setTyping, se
     setTyping(false);
   };
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       const run = ref.current;

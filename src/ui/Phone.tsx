@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import os from 'node:os';
 import stringWidth from 'string-width';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import { t, type Key, type Lang } from '../i18n.js';
 import { copyText, openUrl, paneAt, phone, ready, steps, tested, toolFor, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
-import { InputLine, Para, useHint, useLine, type ModeProps } from './common.js';
+import { InputLine, Para, useHint, useLine, type ModeProps, useKeys } from './common.js';
 import { Click, pressKey, KEY } from './mouse.js';
 
 /** A path with your home folder shown as ~, so it fits the narrow pane. */
@@ -106,7 +106,7 @@ export function Phone({ cfg, lang, active, blocked, width, setHint, setCfg, setT
     toast(t(lang, 'ph_path_ok'), 'green');
   };
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       if (line.isOpen()) return line.handle(input, key, submitPath, () => setTyping(false));

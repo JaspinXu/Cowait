@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Text, type TextProps } from 'ink';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Text, useInput, type TextProps } from 'ink';
 import stringWidth from 'string-width';
-import { wrapText } from '../text.js';
+import { colorAllowed, wrapText } from '../text.js';
 import type { State } from '../engine/state.js';
 import type { Config } from '../config.js';
 import type { Lang } from '../i18n.js';
@@ -92,8 +92,7 @@ export function Para({ text, width, ...style }: { text: string; width: number } 
  */
 export function codeSpans(text: string, color = 'yellow', env: NodeJS.ProcessEnv = process.env): React.ReactNode {
   const parts = text.split('`');
-  const noColor = env.FORCE_COLOR === '0' || ('NO_COLOR' in env && !env.FORCE_COLOR);
-  if (parts.length < 3 || parts.length % 2 === 0 || noColor) return text;
+  if (parts.length < 3 || parts.length % 2 === 0 || !colorAllowed(env)) return text;
   return parts.map((p, i) =>
     i % 2 ? (
       <Text key={i} color={color}>
@@ -182,4 +181,24 @@ export function InputLine({ prompt, value }: { prompt: string; value: string }) 
       <Text inverse> </Text>
     </Text>
   );
+}
+
+type KeyHandler = Parameters<typeof useInput>[0];
+
+/**
+ * Ink's useInput, always calling the handler of the latest committed render. Ink subscribes the
+ * handler in an effect, after the new frame is drawn: a key arriving in between reached the previous
+ * render's handler and acted on old state (AGENTS.md pitfall 27). The subscription itself changes
+ * exactly as before, so handlers still run in the same order.
+ */
+export function useKeys(handler: KeyHandler, opts?: { isActive?: boolean }): void {
+  const latest = useRef(handler);
+  const active = useRef(opts?.isActive !== false);
+  useLayoutEffect(() => {
+    latest.current = handler;
+    active.current = opts?.isActive !== false;
+  });
+  useInput((input, key) => {
+    if (active.current) latest.current(input, key);
+  }, opts);
 }

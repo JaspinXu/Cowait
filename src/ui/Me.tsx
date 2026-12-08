@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text } from 'ink';
 import { ACHIEVEMENTS, weekKey, weekStats } from '../engine/progress.js';
 import { localDay } from '../engine/state.js';
 import type { Config } from '../config.js';
 import { appVersion } from '../runtime.js';
 import { t, pct, type Key } from '../i18n.js';
 import stringWidth from 'string-width';
-import { Para, useHint, useRefState, type ModeProps } from './common.js';
+import { Para, useHint, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, pressKey } from './mouse.js';
 import { Today } from './Today.js';
 
@@ -43,7 +43,7 @@ export function Me(props: ModeProps) {
   const achRows = Math.max(3, height - 2);
   const unlocked = ACHIEVEMENTS.filter((a) => st.achievements[a.id]);
 
-  useInput(
+  useKeys(
     (input, key) => {
       if (blocked()) return;
       const sc = screenRef.current;
