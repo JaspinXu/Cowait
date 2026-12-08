@@ -11,7 +11,7 @@ import { resolveLang, t, fmtAgo, type Lang } from './i18n.js';
 import { colorAllowed } from './text.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
-import { acquireLock, chooseDeck, currentState, LOCK_BEAT_MS, loadState, lockHolder, openState, releaseLock, saveState, touchLock } from './engine/store.js';
+import { acquireLock, chooseDeck, currentState, dropQuitRequest, LOCK_BEAT_MS, loadState, lockHolder, openState, releaseLock, requestQuit, saveState, touchLock } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
 import {
@@ -563,6 +563,32 @@ function spawnDetached(bin: string, args: string[], env: NodeJS.ProcessEnv): Pro
   });
 }
 
+/** How long `cowait close` waits for the panel: it looks every 400 ms, and saves before it quits. */
+const CLOSE_WAIT_MS = 5000;
+
+/** Quits the running panel from anywhere (another terminal, Claude Code's /cowait close), as q in it would. */
+async function cmdClose(lang: Lang): Promise<void> {
+  const zh = lang === 'zh';
+  const holder = lockHolder();
+  if (!holder) {
+    info(zh ? '没有正在运行的 Cowait 面板' : 'No Cowait panel is running');
+    return;
+  }
+  requestQuit(holder);
+  const until = Date.now() + CLOSE_WAIT_MS;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 100));
+    if (lockHolder() !== holder) {
+      dropQuitRequest();
+      ok(zh ? '已关闭 Cowait 面板' : 'Closed the Cowait panel');
+      return;
+    }
+  }
+  dropQuitRequest();
+  bad(zh ? `面板（PID ${holder}）没有响应，请在它里面按 q 退出` : `The panel (PID ${holder}) did not answer: press q in it to quit`);
+  process.exitCode = 1;
+}
+
 async function cmdSplit(lang: Lang): Promise<void> {
   const zh = lang === 'zh';
   // A second panel for this data folder would only print "already running" in a pane that tmux, zellij,
@@ -570,7 +596,7 @@ async function cmdSplit(lang: Lang): Promise<void> {
   const holder = lockHolder();
   if (holder) {
     bad(t(lang, 'another', { pid: holder }));
-    info(zh ? '在那个面板里按 q 退出后，再运行 cowait split' : 'Press q in that panel to quit it, then run cowait split again');
+    info(zh ? '在那个面板里按 q（或运行 cowait close）关掉它，再运行 cowait split' : 'Quit it with q in that panel (or cowait close), then run cowait split again');
     process.exitCode = 1;
     return;
   }
@@ -807,6 +833,11 @@ Run it before removing Cowait.
     zh: '用法：cowait demo [--fast]\n\n用模拟的 Claude 会话试玩面板，数据是假的、单独存放，不需要 Claude Code。\n  --fast         模拟的会话走得更快',
     en: 'Usage: cowait demo [--fast]\n\nThe panel with a simulated Claude session, in a throwaway data folder; no Claude Code needed.\n  --fast         a faster simulated session',
   },
+  close: {
+    options: null,
+    zh: '用法：cowait close\n\n关掉正在运行的面板，和在面板里按 q 一样（先存盘）。可以在别的终端里运行，Claude Code 里是 /cowait close。',
+    en: 'Usage: cowait close\n\nQuits the running panel, as q in it does (it saves first). Works from any terminal; in Claude Code it is /cowait close.',
+  },
   split: {
     options: null,
     zh: '用法：cowait split\n\n在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2）。',
@@ -892,6 +923,7 @@ function help(lang: Lang): void {
   cowait doctor          自检
   cowait demo [--fast]   用模拟的 Claude 会话试玩，不需要 Claude Code
   cowait split           在右侧分屏打开面板（Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2）
+  cowait close           关掉正在运行的面板
   cowait update [--yes]  检查新版本并给出更新命令（git 克隆安装加 --yes 直接 git pull）
   cowait learn "主题"    让 AI 出一组卡片 [-n 12]
   cowait stats           查看统计（含 AI 代码人工审阅覆盖率）
@@ -913,6 +945,7 @@ Usage:
   cowait doctor          check the setup
   cowait demo [--fast]   try it with a simulated Claude session, no Claude Code needed
   cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2)
+  cowait close           quit the running panel
   cowait update [--yes]  check for a newer version and show how to update (--yes: git pull for clones)
   cowait learn "topic"   have AI write a flashcard deck [-n 12]
   cowait stats           stats, including human review coverage of AI code
@@ -949,6 +982,8 @@ async function main(): Promise<void> {
       return cmdLearn(args, lang);
     case 'split':
       return cmdSplit(lang);
+    case 'close':
+      return cmdClose(lang);
     case 'update':
       return cmdUpdate(args, lang);
     case 'report':

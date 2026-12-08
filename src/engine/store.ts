@@ -279,6 +279,38 @@ export function rotateIfLarge(offset: number): { events: IEvent[]; rotated: bool
   return { events, rotated: true };
 }
 
+const quitRequest = () => path.join(dataDir(), 'panel.quit');
+
+/** `cowait close` asks the panel holding the lock to quit, through a small file as chooseDeck does. */
+export function requestQuit(pid: number): void {
+  writeJsonAtomic(quitRequest(), { pid });
+}
+
+/** `cowait close` gave up waiting, or was never needed: no request is left for a later panel. */
+export function dropQuitRequest(): void {
+  fs.rmSync(quitRequest(), { force: true });
+}
+
+/**
+ * Whether `cowait close` asked this panel to quit. The request is used up; one meant for an earlier panel
+ * (its `cowait close` was stopped before tidying up) is thrown away, so it never closes the next one.
+ */
+export function takeQuitRequest(): boolean {
+  const file = quitRequest();
+  let raw: { pid?: unknown } | null = null;
+  try {
+    raw = parseJson(fs.readFileSync(file, 'utf8'));
+  } catch (e: any) {
+    if (e?.code === 'ENOENT' || isBusy(e)) return false;
+  }
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    /* gone already */
+  }
+  return raw?.pid === process.pid;
+}
+
 function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);

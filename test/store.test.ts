@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { chooseDeck, currentState, loadState, openState, saveState, takeDeckRequest } from '../src/engine/store.js';
+import { chooseDeck, currentState, loadState, openState, requestQuit, saveState, takeDeckRequest, takeQuitRequest } from '../src/engine/store.js';
 import { newState } from '../src/engine/state.js';
 import { writeJsonAtomic } from '../src/fsutil.js';
 import { tempHome } from './helpers.js';
@@ -221,5 +221,19 @@ describe('a state.json another program has open', () => {
     expect(fs.existsSync(file)).toBe(true);
     expect(takeDeckRequest()).toBe('rust');
     expect(fs.existsSync(file)).toBe(false);
+  });
+});
+
+describe('a quit request (cowait close)', () => {
+  it('is taken by the panel it names, once', () => {
+    requestQuit(process.pid);
+    expect(takeQuitRequest()).toBe(true);
+    expect(takeQuitRequest()).toBe(false);
+  });
+
+  it('left for an earlier panel is thrown away and never closes this one', () => {
+    requestQuit(process.pid + 1);
+    expect(takeQuitRequest()).toBe(false);
+    expect(fs.existsSync(path.join(home, 'panel.quit'))).toBe(false);
   });
 });

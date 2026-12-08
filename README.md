@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-652%20passing-2ea44f" alt="652 tests passing">
+<img src="https://img.shields.io/badge/tests-656%20passing-2ea44f" alt="656 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -137,6 +137,16 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 
 The install scripts check SHA-256 sums, install into your user folder (no admin rights) and update in place when run again. Or download a file from [Releases](https://github.com/JaspinXu/Cowait/releases/latest) and run `cowait install` with it. On macOS a downloaded file first needs `chmod +x cowait-darwin-arm64` and `xattr -d com.apple.quarantine cowait-darwin-arm64` (the binaries are signed but not notarized, so Gatekeeper blocks a quarantined one; the install script needs neither step). To update a file downloaded by hand, download the new one and run `cowait install` with it again.
 
+### `/cowait` in Claude Code (optional)
+
+A small Claude Code plugin adds a slash command: `/cowait` opens the panel in a split beside Claude Code, `/cowait close` quits it. It runs your `cowait` command straight away: no turn of the model, no tokens, and it works while Claude is busy. Install it once, at the prompt of a Claude Code session in a terminal:
+
+```
+/plugin install cowait --marketplace JaspinXu/Cowait
+```
+
+Answer `y` to add the marketplace, then pick a scope (user: every project). From a shell: `claude plugin install cowait --marketplace JaspinXu/Cowait`. It needs the `cowait` command on your PATH (any install above) and a recent Claude Code (tested with 2.1.337). `/cowait close` needs a Cowait newer than 1.2.0 (from source now, on npm with the next release); until then press `q` in the panel. To remove it: `/plugin uninstall cowait`.
+
 ### Uninstall
 
 Take the hooks out first, while the `cowait` command still exists:
@@ -152,7 +162,7 @@ Removed Cowait first? Then Claude Code shows a hook error on every event, becaus
 
 ## First run
 
-Run `cowait split` in your project folder and the panel opens in a pane to the right of Claude Code (in other terminals, and inside WSL, open a pane in your project folder and run `cowait`; the layout is designed for a narrow pane, 60 columns and up, and needs at least 40).
+Run `cowait split` in your project folder (or type `/cowait` in Claude Code, with the plugin above) and the panel opens in a pane to the right of Claude Code (in other terminals, and inside WSL, open a pane in your project folder and run `cowait`; the layout is designed for a narrow pane, 60 columns and up, and needs at least 40).
 
 The first time, a welcome screen asks:
 
@@ -278,6 +288,7 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 |---|---|
 | `cowait` | open the panel |
 | `cowait split` | open the panel in a split (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2) |
+| `cowait close` | quit the running panel, as `q` in it does (from any terminal; `/cowait close` in Claude Code) |
 | `cowait install [--project] [--statusline] [--yes]` | shows exactly what will change and asks first. Installs into `~/.claude/settings.json`, or only the current project with `--project`; `--statusline` also enables a status line (model · folder · 🔥⚡💰 · waiting files) |
 | `cowait uninstall [--global \| --project]` | remove Cowait's hooks from your user settings and this project's (or only one of them), nothing else |
 | `cowait doctor` | check the setup, including a real run of the hook |
@@ -332,11 +343,12 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 652 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 656 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)
 node dist/cli.js demo
+claude plugin test plugin   # the /cowait plugin's own tests (needs Claude Code)
 ```
 
 Pushing a `v*` tag runs GitHub Actions: tests, standalone binaries for Windows / macOS / Linux (macOS ones signed), a GitHub Release, and an npm publish when `NPM_TOKEN` is set.

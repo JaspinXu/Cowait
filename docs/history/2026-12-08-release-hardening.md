@@ -106,3 +106,13 @@
 发版后用户问：玩游戏时立绘能不能显示出来。在真实的 Windows Terminal 里开一个独立窗口（临时数据目录，不动用户存档）走进周五上线截图：Pip 和阿杰的立绘都完整、颜色对、半块字符之间没有缝。但顺着查出一个真问题：重启面板那一步是 Claude 从自己的命令窗口里运行的 `cowait split`，而 Claude Code 在它的命令窗口里设了 `NO_COLOR=1` 和会话标记，Windows Terminal 把这些原样带进新分屏（读面板进程的环境块确认的），面板于是不画立绘。用户自己在终端里运行 `cowait split` 不会这样。修法是 `cowait split` 发现自己在 Claude Code 里（有 `CLAUDECODE`）时，启动分屏前去掉 `NO_COLOR` 和会话标记（见坑 29）；用户自己的 `CLAUDE_CODE_USE_BEDROCK` 这类设置保留，AI 出题还要用。对比截图还纠正了一个说法：`NO_COLOR` 下面板的文字照样有颜色（Ink 用的 chalk 不读它），消失的只有 Cowait 自己判断颜色的立绘和抽认卡里的代码高亮。
 
 接着用户发来截图：自己的分屏里周五上线没有人物。量出来面板是 45 列 × 30 行，而立绘原来要求至少 54 列（28 列立绘 + 对话至少 24 列 + 间距）。`cowait split` 默认只给 40%，常见窗口下面板就是 40–50 列，**大多数人默认都看不到立绘**。用户问能不能多大都显示，于是改成四档，按顺序取第一个放得下的：完整立绘在左、完整立绘在上（空一行再接对话，否则上一句别人的话贴在立绘底下像是图上那个人说的）、半尺寸小头像在左、小头像在上。小头像在运行时从 28×28 缩成 14×14，先用 Pillow 把六个角色缩出来看过：普通的“2×2 里谁多选谁”会把 2 像素宽的眼睛抹掉，改成颜色越少见权重越高，眼镜、头巾、橙色外套都保住了。在真实 Windows Terminal 里看过 45×30 和 42×18 两个尺寸从开场到出选项的画面。顺手修了 40–44 列时指标条“信任”被截掉（五格放不下就三格）。测试 643 → 652。
+
+## 9. `/cowait`：在 Claude Code 里一个斜杠命令开关面板
+
+用户问为什么没有 `/` 开头的命令打开侧边栏，大部分 skill 和插件都是这样启动和结束的，别人下载后能不能也这样用。先查清楚有哪几条路：自定义命令文件（`.claude/commands/*.md`，可以用 `!` 跑 shell，但整条命令还是会交给模型走一轮，花 token、Claude 忙的时候要排队）；插件里的 markdown 命令（同样经过模型）；插件的 hooks 模块用 `$.command.register` 注册命令、`command.run` 自己回答（不经过模型，`immediate` 让它在 Claude 干活时也能马上跑）。选了第三种，并且严格说它是**插件**不是 skill：skill 是给模型看的说明书，插件才能直接在 Claude Code 里加一条命令。
+
+关面板原来只能在面板里按 `q`，所以先给 CLI 补了 `cowait close`：写一个 `panel.quit` 请求文件（和 `cowait learn` 交卡组的办法一样，不碰运行中面板会覆盖的 `state.json`），面板轮询时取走并走和 `q` 完全相同的退出路径（先存盘、恢复终端、释放锁），命令等锁释放后才说“已关闭”。请求里写着持锁面板的 PID，下一个面板看到别人的请求直接丢掉，不会被上次没取走的请求误关。
+
+插件放在仓库的 `plugin/`，仓库根目录的 `.claude-plugin/marketplace.json` 让 Cowait 仓库本身就是一个插件市场，别人一行 `/plugin install cowait --marketplace JaspinXu/Cowait` 就能装。Windows 上 npm 装的是 `cowait.cmd`，只有 `cmd.exe` 能跑，所以插件用全路径的 `cmd.exe /d /c cowait …`，并设 `NoDefaultCurrentDirectoryInExePath=1`，别人仓库里自带的 `cowait.bat` 不会顶替它（和 `exepath.ts` 同一个道理）。命令没装时提示怎么装；1.2.0 没有 `close`，未知命令会打印整页用法，插件认出来后改成提示更新。
+
+真实验证：从 Claude 的 Bash 里开一个新的 Windows Terminal 窗口，跑真的 Claude Code（`--plugin-dir G:\Cowait\plugin`，临时数据目录），往它的控制台里发键。`/cowait` 打开分屏、`/cowait close` 存盘退出且分屏自动收起、开着再按一次提示“已经在运行，用 /cowait close 关掉它”、乱输参数给出一行用法，都对。也踩到一个测试上的坑（AGENTS 坑 30）：`wt -w 0` 是“最近用过的窗口”，后台发键时面板开进了用户正在用的另一个窗口，马上用 `cowait close` 关掉了；真人在哪个窗口输入 `/cowait`，哪个窗口就是最近用过的，所以不是产品问题。测试 652 → 656，插件自己 10 个测试（`claude plugin test plugin`）。

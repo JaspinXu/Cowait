@@ -2984,6 +2984,26 @@ function rotateIfLarge(offset) {
   for (const f2 of [old, paths.eventsPrev()]) fs4.rmSync(f2, { force: true });
   return { events, rotated: true };
 }
+function requestQuit(pid) {
+  writeJsonAtomic(quitRequest(), { pid });
+}
+function dropQuitRequest() {
+  fs4.rmSync(quitRequest(), { force: true });
+}
+function takeQuitRequest() {
+  const file = quitRequest();
+  let raw = null;
+  try {
+    raw = parseJson(fs4.readFileSync(file, "utf8"));
+  } catch (e) {
+    if (e?.code === "ENOENT" || isBusy(e)) return false;
+  }
+  try {
+    fs4.unlinkSync(file);
+  } catch {
+  }
+  return raw?.pid === process.pid;
+}
 function pidAlive(pid) {
   try {
     process.kill(pid, 0);
@@ -3029,7 +3049,7 @@ function releaseLock() {
     }
   }
 }
-var backupOf, LOCK_WAIT_MS, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, LOCK_BEAT_MS, LOCK_STALE_MS;
+var backupOf, LOCK_WAIT_MS, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, quitRequest, LOCK_BEAT_MS, LOCK_STALE_MS;
 var init_store = __esm({
   "src/engine/store.ts"() {
     "use strict";
@@ -3049,6 +3069,7 @@ var init_store = __esm({
     READ_MAX = 4 * 1024 * 1024;
     PREV_MAX = 8 * 1024 * 1024;
     ROTATE_BYTES = 2 * 1024 * 1024;
+    quitRequest = () => path5.join(dataDir(), "panel.quit");
     LOCK_BEAT_MS = 1e4;
     LOCK_STALE_MS = 3e4;
   }
@@ -29230,6 +29251,10 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const dropped = sigs.reduce((n, x) => n + (x.type === "dropped" ? x.count : 0), 0);
     if (dropped) pushToast({ text: t(lang, "dropped", { n: dropped }), color: "yellow", kind: "reward" });
     if (evs.length) celebrate(evs);
+    if (takeQuitRequest()) {
+      exit();
+      return;
+    }
     const deck2 = takeDeckRequest();
     if (deck2) {
       update((x) => {
@@ -31035,12 +31060,34 @@ function spawnDetached(bin, args, env2) {
     }
   });
 }
+var CLOSE_WAIT_MS = 5e3;
+async function cmdClose(lang) {
+  const zh = lang === "zh";
+  const holder = lockHolder();
+  if (!holder) {
+    info(zh ? "\u6CA1\u6709\u6B63\u5728\u8FD0\u884C\u7684 Cowait \u9762\u677F" : "No Cowait panel is running");
+    return;
+  }
+  requestQuit(holder);
+  const until = Date.now() + CLOSE_WAIT_MS;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 100));
+    if (lockHolder() !== holder) {
+      dropQuitRequest();
+      ok(zh ? "\u5DF2\u5173\u95ED Cowait \u9762\u677F" : "Closed the Cowait panel");
+      return;
+    }
+  }
+  dropQuitRequest();
+  bad(zh ? `\u9762\u677F\uFF08PID ${holder}\uFF09\u6CA1\u6709\u54CD\u5E94\uFF0C\u8BF7\u5728\u5B83\u91CC\u9762\u6309 q \u9000\u51FA` : `The panel (PID ${holder}) did not answer: press q in it to quit`);
+  process.exitCode = 1;
+}
 async function cmdSplit(lang) {
   const zh = lang === "zh";
   const holder = lockHolder();
   if (holder) {
     bad(t(lang, "another", { pid: holder }));
-    info(zh ? "\u5728\u90A3\u4E2A\u9762\u677F\u91CC\u6309 q \u9000\u51FA\u540E\uFF0C\u518D\u8FD0\u884C cowait split" : "Press q in that panel to quit it, then run cowait split again");
+    info(zh ? "\u5728\u90A3\u4E2A\u9762\u677F\u91CC\u6309 q\uFF08\u6216\u8FD0\u884C cowait close\uFF09\u5173\u6389\u5B83\uFF0C\u518D\u8FD0\u884C cowait split" : "Quit it with q in that panel (or cowait close), then run cowait split again");
     process.exitCode = 1;
     return;
   }
@@ -31245,6 +31292,11 @@ Run it before removing Cowait.
     zh: "\u7528\u6CD5\uFF1Acowait demo [--fast]\n\n\u7528\u6A21\u62DF\u7684 Claude \u4F1A\u8BDD\u8BD5\u73A9\u9762\u677F\uFF0C\u6570\u636E\u662F\u5047\u7684\u3001\u5355\u72EC\u5B58\u653E\uFF0C\u4E0D\u9700\u8981 Claude Code\u3002\n  --fast         \u6A21\u62DF\u7684\u4F1A\u8BDD\u8D70\u5F97\u66F4\u5FEB",
     en: "Usage: cowait demo [--fast]\n\nThe panel with a simulated Claude session, in a throwaway data folder; no Claude Code needed.\n  --fast         a faster simulated session"
   },
+  close: {
+    options: null,
+    zh: "\u7528\u6CD5\uFF1Acowait close\n\n\u5173\u6389\u6B63\u5728\u8FD0\u884C\u7684\u9762\u677F\uFF0C\u548C\u5728\u9762\u677F\u91CC\u6309 q \u4E00\u6837\uFF08\u5148\u5B58\u76D8\uFF09\u3002\u53EF\u4EE5\u5728\u522B\u7684\u7EC8\u7AEF\u91CC\u8FD0\u884C\uFF0CClaude Code \u91CC\u662F /cowait close\u3002",
+    en: "Usage: cowait close\n\nQuits the running panel, as q in it does (it saves first). Works from any terminal; in Claude Code it is /cowait close."
+  },
   split: {
     options: null,
     zh: "\u7528\u6CD5\uFF1Acowait split\n\n\u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\uFF09\u3002",
@@ -31324,6 +31376,7 @@ function help(lang) {
   cowait doctor          \u81EA\u68C0
   cowait demo [--fast]   \u7528\u6A21\u62DF\u7684 Claude \u4F1A\u8BDD\u8BD5\u73A9\uFF0C\u4E0D\u9700\u8981 Claude Code
   cowait split           \u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2\uFF09
+  cowait close           \u5173\u6389\u6B63\u5728\u8FD0\u884C\u7684\u9762\u677F
   cowait update [--yes]  \u68C0\u67E5\u65B0\u7248\u672C\u5E76\u7ED9\u51FA\u66F4\u65B0\u547D\u4EE4\uFF08git \u514B\u9686\u5B89\u88C5\u52A0 --yes \u76F4\u63A5 git pull\uFF09
   cowait learn "\u4E3B\u9898"    \u8BA9 AI \u51FA\u4E00\u7EC4\u5361\u7247 [-n 12]
   cowait stats           \u67E5\u770B\u7EDF\u8BA1\uFF08\u542B AI \u4EE3\u7801\u4EBA\u5DE5\u5BA1\u9605\u8986\u76D6\u7387\uFF09
@@ -31344,6 +31397,7 @@ Usage:
   cowait doctor          check the setup
   cowait demo [--fast]   try it with a simulated Claude session, no Claude Code needed
   cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2)
+  cowait close           quit the running panel
   cowait update [--yes]  check for a newer version and show how to update (--yes: git pull for clones)
   cowait learn "topic"   have AI write a flashcard deck [-n 12]
   cowait stats           stats, including human review coverage of AI code
@@ -31378,6 +31432,8 @@ async function main2() {
       return cmdLearn(args, lang);
     case "split":
       return cmdSplit(lang);
+    case "close":
+      return cmdClose(lang);
     case "update":
       return cmdUpdate(args, lang);
     case "report":

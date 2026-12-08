@@ -1,0 +1,17 @@
+{
+  "name": "cowait",
+  "owner": {
+    "name": "Zhaobin Xu",
+    "url": "https://github.com/JaspinXu"
+  },
+  "metadata": {
+    "description": "Cowait for Claude Code: the side panel for the time spent waiting on Claude"
+  },
+  "plugins": [
+    {
+      "name": "cowait",
+      "source": "./plugin",
+      "description": "/cowait opens the Cowait panel in a split beside Claude Code; /cowait close quits it"
+    }
+  ]
+}

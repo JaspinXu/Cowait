@@ -7,7 +7,7 @@ import type { Config } from '../config.js';
 import { saveConfig } from '../config.js';
 import { applyEvents, sweep, type Signal } from '../engine/reducer.js';
 import { busySessions, pendingCards, recordNote, turnByKey, waitingNotes, type State } from '../engine/state.js';
-import { readNewEvents, rotateIfLarge, saveState, takeDeckRequest } from '../engine/store.js';
+import { readNewEvents, rotateIfLarge, saveState, takeDeckRequest, takeQuitRequest } from '../engine/store.js';
 import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js';
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
 import { addNote } from '../feedback.js';
@@ -508,6 +508,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const dropped = sigs.reduce((n, x) => n + (x.type === 'dropped' ? x.count : 0), 0);
     if (dropped) pushToast({ text: t(lang, 'dropped', { n: dropped }), color: 'yellow', kind: 'reward' });
     if (evs.length) celebrate(evs);
+    // `cowait close` (or /cowait close in Claude Code): leave exactly as q does.
+    if (takeQuitRequest()) {
+      exit();
+      return;
+    }
     // `cowait learn` in another terminal made a deck: it becomes the current one here.
     const deck = takeDeckRequest();
     if (deck) {

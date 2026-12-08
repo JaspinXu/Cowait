@@ -28,7 +28,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 版本 | **1.2.0**（2026-12-08：鼠标、新欢迎页、手机页，以及发布前加固：hooks 不经 shell、留言只送一次且送对会话、Windows 不从当前目录启动程序等几十项修复）；之前是 1.1.0（2026-12-07，周五上线）、1.0.0（2026-11-01）。之后的改动写进 `CHANGELOG.md` 的 Unreleased，用户没说发就不发 |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.2.0 已于 2026-12-08 发布**（用户本人两步验证；和 `v1.2.0` 标签逐字节一致，sha1 `5640da52…`；从 npm 装到干净目录实测 `--version`、hook、`doctor` 都通过）；1.1.0 是 2026-12-07，1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步，1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 652 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
+| 测试 | 656 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.2.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0、1.2.0 都是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -37,7 +37,8 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 数据目录 | `G:\Cowait\data`（clone 安装数据跟着程序走；npm 和独立可执行文件用 `~/.cowait`） |
 | **用户全局 Claude Code 配置** | **没装**。`C:\Users\19826\.claude\settings.json` 没动过；改全局之前必须再问用户 |
 | 项目级安装 | `G:\Cowait` 本项目已 `cowait install --project`（`.claude/settings.local.json`，已 gitignore） |
-| 使用方式 | 用户在 Windows Terminal 里开 Claude Code，`cowait split` 把面板开在右边 40%，用 Cowait 开发 Cowait |
+| 使用方式 | 用户在 Windows Terminal 里开 Claude Code，`cowait split`（或插件的 `/cowait`）把面板开在右边 40%，用 Cowait 开发 Cowait |
+| `/cowait` 插件 | `plugin/`（Claude Code 插件，只有一个 hooks 模块 `plugin/hooks/register.ts`）+ 仓库根目录 `.claude-plugin/marketplace.json`，别人用 `/plugin install cowait --marketplace JaspinXu/Cowait` 装。`/cowait` 跑 `cowait split`、`/cowait close` 跑 `cowait close`（`$.process.run`，不经模型、不花 token，`immediate` 所以 Claude 干活时也能用）；Windows 上用全路径 `cmd.exe`（npm 装的是 `cowait.cmd`）并设 `NoDefaultCurrentDirectoryInExePath=1`；找不到命令时提示安装，1.2.0 没有 `close` 时提示更新。2026-12-08 在 Claude Code 2.1.337 + Windows Terminal 实测打开、关闭、已在运行、用法提示都对。插件有自己的版本（`plugin/.claude-plugin/plugin.json`），改了插件要升版本，别人 `claude plugin update` 才拿得到 |
 
 ## 3. 必须遵守的约定
 
@@ -94,7 +95,7 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 - **周五上线**（`game/friday*.ts`、`ui/Friday.tsx`、`ui/Pixel.tsx`）：剧本是 `fridayScript.ts` 里的双语 DSL（`day`/`card`/`say`/`fx`/`opt`/`ending`，格式写在文件头注释），加载时由 `parseStory` 解析，出错报行号；`test/friday.test.ts` 检查 flag 有读必有写、`@card+N` 排的卡都标了 `later`、文案长度、平衡（蒙特卡洛：随机玩家约一半撑到周五，看洞察的玩家 >85%，1500×2 局里每个结局都出现过）。引擎是纯函数、带种子：一周 5 天、每班约 6 张卡（固定卡 + 到期的后果卡 + 加权抽卡 + 下午固定卡），每班结束 `DAILY_WORK` 进度 +1，任一指标归零立刻进对应结局。立绘是 28×28 像素（Codex image_gen 画；所有帧合在 `scripts/art/portraits.png` 一张图里，`python scripts/art/pixelate.py` 生成调色板数据 `fridayArt.ts`，别手改），用半块字符 `▀` 画（前景是上像素、背景是下像素），嘴型/眨眼是补丁坐标；没颜色（`NO_COLOR`、哑终端）就不画立绘。打字机用 `useRefState`（同坑 1），`cfg.motion=false` 时整行直接出来。界面：立绘在左、右边是这一拍说过的话（旧的变灰，放不下先丢最早的），选项在下面。立绘放哪由 `Friday.tsx` 的纯函数 `stageLayout` 决定，按顺序取第一个放得下的：完整立绘在左（≥ 54 列）→ 完整立绘在上、空一行再接对话（≥ 28 列；`cowait split` 默认 40% 在常见窗口下只有 40–50 列，2026-12-08 用户 45×30 的面板原来一个人都不画）→ 半尺寸小头像在左（14×7，≥ 36 列）→ 小头像在上；完整的最少 10 行、小的最少 5 行，从下往上裁（先裁肩膀），没颜色或实在放不下才不画。小头像是 `Pixel.tsx` 的 `miniFrame` 在运行时缩出来的：2×2 取权重最大的颜色，越少见的颜色权重越高（眼睛、嘴才不会被脸色盖掉），取样起点按基础图挑一次、所有帧共用（每帧各挑会抖）。指标条五格放不下（中文 43 列、英文 44 列）就改三格。每天第一班免费（`fridayFree`），再上一班 2⚡；当天认真审过 3 个文件开启洞察（选项显示 ▲▼）。结算在 `meta.ts` 的 `settleFriday`。
 - **游戏页**：`Game.tsx` 是列表（周五上线排第一），`state.arcade` 记当前打开的游戏；`Dungeon.tsx`（原来的捉虫地牢，Esc 回列表，进度保留）、`Puzzle.tsx`（每日谜题按本地日期做种子，免费；练习 1⚡，不限次数）、`Sprint.tsx`（一轮 1⚡；**进行中占住整个键盘**：`setTyping(true)`，所以 `q`/`?`/Tab 都是普通字符；回合在 ref 里，暂停或结束时才写回 state，避免每个键都整份存盘）。游戏引擎都是纯函数、带种子、可序列化（`game/engine.ts`、`game/stack.ts`、`game/sprint.ts`）。
 - **启动外部程序**：`src/exepath.ts` 在 `cli.ts`/`hook.ts` 最先 import，设 `NoDefaultCurrentDirectoryInExePath=1`（Windows 默认会先在当前目录找程序，别人仓库里的 `wt.exe`/`claude.bat` 会被执行）；Windows 自带工具用 `systemExe()` 全路径，`wt.exe` 用 `onPath()` 只在 PATH 的绝对目录里找，需要 shell 时用 `shellExe()`（全路径的 cmd.exe）。新加的 spawn 都要走这几个函数。AI 卡组的 `claude -p` 用 `--tools ""`、`--strict-mcp-config`、`--setting-sources user`、关掉 hooks 和自动记忆的 `--settings` 文件、`--no-session-persistence`，在 `mkdtemp` 建的私有临时目录里跑，跑完删掉。
-- **其他**：事件日志 2 MB 滚动（面板关着时 hook 自己在 8 MB 时换成 `events.1.jsonl`）；状态文件写坏了从 `state.json.bak` 恢复（被杀毒软件等占着时先等最多 3 秒，不算损坏）；显示到终端的外来文字（改动、路径、标题、通知、模型写的抽认卡）都过 `events.ts` 的 `safeText`（终端转义变 `␛`，双向控制字符变 `⁇`）；macOS/Linux 上数据目录 0700、文件 0600；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
+- **其他**：事件日志 2 MB 滚动（面板关着时 hook 自己在 8 MB 时换成 `events.1.jsonl`）；状态文件写坏了从 `state.json.bak` 恢复（被杀毒软件等占着时先等最多 3 秒，不算损坏）；显示到终端的外来文字（改动、路径、标题、通知、模型写的抽认卡）都过 `events.ts` 的 `safeText`（终端转义变 `␛`，双向控制字符变 `⁇`）；macOS/Linux 上数据目录 0700、文件 0600；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`；`cowait close` 往数据目录写 `panel.quit`（`{pid}`，持锁面板的 PID），面板轮询时取走并像按 `q` 一样退出（先存盘），PID 不对的请求直接丢掉（上一个面板没取走的），命令最多等 5 秒看锁有没有释放；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
 - **界面布局**：按 60 列窄分屏设计，测试里中英文各有一次 60×26 全界面溢出检查；预览脚本还查过 46 列。大段文字用 `Para`/`Labeled`（`text.ts` 的 `wrapText`）。
 
 ### 文件地图
@@ -132,6 +133,8 @@ scripts/
 site/index.html      产品官网（中英双语、浅色、单文件）
 .github/workflows/   ci.yml（三平台 × Node 20/24）、release.yml（打 v* 标签：测试→编译→签名→Release→可选 npm publish）、pages.yml（官网，私有仓库时跳过）
 test/                vitest（vitest.config.ts 只收 test/，否则会把 .claude/worktrees 里的副本也跑一遍）
+plugin/              /cowait 的 Claude Code 插件（hooks/register.ts + register.test.ts；.claude-plugin/types/ 是引擎写的，已忽略）
+.claude-plugin/      marketplace.json：让这个仓库本身就是插件市场，列出 plugin/
 docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*.png（phone 只给官网用）
 ```
 
@@ -150,13 +153,14 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 652 个测试
+npm test              # 先打包再跑 656 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png
 node scripts/site.mjs # 拼出官网到 data/site，用浏览器打开 data/site/index.html 预览
 node dist/cli.js demo --fast
 cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
+claude plugin test plugin   # /cowait 插件的 10 个测试（不在 npm test 里，要装 Claude Code）；claude plugin validate . 查插件市场和清单
 ```
 
 ## 7. 踩过的坑（改 UI/输入/hook 前先看）
@@ -190,6 +194,7 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 27. **Ink 的 `useInput` 每次渲染都重新订阅（在 `useEffect` 里）**：渲染之后、effect 跑之前到的键，交给的是上一次渲染的处理函数，读到的是旧 state。2026-12-08 起所有页面用 `common.tsx` 的 `useKeys` 代替 `useInput`：它在 layout effect 里记下最新的处理函数和 isActive，按键总是交给最新一次提交的渲染（订阅顺序和以前一样）。新页面也要用 `useKeys`。新挂载的页面在 effect 跑之前仍然收不到键（坑 17）。
 28. **玩家会一路狂按 Enter**：对话类界面在重要画面（结局、新一班的标题卡）出现时要有一小段冷静期（`Friday.tsx` 的 `CALM_MS = 700`），否则连按的 Enter 会直接跳过结局、开始下一周（第二班起要花能量）。
 29. **从 Claude Code 里开的面板会带上 Claude Code 的环境变量**：它的命令窗口里有 `NO_COLOR=1`、`CLAUDECODE=1` 和会话标记（`CLAUDE_PID`、`CLAUDE_CODE_SESSION_*`、`CLAUDE_CODE_CHILD_*`），Windows Terminal 开新分屏时把调用者的环境原样带过去。2026-12-08 实测：这样开的面板立绘一个都不画（Ink 的文字颜色不受影响，chalk 不读 `NO_COLOR`，只有 Cowait 自己的 `colorAllowed` 读）。`cowait split` 用 `runtime.ts` 的 `panelEnv` 去掉这些再启动。验证某个进程实际拿到的环境变量，要读它的 PEB（`NtQueryInformationProcess` → `ProcessParameters` 偏移 0x80 是环境块、0x3F0 是长度），只打印变量名或白名单里的值。
+30. **测 `/cowait` 这类会分屏的东西时，Windows Terminal 的 `wt -w 0` 是“最近用过的窗口”**：在后台往测试窗口发键（坑 19 的办法），面板会开到用户正在用的那个窗口里（2026-12-08 开进了用户另一个 Claude Code 窗口，马上用 `COWAIT_HOME=<临时目录> cowait close` 关掉了）。真人在哪个窗口里输入 `/cowait`，那个窗口就是最近用过的，所以不是产品的问题。从 Claude 的 Bash 里开测试用的 Claude Code：先 `env -u` 掉所有 `CLAUDE*`、`CLAUDECODE`、`NO_COLOR`（坑 29），`cmd /k` 要加 `MSYS_NO_PATHCONV=1`（Git Bash 会把 `/k` 改成 `K:/`）；测完把 `~/.claude/projects/` 和 `~/.claude/session-env/` 里那次会话的文件移进回收站。
 
 ## 8. 路线图 / 还没做的
 

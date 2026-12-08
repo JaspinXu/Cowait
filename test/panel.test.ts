@@ -71,6 +71,8 @@ interface Panel {
   waitFor: (pred: () => boolean, ms?: number) => Promise<boolean>;
   exited: Promise<number | null | 'still running'>;
   signal: (sig: string) => void;
+  /** Another `cowait` command, run as the user would in another terminal (same data folder). */
+  cli: (args: string[]) => ReturnType<typeof spawnSync>;
 }
 
 function startPanel(opts: { env?: Record<string, string>; state?: object; args?: string[] } = {}): Panel {
@@ -102,6 +104,7 @@ function startPanel(opts: { env?: Record<string, string>; state?: object; args?:
       return (exited ??= Promise.race([done, sleep(15000).then(() => 'still running' as const)]));
     },
     signal: (sig) => fs.writeFileSync(trigger, sig),
+    cli: (args) => spawnSync(process.execPath, [cliJs, ...args], { cwd: proj, env: env(), encoding: 'utf8', timeout: 20000 }),
   };
 }
 
@@ -111,6 +114,42 @@ function stop(p: Panel) {
 }
 
 const MOUSE_ON = '\x1b[?1000h';
+
+/** After the panel quit: mouse reporting off, main screen back, cursor on, lock released. */
+const expectRestored = (p: Panel) => {
+  const out = p.out();
+  const on = out.lastIndexOf(MOUSE_ON);
+  expect(out.lastIndexOf('\x1b[?1000l'), out).toBeGreaterThan(on);
+  expect(out.lastIndexOf('\x1b[?1049l')).toBeGreaterThan(on);
+  expect(out.lastIndexOf('\x1b[?25h')).toBeGreaterThan(on);
+  expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(false);
+};
+
+describe('cowait close', () => {
+  // `/cowait close` in Claude Code, or `cowait close` in any terminal: the panel quits as if q were pressed.
+  it('asks the running panel to quit, and it leaves the terminal as q does', async () => {
+    const p = startPanel();
+    try {
+      expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
+      const r = p.cli(['close']);
+      expect(String(r.stdout) + String(r.stderr)).toMatch(/Closed the Cowait panel/);
+      expect(r.status).toBe(0);
+      expect(await p.exited).toBe(0);
+      expectRestored(p);
+      expect(fs.readdirSync(p.home)).not.toContain('panel.quit'); // the request is used up
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+
+  it('says so when no panel is running, and leaves no request behind for the next one', () => {
+    const { home, proj, env } = sandbox();
+    const r = spawnSync(process.execPath, [cliJs, 'close'], { cwd: proj, env: env(), encoding: 'utf8', timeout: 20000 });
+    expect(r.stdout).toMatch(/No Cowait panel is running/);
+    expect(r.status).toBe(0);
+    expect(fs.readdirSync(home)).not.toContain('panel.quit');
+  });
+});
 
 describe('cowait without a terminal', () => {
   // Claude Code's Bash tool, `!cowait`, `echo | cowait`, ssh without -t and Git Bash in mintty give the panel pipes.
@@ -156,16 +195,6 @@ describe('panel crash', () => {
 });
 
 describe('panel killed by a signal', () => {
-  /** After the signal: mouse reporting off, main screen back, cursor on, lock released. */
-  const expectRestored = (p: Panel) => {
-    const out = p.out();
-    const on = out.lastIndexOf(MOUSE_ON);
-    expect(out.lastIndexOf('\x1b[?1000l'), out).toBeGreaterThan(on);
-    expect(out.lastIndexOf('\x1b[?1049l')).toBeGreaterThan(on);
-    expect(out.lastIndexOf('\x1b[?25h')).toBeGreaterThan(on);
-    expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(false);
-  };
-
   // SIGHUP: its window or pane was closed (on Windows too: Node turns the console's close event into SIGHUP).
   // SIGTERM: kill / pkill. SIGINT: kill -INT. SIGBREAK: Ctrl+Break on Windows.
   const signals = ['SIGHUP', 'SIGTERM', 'SIGINT', ...(process.platform === 'win32' ? ['SIGBREAK'] : [])];

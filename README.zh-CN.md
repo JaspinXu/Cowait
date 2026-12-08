@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-652%20%E9%80%9A%E8%BF%87-2ea44f" alt="652 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-656%20%E9%80%9A%E8%BF%87-2ea44f" alt="656 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -132,6 +132,16 @@ irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | ie
 
 安装脚本会校验 SHA-256，装到用户目录（不需要管理员权限），重复运行就是升级。也可以在 [Releases](https://github.com/JaspinXu/Cowait/releases/latest) 下载文件，再用它运行 `cowait install`。macOS 上下载的文件要先运行 `chmod +x cowait-darwin-arm64` 和 `xattr -d com.apple.quarantine cowait-darwin-arm64`（文件签了名但没有经过苹果公证，带隔离标记的会被 Gatekeeper 拦下；用安装脚本不需要这两步）。手动下载的文件要升级时，下载新的，再用它运行一次 `cowait install`。
 
+### 在 Claude Code 里用 `/cowait`（可选）
+
+一个很小的 Claude Code 插件，加一条斜杠命令：`/cowait` 在 Claude Code 旁边分屏打开面板，`/cowait close` 关掉它。它直接运行你的 `cowait` 命令：不经过模型、不花 token，Claude 正在干活时也能用。在终端里的 Claude Code 输入框里装一次：
+
+```
+/plugin install cowait --marketplace JaspinXu/Cowait
+```
+
+问是否添加这个插件市场时按 `y`，再选范围（user：所有项目）。在 shell 里装：`claude plugin install cowait --marketplace JaspinXu/Cowait`。需要 PATH 里有 `cowait` 命令（上面任何一种装法都行），以及较新的 Claude Code（在 2.1.337 上测过）。`/cowait close` 需要比 1.2.0 新的 Cowait（现在从源码装，npm 要等下一版）；在那之前在面板里按 `q`。卸载插件：`/plugin uninstall cowait`。
+
 ### 卸载
 
 趁 `cowait` 命令还在，先把 hooks 拿掉：
@@ -147,7 +157,7 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 
 ## 第一次打开
 
-在你的项目目录里运行 `cowait split`，面板会在 Claude Code 右边分屏打开（其他终端里和 WSL 里，自己开一个窗格，在项目目录里运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用，最少要 40 列）。
+在你的项目目录里运行 `cowait split`（装了上面的插件的话，在 Claude Code 里输入 `/cowait` 也行），面板会在 Claude Code 右边分屏打开（其他终端里和 WSL 里，自己开一个窗格，在项目目录里运行 `cowait` 就行；界面按窄分屏设计，60 列以上都能用，最少要 40 列）。
 
 第一次打开会看到欢迎页：
 
@@ -273,6 +283,7 @@ flowchart LR
 |---|---|
 | `cowait` | 打开面板 |
 | `cowait split` | 在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2） |
+| `cowait close` | 关掉正在运行的面板，和在面板里按 `q` 一样（在哪个终端里运行都行；Claude Code 里是 `/cowait close`） |
 | `cowait install [--project] [--statusline] [--yes]` | 先列出会改哪些东西，问你确认后才动手。默认装到 `~/.claude/settings.json`，`--project` 只装当前项目；`--statusline` 同时启用状态栏（模型 · 目录 · 🔥⚡💰 · 待审数） |
 | `cowait uninstall [--global \| --project]` | 从用户配置和当前项目移除 Cowait 的 hooks（或只处理其中一处），其他配置原样保留 |
 | `cowait doctor` | 自检：hook 程序、配置，并真的执行一次 hook |
@@ -327,11 +338,12 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 652 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
+npm test          # 先打包，再跑 656 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）
 node dist/cli.js demo
+claude plugin test plugin   # /cowait 插件自己的测试（要装 Claude Code）
 ```
 
 打 `v*` 标签会触发 GitHub Actions：跑测试、编出 Windows / macOS / Linux 的独立可执行文件并签名、发布 Release，配置了 `NPM_TOKEN` 时同时发布到 npm。
