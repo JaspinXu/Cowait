@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-659%20%E9%80%9A%E8%BF%87-2ea44f" alt="659 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-661%20%E9%80%9A%E8%BF%87-2ea44f" alt="661 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -214,11 +214,11 @@ AI 出题用便宜的小模型（Haiku）：有 `ANTHROPIC_API_KEY` 就走 API�
 
 ### 手机
 
-很多人等 Claude 时会拿起手机。「手机」页干脆把手机搬到屏幕上，这样“Claude 干完了，回来看看”这一刻还能叫到你。第一次选好手机型号，照着页面上的清单做（能自动检查的会自己打勾），然后按 **Enter** 或点 **▶ 打开手机**：Cowait 会启动投屏软件，把它的窗口摆到面板旁边；屏幕放不下时就盖在面板那一侧。打开 **跟着 Claude** 后，Claude 干完或需要你时手机自动收起，你给它派下一个活时再弹回来。
+很多人等 Claude 时会拿起手机。「手机」页干脆把手机搬到屏幕上，这样“Claude 干完了，回来看看”这一刻还能叫到你。第一次选好手机型号，照着页面上的清单做（能自动检查的会自己打勾），然后按 **Enter** 或点 **▶ 打开手机**：Cowait 会启动投屏软件，把它的窗口摆到终端旁边：先放右边，放不下就放左边，两边都放不下才盖在面板那一侧。打开 **跟着 Claude** 后，Claude 干完或需要你时手机自动收起，你给它派下一个活时再弹回来。
 
 | 手机 | 电脑 | 投屏工具 | 需要准备 |
 |---|---|---|---|
-| iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（开源，GPL-3.0；`Pane.exe` 自己下载） | iOS 27 或更高并打开开发者模式、Apple Devices 应用、第一次用数据线连 |
+| iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（开源，GPL-3.0；`Pane.exe` 自己下载） | iOS 27 或更高并打开开发者模式、Apple Devices 应用（要打开过一次，连接手机的服务才会运行）、第一次用数据线连 |
 | iPhone | macOS | iPhone 镜像（macOS 15+ 自带） | iOS 18+、同一个 Apple 账户；给终端开辅助功能权限，Cowait 才能摆放窗口 |
 | 安卓 | 都行 | [scrcpy](https://github.com/Genymobile/scrcpy)（开源） | 打开 USB 调试；Mac 上还要装 adb（`brew install --cask android-platform-tools`）；Linux 上要 X11 会话和 `xdotool` |
 
@@ -338,7 +338,7 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 659 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
+npm test          # 先打包，再跑 661 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）

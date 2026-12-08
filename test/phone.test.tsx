@@ -97,6 +97,15 @@ describe('which tool for which phone', () => {
     const set: PhoneEnv = { platform: 'win32', apple: true, pane: 'C:/x/Pane.exe' };
     expect(steps('iphone', set).filter((s) => s.state === 'ok').map((s) => s.id)).toEqual(['apple', 'pane']);
     expect(ready('iphone', set)).toBe(true);
+    // Real play: Apple Devices from the Store was installed, but its phone service only runs once the app has
+    // been opened. The step said done and Pane said "Apple Mobile Device Service is not running".
+    const idle: PhoneEnv = { platform: 'win32', appleIdle: 'shell:AppsFolder\AppleInc.AppleDevices_nzyj5cx40ttqa!App', pane: 'C:/x/Pane.exe' };
+    const first = steps('iphone', idle)[0];
+    expect(first).toEqual({ id: 'applerun', state: 'todo', action: { kind: 'url', url: idle.appleIdle } });
+    // iTunes from the web runs its service as a Windows service: nothing Cowait can open, the step just says so.
+    expect(steps('iphone', { platform: 'win32', appleIdle: '' })[0]).toEqual({ id: 'applerun', state: 'todo' });
+    // Pane can still be opened: it says the same thing itself.
+    expect(ready('iphone', idle)).toBe(true);
 
     const android: PhoneEnv = { platform: 'linux', scrcpy: '/usr/bin/scrcpy', devices: ['unauthorized'] };
     expect(steps('android', android).map((s) => `${s.id}:${s.state}`)).toEqual(['scrcpy:ok', 'xdotool:todo', 'usbdebug:ok', 'allow:todo']);
@@ -198,6 +207,18 @@ describe('where the phone goes', () => {
     const hi = dock({ term: { x: 0, y: 0, w: 3200, h: 2000 }, work: { x: 0, y: 0, w: 3840, h: 2080 }, scale: 2 }, 'scrcpy');
     expect(hi.y).toBe(88);
     expect(hi.h).toBe(2000 - 88 - 16);
+  });
+
+  it('on the free side left of the terminal when only that side has room, rather than over the panel', () => {
+    // Real play: a 1129 px terminal in the middle of a 1920 px screen. 279 px on its right, 512 on its left:
+    // the phone went over the terminal's right edge, which is the Cowait panel, with the left side empty.
+    const work = { x: 0, y: 0, w: 1920, h: 1032 };
+    const r = dock({ term: { x: 512, y: 317, w: 1129, h: 635 }, work, scale: 1 }, 'pane');
+    expect(r.x + r.w).toBe(512 - 8);
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    expect(r.y).toBe(317 + 44);
+    // The right side still comes first when both have room.
+    expect(dock({ term: { x: 600, y: 0, w: 700, h: 900 }, work, scale: 1 }, 'pane').x).toBe(1308);
   });
 
   it('Windows: a window moved onto another monitor is placed a second time', async () => {
@@ -654,6 +675,18 @@ describe('the phone tab', () => {
     await until(() => app!.lastFrame().includes('Phone is open'));
     expect(loadConfig().panePath).toBe(exe);
     expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+  });
+
+  it.runIf(process.platform === 'win32')('Apple Devices installed but its service not running: the first step says to open it', async () => {
+    phone.detect = async () => ({ platform: 'win32', appleIdle: 'shell:AppsFolder\\AppleInc.AppleDevices_x!App', pane: 'C:/x/Pane.exe' });
+    await open({ phone: 'iphone' });
+    await clickOn(app!, ' Phone ');
+    await until(() => app!.lastFrame().includes('Open Apple Devices or iTunes once'));
+    const frame = app!.lastFrame();
+    expect(frame).toContain('Pane cannot connect');
+    expect(frame).toContain('[Open]');
+    expect(frame).not.toContain('Install Apple Devices');
+    expect(widest(frame)).toBeLessThanOrEqual(60);
   });
 
   it.runIf(process.platform === 'win32')('the Pane path box shows its keys in the footer', async () => {

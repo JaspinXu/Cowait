@@ -23,6 +23,7 @@ export function usePhone(): PhoneView {
 }
 
 const HOW: Partial<Record<Step['id'], Key>> = {
+  applerun: 'ph_h_applerun',
   pane: 'ph_h_pane',
   ios27: 'ph_h_ios27',
   access: 'ph_h_access',

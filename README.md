@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-659%20passing-2ea44f" alt="659 tests passing">
+<img src="https://img.shields.io/badge/tests-661%20passing-2ea44f" alt="661 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -219,11 +219,11 @@ AI decks use a small, cheap model (Haiku): through `ANTHROPIC_API_KEY` if set (a
 
 ### Phone
 
-Plenty of people pick up their phone while Claude works. The Phone tab brings it onto the screen instead, so the "Claude is done, come and look" moment still reaches you. Pick your phone once and follow the checklist the tab shows (it ticks off what it can check by itself). Then **Enter**, or click **▶ Open phone**: Cowait starts the mirroring app and puts its window beside the panel, or over the panel's side when the screen is full. With **Follow Claude** on, the phone steps aside when Claude finishes or needs you, and comes back when you give Claude its next task.
+Plenty of people pick up their phone while Claude works. The Phone tab brings it onto the screen instead, so the "Claude is done, come and look" moment still reaches you. Pick your phone once and follow the checklist the tab shows (it ticks off what it can check by itself). Then **Enter**, or click **▶ Open phone**: Cowait starts the mirroring app and puts its window beside the terminal: on its right, else on its left, and over the panel's side only when neither has room. With **Follow Claude** on, the phone steps aside when Claude finishes or needs you, and comes back when you give Claude its next task.
 
 | Phone | Computer | Mirrored by | What you need |
 |---|---|---|---|
-| iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) (open source, GPL-3.0; download `Pane.exe` yourself) | iOS 27 or newer with Developer Mode on, the Apple Devices app, a cable the first time |
+| iPhone | Windows | [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) (open source, GPL-3.0; download `Pane.exe` yourself) | iOS 27 or newer with Developer Mode on, the Apple Devices app (opened once: its phone service starts with it), a cable the first time |
 | iPhone | macOS | iPhone Mirroring (built into macOS 15+) | iOS 18+, the same Apple Account; Accessibility permission for your terminal so Cowait can move the window |
 | Android | any | [scrcpy](https://github.com/Genymobile/scrcpy) (open source) | USB debugging on; on a Mac also adb (`brew install --cask android-platform-tools`); on Linux an X11 session and `xdotool` |
 
@@ -343,7 +343,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 659 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 661 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)

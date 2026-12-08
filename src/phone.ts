@@ -60,8 +60,13 @@ export const ADB_COMMAND = 'brew install --cask android-platform-tools';
 
 export interface PhoneEnv {
   platform: NodeJS.Platform;
-  /** Windows: Apple's phone service, from Apple Devices or iTunes (Pane needs it to reach the iPhone over USB). */
+  /** Windows: Apple's phone service answers, from Apple Devices or iTunes (Pane needs it to reach the iPhone over USB). */
   apple?: boolean;
+  /**
+   * Windows: Apple Devices or iTunes is installed but its phone service is not running. Apple Devices from the
+   * Store starts it only once the app has been opened: what opens the app, or '' when Cowait cannot.
+   */
+  appleIdle?: string;
   /** Windows: where Pane.exe is. */
   pane?: string;
   /** macOS 15 or newer, which has iPhone Mirroring. */
@@ -200,16 +205,24 @@ export function findBin(name: string): string | undefined {
   return undefined;
 }
 
-function appleService(): Promise<boolean> {
+/** Apple Devices or iTunes, if installed: the Store app's shell link (it opens the app), else '' (installed, nothing to open). */
+function appleApp(): string | undefined {
   const local = process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local');
   try {
-    if (fs.readdirSync(path.join(local, 'Packages')).some((n) => /^AppleInc\.(AppleDevices|iTunes)_/i.test(n))) return Promise.resolve(true);
+    const names = fs.readdirSync(path.join(local, 'Packages'));
+    const devices = names.find((n) => /^AppleInc\.AppleDevices_[a-z0-9]+$/i.test(n));
+    if (devices) return `shell:AppsFolder\\${devices}!App`;
+    if (names.some((n) => /^AppleInc\.iTunes_/i.test(n))) return '';
   } catch {
     /* no Store apps folder */
   }
   const common = process.env.CommonProgramFiles ?? 'C:\\Program Files\\Common Files';
-  if (exists(path.join(common, 'Apple', 'Mobile Device Support')) || exists('C:\\Program Files\\iTunes\\iTunes.exe')) return Promise.resolve(true);
-  // usbmuxd, the service that talks to iPhones over USB, listens here while it runs.
+  if (exists(path.join(common, 'Apple', 'Mobile Device Support')) || exists('C:\\Program Files\\iTunes\\iTunes.exe')) return '';
+  return undefined;
+}
+
+/** usbmuxd, the service that talks to iPhones over USB, listens here while it runs (Pane checks the same port). */
+function appleService(): Promise<boolean> {
   return new Promise((resolve) => {
     const s = net.connect({ host: '127.0.0.1', port: 27015 });
     const end = (ok: boolean) => {
@@ -282,6 +295,7 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
     const [folders, apple] = await Promise.all([panePath ? [] : shellFolders(), appleService()]);
     env.pane = findPane(panePath, os.homedir(), folders);
     env.apple = apple;
+    if (!apple) env.appleIdle = appleApp();
   } else if (kind === 'iphone' && platform === 'darwin') {
     env.mirroring = exists(MIRRORING_APP);
   } else if (kind === 'android') {
@@ -298,7 +312,7 @@ export async function detect(kind: PhoneKind, panePath?: string): Promise<PhoneE
 
 // ------------------------------------------------------------------ setup steps
 
-export type StepId = 'apple' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'adb' | 'xdotool' | 'x11' | 'usbdebug' | 'allow' | 'many';
+export type StepId = 'apple' | 'applerun' | 'pane' | 'ios27' | 'trust' | 'macos15' | 'ios18' | 'access' | 'scrcpy' | 'adb' | 'xdotool' | 'x11' | 'usbdebug' | 'allow' | 'many';
 export type StepAction = { kind: 'url'; url: string } | { kind: 'copy'; text: string };
 /** ok: checked and done · todo: checked and missing · manual: Cowait cannot check it, you do. */
 export interface Step {
@@ -313,7 +327,11 @@ export function steps(kind: PhoneKind, env: PhoneEnv): Step[] {
   const tool = toolFor(kind, env.platform);
   if (tool === 'pane')
     return [
-      { id: 'apple', state: env.apple ? 'ok' : 'todo', action: { kind: 'url', url: APPLE_DEVICES_URL } },
+      env.apple
+        ? { id: 'apple', state: 'ok' }
+        : env.appleIdle !== undefined
+          ? { id: 'applerun', state: 'todo', ...(env.appleIdle ? { action: { kind: 'url', url: env.appleIdle } } : {}) }
+          : { id: 'apple', state: 'todo', action: { kind: 'url', url: APPLE_DEVICES_URL } },
       { id: 'pane', state: env.pane ? 'ok' : 'todo', action: { kind: 'url', url: PANE_URL } },
       { id: 'ios27', state: 'manual' },
       { id: 'trust', state: 'manual' },
@@ -366,9 +384,9 @@ const ASPECT: Record<PhoneTool, number> = {
 };
 
 /**
- * Next to the terminal if the screen has room on its right, else over the terminal's right edge,
- * which is where `cowait split` puts the panel. Below the terminal's own title bar, so its
- * minimize and close buttons stay reachable.
+ * Next to the terminal if the screen has room on its right, else on its left (a terminal in the middle
+ * of the screen), else over the terminal's right edge, which is where `cowait split` puts the panel.
+ * Below the terminal's own title bar, so its minimize and close buttons stay reachable.
  */
 export function dock(s: Screen, tool: PhoneTool): Rect {
   const k = s.scale || 1;
@@ -379,6 +397,7 @@ export function dock(s: Screen, tool: PhoneTool): Rect {
   const termRight = s.term.x + s.term.w;
   const y = Math.max(s.work.y, s.term.y + top);
   if (termRight + m + w <= s.work.x + s.work.w) return { x: termRight + m, y, w, h };
+  if (s.term.x - m - w >= s.work.x) return { x: s.term.x - m - w, y, w, h };
   return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
 }
 

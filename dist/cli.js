@@ -836,6 +836,8 @@ var init_i18n = __esm({
         ph_change: "\u6362\u624B\u673A",
         ph_checking: "\u68C0\u67E5\u4E2D\u2026\u2026",
         ph_s_apple: "\u88C5 Apple Devices\uFF08\u82F9\u679C\u7684 USB \u9A71\u52A8\uFF0C\u5FAE\u8F6F\u5546\u5E97\u514D\u8D39\uFF09",
+        ph_s_applerun: "\u6253\u5F00\u4E00\u6B21 Apple Devices \u6216 iTunes\uFF08\u5B83\u4F1A\u542F\u52A8\u8FDE\u63A5 iPhone \u7684\u670D\u52A1\uFF09",
+        ph_h_applerun: "\u88C5\u597D\u4E86\uFF0C\u4F46\u8FDE\u63A5 iPhone \u7684\u670D\u52A1\u6CA1\u5728\u8FD0\u884C\uFF0CPane \u4F1A\u8FDE\u4E0D\u4E0A\u3002\u6253\u5F00\u540E\u8FD8\u8FDE\u4E0D\u4E0A\uFF0C\u5C31\u62D4\u63D2\u4E00\u6B21\u6570\u636E\u7EBF\u3002",
         ph_s_pane: "\u4E0B\u8F7D Pane.exe\uFF08\u5F00\u6E90\u514D\u8D39\uFF0C\u4E00\u4E2A\u6587\u4EF6\uFF0C\u4E0D\u7528\u5B89\u88C5\uFF09",
         ph_h_pane: "\u653E\u5728\u201C\u4E0B\u8F7D\u201D\u6216\u684C\u9762\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u627E\u5230\uFF1B\u653E\u5728\u522B\u5904\u5C31\u6309 p \u586B\u8DEF\u5F84\u3002",
         ph_runs: "\u4F1A\u8FD0\u884C\uFF1A{path}\uFF08\u6362\u4E00\u4E2A\u6309 p\uFF09",
@@ -1244,6 +1246,8 @@ var init_i18n = __esm({
         ph_change: "Other phone",
         ph_checking: "Checking\u2026",
         ph_s_apple: "Install Apple Devices (Apple's USB driver, free in the Microsoft Store)",
+        ph_s_applerun: "Open Apple Devices or iTunes once (it starts the service that reaches the iPhone)",
+        ph_h_applerun: "It is installed, but the service that reaches the iPhone is not running, so Pane cannot connect. Still nothing once it is open? Plug the cable in again.",
         ph_s_pane: "Download Pane.exe (free and open source, one file, no installer)",
         ph_h_pane: "Keep it in Downloads or on the Desktop and Cowait finds it; elsewhere, press p to give the path.",
         ph_runs: "Runs {path} (p for another)",
@@ -28335,14 +28339,20 @@ function findBin(name) {
   }
   return void 0;
 }
-function appleService() {
+function appleApp() {
   const local = process.env.LOCALAPPDATA ?? path14.join(os7.homedir(), "AppData", "Local");
   try {
-    if (fs14.readdirSync(path14.join(local, "Packages")).some((n) => /^AppleInc\.(AppleDevices|iTunes)_/i.test(n))) return Promise.resolve(true);
+    const names = fs14.readdirSync(path14.join(local, "Packages"));
+    const devices = names.find((n) => /^AppleInc\.AppleDevices_[a-z0-9]+$/i.test(n));
+    if (devices) return `shell:AppsFolder\\${devices}!App`;
+    if (names.some((n) => /^AppleInc\.iTunes_/i.test(n))) return "";
   } catch {
   }
   const common = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
-  if (exists(path14.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return Promise.resolve(true);
+  if (exists(path14.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
+  return void 0;
+}
+function appleService() {
   return new Promise((resolve) => {
     const s = net.connect({ host: "127.0.0.1", port: 27015 });
     const end = (ok2) => {
@@ -28389,6 +28399,7 @@ async function detect(kind, panePath) {
     const [folders2, apple] = await Promise.all([panePath ? [] : shellFolders(), appleService()]);
     env2.pane = findPane(panePath, os7.homedir(), folders2);
     env2.apple = apple;
+    if (!apple) env2.appleIdle = appleApp();
   } else if (kind === "iphone" && platform2 === "darwin") {
     env2.mirroring = exists(MIRRORING_APP);
   } else if (kind === "android") {
@@ -28406,7 +28417,7 @@ function steps(kind, env2) {
   const tool = toolFor(kind, env2.platform);
   if (tool === "pane")
     return [
-      { id: "apple", state: env2.apple ? "ok" : "todo", action: { kind: "url", url: APPLE_DEVICES_URL } },
+      env2.apple ? { id: "apple", state: "ok" } : env2.appleIdle !== void 0 ? { id: "applerun", state: "todo", ...env2.appleIdle ? { action: { kind: "url", url: env2.appleIdle } } : {} } : { id: "apple", state: "todo", action: { kind: "url", url: APPLE_DEVICES_URL } },
       { id: "pane", state: env2.pane ? "ok" : "todo", action: { kind: "url", url: PANE_URL } },
       { id: "ios27", state: "manual" },
       { id: "trust", state: "manual" }
@@ -28449,6 +28460,7 @@ function dock(s, tool) {
   const termRight = s.term.x + s.term.w;
   const y = Math.max(s.work.y, s.term.y + top);
   if (termRight + m + w <= s.work.x + s.work.w) return { x: termRight + m, y, w, h };
+  if (s.term.x - m - w >= s.work.x) return { x: s.term.x - m - w, y, w, h };
   return { x: Math.max(s.work.x, termRight - w - m), y, w, h };
 }
 function scrcpyArgs(r, serial) {
@@ -28897,6 +28909,7 @@ var init_Phone = __esm({
     };
     toolName = (tool, lang) => tool === "pane" ? "Pane" : tool === "scrcpy" ? "scrcpy" : lang === "zh" ? "iPhone \u955C\u50CF" : "iPhone Mirroring";
     HOW = {
+      applerun: "ph_h_applerun",
       pane: "ph_h_pane",
       ios27: "ph_h_ios27",
       access: "ph_h_access",

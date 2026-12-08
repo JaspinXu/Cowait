@@ -118,3 +118,11 @@
 真实验证：从 Claude 的 Bash 里开一个新的 Windows Terminal 窗口，跑真的 Claude Code（`--plugin-dir G:\Cowait\plugin`，临时数据目录），往它的控制台里发键。`/cowait` 打开分屏、`/cowait close` 存盘退出且分屏自动收起、开着再按一次提示“已经在运行，用 /cowait close 关掉它”、乱输参数给出一行用法，都对。也踩到一个测试上的坑（AGENTS 坑 30）：`wt -w 0` 是“最近用过的窗口”，后台发键时面板开进了用户正在用的另一个窗口，马上用 `cowait close` 关掉了；真人在哪个窗口输入 `/cowait`，哪个窗口就是最近用过的，所以不是产品问题。测试 652 → 656，插件自己 10 个测试（`claude plugin test plugin`）。
 
 提交后又让一个 Sonnet 子代理只看代码做了一轮审查，按它的发现补了：`/cowait constructor`、`__proto__` 这种每个对象都有的名字会通过白名单（改成只认自己的键）；`cowait close` 看不到演示面板（演示用 `<数据目录>/demo` 自己的锁），而且从欢迎页进的演示被关掉后会回到真面板；“关掉了”原来只看锁有没有释放，面板正切到演示或卡住导致锁过期时会误报，改成“请求被取走并且锁释放”才算（没有用“进程不在了”：Linux 上测试进程被 `spawnSync` 卡住时，退出的面板是僵尸进程，看起来还活着）；取关闭请求挪到每次轮询的最前面，前面的步骤出错也不影响关面板。每条都先写了会失败的测试。跑全套测试时刚过午夜，又抓到一个和这次改动无关的定时炸弹（AGENTS 坑 31）：每日谜题判断“算不算当天”用的是真实时钟，测试固定的日期一过就挂。测试 656 → 659。
+
+## 10. 用真 iPhone 试手机页（2026-12-09）
+
+用户第一次用自己的 iPhone（iPhone 17 Pro，iOS 27.2.1）试手机页。`Downloads` 里的 `Pane.exe` 和审查过的 1.4.0 哈希一致。
+
+- **清单打了勾，Pane 却连不上。** Pane 显示 “Apple Mobile Device Service is not running”。原因：商店版 Apple Devices 不装 Windows 服务，连接 iPhone 的后台进程（`AppleMobileDeviceProcess`，usbmuxd，监听 27015）要等应用打开过才启动，而清单只看装没装。打开一次 Apple Devices 后端口有人听了，Pane 马上连上。修法：和 Pane 一样看 27015 端口；装了但没在运行时，第一步换成“打开一次 Apple Devices 或 iTunes”，点一下就用 `shell:AppsFolder\<包名>!App` 打开它。
+- **手机盖住了面板。** 用户的终端在屏幕中间，右边只剩约 280 像素，放不下手机，于是按设计盖在终端右侧，也就是 Cowait 面板上，而左边 512 像素空着。`dock` 改成先右边、再左边，都放不下才盖住。
+- **跟着 Claude 真机生效**：窗口日志里 Claude 一轮结束时 `hide => True`，用户发下一条消息时 `show => True`。
