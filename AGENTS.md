@@ -28,7 +28,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 版本 | **1.1.0**（2026-12-07，周五上线）；之前是 1.0.0（2026-11-01）。之后的鼠标、新欢迎页、手机页和 2026-12-08 的发布前加固（hooks 不经 shell、留言只送一次且送对会话、Windows 不从当前目录启动程序等几十项修复）都在 `CHANGELOG.md` 的 Unreleased 里，**还没发版**（用户没说发就不发） |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.1.0 已于 2026-12-07 发布**（和 `v1.1.0` 标签逐字节一致；1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步），1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 610 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
+| 测试 | 611 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.1.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0 就是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -150,7 +150,7 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 610 个测试
+npm test              # 先打包再跑 611 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png

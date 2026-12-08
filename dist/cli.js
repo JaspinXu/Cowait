@@ -23385,15 +23385,17 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
       /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
         "  ",
         kind,
-        " ",
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "green", children: [
-          "+",
-          stats.add
-        ] }),
-        " ",
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "red", children: [
-          "-",
-          stats.del
+        stats.add + stats.del === 0 && lines.some((l5) => l5.type === "notext") ? null : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+          " ",
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "green", children: [
+            "+",
+            stats.add
+          ] }),
+          " ",
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "red", children: [
+            "-",
+            stats.del
+          ] })
         ] })
       ] })
     ] }),

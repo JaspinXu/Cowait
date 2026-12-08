@@ -630,6 +630,19 @@ describe('notes to Claude', () => {
 });
 
 describe('reviewing', () => {
+  it('a binary file a command made says its contents are not shown, without "+0 -0"', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 's', cwd: '/proj' });
+    emit({ t: t + 1, k: 'tool', sid: 's', cwd: '/proj', tool: 'PowerShell', edits: [{ file: '/proj/assets/icon.bin', kind: 'shell', created: true, noText: 'binary' }] });
+    await until(() => (app.lastFrame() ?? '').includes('binary file'));
+    const f = app.lastFrame()!;
+    expect(f).toContain('assets/icon.bin');
+    expect(f).toContain('binary file: contents not shown');
+    expect(f).not.toContain('+0 -0');
+    app.unmount();
+  });
+
   it('folds edits to one file in a turn into one entry, and a too-quick approval earns nothing', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     const t = Date.now();

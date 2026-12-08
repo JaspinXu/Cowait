@@ -458,7 +458,14 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
         </Text>
         <Text color="gray">
           {'  '}
-          {kind} <Text color="green">+{stats.add}</Text> <Text color="red">-{stats.del}</Text>
+          {kind}
+          {/* A file shown without its text has no line counts: "+0 -0" would read as "nothing changed". */}
+          {stats.add + stats.del === 0 && lines.some((l) => l.type === 'notext') ? null : (
+            <>
+              {' '}
+              <Text color="green">+{stats.add}</Text> <Text color="red">-{stats.del}</Text>
+            </>
+          )}
         </Text>
       </Text>
       {/* The wheel scrolls the change three lines at a time. */}
