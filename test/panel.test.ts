@@ -37,6 +37,7 @@ if (trigger) {
   const t = setInterval(() => {
     let sig = '';
     try { sig = fs.readFileSync(trigger, 'utf8'); } catch { return; }
+    if (!sig) return; // the test has created the file but not written it yet
     clearInterval(t);
     process.emit(sig, sig);
   }, 25);

@@ -45,6 +45,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: sudo apt-get update && sudo apt-get install -y xvfb openbox xdotool x11-utils xterm
+      - run: sudo apt-get update && sudo apt-get install -y xvfb openbox xdotool x11-utils xterm wmctrl
       - run: npm ci
       - run: xvfb-run -a -s "-screen 0 1280x800x24" sh -c 'openbox & sleep 2; COWAIT_X11=1 npx vitest run test/x11.test.ts'

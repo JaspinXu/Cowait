@@ -22,19 +22,20 @@ function geometry(title: string): Record<string, number> {
 
 describe.runIf(on)('phone window control on a real X11 desktop', () => {
   it('finds, places, hides, shows and closes a window by its title', async () => {
-    console.log(spawnSync('xdotool', ['version'], { encoding: 'utf8' }).stdout.trim());
     const ctl = new XdoCtl();
     expect(await ctl.check()).toBeNull();
     const target: WinTarget = { title: 'Cowait Phone' };
     expect(await ctl.state(target)).toBe('none');
-    // A stand-in for scrcpy's window: same title, an ordinary X client.
-    const app = spawn('xterm', ['-T', 'Cowait Phone', '-geometry', '40x20+10+10'], { stdio: 'ignore' });
+    // A stand-in for scrcpy's window: same title, an ordinary X client. It runs sleep rather than a shell,
+    // which would put its own title on the window.
+    const app = spawn('xterm', ['-T', 'Cowait Phone', '-geometry', '40x20+10+10', '-e', 'sleep', '600'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let said = '';
     let gone = false;
+    app.stderr.on('data', (d) => (said += d));
     app.on('exit', () => (gone = true));
     try {
       await until(async () => (await ctl.state(target)) === 'shown');
-      const screen = await ctl.screen();
-      expect(screen).not.toBeNull();
+      expect(await ctl.screen()).not.toBeNull();
 
       expect(await ctl.place(target, { x: 300, y: 120, w: 320, h: 480 }, false)).toBe(true);
       await until(async () => {
@@ -48,9 +49,10 @@ describe.runIf(on)('phone window control on a real X11 desktop', () => {
       expect(await ctl.show(target, false)).toBe(true);
       await until(async () => (await ctl.state(target)) === 'shown');
 
-      // As its close button: the app quits by itself.
+      // As its close button: the app quits by itself, not of an X error (the job installs wmctrl).
       expect(await ctl.close(target)).toBe(true);
       await until(async () => gone);
+      expect(said).not.toContain('X Error');
       expect(await ctl.state(target)).toBe('none');
     } finally {
       if (!gone) app.kill();

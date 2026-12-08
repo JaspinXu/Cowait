@@ -4507,6 +4507,7 @@ end tell`);
         const id = await this.id(t2);
         if (!id) return false;
         if ((await this.run("xdotool", ["windowquit", id])).ok) return true;
+        if ((await this.run("wmctrl", ["-i", "-c", id])).ok) return true;
         return (await this.run("xdotool", ["windowclose", id])).ok;
       }
       dispose() {

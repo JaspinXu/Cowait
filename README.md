@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-684%20passing-2ea44f" alt="684 tests passing">
+<img src="https://img.shields.io/badge/tests-685%20passing-2ea44f" alt="685 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -345,7 +345,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 684 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 685 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)
@@ -377,7 +377,7 @@ scripts/                build, compile, install scripts, media recording
 - **"Read" is a heuristic.** It knows how long a change was on screen, not where your eyes were.
 - **Test detection is a heuristic.** Unknown test runners count as ordinary commands (no bonus, no penalty).
 - **One panel at a time.** A lock file keeps a second panel from settling rewards twice.
-- **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal, and its permission to control System Events and Finder (macOS asks the first time); on Linux it needs an X11 session and `xdotool`. When it can't move windows, the tab says why instead of starting the app. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.
+- **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal, and its permission to control System Events and Finder (macOS asks the first time); on Linux it needs an X11 session and `xdotool` (with `wmctrl` too, `x` closes scrcpy as its close button does; Ubuntu's xdotool can't). When it can't move windows, the tab says why instead of starting the app. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.
 
 ## License
 

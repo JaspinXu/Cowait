@@ -788,9 +788,11 @@ export class XdoCtl implements WinCtl {
   async close(t: WinTarget): Promise<boolean> {
     const id = await this.id(t);
     if (!id) return false;
-    // windowquit asks the window to close, as its close button does; older xdotool has only windowclose,
-    // which destroys the window under the app (scrcpy then quits too).
+    // Asked to close, as its close button does: xdotool's windowquit where it has one, else wmctrl
+    // through the window manager. Ubuntu's xdotool (3.20160805) has neither; its windowclose destroys
+    // the window under the app, which then quits with an X error: the last resort.
     if ((await this.run('xdotool', ['windowquit', id])).ok) return true;
+    if ((await this.run('wmctrl', ['-i', '-c', id])).ok) return true;
     return (await this.run('xdotool', ['windowclose', id])).ok;
   }
   dispose(): void {}

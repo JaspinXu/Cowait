@@ -894,6 +894,26 @@ describe('Linux windows (xdotool)', () => {
     expect(x.win.hidden).toBe(false);
   });
 
+  it('closes a window as its close button does when it can, and destroys it only as a last resort', async () => {
+    // Ubuntu's xdotool (3.20160805, still in 2026) has no windowquit; its windowclose destroys the window
+    // under the app, which then dies of an X error (seen in CI). wmctrl asks the window manager instead.
+    const closing = async (has: { windowquit: boolean; wmctrl: boolean }) => {
+      const calls: string[] = [];
+      const run: Run = async (bin, args) => {
+        calls.push(`${bin} ${args[0]}`);
+        if (args[0] === 'search') return { ok: true, out: '62914562' };
+        if (bin === 'wmctrl') return has.wmctrl ? { ok: true, out: '' } : { ok: false, out: '', missing: true };
+        if (args[0] === 'windowquit') return { ok: has.windowquit, out: '' };
+        return { ok: true, out: '' };
+      };
+      expect(await new XdoCtl(run).close(TARGETS.scrcpy)).toBe(true);
+      return calls.filter((c) => !c.endsWith('search'));
+    };
+    expect(await closing({ windowquit: true, wmctrl: true })).toEqual(['xdotool windowquit']);
+    expect(await closing({ windowquit: false, wmctrl: true })).toEqual(['xdotool windowquit', 'wmctrl -i']);
+    expect(await closing({ windowquit: false, wmctrl: false })).toEqual(['xdotool windowquit', 'wmctrl -i', 'xdotool windowclose']);
+  });
+
   it('without xprop, a window xdotool cannot see as visible is minimized', async () => {
     const x = fakeX({ xprop: false });
     const xdo = new XdoCtl(x.run);
