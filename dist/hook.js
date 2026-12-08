@@ -521,7 +521,11 @@ var READERS = new Set(
     "uname",
     "id",
     "exit",
-    // PowerShell
+    "printenv",
+    "sed",
+    "find",
+    "git",
+    // PowerShell (not ForEach-Object / %: `% Delete` calls a method on every file)
     "get-childitem",
     "gci",
     "get-content",
@@ -556,36 +560,33 @@ var READERS = new Set(
     "join-path",
     "out-null",
     "out-host",
-    "foreach-object",
-    "%",
     "?"
   ].map((x) => x.toLowerCase())
 );
 var GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
+var operands = (args) => args.filter((w) => !w.startsWith("-"));
+var WRITES_WITH = {
+  git: (args) => !GIT_READERS.has(operands(args)[0] ?? "") || args.some((w) => w.startsWith("--output")),
+  sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith("--in-place")),
+  find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
+  sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
+  tree: (args) => args.includes("-o"),
+  uniq: (args) => operands(args).length > 1,
+  // uniq IN OUT
+  xxd: (args) => operands(args).length > 1
+  // xxd IN OUT
+};
 var HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
 function readOnlyCommand(command) {
   const cmd = command.replace(HARMLESS_REDIRECT, " ");
-  if (!cmd.trim() || /[>`]|\$\(/.test(cmd)) return false;
+  if (!cmd.trim() || /[>`{]|\$\(/.test(cmd)) return false;
   for (const part of cmd.split(/&&|\|\||;|\||\n/)) {
     const words = part.trim().split(/\s+/).filter(Boolean);
-    while (words.length && (/^\w+=/.test(words[0]) || words[0] === "command" || words[0] === "time")) words.shift();
+    while (words.length && /^(?:\w+=.*|command|time|env|-i|--ignore-environment)$/.test(words[0])) words.shift();
     if (!words.length) continue;
     const [w0, ...rest] = words;
     const name = w0.toLowerCase().replace(/^.*[\\/]/, "").replace(/\.exe$/, "");
-    if (name === "git") {
-      const sub = rest.find((w) => !w.startsWith("-"));
-      if (!sub || !GIT_READERS.has(sub)) return false;
-      continue;
-    }
-    if (name === "sed") {
-      if (rest.some((w) => /^-[a-z]*i/i.test(w) || w === "--in-place")) return false;
-      continue;
-    }
-    if (name === "find") {
-      if (rest.some((w) => /^-(delete|exec|execdir|ok|fprint)/.test(w))) return false;
-      continue;
-    }
-    if (!READERS.has(name)) return false;
+    if (!READERS.has(name) || WRITES_WITH[name]?.(rest)) return false;
   }
   return true;
 }
@@ -749,11 +750,12 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   if (tracked.length) {
     const d = run(["diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U3", "HEAD", "--", ...tracked.map((c) => c.rel)]);
     if (d.status === 0 && typeof d.stdout === "string") diffs = parseDiff(d.stdout);
-    else noHead = true;
+    else if (!d.error && !d.signal && run(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1) noHead = true;
+    else diffs = null;
   }
   const edits = [];
   for (const c of shown) {
-    const info = c.untracked || noHead ? newFileEdit(root, c) : changedFileEdit(root, c, diffs.get(c.rel));
+    const info = c.untracked || noHead ? newFileEdit(root, c) : diffs ? changedFileEdit(root, c, diffs.get(c.rel)) : null;
     if (info) edits.push(info);
   }
   for (const dir of nested) {

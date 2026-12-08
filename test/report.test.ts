@@ -42,6 +42,28 @@ describe('cowait report', () => {
     expect(reportMarkdown(r, 'en', '1.2.0', now)).not.toContain('Based on the latest');
   });
 
+  it('draws the days as columns a reader can read: an axis, words in the tooltip, dates that fit, and the numbers in a table', () => {
+    const r = buildReport(busyWeek(), 30, now);
+    const html = reportHtml(r, 'en', '1.2.0', now);
+    // a y axis with clean steps up to the busiest day (40 files)
+    expect([...html.matchAll(/<div class="tick[^"]*"[^>]*><span>(\d+)<\/span>/g)].map((m) => m[1])).toEqual(['0', '20', '40']);
+    // each column says what its numbers are
+    expect(html).toContain('title="2026-12-07: 40 files changed, 40 read"');
+    // 30 dates do not fit under 30 narrow columns: about one in three is printed, always the latest
+    const dates = [...html.matchAll(/<span class="x">([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(dates.length).toBeLessThanOrEqual(12);
+    expect(dates.at(-1)).toBe('12/07');
+    // every number is also in a table, not only in a tooltip
+    expect(html).toMatch(/<details><summary>[^<]+<\/summary><table>/);
+    expect(html.match(/<tr><td>2026-1[12]-\d\d<\/td>/g)).toHaveLength(30);
+  });
+
+  it('says there was nothing to show instead of drawing an empty chart', () => {
+    const html = reportHtml(buildReport(newState(), 7, now), 'zh', '1.2.0', now);
+    expect(html).not.toContain('class="cols"');
+    expect(html).toContain('这段时间 Claude 没有改动文件');
+  });
+
   it('does not count a note written without reading the change as read', () => {
     const s = newState();
     applyEvents(s, [{ t: now - 1000, k: 'prompt', sid: 's', cwd: '/w/web' }, edit(now - 900, '/w/web', '/w/web/a.ts', 's')]);

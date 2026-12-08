@@ -48,16 +48,28 @@ const READERS = new Set(
     'echo', 'printf', 'pwd', 'cd', 'pushd', 'popd', 'which', 'where', 'whoami', 'hostname', 'date', 'env', 'printenv',
     'tree', 'stat', 'file', 'du', 'df', 'sort', 'uniq', 'cut', 'tr', 'jq', 'diff', 'cmp', 'sleep', 'true', 'false',
     'test', '[', 'basename', 'dirname', 'realpath', 'readlink', 'nl', 'column', 'od', 'xxd', 'hexdump', 'md5sum',
-    'sha1sum', 'sha256sum', 'ps', 'tasklist', 'uname', 'id', 'exit',
-    // PowerShell
+    'sha1sum', 'sha256sum', 'ps', 'tasklist', 'uname', 'id', 'exit', 'printenv', 'sed', 'find', 'git',
+    // PowerShell (not ForEach-Object / %: `% Delete` calls a method on every file)
     'get-childitem', 'gci', 'get-content', 'gc', 'select-string', 'sls', 'test-path', 'get-item', 'gi', 'get-location',
     'gl', 'write-output', 'write-host', 'measure-object', 'select-object', 'where-object', 'sort-object', 'format-table',
     'format-list', 'out-string', 'resolve-path', 'get-command', 'gcm', 'get-process', 'gps', 'get-date', 'set-location',
-    'sl', 'get-filehash', 'get-itemproperty', 'split-path', 'join-path', 'out-null', 'out-host', 'foreach-object', '%', '?',
+    'sl', 'get-filehash', 'get-itemproperty', 'split-path', 'join-path', 'out-null', 'out-host', '?',
   ].map((x) => x.toLowerCase()),
 );
 /** git subcommands that leave the working tree alone. */
 const GIT_READERS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'grep', 'describe', 'shortlog', 'reflog', 'remote', 'fetch', 'branch', 'tag', 'cat-file', 'rev-list', 'merge-base', 'config', 'help', 'version', 'whatchanged']);
+
+const operands = (args: string[]) => args.filter((w) => !w.startsWith('-'));
+/** Readers that write a file after all when given these arguments. */
+const WRITES_WITH: Record<string, (args: string[]) => boolean> = {
+  git: (args) => !GIT_READERS.has(operands(args)[0] ?? '') || args.some((w) => w.startsWith('--output')),
+  sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith('--in-place')),
+  find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
+  sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
+  tree: (args) => args.includes('-o'),
+  uniq: (args) => operands(args).length > 1, // uniq IN OUT
+  xxd: (args) => operands(args).length > 1, // xxd IN OUT
+};
 
 /** Redirections that write nowhere (or only to the screen). Anything else with `>` may write a file. */
 const HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
@@ -65,27 +77,16 @@ const HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
 /** Every part of the command only reads: no file can have changed. Unsure means no. */
 export function readOnlyCommand(command: string): boolean {
   const cmd = command.replace(HARMLESS_REDIRECT, ' ');
-  if (!cmd.trim() || /[>`]|\$\(/.test(cmd)) return false;
+  // `{`: a PowerShell script block (`? { ... }`) can do anything.
+  if (!cmd.trim() || /[>`{]|\$\(/.test(cmd)) return false;
   for (const part of cmd.split(/&&|\|\||;|\||\n/)) {
     const words = part.trim().split(/\s+/).filter(Boolean);
-    while (words.length && (/^\w+=/.test(words[0]) || words[0] === 'command' || words[0] === 'time')) words.shift();
+    // Prefixes that run the rest as its own command: `FOO=1 env -i BAR=2 time ls` is `ls`. Other env options: unsure.
+    while (words.length && /^(?:\w+=.*|command|time|env|-i|--ignore-environment)$/.test(words[0])) words.shift();
     if (!words.length) continue;
     const [w0, ...rest] = words;
     const name = w0.toLowerCase().replace(/^.*[\\/]/, '').replace(/\.exe$/, '');
-    if (name === 'git') {
-      const sub = rest.find((w) => !w.startsWith('-'));
-      if (!sub || !GIT_READERS.has(sub)) return false;
-      continue;
-    }
-    if (name === 'sed') {
-      if (rest.some((w) => /^-[a-z]*i/i.test(w) || w === '--in-place')) return false;
-      continue;
-    }
-    if (name === 'find') {
-      if (rest.some((w) => /^-(delete|exec|execdir|ok|fprint)/.test(w))) return false;
-      continue;
-    }
-    if (!READERS.has(name)) return false;
+    if (!READERS.has(name) || WRITES_WITH[name]?.(rest)) return false;
   }
   return true;
 }
@@ -323,18 +324,21 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Edit
   const shown = changed.slice(0, MAX_SHELL_FILES);
 
   // One diff for every tracked file; with no commit yet (no HEAD), they read as new files.
+  // Any other failure (out of time, an unreadable object) leaves them out: never a changed file shown as new.
   const tracked = shown.filter((c) => !c.untracked);
-  let diffs = new Map<string, DiffHunk[] | 'binary'>();
+  let diffs: Map<string, DiffHunk[] | 'binary'> | null = new Map();
   let noHead = false;
   if (tracked.length) {
     const d = run(['diff', '--no-ext-diff', '--no-textconv', '--no-color', '-U3', 'HEAD', '--', ...tracked.map((c) => c.rel)]);
     if (d.status === 0 && typeof d.stdout === 'string') diffs = parseDiff(d.stdout);
-    else noHead = true;
+    else if (!d.error && !d.signal && run(['rev-parse', '--verify', '--quiet', 'HEAD']).status === 1) noHead = true;
+    else diffs = null;
   }
 
   const edits: EditInfo[] = [];
   for (const c of shown) {
-    const info = c.untracked || noHead ? newFileEdit(root, c) : changedFileEdit(root, c, diffs.get(c.rel));
+    const info =
+      c.untracked || noHead ? newFileEdit(root, c) : diffs ? changedFileEdit(root, c, diffs.get(c.rel)) : null;
     if (info) edits.push(info);
   }
   for (const dir of nested) {

@@ -28,6 +28,11 @@ describe('commands that only read skip the check', () => {
     'find . -name "*.js" -not -path "./node_modules/*"',
     'Get-ChildItem -Recurse src | Select-Object -First 5',
     'npm test 2>&1 >/dev/null',
+    'env',
+    'printenv PATH',
+    'FOO=1 env -i BAR=2 ls src',
+    'sort -u names.txt | uniq -c',
+    'Get-ChildItem | ? Name -like "*.js"',
   ].filter((c) => !c.startsWith('npm')))('%s', (cmd) => expect(readOnlyCommand(cmd)).toBe(true));
 
   it.each([
@@ -45,6 +50,20 @@ describe('commands that only read skip the check', () => {
     'cat $(ls)',
     'Set-Content a.txt hi',
     'rm src/old.js',
+    // a reader that runs another command, or writes when given one more argument
+    "env FOO=1 sed -i 's/a/b/' x.js",
+    'env npm run fmt',
+    'Get-ChildItem *.log | % { Set-Content $_.FullName x }',
+    'gci *.tmp | % Delete',
+    'gci | ForEach-Object { $_.Delete() }',
+    'gci | ? { Remove-Item $_; $true }',
+    "sed --in-place=.bak 's/a/b/' x.js",
+    'sort -o names.txt names.txt',
+    'sort --output=names.txt names.txt',
+    'uniq in.txt out.txt',
+    'xxd -r dump.hex out.bin',
+    'tree -o tree.txt',
+    'git diff --output=change.patch',
   ])('%s may write', (cmd) => expect(readOnlyCommand(cmd)).toBe(false));
 });
 
@@ -245,6 +264,29 @@ describe.skipIf(!hasGit)('a shell command that changed files', () => {
     fs.writeFileSync(cart, was); // rewritten, same text: git status does not list it
     bash(dir, 'node format.js', 500);
     expect(edits()).toEqual([]);
+  });
+
+  it('shows files in a repository with no commit yet as new, whole', () => {
+    const dir = tempDir('cowait-repo-');
+    git(dir, 'init', '-q');
+    fs.writeFileSync(path.join(dir, 'a.js'), 'one\n');
+    git(dir, 'add', '-A');
+    fs.appendFileSync(path.join(dir, 'a.js'), 'two\n');
+    bash(dir, 'node gen.js', 500);
+    const got = edits();
+    expect(got.map((e) => [path.basename(e.file), e.created])).toEqual([['a.js', true]]);
+    expect(got[0].patch?.[0].lines).toEqual(['+one', '+two']);
+  });
+
+  it('never shows a changed file as new because git diff failed for another reason', () => {
+    const dir = repo();
+    // The committed text of cart.js is gone from .git: git status still works, git diff HEAD cannot read it.
+    const blob = spawnSync('git', ['rev-parse', 'HEAD:src/cart.js'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
+    fs.rmSync(path.join(dir, '.git', 'objects', blob.slice(0, 2), blob.slice(2)), { force: true });
+    fs.appendFileSync(path.join(dir, 'src', 'cart.js'), '// changed\n');
+    fs.writeFileSync(path.join(dir, 'src', 'new.js'), 'x\n');
+    bash(dir, 'node fix.js', 500);
+    expect(edits().map((e) => [path.basename(e.file), e.created])).toEqual([['new.js', true]]);
   });
 });
 

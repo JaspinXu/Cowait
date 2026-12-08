@@ -29775,15 +29775,29 @@ function reportMarkdown(r, lang, version2, now = Date.now()) {
   lines.push("", `_${x.note}_`, "", `_${x.gen(version2, localDay(now))}_`, "");
   return lines.join("\n");
 }
+function axisTop(n) {
+  const p = 10 ** Math.floor(Math.log10(Math.max(1, n)));
+  for (const m of [1, 2, 4, 5, 6, 8, 10]) if (m * p >= n && m * p % 2 === 0) return m * p;
+  return 10 * p;
+}
+function dailyChart(r, x) {
+  if (!r.files) return `<p class="sub">${esc(x.empty)}</p>`;
+  const top = axisTop(Math.max(...r.days.map((d) => d.files)));
+  const px = (n) => Math.round(n / top * PLOT_PX);
+  const every = Math.ceil(r.days.length / MAX_DATES);
+  const ticks = [0, top / 2, top].map((v) => `<div class="tick${v ? "" : " base"}" style="top:${PLOT_PX - px(v)}px"><span>${v}</span></div>`).join("");
+  const cols = r.days.map((d, i) => {
+    const read2 = Math.min(d.reviewed + d.flagged, d.files);
+    const seg = (n, cls) => n ? `<div class="bar ${cls}" style="height:${px(n)}px"></div>` : "";
+    const date = (r.days.length - 1 - i) % every === 0 ? d.day.slice(5).replace("-", "/") : "";
+    return `<div class="col" title="${esc(x.tip(d.day, d.files, read2))}"><div class="stack">${seg(d.files - read2, "unread")}${seg(read2, "read")}</div><span class="x">${date}</span></div>`;
+  }).join("");
+  return `<figure class="chart" role="img" aria-label="${esc(x.chart)}"><div class="plot">${ticks}<div class="cols">${cols}</div></div></figure>
+<div class="legend"><i style="background:var(--read)"></i>${esc(x.read)}<i style="background:var(--files)"></i>${esc(x.unreadPart)}</div>
+<details><summary>${esc(x.table)}</summary><table><thead><tr><th>${x.day}</th><th>${x.turns}</th><th>${x.files}</th><th>${x.read}</th><th>${x.learned}</th></tr></thead><tbody>${r.days.map((d) => `<tr><td>${d.day}</td><td>${d.turns}</td><td>${d.files}</td><td>${Math.min(d.reviewed + d.flagged, d.files)}</td><td>${d.learned}</td></tr>`).join("")}</tbody></table></details>`;
+}
 function reportHtml(r, lang, version2, now = Date.now()) {
   const x = T[lang];
-  const max = Math.max(1, ...r.days.map((d) => d.files));
-  const bars = r.days.map((d) => {
-    const readN = d.reviewed + d.flagged;
-    const h = (n) => Math.round(n / max * 100);
-    const label = d.day.slice(5).replace("-", "/");
-    return `<div class="col" title="${esc(d.day)}: ${d.files} / ${readN}"><div class="stack"><div class="bar files" style="height:${h(d.files)}%"></div><div class="bar read" style="height:${h(Math.min(readN, d.files))}%"></div></div><span>${label}</span></div>`;
-  }).join("");
   const kpi = (label, value, strong = false) => `<div class="kpi${strong ? " strong" : ""}"><div class="v">${esc(value)}</div><div class="l">${esc(label)}</div></div>`;
   const projects = r.projects.length ? `<table><thead><tr><th>${x.project}</th><th>${x.files}</th><th>${x.read}</th><th>${x.flagged}</th><th>${x.unread}</th><th>${x.pending}</th></tr></thead><tbody>${r.projects.map(
     (p) => `<tr><td title="${esc(p.dir)}">${esc(p.name)}</td><td>${p.files}</td><td>${p.read} <small>${pct2(p.files ? p.read / p.files : null)}</small></td><td>${p.flagged}</td><td>${p.unread}</td><td>${p.pending}</td></tr>`
@@ -29802,10 +29816,17 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 12px}.sub{color
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}@media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.kpi .v{font-size:26px;font-weight:650}.kpi .l{color:var(--muted);font-size:13px}
 .kpi.strong .v{color:var(--read)}
-.chart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;gap:6px;align-items:flex-end;height:200px;overflow-x:auto}
-.col{flex:1;min-width:18px;display:flex;flex-direction:column;align-items:center;height:100%}.col span{font-size:11px;color:var(--muted);margin-top:4px}
-.stack{position:relative;flex:1;width:100%}.bar{position:absolute;bottom:0;left:15%;width:70%;border-radius:4px 4px 0 0}.bar.files{background:var(--files)}.bar.read{background:var(--read)}
-.legend{color:var(--muted);font-size:13px;margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 12px;vertical-align:-1px}
+.chart{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 8px}
+.plot{position:relative;padding-left:34px}
+.tick{position:absolute;left:34px;right:0;border-top:1px solid #ececec}.tick.base{border-top-color:#c2c2c2}
+.tick span{position:absolute;left:-34px;top:-8px;width:28px;text-align:right;font-size:11px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cols{position:relative;display:flex;gap:2px}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.stack{height:${PLOT_PX}px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
+.bar{width:min(70%,24px);flex:none}.bar:first-child{border-radius:4px 4px 0 0}.bar.unread{background:var(--files)}.bar.read{background:var(--read)}
+.x{height:18px;margin-top:4px;font-size:11px;color:var(--muted);white-space:nowrap}
+.legend{color:var(--muted);font-size:13px;margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 12px;vertical-align:-1px}.legend i:first-child{margin-left:0}
+details{margin-top:12px}summary{cursor:pointer;color:var(--muted);font-size:13px}details table{margin-top:8px}td{font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{font-size:13px;color:var(--muted);font-weight:600}tr:last-child td{border-bottom:0}small{color:var(--muted)}
 .note{color:var(--muted);font-size:13px;margin-top:28px}
@@ -29818,14 +29839,13 @@ th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line)}th:f
 ${kpi(x.cov, pct2(r.coverage), true)}${kpi(x.turns, String(r.turns))}${kpi(x.files, String(r.files))}${kpi(x.read, String(r.read))}${kpi(x.flagged, String(r.flagged))}${kpi(x.notes, String(r.notes))}
 </div>
 <h2>${esc(x.daily)}</h2>
-<div class="chart">${bars}</div>
-<div class="legend"><i style="background:var(--files)"></i>${esc(x.files)}<i style="background:var(--read)"></i>${esc(x.read)}</div>
+${dailyChart(r, x)}
 ${projects ? `<h2>${esc(x.project)}</h2>${r.projectsKept ? `<p class="sub">${esc(x.kept(r.projectsKept.kept, r.projectsKept.of))}</p>` : ""}${projects}` : ""}
 <p class="note">${esc(x.note)}<br>${esc(x.gen(version2, localDay(now)))}</p>
 </main></body></html>
 `;
 }
-var pct2, T, esc;
+var pct2, T, esc, PLOT_PX, MAX_DATES;
 var init_report = __esm({
   "src/report.ts"() {
     "use strict";
@@ -29850,6 +29870,11 @@ var init_report = __esm({
         kept: (n, m) => `\u53EA\u7EDF\u8BA1\u8FD8\u4FDD\u7559\u7740\u7684\u6700\u8FD1 ${n} \u4E2A\u6539\u52A8\uFF08\u8FD9\u6BB5\u65F6\u95F4\u5171 ${m} \u4E2A\uFF09`,
         learned: "\u5237\u5361",
         active: "\u6709\u6548\u5929\u6570",
+        tip: (day, files, read2) => `${day}\uFF1A\u6539\u4E86 ${files} \u4E2A\u6587\u4EF6\uFF0C\u8BA4\u771F\u770B\u8FC7 ${read2} \u4E2A`,
+        chart: "\u6BCF\u5929 Claude \u6539\u4E86\u591A\u5C11\u6587\u4EF6\uFF0C\u5176\u4E2D\u4F60\u8BA4\u771F\u770B\u8FC7\u591A\u5C11\uFF1B\u5177\u4F53\u6570\u5B57\u5728\u4E0B\u9762\u7684\u8868\u91CC",
+        table: "\u6309\u5929\u770B\u6570\u5B57",
+        unreadPart: "\u6CA1\u8BA4\u771F\u770B",
+        empty: "\u8FD9\u6BB5\u65F6\u95F4 Claude \u6CA1\u6709\u6539\u52A8\u6587\u4EF6\u3002",
         note: "\u201C\u8BA4\u771F\u770B\u8FC7\u201D\u53EA\u7B97\u5728\u5C4F\u5E55\u4E0A\u505C\u7559\u591F\u4E45\u7684\u6539\u52A8\uFF1B\u626B\u4E00\u773C\u5C31\u901A\u8FC7\u3001\u8DF3\u8FC7\u548C\u8FC7\u671F\u5F52\u6863\u7684\u90FD\u4E0D\u7B97\u3002\u6570\u636E\u53EA\u6765\u81EA\u672C\u673A\u3002",
         gen: (v, at) => `\u7531 Cowait v${v} \u751F\u6210\u4E8E ${at}`
       },
@@ -29870,11 +29895,18 @@ var init_report = __esm({
         kept: (n, m) => `Based on the latest ${n} changes still kept (${m} in this period)`,
         learned: "Flashcards",
         active: "Active days",
+        tip: (day, files, read2) => `${day}: ${files} files changed, ${read2} read`,
+        chart: "Files Claude changed each day, and how many of them you read; the numbers are in the table below",
+        table: "The numbers, day by day",
+        unreadPart: "Not read",
+        empty: "Claude changed no files in this period.",
         note: '"Read" only counts changes that stayed on screen long enough; quick approvals, skips and archived changes do not. All data comes from this machine.',
         gen: (v, at) => `Generated by Cowait v${v} on ${at}`
       }
     };
     esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    PLOT_PX = 160;
+    MAX_DATES = 12;
   }
 });
 
@@ -30006,7 +30038,11 @@ var READERS = new Set(
     "uname",
     "id",
     "exit",
-    // PowerShell
+    "printenv",
+    "sed",
+    "find",
+    "git",
+    // PowerShell (not ForEach-Object / %: `% Delete` calls a method on every file)
     "get-childitem",
     "gci",
     "get-content",
@@ -30041,36 +30077,33 @@ var READERS = new Set(
     "join-path",
     "out-null",
     "out-host",
-    "foreach-object",
-    "%",
     "?"
   ].map((x) => x.toLowerCase())
 );
 var GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
+var operands = (args) => args.filter((w) => !w.startsWith("-"));
+var WRITES_WITH = {
+  git: (args) => !GIT_READERS.has(operands(args)[0] ?? "") || args.some((w) => w.startsWith("--output")),
+  sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith("--in-place")),
+  find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
+  sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
+  tree: (args) => args.includes("-o"),
+  uniq: (args) => operands(args).length > 1,
+  // uniq IN OUT
+  xxd: (args) => operands(args).length > 1
+  // xxd IN OUT
+};
 var HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
 function readOnlyCommand(command) {
   const cmd = command.replace(HARMLESS_REDIRECT, " ");
-  if (!cmd.trim() || /[>`]|\$\(/.test(cmd)) return false;
+  if (!cmd.trim() || /[>`{]|\$\(/.test(cmd)) return false;
   for (const part of cmd.split(/&&|\|\||;|\||\n/)) {
     const words2 = part.trim().split(/\s+/).filter(Boolean);
-    while (words2.length && (/^\w+=/.test(words2[0]) || words2[0] === "command" || words2[0] === "time")) words2.shift();
+    while (words2.length && /^(?:\w+=.*|command|time|env|-i|--ignore-environment)$/.test(words2[0])) words2.shift();
     if (!words2.length) continue;
     const [w0, ...rest] = words2;
     const name = w0.toLowerCase().replace(/^.*[\\/]/, "").replace(/\.exe$/, "");
-    if (name === "git") {
-      const sub = rest.find((w) => !w.startsWith("-"));
-      if (!sub || !GIT_READERS.has(sub)) return false;
-      continue;
-    }
-    if (name === "sed") {
-      if (rest.some((w) => /^-[a-z]*i/i.test(w) || w === "--in-place")) return false;
-      continue;
-    }
-    if (name === "find") {
-      if (rest.some((w) => /^-(delete|exec|execdir|ok|fprint)/.test(w))) return false;
-      continue;
-    }
-    if (!READERS.has(name)) return false;
+    if (!READERS.has(name) || WRITES_WITH[name]?.(rest)) return false;
   }
   return true;
 }
@@ -30234,11 +30267,12 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   if (tracked.length) {
     const d = run(["diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U3", "HEAD", "--", ...tracked.map((c) => c.rel)]);
     if (d.status === 0 && typeof d.stdout === "string") diffs = parseDiff(d.stdout);
-    else noHead = true;
+    else if (!d.error && !d.signal && run(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1) noHead = true;
+    else diffs = null;
   }
   const edits = [];
   for (const c of shown) {
-    const info2 = c.untracked || noHead ? newFileEdit(root, c) : changedFileEdit(root, c, diffs.get(c.rel));
+    const info2 = c.untracked || noHead ? newFileEdit(root, c) : diffs ? changedFileEdit(root, c, diffs.get(c.rel)) : null;
     if (info2) edits.push(info2);
   }
   for (const dir of nested) {
