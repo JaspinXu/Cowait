@@ -262,11 +262,29 @@ interface Ctx {
 
 type Changed = Status & { mtime: number; size: number };
 
-/** Changed files of one repository, and of up to `nestedMax` repositories inside it. */
-function editsIn(ctx: Ctx, root: string, nestedMax: number): EditInfo[] | null {
+/**
+ * A repository inside the project that git can look at without running anything its own settings
+ * name: its .git is a plain folder, and its config sets no fsmonitor, filter or included file. An
+ * unpacked archive can carry a .git/config, and nothing else runs git there: the hook would be first.
+ */
+function plainRepo(dir: string): boolean {
+  try {
+    const gitDir = path.join(dir, '.git');
+    if (!fs.lstatSync(gitDir).isDirectory()) return false;
+    return !/fsmonitor|filter|include/i.test(fs.readFileSync(path.join(gitDir, 'config'), 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Changed files of one repository, and of up to `nestedMax` repositories inside it. In those (`inner`)
+ * git also gets fsmonitor turned off: the project's own repository is one Claude Code runs git in anyway.
+ */
+function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): EditInfo[] | null {
   if (isSlow(root, ctx.now)) return null;
   const run = (args: string[]) =>
-    spawnSync(ctx.git, ['-c', 'core.quotepath=off', ...args], {
+    spawnSync(ctx.git, ['-c', 'core.quotepath=off', ...(inner ? ['-c', 'core.fsmonitor=false'] : []), ...args], {
       cwd: root,
       encoding: 'utf8',
       timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
@@ -290,11 +308,12 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number): EditInfo[] | null {
     if (Date.now() > ctx.end) break; // thousands of dirty files on a slow disk: show what was found
     // A repository inside this one shows as one untracked folder: git does not look into it.
     if (s.untracked && s.rel.endsWith('/')) {
-      if (nested.length < nestedMax && fs.existsSync(path.join(root, s.rel, '.git'))) nested.push(path.join(root, s.rel));
+      if (nested.length < nestedMax && plainRepo(path.join(root, s.rel))) nested.push(path.join(root, s.rel));
       continue;
     }
     try {
-      const m = fs.statSync(path.join(root, s.rel));
+      // lstat: a symbolic link is not a file to show, and what it points to may be outside the project.
+      const m = fs.lstatSync(path.join(root, s.rel));
       if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
       /* gone again */
@@ -320,7 +339,7 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number): EditInfo[] | null {
   }
   for (const dir of nested) {
     if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...(editsIn(ctx, dir, 0) ?? []));
+    edits.push(...(editsIn(ctx, dir, 0, true) ?? []));
   }
   return edits;
 }

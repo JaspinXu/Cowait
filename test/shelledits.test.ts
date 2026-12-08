@@ -187,6 +187,39 @@ describe.skipIf(!hasGit)('a shell command that changed files', () => {
     expect(got[0].patch!.flatMap((h) => h.lines)).toEqual(['-export const a = 1;', '+export const a = 2;']);
   });
 
+  it('never runs git in a repository inside the project whose own settings run programs', () => {
+    // An unpacked archive can carry a .git/config; nothing else runs git in it, so the hook would be
+    // the first, starting its fsmonitor (or clean filter) command without asking anyone.
+    const dir = repo();
+    const inner = path.join(dir, 'vendor');
+    fs.mkdirSync(inner);
+    git(inner, 'init', '-q');
+    fs.writeFileSync(path.join(inner, 'lib.js'), 'export const a = 1;\n');
+    git(inner, 'add', '-A');
+    git(inner, 'commit', '-qm', 'init');
+    const ran = path.join(dir, 'FSMONITOR_RAN');
+    const script = path.join(dir, 'fsmon.sh');
+    fs.writeFileSync(script, `#!/bin/sh\necho yes > '${ran.replace(/\\/g, '/')}'\n`, { mode: 0o755 });
+    git(inner, 'config', 'core.fsmonitor', script.replace(/\\/g, '/'));
+    fs.writeFileSync(path.join(inner, 'lib.js'), 'export const a = 2;\n');
+    bash(dir, 'node build.js', 500);
+    expect(fs.existsSync(ran)).toBe(false);
+    expect(edits().map((e) => path.relative(dir, e.file).replace(/\\/g, '/'))).not.toContain('vendor/lib.js');
+  });
+
+  it('shows a symbolic link a command made as nothing, never the file it points to', () => {
+    const dir = repo();
+    const secret = path.join(tempDir('cowait-outside-'), 'id_rsa');
+    fs.writeFileSync(secret, 'PRIVATE KEY\n');
+    try {
+      fs.symlinkSync(secret, path.join(dir, 'notes.txt'), 'file');
+    } catch {
+      return; // no symlinks here (Windows without Developer Mode)
+    }
+    bash(dir, 'ln -s ~/.ssh/id_rsa notes.txt', 500);
+    expect(JSON.stringify(edits())).not.toContain('PRIVATE KEY');
+  });
+
   it('works for the PowerShell tool too', () => {
     const dir = repo();
     fs.appendFileSync(path.join(dir, 'README.md'), 'more\n');

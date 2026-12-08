@@ -30185,9 +30185,18 @@ function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT
   const found = editsIn(ctx, root, MAX_NESTED);
   return found && found.slice(0, MAX_SHELL_FILES);
 }
-function editsIn(ctx, root, nestedMax) {
+function plainRepo(dir) {
+  try {
+    const gitDir = path9.join(dir, ".git");
+    if (!fs7.lstatSync(gitDir).isDirectory()) return false;
+    return !/fsmonitor|filter|include/i.test(fs7.readFileSync(path9.join(gitDir, "config"), "utf8"));
+  } catch {
+    return false;
+  }
+}
+function editsIn(ctx, root, nestedMax, inner = false) {
   if (isSlow(root, ctx.now)) return null;
-  const run = (args) => spawnSync2(ctx.git, ["-c", "core.quotepath=off", ...args], {
+  const run = (args) => spawnSync2(ctx.git, ["-c", "core.quotepath=off", ...inner ? ["-c", "core.fsmonitor=false"] : [], ...args], {
     cwd: root,
     encoding: "utf8",
     timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
@@ -30208,11 +30217,11 @@ function editsIn(ctx, root, nestedMax) {
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
     if (Date.now() > ctx.end) break;
     if (s.untracked && s.rel.endsWith("/")) {
-      if (nested.length < nestedMax && fs7.existsSync(path9.join(root, s.rel, ".git"))) nested.push(path9.join(root, s.rel));
+      if (nested.length < nestedMax && plainRepo(path9.join(root, s.rel))) nested.push(path9.join(root, s.rel));
       continue;
     }
     try {
-      const m = fs7.statSync(path9.join(root, s.rel));
+      const m = fs7.lstatSync(path9.join(root, s.rel));
       if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
     }
@@ -30234,7 +30243,7 @@ function editsIn(ctx, root, nestedMax) {
   }
   for (const dir of nested) {
     if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...editsIn(ctx, dir, 0) ?? []);
+    edits.push(...editsIn(ctx, dir, 0, true) ?? []);
   }
   return edits;
 }
