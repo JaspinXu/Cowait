@@ -17,7 +17,8 @@ import {
   type FridayRun,
 } from '../src/game/friday.js';
 import { SPRITES } from '../src/game/fridayArt.js';
-import { frameOf, pixelRows } from '../src/ui/Pixel.js';
+import { frameOf, MINI_W, miniFrame, pixelRows } from '../src/ui/Pixel.js';
+import { stageLayout } from '../src/ui/Friday.js';
 
 type Policy = 'random' | 'insight' | ((r: FridayRun, options: number) => number);
 
@@ -210,6 +211,42 @@ describe('Friday Ship: portraits', () => {
       const f = frameOf(s, 'smile', true, true);
       expect(pixelRows(f, s.palette)).toHaveLength(14);
     }
+  });
+
+  it('has a half-size portrait of everyone, 14 x 14 in every mood, that keeps the rare colours of the face', () => {
+    for (const [who, s] of Object.entries(SPRITES)) {
+      for (const mood of ['neutral', 'smile', 'frown'] as const)
+        for (const talk of [false, true])
+          for (const blink of [false, true]) {
+            const m = miniFrame(s, mood, talk, blink);
+            expect(m, `${who} ${mood}`).toHaveLength(MINI_W);
+            for (const row of m) expect(row).toHaveLength(MINI_W);
+          }
+    }
+    // Pip's eyes are 2 pixels wide: a plain "most pixels win" shrink paints them over with the screen.
+    expect(miniFrame(SPRITES.pip, 'neutral', false, false).join('')).toContain('i');
+  });
+
+  it('puts the portrait where it fits: beside the words, above them, or half size, and only leaves it out without colour or room', () => {
+    // A wide panel: beside the words, cropped from the bottom down to 10 rows.
+    expect(stageLayout(60, 20, 4, true)).toEqual({ size: 'full', place: 'side', rows: 14 });
+    expect(stageLayout(60, 11, 4, true)).toEqual({ size: 'full', place: 'side', rows: 11 });
+    // The default split of a laptop-sized window (45 x 30, real report): above the words, a blank row between.
+    expect(stageLayout(45, 21, 5, true)).toEqual({ size: 'full', place: 'top', rows: 14 });
+    expect(stageLayout(45, 17, 5, true)).toEqual({ size: 'full', place: 'top', rows: 11 });
+    expect(stageLayout(45, 16, 5, true)).toEqual({ size: 'full', place: 'top', rows: 10 });
+    // No room for 10 rows of it: the half-size one beside the words (7 rows, down to 5).
+    expect(stageLayout(45, 12, 5, true)).toEqual({ size: 'mini', place: 'side', rows: 7 });
+    expect(stageLayout(100, 8, 2, true)).toEqual({ size: 'mini', place: 'side', rows: 7 });
+    expect(stageLayout(60, 5, 2, true)).toEqual({ size: 'mini', place: 'side', rows: 5 });
+    // Narrower than the words need beside it: the half-size one above them.
+    expect(stageLayout(30, 13, 6, true)).toEqual({ size: 'mini', place: 'top', rows: 6 });
+    expect(stageLayout(30, 12, 6, true)).toEqual({ size: 'mini', place: 'top', rows: 5 });
+    expect(stageLayout(20, 30, 9, true)).toEqual({ size: 'mini', place: 'top', rows: 7 });
+    // Nowhere to put it, or no colours to draw it with.
+    expect(stageLayout(60, 4, 2, true).rows).toBe(0);
+    expect(stageLayout(12, 30, 9, true).rows).toBe(0);
+    expect(stageLayout(80, 30, 4, false).rows).toBe(0);
   });
 
   it('draws two pixels per cell with half blocks, leaving transparent ones empty', () => {

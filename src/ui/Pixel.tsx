@@ -95,15 +95,84 @@ export function useBlink(on: boolean): boolean {
 }
 
 /**
- * A cast member's portrait: blinking, and talking while `talking` is true. Width = sprite width;
- * `rows` terminal rows tall (14 = all of it; fewer crops from the bottom).
+ * A cast member's portrait: blinking, and talking while `talking` is true. Width = sprite width
+ * (half of it for the mini one); `rows` terminal rows tall (all of it by default; fewer crops from the bottom).
  */
-export function Portrait({ who, mood, talking, motion, rows = SPRITE_H / 2 }: { who: Who; mood: Mood; talking: boolean; motion: boolean; rows?: number }) {
+export function Portrait({ who, mood, talking, motion, mini = false, rows }: { who: Who; mood: Mood; talking: boolean; motion: boolean; mini?: boolean; rows?: number }) {
   const s = who === '-' ? undefined : SPRITES[who];
   const blink = useBlink(motion && !!s);
-  if (!s) return <Box width={SPRITE_W} height={rows} flexShrink={0} />;
-  return <PixelArt rows={frameOf(s, mood, talking, blink).slice(0, rows * 2)} palette={s.palette} />;
+  const size = mini ? MINI_W : SPRITE_W;
+  const tall = rows ?? size / 2;
+  if (!s) return <Box width={size} height={tall} flexShrink={0} />;
+  const frame = mini ? miniFrame(s, mood, talking, blink) : frameOf(s, mood, talking, blink);
+  return <PixelArt rows={frame.slice(0, tall * 2)} palette={s.palette} />;
 }
 
 export const SPRITE_W = 28;
 export const SPRITE_H = 28;
+/** The half-size portrait, for a panel too small for the whole one: 14 x 14 pixels, 7 rows. */
+export const MINI_W = SPRITE_W / 2;
+
+/**
+ * Half size: each 2 x 2 block of pixels becomes one. The colour with the most weight wins, a pixel
+ * weighing less the more of its colour the sprite has, so eyes and mouths (a few rare pixels) are
+ * not painted over by the face or the screen around them. A block with at most one solid pixel is
+ * left transparent, so outlines thin out instead of turning into blobs. `ox`/`oy` (0 or 1) say where
+ * the blocks start.
+ */
+export function shrinkRows(rows: string[], freq: Map<string, number>, ox: number, oy: number): string[] {
+  const out: string[] = [];
+  for (let y = oy; y < oy + SPRITE_H; y += 2) {
+    let line = '';
+    for (let x = ox; x < ox + SPRITE_W; x += 2) {
+      const weight = new Map<string, number>();
+      let solid = 0;
+      for (const [xx, yy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
+        const k = rows[yy]?.[xx] ?? '.';
+        if (k === '.') continue;
+        solid++;
+        weight.set(k, (weight.get(k) ?? 0) + 1 / Math.sqrt(freq.get(k) ?? 1));
+      }
+      let best = '.';
+      let most = 0;
+      for (const [k, v] of weight) {
+        // Equal weight: the rarer colour (a fixed, not insertion-order, choice).
+        if (v > most || (v === most && (freq.get(k) ?? 0) < (freq.get(best) ?? 0))) [best, most] = [k, v];
+      }
+      line += solid > 1 ? best : '.';
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+const minis = new Map<Sprite, { freq: Map<string, number>; ox: number; oy: number }>();
+
+/**
+ * How to shrink a sprite: its colour counts, and the block start that keeps the most of its rare
+ * colours, picked once from the base so every frame of it is cut the same way (a per-frame pick
+ * would make the face jump while it talks).
+ */
+function miniPlan(s: Sprite) {
+  let plan = minis.get(s);
+  if (plan) return plan;
+  const freq = new Map<string, number>();
+  for (const row of s.base) for (const k of row) if (k !== '.') freq.set(k, (freq.get(k) ?? 0) + 1);
+  let bestScore = -1;
+  for (const oy of [0, 1])
+    for (const ox of [0, 1]) {
+      const score = shrinkRows(s.base, freq, ox, oy)
+        .join('')
+        .split('')
+        .reduce((a, k) => (k === '.' ? a : a + 1 / Math.sqrt(freq.get(k)!)), 0);
+      if (score > bestScore) [bestScore, plan] = [score, { freq, ox, oy }];
+    }
+  minis.set(s, plan!);
+  return plan!;
+}
+
+/** A sprite's frame at half size (14 x 14). */
+export function miniFrame(s: Sprite, mood: Mood, talk: boolean, blink: boolean): string[] {
+  const { freq, ox, oy } = miniPlan(s);
+  return shrinkRows(frameOf(s, mood, talk, blink), freq, ox, oy);
+}

@@ -27095,13 +27095,58 @@ function useBlink(on) {
   }, [on]);
   return on && shut;
 }
-function Portrait({ who, mood, talking, motion, rows = SPRITE_H / 2 }) {
+function Portrait({ who, mood, talking, motion, mini = false, rows }) {
   const s = who === "-" ? void 0 : SPRITES[who];
   const blink = useBlink(motion && !!s);
-  if (!s) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: SPRITE_W, height: rows, flexShrink: 0 });
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(PixelArt, { rows: frameOf(s, mood, talking, blink).slice(0, rows * 2), palette: s.palette });
+  const size = mini ? MINI_W : SPRITE_W;
+  const tall = rows ?? size / 2;
+  if (!s) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: size, height: tall, flexShrink: 0 });
+  const frame = mini ? miniFrame(s, mood, talking, blink) : frameOf(s, mood, talking, blink);
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(PixelArt, { rows: frame.slice(0, tall * 2), palette: s.palette });
 }
-var import_react36, import_jsx_runtime9, canDrawPixels, SPRITE_W, SPRITE_H;
+function shrinkRows(rows, freq, ox, oy) {
+  const out = [];
+  for (let y = oy; y < oy + SPRITE_H; y += 2) {
+    let line = "";
+    for (let x = ox; x < ox + SPRITE_W; x += 2) {
+      const weight = /* @__PURE__ */ new Map();
+      let solid = 0;
+      for (const [xx, yy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
+        const k = rows[yy]?.[xx] ?? ".";
+        if (k === ".") continue;
+        solid++;
+        weight.set(k, (weight.get(k) ?? 0) + 1 / Math.sqrt(freq.get(k) ?? 1));
+      }
+      let best = ".";
+      let most = 0;
+      for (const [k, v] of weight) {
+        if (v > most || v === most && (freq.get(k) ?? 0) < (freq.get(best) ?? 0)) [best, most] = [k, v];
+      }
+      line += solid > 1 ? best : ".";
+    }
+    out.push(line);
+  }
+  return out;
+}
+function miniPlan(s) {
+  let plan = minis.get(s);
+  if (plan) return plan;
+  const freq = /* @__PURE__ */ new Map();
+  for (const row of s.base) for (const k of row) if (k !== ".") freq.set(k, (freq.get(k) ?? 0) + 1);
+  let bestScore = -1;
+  for (const oy of [0, 1])
+    for (const ox of [0, 1]) {
+      const score = shrinkRows(s.base, freq, ox, oy).join("").split("").reduce((a, k) => k === "." ? a : a + 1 / Math.sqrt(freq.get(k)), 0);
+      if (score > bestScore) [bestScore, plan] = [score, { freq, ox, oy }];
+    }
+  minis.set(s, plan);
+  return plan;
+}
+function miniFrame(s, mood, talk, blink) {
+  const { freq, ox, oy } = miniPlan(s);
+  return shrinkRows(frameOf(s, mood, talk, blink), freq, ox, oy);
+}
+var import_react36, import_jsx_runtime9, canDrawPixels, SPRITE_W, SPRITE_H, MINI_W, minis;
 var init_Pixel = __esm({
   async "src/ui/Pixel.tsx"() {
     "use strict";
@@ -27113,15 +27158,35 @@ var init_Pixel = __esm({
     canDrawPixels = colorAllowed;
     SPRITE_W = 28;
     SPRITE_H = 28;
+    MINI_W = SPRITE_W / 2;
+    minis = /* @__PURE__ */ new Map();
   }
 });
 
 // src/ui/Friday.tsx
-function cells(v) {
-  const full = Math.floor(v / 2);
-  return "\u2588".repeat(full) + (v % 2 ? "\u258C" : "") + "\u2591".repeat(5 - full - v % 2);
+function stageLayout(w, avail, wordsRows, pixels = canDrawPixels()) {
+  const none = { size: "full", place: "side", rows: 0 };
+  if (!pixels) return none;
+  const fit2 = (max, min, room) => room >= min ? Math.min(max, room) : 0;
+  const tries = [
+    ["full", "side", w >= SPRITE_W + 2 + SIDE_TEXT, fit2(PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, avail)],
+    ["full", "top", w >= SPRITE_W, fit2(PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, avail - TOP_GAP - wordsRows)],
+    ["mini", "side", w >= MINI_W + 2 + MINI_SIDE_TEXT, fit2(MINI_ROWS, MIN_MINI_ROWS, avail)],
+    ["mini", "top", w >= MINI_W, fit2(MINI_ROWS, MIN_MINI_ROWS, avail - TOP_GAP - wordsRows)]
+  ];
+  const hit2 = tries.find(([, , wideEnough, rows]) => wideEnough && rows > 0);
+  return hit2 ? { size: hit2[0], place: hit2[1], rows: hit2[3] } : none;
 }
-function MeterRow({ meters, lang, moved }) {
+function cells(v, n = 5) {
+  const halves = Math.round(v / 10 * n * 2);
+  const full = Math.floor(halves / 2);
+  return "\u2588".repeat(full) + (halves % 2 ? "\u258C" : "") + "\u2591".repeat(n - full - halves % 2);
+}
+function meterRowWidth(lang, n, moved) {
+  return METERS.reduce((a, m, i) => a + (i ? 1 : 0) + stringWidth(METER_NAME[m][lang]) + 1 + n + (moved?.[m] ? 1 : 0), 0);
+}
+function MeterRow({ meters, lang, moved, width }) {
+  const n = meterRowWidth(lang, 5, moved) <= width ? 5 : 3;
   return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: METERS.map((m, i) => {
     const v = meters[m];
     const low = v <= 2;
@@ -27129,7 +27194,7 @@ function MeterRow({ meters, lang, moved }) {
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
       i ? " " : "",
       /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: low ? "red" : "gray", bold: low, children: METER_NAME[m][lang] + " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: low ? "red" : METER_COLOR[m], children: cells(v) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: low ? "red" : METER_COLOR[m], children: cells(v, n) }),
       d ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: d > 0 ? "green" : "red", children: d > 0 ? "\u25B2" : "\u25BC" }) : null
     ] }, m);
   }) });
@@ -27190,11 +27255,8 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const free = st.fridayFree !== today;
   const motion = cfg.motion !== false;
   const w = width - 1;
-  const wide = canDrawPixels() && w >= SPRITE_W + 26;
-  const portraitRows = (belowRows2) => {
-    const n = Math.min(PORTRAIT_ROWS, height - 2 - belowRows2);
-    return wide && n >= MIN_PORTRAIT_ROWS ? n : 0;
-  };
+  const wordsRows = (said) => Math.max(1, ...said.map((l5) => (speakerOf(l5, lang) ? 1 : 0) + wrapText(l5.text[lang] || " ", w).length));
+  const layoutFor = (said, belowRows2) => stageLayout(w, height - 2 - belowRows2, wordsRows(said));
   const beat = run ? `${run.day}|${run.pos}|${run.card}|${run.phase}|${run.choice}|${run.ending}` : "menu";
   const lines = run ? linesNow(run) : [];
   const [posState, setPos, posRef] = useRefState({ beat, line: 0, chars: motion ? 0 : Infinity });
@@ -27315,10 +27377,11 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const costLine = free ? t(lang, "fr_free") : t(lang, "fr_cost", { n: ECON.shiftCost });
   const stage = (said, at, shownChars, below2, belowRows2) => {
     const line = said[at];
-    const pr = portraitRows(belowRows2);
-    const pix = pr > 0;
-    const textW = pix ? w - SPRITE_W - 2 : w;
-    const room = pix ? pr : Math.max(3, height - 2 - belowRows2);
+    const avail = height - 2 - belowRows2;
+    const L = layoutFor(said, belowRows2);
+    const side = L.rows > 0 && L.place === "side";
+    const textW = side ? w - (L.size === "full" ? SPRITE_W : MINI_W) - 2 : w;
+    const room = !L.rows ? Math.max(3, avail) : L.place === "top" ? avail - L.rows - TOP_GAP : L.size === "full" ? L.rows : avail;
     const who = speakerOf(line, lang);
     const full = line ? line.text[lang] : "";
     const text = Array.from(full).slice(0, shownChars).join("");
@@ -27356,16 +27419,16 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       ] })
     ] });
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.space), children: pix ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, rows: pr }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { marginLeft: 2, children: words2 })
-      ] }) : words2 }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.space), children: !L.rows ? words2 : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: side ? "row" : "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, mini: L.size === "mini", rows: L.rows }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { marginLeft: side ? 2 : 0, marginTop: side ? 0 : TOP_GAP, children: words2 })
+      ] }) }),
       below2
     ] });
   };
   const header = (r, label2, moved2) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: label2 }) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2 }) })
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2, width: w - 1 }) })
   ] });
   if (!run) {
     return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
@@ -27455,7 +27518,9 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const lastPick = run.today[run.today.length - 1];
   const moved = run.phase === "react" ? lastPick?.delta : run.shown;
   const baseRows = run.phase === "card" ? 1 + Math.max(nOpts, 1) : 3;
-  const hintInsight = run.phase === "card" && !insight && nOpts > 0 && (!wide || portraitRows(baseRows + 1) === portraitRows(baseRows));
+  const [without, withHint] = [layoutFor(lines, baseRows), layoutFor(lines, baseRows + 1)];
+  const hintFits = !without.rows || without.size === withHint.size && without.place === withHint.place && without.rows === withHint.rows;
+  const hintInsight = run.phase === "card" && !insight && nOpts > 0 && hintFits;
   const belowRows = baseRows + (hintInsight ? 1 : 0);
   const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
     const ms = optionMeters(run, card2.id, i);
@@ -27481,7 +27546,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     stage(lines, pos.line, pos.chars, below, belowRows)
   ] });
 }
-var import_react37, import_jsx_runtime10, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, CALM_MS;
+var import_react37, import_jsx_runtime10, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, MINI_ROWS, MIN_MINI_ROWS, SIDE_TEXT, MINI_SIDE_TEXT, TOP_GAP, CALM_MS;
 var init_Friday = __esm({
   async "src/ui/Friday.tsx"() {
     "use strict";
@@ -27502,6 +27567,11 @@ var init_Friday = __esm({
     INSIGHT_READS = 3;
     PORTRAIT_ROWS = SPRITE_H / 2;
     MIN_PORTRAIT_ROWS = 10;
+    MINI_ROWS = MINI_W / 2;
+    MIN_MINI_ROWS = 5;
+    SIDE_TEXT = 24;
+    MINI_SIDE_TEXT = 20;
+    TOP_GAP = 1;
     CALM_MS = 700;
   }
 });

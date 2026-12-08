@@ -29,7 +29,7 @@ import { localDay, type State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Para, fit, useHint, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
-import { Portrait, SPRITE_H, SPRITE_W, canDrawPixels } from './Pixel.js';
+import { MINI_W, Portrait, SPRITE_H, SPRITE_W, canDrawPixels } from './Pixel.js';
 import { wrapText } from '../text.js';
 
 const METER_COLOR: Record<Meter, string> = { q: 'green', p: 'cyan', m: 'yellow', t: 'magenta' };
@@ -38,16 +38,65 @@ export const INSIGHT_READS = 3;
 /** Terminal rows of a portrait: two pixels a row. */
 const PORTRAIT_ROWS = SPRITE_H / 2;
 const MIN_PORTRAIT_ROWS = 10;
+const MINI_ROWS = MINI_W / 2;
+const MIN_MINI_ROWS = 5;
+/** The narrowest the words may be beside the whole portrait, and beside the half-size one. */
+const SIDE_TEXT = 24;
+const MINI_SIDE_TEXT = 20;
+/**
+ * A blank row between a portrait and the words under it: without it the dimmed line of whoever
+ * spoke before sits right under the face of the one speaking now, as if it were theirs.
+ */
+const TOP_GAP = 1;
+
+export interface StageLayout {
+  size: 'full' | 'mini';
+  place: 'side' | 'top';
+  /** Terminal rows of portrait (cropped from the bottom: shoulders go first); 0 = none. */
+  rows: number;
+}
+
+/**
+ * Where the speaker's portrait goes on a stage `w` columns wide with `avail` rows for it and the
+ * words, the words taking `wordsRows` rows at full width. The whole portrait beside the words, or
+ * above them in a narrow panel (the default 40% split of a laptop-sized window is 45 columns),
+ * down to 10 rows; else the half-size one beside or above them, down to 5. None only without
+ * colours to draw it with, or with no room for even that.
+ */
+export function stageLayout(w: number, avail: number, wordsRows: number, pixels = canDrawPixels()): StageLayout {
+  const none: StageLayout = { size: 'full', place: 'side', rows: 0 };
+  if (!pixels) return none;
+  const fit = (max: number, min: number, room: number) => (room >= min ? Math.min(max, room) : 0);
+  const tries: [StageLayout['size'], StageLayout['place'], boolean, number][] = [
+    ['full', 'side', w >= SPRITE_W + 2 + SIDE_TEXT, fit(PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, avail)],
+    ['full', 'top', w >= SPRITE_W, fit(PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, avail - TOP_GAP - wordsRows)],
+    ['mini', 'side', w >= MINI_W + 2 + MINI_SIDE_TEXT, fit(MINI_ROWS, MIN_MINI_ROWS, avail)],
+    ['mini', 'top', w >= MINI_W, fit(MINI_ROWS, MIN_MINI_ROWS, avail - TOP_GAP - wordsRows)],
+  ];
+  const hit = tries.find(([, , wideEnough, rows]) => wideEnough && rows > 0);
+  return hit ? { size: hit[0], place: hit[1], rows: hit[3] } : none;
+}
 /** How long the ending's title card and the menu after it ignore Enter (see calmUntil). */
 const CALM_MS = 700;
 
-/** ██▌░░ for a 0–10 meter in five cells. */
-function cells(v: number): string {
-  const full = Math.floor(v / 2);
-  return '█'.repeat(full) + (v % 2 ? '▌' : '') + '░'.repeat(5 - full - (v % 2));
+/** ██▌░░ for a 0–10 meter in `n` cells (five, or three in a narrow panel), a half cell as ▌. */
+function cells(v: number, n = 5): string {
+  const halves = Math.round((v / 10) * n * 2);
+  const full = Math.floor(halves / 2);
+  return '█'.repeat(full) + (halves % 2 ? '▌' : '') + '░'.repeat(n - full - (halves % 2));
 }
 
-function MeterRow({ meters, lang, moved }: { meters: Record<Meter, number>; lang: Lang; moved?: Partial<Record<Meter, number>> }) {
+/** Columns the meter row takes with `n` cells a meter. */
+function meterRowWidth(lang: Lang, n: number, moved?: Partial<Record<Meter, number>>): number {
+  return METERS.reduce((a, m, i) => a + (i ? 1 : 0) + stringWidth(METER_NAME[m][lang]) + 1 + n + (moved?.[m] ? 1 : 0), 0);
+}
+
+/**
+ * The four meters: five cells each, or three when five do not fit (a 40-column split; five take
+ * 43 columns in Chinese and 44 in English).
+ */
+function MeterRow({ meters, lang, moved, width }: { meters: Record<Meter, number>; lang: Lang; moved?: Partial<Record<Meter, number>>; width: number }) {
+  const n = meterRowWidth(lang, 5, moved) <= width ? 5 : 3;
   return (
     <Text wrap="truncate-end">
       {METERS.map((m, i) => {
@@ -60,7 +109,7 @@ function MeterRow({ meters, lang, moved }: { meters: Record<Meter, number>; lang
             <Text color={low ? 'red' : 'gray'} bold={low}>
               {METER_NAME[m][lang] + ' '}
             </Text>
-            <Text color={low ? 'red' : METER_COLOR[m]}>{cells(v)}</Text>
+            <Text color={low ? 'red' : METER_COLOR[m]}>{cells(v, n)}</Text>
             {d ? <Text color={d > 0 ? 'green' : 'red'}>{d > 0 ? '▲' : '▼'}</Text> : null}
           </Text>
         );
@@ -164,15 +213,10 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
   const free = st.fridayFree !== today;
   const motion = cfg.motion !== false;
   const w = width - 1;
-  const wide = canDrawPixels() && w >= SPRITE_W + 26;
-  /**
-   * How many rows of portrait fit above `below`: all 14, or cropped from the bottom when the
-   * panel is short (shoulders go first), or 0 (no portrait) below 10.
-   */
-  const portraitRows = (belowRows: number) => {
-    const n = Math.min(PORTRAIT_ROWS, height - 2 - belowRows);
-    return wide && n >= MIN_PORTRAIT_ROWS ? n : 0;
-  };
+  /** Rows the longest line of a beat takes at full width, with its speaker's name: what a portrait above the words leaves room for. */
+  const wordsRows = (said: Line[]) => Math.max(1, ...said.map((l) => (speakerOf(l, lang) ? 1 : 0) + wrapText(l.text[lang] || ' ', w).length));
+  /** The stage's layout with `belowRows` rows taken under it (the choices). */
+  const layoutFor = (said: Line[], belowRows: number) => stageLayout(w, height - 2 - belowRows, wordsRows(said));
 
   // ---------------------------------------------------------------- the typewriter
   const beat = run ? `${run.day}|${run.pos}|${run.card}|${run.phase}|${run.choice}|${run.ending}` : 'menu';
@@ -330,10 +374,13 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
    */
   const stage = (said: Line[], at: number, shownChars: number, below: React.ReactNode, belowRows: number) => {
     const line = said[at];
-    const pr = portraitRows(belowRows);
-    const pix = pr > 0;
-    const textW = pix ? w - SPRITE_W - 2 : w;
-    const room = pix ? pr : Math.max(3, height - 2 - belowRows);
+    const avail = height - 2 - belowRows;
+    const L = layoutFor(said, belowRows);
+    const side = L.rows > 0 && L.place === 'side';
+    const textW = side ? w - (L.size === 'full' ? SPRITE_W : MINI_W) - 2 : w;
+    // Rows for the words: beside the whole portrait, as tall as it; beside the half-size one or under
+    // either, all that is left (a portrait above them is only as tall as leaves the longest line room).
+    const room = !L.rows ? Math.max(3, avail) : L.place === 'top' ? avail - L.rows - TOP_GAP : L.size === 'full' ? L.rows : avail;
     const who = speakerOf(line, lang);
     const full = line ? line.text[lang] : '';
     const text = Array.from(full).slice(0, shownChars).join('');
@@ -382,13 +429,15 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
       <Box flexDirection="column">
         {/* A click on the scene moves the conversation on, like Space. */}
         <Click onClick={() => pressKey(KEY.space)}>
-          {pix ? (
-            <Box>
-              <Portrait who={line?.who ?? '-'} mood={line?.mood ?? 'neutral'} talking={flap} motion={motion} rows={pr} />
-              <Box marginLeft={2}>{words}</Box>
-            </Box>
-          ) : (
+          {!L.rows ? (
             words
+          ) : (
+            <Box flexDirection={side ? 'row' : 'column'}>
+              <Portrait who={line?.who ?? '-'} mood={line?.mood ?? 'neutral'} talking={flap} motion={motion} mini={L.size === 'mini'} rows={L.rows} />
+              <Box marginLeft={side ? 2 : 0} marginTop={side ? 0 : TOP_GAP}>
+                {words}
+              </Box>
+            </Box>
           )}
         </Click>
         {below}
@@ -406,7 +455,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
         </Text>
       </Box>
       <Box flexShrink={0} marginLeft={1}>
-        <MeterRow meters={r.meters} lang={lang} moved={moved} />
+        <MeterRow meters={r.meters} lang={lang} moved={moved} width={w - 1} />
       </Box>
     </Box>
   );
@@ -542,8 +591,10 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
   const lastPick = run.today[run.today.length - 1];
   const moved = run.phase === 'react' ? lastPick?.delta : run.shown;
   const baseRows = run.phase === 'card' ? 1 + Math.max(nOpts, 1) : 3;
-  // The Insight nudge under the choices, unless it would cost the portrait a row.
-  const hintInsight = run.phase === 'card' && !insight && nOpts > 0 && (!wide || portraitRows(baseRows + 1) === portraitRows(baseRows));
+  // The Insight nudge under the choices, unless it would cost the portrait a row (or shrink or move it).
+  const [without, withHint] = [layoutFor(lines, baseRows), layoutFor(lines, baseRows + 1)];
+  const hintFits = !without.rows || (without.size === withHint.size && without.place === withHint.place && without.rows === withHint.rows);
+  const hintInsight = run.phase === 'card' && !insight && nOpts > 0 && hintFits;
   const belowRows = baseRows + (hintInsight ? 1 : 0);
   const below =
     run.phase === 'card' ? (

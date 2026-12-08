@@ -8,6 +8,7 @@ import { beginShift, checkRun, newWeek, STORY, type FridayRun } from '../src/gam
 import { newRun } from '../src/game/engine.js';
 import { dailyPuzzle, newPuzzleRun, solve } from '../src/game/stack.js';
 import { Game } from '../src/ui/Game.js';
+import stringWidth from 'string-width';
 import { tempHome } from './helpers.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -21,7 +22,7 @@ beforeEach(() => {
 });
 
 /** The Play tab as App shows it, with state kept the way App keeps it (a fresh copy per change). */
-function mount(initial: State, now: number) {
+function mount(initial: State, now: number, size = { width: 60, height: 24 }) {
   const box = { st: initial, toasts: [] as string[] };
   let setNow: (n: number) => void = () => {};
   function Harness() {
@@ -42,8 +43,8 @@ function mount(initial: State, now: number) {
         lang="en"
         active
         blocked={() => false}
-        width={60}
-        height={24}
+        width={size.width}
+        height={size.height}
         now={at}
         busy={false}
         setTyping={() => {}}
@@ -114,6 +115,60 @@ describe('Friday Ship saves from another version of the script', () => {
     expect(app.lastFrame()).toContain('Stack Puzzle');
     app.unmount();
   });
+});
+
+describe('Friday Ship portraits at any panel size', () => {
+  // Real report: in a 45 x 30 split (the default 40% of a laptop-sized window) nobody was drawn at all.
+  const withColour = async (value: string, body: () => Promise<void>) => {
+    const was = process.env.FORCE_COLOR;
+    process.env.FORCE_COLOR = value;
+    try {
+      await body();
+    } finally {
+      if (was === undefined) delete process.env.FORCE_COLOR;
+      else process.env.FORCE_COLOR = was;
+    }
+  };
+
+  it.each([
+    [45, 26],
+    [40, 14],
+    [60, 20],
+    [30, 24],
+    [100, 12],
+  ])('%i x %i draws whoever speaks, inside the panel', (width, height) =>
+    withColour('1', async () => {
+      const { app } = mount({ ...ready(), arcade: 'friday', friday: midShift() }, Date.now(), { width, height });
+      await until(() => /[▀▄]/.test(app.lastFrame() ?? ''));
+      const frame = app.lastFrame()!;
+      expect(frame).toMatch(/[▀▄]/);
+      const rows = frame.split('\n');
+      expect(rows.length).toBeLessThanOrEqual(height);
+      for (const r of rows) expect(stringWidth(r), r).toBeLessThanOrEqual(width);
+      app.unmount();
+    }),
+  );
+
+  it('shows all four meters whole in a 40-column panel, with three cells each instead of five', async () => {
+    // Five cells each take 44 columns in English: the Trust meter was cut off at the panel's edge.
+    const { app } = mount({ ...ready(), arcade: 'friday', friday: midShift() }, Date.now(), { width: 40, height: 14 });
+    await until(() => (app.lastFrame() ?? '').includes('Trust'));
+    const row = app.lastFrame()!.split('\n').find((r) => r.includes('Trust'))!;
+    expect(row).toMatch(/Code [█▌░]{3} Ship [█▌░]{3} Team [█▌░]{3} Trust [█▌░]{3}/);
+    app.unmount();
+    const wide = mount({ ...ready(), arcade: 'friday', friday: midShift() }, Date.now(), { width: 60, height: 24 });
+    await until(() => (wide.app.lastFrame() ?? '').includes('Trust'));
+    expect(wide.app.lastFrame()).toMatch(/Trust [█▌░]{5}/);
+    wide.app.unmount();
+  });
+
+  it('draws no one without colours (a grey silhouette would be all it could show)', () =>
+    withColour('0', async () => {
+      const { app } = mount({ ...ready(), arcade: 'friday', friday: midShift() }, Date.now(), { width: 60, height: 24 });
+      await sleep(120);
+      expect(app.lastFrame()).not.toMatch(/[▀▄]/);
+      app.unmount();
+    }));
 });
 
 describe('checking a saved Friday week', () => {

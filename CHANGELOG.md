@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Friday Ship draws its cast in any panel size.** The portrait used to need 54 columns, so the default split of a laptop-sized window (40–50 columns) showed nobody. Now it goes above the words in a narrow panel, and when even that does not fit, a half-size portrait (shrunk so eyes and mouths survive) sits beside them. The four meters drop to three cells each when five do not fit, instead of cutting off Trust.
 - **`cowait split` run from inside Claude Code** (Claude opening the panel for you, or `! cowait split`): the new pane no longer inherits the `NO_COLOR=1` and session markers Claude Code puts in its shells, so Friday Ship draws its portraits again, flashcards show code names in colour, and the panel's own `claude -p` (AI decks) is not tied to that session.
 
 ## 1.2.0 · 2026-12-08
