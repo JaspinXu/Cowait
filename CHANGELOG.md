@@ -16,7 +16,7 @@
 - The help screen is shorter and fits a 60×26 pane.
 
 **Changes made by commands reach Review**
-- Claude often changes files with a Bash or PowerShell command (`sed -i`, a script, a generator, `npm version`) instead of its Edit tool. Those changes never reached the panel: Review stayed empty and the alert said "changed 0 files". Now, after a command that may write, the hook asks git which files changed while it ran and adds a card for each, with the diff against the last commit (a new file is shown whole). Read-only commands (`ls`, `cat`, `grep`, `git status`, `Get-Content` …) skip the check. Binary files get a card that says so, and a repository inside the project (not a submodule) is looked into too. Needs a git repository; one where `git status` takes over 2.5 s twice within an hour is skipped until the hour is up (one slow moment on a busy machine no longer turns it off for a day).
+- Claude often changes files with a Bash or PowerShell command (`sed -i`, a script, a generator, `npm version`) instead of its Edit tool. Those changes never reached the panel: Review stayed empty and the alert said "changed 0 files". Now, after a command that may write, the hook asks git which files changed while it ran and adds a card for each, with the diff against the last commit (a new file is shown whole). Read-only commands (`ls`, `cat`, `grep`, `git status`, `Get-Content` …) skip the check. Binary files get a card that says so (including ones with no zero byte that git would diff as text, like the random bytes Claude wrote in a real run), and a repository inside the project (not a submodule) is looked into too. Needs a git repository; one where `git status` takes over 2.5 s twice within an hour is skipped until the hour is up (one slow moment on a busy machine no longer turns it off for a day).
 
 **Fixes**
 **Measured on the real thing, then improved** (real Claude Code, real test runners, the Anthropic API)
@@ -25,6 +25,10 @@
 - **g** on the same changes again switches to the deck already written for them instead of asking the same questions in other words.
 - More test runs are read right: `node --test` (it was not recognised at all), a runner behind `timeout`, TAP's `not ok`, a mocha file that fails to load, `pytest -qq`; a run where every test was skipped (`0 passing`, `OK (skipped=1)`) no longer counts as passed.
 - A note waiting for your next message is now introduced as written before that message, so if the two disagree Claude follows the message. Notes that arrive while Claude works keep their wording: Claude followed them in every run, even against a prompt that said MUST.
+- Friday Ship ignores Enter and Space for a moment when the week's ending appears, and again when a shift's title card comes up: pressing Enter through the dialogue no longer skips the ending unread or starts another (paid) week.
+- A file written with Write no longer shows an extra empty "+" line for its last line break (and counts one line fewer); a new file a command made gets the same "new file" header.
+- Learn says which model is writing a deck (`API · claude-haiku-…` or `claude -p · …`), so you know what is being used and paid for.
+- The Debug Dungeon reward screen says which keys choose a card.
 - Debug Dungeon in a 60-column pane: the end-of-turn damage warning gets its own line instead of being cut to "⚠ ending turn co…", and an attack your block stops says "fully blocked" instead of "you lose 0 HP".
 - Test runs that print node:test, TAP or bun summaries (`ℹ pass 12`, `# fail 1`, ` 3 pass`) now count as passed or failed.
 - A note written while no Claude session is running keeps the project it was written for (the last turn's folder); it used to be offered to any project.

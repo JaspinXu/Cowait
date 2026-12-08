@@ -683,6 +683,7 @@ var init_i18n = __esm({
         ln_done: "\u8FD9\u4E00\u7EC4\u6682\u65F6\u90FD\u590D\u4E60\u5B8C\u4E86 \u{1F389}",
         ln_done_hint: "\u6309 d \u6362\u4E2A\u5361\u7EC4\uFF0C\u6216\u6309 t \u8BA9 AI \u51FA\u4E00\u7EC4\u65B0\u4E3B\u9898\u7684\u9898\u3002",
         ln_generating: "\u23F3 \u6B63\u5728\u51FA\u9898\uFF0C\u4F60\u53EF\u4EE5\u63A5\u7740\u5237\u5361\u2026\u2026",
+        ln_generating_via: "\u23F3 \u6B63\u5728\u51FA\u9898\uFF08{via}\uFF09\uFF0C\u4F60\u53EF\u4EE5\u63A5\u7740\u5237\u5361\u2026\u2026",
         ln_generated: "\u2713 \u65B0\u5361\u7EC4\u300C{t}\u300D\u597D\u4E86\uFF0C\u5171 {n} \u5F20\uFF0C\u5DF2\u5207\u6362\u8FC7\u53BB",
         ln_failed: "\u51FA\u9898\u5931\u8D25\uFF1A{e}",
         ln_busy_gen: "\u4E0A\u4E00\u5957\u8FD8\u5728\u51FA\uFF0C\u7B49\u5B83\u597D\u4E86\u518D\u6765",
@@ -696,6 +697,7 @@ var init_i18n = __esm({
         gm_hub: "\u6E38\u620F",
         gm_hub_keys: "1-4 \u9009\u6E38\u620F \xB7 \u2191\u2193 \u79FB\u52A8 \xB7 Enter \u6253\u5F00",
         gm_back_hub: "Esc \u56DE\u6E38\u620F\u5217\u8868",
+        gm_reward_keys: "\u6570\u5B57\u952E \u9009\u62E9 \xB7 Esc \u56DE\u6E38\u620F\u5217\u8868",
         gm_cost: "{n}\u26A1",
         gm_free_daily: "\u4ECA\u65E5\u514D\u8D39",
         gd_name: "\u6349\u866B\u5730\u7262",
@@ -1094,6 +1096,7 @@ var init_i18n = __esm({
         ln_done: "Nothing due in this deck right now \u{1F389}",
         ln_done_hint: "Press d for another deck, or t to have AI write one on any topic.",
         ln_generating: "\u23F3 Writing cards\u2026 keep studying meanwhile",
+        ln_generating_via: "\u23F3 Writing cards ({via})\u2026 keep studying meanwhile",
         ln_generated: '\u2713 New deck "{t}" with {n} {n:card|cards}, switched to it',
         ln_failed: "Could not generate: {e}",
         ln_busy_gen: "Already writing a deck: wait for it to finish",
@@ -1106,6 +1109,7 @@ var init_i18n = __esm({
         gm_hub: "Play",
         gm_hub_keys: "1-4 pick a game \xB7 \u2191\u2193 move \xB7 Enter open",
         gm_back_hub: "Esc game list",
+        gm_reward_keys: "number keys choose \xB7 Esc game list",
         gm_cost: "{n}\u26A1",
         gm_free_daily: "free today",
         gd_name: "Debug Dungeon",
@@ -3108,6 +3112,9 @@ async function detectProvider(cfg) {
 function apiModel(cfg) {
   const mapped = process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL;
   return cfg.model === DEFAULT_CONFIG.model && mapped ? mapped : cfg.model;
+}
+function providerLabel(p, cfg) {
+  return p === "anthropic" ? `API \xB7 ${apiModel(cfg)}` : `claude -p \xB7 ${/^[\w.-]+$/.test(cfg.cliModel) ? cfg.cliModel : "haiku"}`;
 }
 function takesEffort(model) {
   const m = /^claude-(?:[a-z]+-)?(\d+)/.exec(model);
@@ -22537,12 +22544,15 @@ function shownDiff(card2) {
   const out = [];
   if (card2.patch?.length) {
     for (const h of card2.patch) fromPatchLines(h.oldStart, h.newStart, h.lines, out);
+    if (card2.created && out[0]?.type === "hunk") out[0] = { type: "hunk", text: "@@ new file @@" };
     return out;
   }
   for (const h of card2.hunks ?? []) {
     if (!h.old) {
       out.push({ type: "hunk", text: card2.created ? "@@ new file @@" : "@@ written @@" });
-      h.new.split("\n").forEach((text, i) => out.push({ type: "add", text, no: i + 1 }));
+      const added = h.new.split("\n").map((l5) => l5.endsWith("\r") ? l5.slice(0, -1) : l5);
+      if (added.length > 1 && added[added.length - 1] === "") added.pop();
+      added.forEach((text, i) => out.push({ type: "add", text, no: i + 1 }));
       continue;
     }
     const p = structuredPatch("a", "b", h.old.endsWith("\n") ? h.old : h.old + "\n", h.new.endsWith("\n") ? h.new : h.new + "\n", "", "", { context: 3 });
@@ -24118,10 +24128,12 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   const run = async (make) => {
     if (writing.busy) return setMsg(t(lang, "ln_busy_gen"));
     setWriting(true, t(lang, "ln_generating"));
-    if (!await detectProvider(cfg)) {
+    const provider = await detectProvider(cfg);
+    if (!provider) {
       setWriting(false, t(lang, "ln_no_provider"));
       return;
     }
+    setWriting(true, t(lang, "ln_generating_via", { via: providerLabel(provider, cfg) }));
     try {
       const d = await make();
       saveDeck(d);
@@ -25949,7 +25961,7 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     },
     { isActive: active }
   );
-  const hint2 = screen === "shop" ? t(lang, "gm_back") : run?.phase === "battle" ? t(lang, "gm_keys") : run?.phase === "reward" ? t(lang, "gm_back_hub") : t(lang, "gm_menu_keys");
+  const hint2 = screen === "shop" ? t(lang, "gm_back") : run?.phase === "battle" ? t(lang, "gm_keys") : run?.phase === "reward" ? t(lang, "gm_reward_keys") : t(lang, "gm_menu_keys");
   useHint(setHint, hint2, active);
   const title = /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
     /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "gm_title") }),
@@ -27172,6 +27184,10 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const typing2 = pos.chars < curLen;
   const allShown = !cur || pos.line >= lines.length - 1 && !typing2;
   const [titled, setTitled, titledRef] = useRefState(false);
+  const calmUntil = (0, import_react37.useRef)(0);
+  const calm = () => {
+    calmUntil.current = Date.now() + CALM_MS;
+  };
   (0, import_react37.useEffect)(() => {
     if (posRef.current.beat !== beat) setPos(fresh(beat));
     if (run?.phase !== "ending") setTitled(false);
@@ -27221,6 +27237,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       if (blocked()) return;
       if (key2.escape) return onExit();
       const go = key2.return || input === " ";
+      if (go && Date.now() < calmUntil.current) return;
       if (!run) {
         if (key2.return) startShift();
         return;
@@ -27253,11 +27270,16 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
         case "ending":
           if (!go) return;
           if (!titledRef.current) {
-            if (nextBeat() === "end") setTitled(true);
-          } else
+            if (nextBeat() === "end") {
+              setTitled(true);
+              calm();
+            }
+          } else {
+            calm();
             update((s) => {
               s.friday = null;
             });
+          }
           return;
       }
     },
@@ -27437,7 +27459,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     stage(lines, pos.line, pos.chars, below, belowRows)
   ] });
 }
-var import_react37, import_jsx_runtime10, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS;
+var import_react37, import_jsx_runtime10, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, CALM_MS;
 var init_Friday = __esm({
   async "src/ui/Friday.tsx"() {
     "use strict";
@@ -27458,6 +27480,7 @@ var init_Friday = __esm({
     INSIGHT_READS = 3;
     PORTRAIT_ROWS = SPRITE_H / 2;
     MIN_PORTRAIT_ROWS = 10;
+    CALM_MS = 700;
   }
 });
 
@@ -30095,6 +30118,27 @@ function parseDiff(out) {
   }
   return files;
 }
+function looksBinary(buf) {
+  if (buf.includes(0)) return true;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(buf, { stream: true });
+    return false;
+  } catch {
+    return true;
+  }
+}
+function headIsBinary(file) {
+  let fd;
+  try {
+    fd = fs7.openSync(file, "r");
+    const buf = Buffer.alloc(8192);
+    return looksBinary(buf.subarray(0, fs7.readSync(fd, buf, 0, buf.length, 0)));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== void 0) fs7.closeSync(fd);
+  }
+}
 function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_MS) {
   if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return null;
   if (readOnlyCommand(command)) return [];
@@ -30170,15 +30214,15 @@ function editsIn(git, root, since, now, timeoutMs, end, top) {
       if (c.size > MAX_NEW_BYTES) {
         info2 = { file, kind: "shell", created: true, noText: "large" };
       } else {
-        let text;
+        let buf;
         try {
-          text = fs7.readFileSync(path9.join(root, c.rel), "utf8");
+          buf = fs7.readFileSync(path9.join(root, c.rel));
         } catch {
           continue;
         }
-        if (text.includes("\0")) info2 = { file, kind: "shell", created: true, noText: "binary" };
+        if (looksBinary(buf)) info2 = { file, kind: "shell", created: true, noText: "binary" };
         else {
-          const lines = text.split(/\r?\n/);
+          const lines = buf.toString("utf8").split(/\r?\n/);
           if (lines.length && lines[lines.length - 1] === "") lines.pop();
           const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }] }, cut);
           info2 = { file, kind: "shell", created: true, patch };
@@ -30186,7 +30230,7 @@ function editsIn(git, root, since, now, timeoutMs, end, top) {
       }
     } else {
       const hunks = diffs.get(c.rel);
-      if (hunks === "binary") info2 = { file, kind: "shell", noText: "binary" };
+      if (hunks === "binary" || hunks?.length && headIsBinary(path9.join(root, c.rel))) info2 = { file, kind: "shell", noText: "binary" };
       else if (!hunks?.length) continue;
       else info2 = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
     }

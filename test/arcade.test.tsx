@@ -161,3 +161,34 @@ describe('the daily Stack Puzzle across midnight', () => {
     app.unmount();
   });
 });
+
+describe('the end of a Friday Ship week', () => {
+  it('is not skipped by Enter pressed again and again: the title card and the menu wait a moment', async () => {
+    // Real play: quick presses went from an ending's last line to a new, paid week unseen.
+    const r: FridayRun = { ...newWeek(5), phase: 'ending', ending: 'crash', card: null };
+    const { app, box } = mount({ ...ready(), arcade: 'friday', friday: r, fridayFree: localDay(Date.now()), energy: 10 }, Date.now());
+    await sleep(80);
+    // Through the ending's lines to its title card.
+    for (let i = 0; i < 20 && !app.lastFrame()!.includes('Ending:'); i++) {
+      app.stdin.write('\r');
+      await sleep(30);
+    }
+    expect(app.lastFrame()).toContain('Ending:');
+    app.stdin.write('\r'); // at once: ignored
+    await sleep(60);
+    expect(box.st.friday).not.toBeNull();
+    await sleep(750);
+    app.stdin.write('\r'); // now: back to the menu
+    await until(() => box.st.friday === null);
+    expect(box.st.friday).toBeNull();
+    app.stdin.write('\r'); // at once again: no new week, no energy spent
+    await sleep(60);
+    expect(box.st.friday).toBeNull();
+    expect(box.st.energy).toBe(10);
+    await sleep(750);
+    app.stdin.write('\r'); // a deliberate Enter starts the next week's shift (today's free one is used: 2⚡)
+    await until(() => box.st.friday !== null);
+    expect(box.st.energy).toBe(8);
+    app.unmount();
+  });
+});

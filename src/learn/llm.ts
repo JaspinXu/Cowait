@@ -170,6 +170,11 @@ function apiModel(cfg: Config): string {
   return cfg.model === DEFAULT_CONFIG.model && mapped ? mapped : cfg.model;
 }
 
+/** Which way a deck is being written, for the panel: an API key costs money, `claude -p` uses the subscription. */
+export function providerLabel(p: Provider, cfg: Config): string {
+  return p === 'anthropic' ? `API · ${apiModel(cfg)}` : `claude -p · ${/^[\w.-]+$/.test(cfg.cliModel) ? cfg.cliModel : 'haiku'}`;
+}
+
 /** Claude 5 models and later take an effort level; older ones (and other vendors' models behind a gateway) may reject it. */
 function takesEffort(model: string): boolean {
   const m = /^claude-(?:[a-z]+-)?(\d+)/.exec(model);

@@ -169,6 +169,36 @@ export function parseDiff(out: string): Map<string, DiffHunk[] | 'binary'> {
   return files;
 }
 
+/**
+ * Not text to show: a NUL byte, or bytes that are not UTF-8 (random bytes, most images). git looks
+ * only for NUL, and 16 random bytes have none 94% of the time (real Claude Code made exactly such a
+ * file, and its card showed garbage).
+ */
+export function looksBinary(buf: Uint8Array): boolean {
+  if (buf.includes(0)) return true;
+  try {
+    // stream: a character cut off at the end of a partial read is not an error.
+    new TextDecoder('utf-8', { fatal: true }).decode(buf, { stream: true });
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** The start of a file on disk, judged by looksBinary. */
+function headIsBinary(file: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(8192);
+    return looksBinary(buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, 0)));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 // ------------------------------------------------------------------ the changes
 
 /**
@@ -269,15 +299,15 @@ function editsIn(git: string, root: string, since: number, now: number, timeoutM
       if (c.size > MAX_NEW_BYTES) {
         info = { file, kind: 'shell', created: true, noText: 'large' };
       } else {
-        let text: string;
+        let buf: Buffer;
         try {
-          text = fs.readFileSync(path.join(root, c.rel), 'utf8');
+          buf = fs.readFileSync(path.join(root, c.rel));
         } catch {
           continue;
         }
-        if (text.includes('\0')) info = { file, kind: 'shell', created: true, noText: 'binary' };
+        if (looksBinary(buf)) info = { file, kind: 'shell', created: true, noText: 'binary' };
         else {
-          const lines = text.split(/\r?\n/);
+          const lines = buf.toString('utf8').split(/\r?\n/);
           if (lines.length && lines[lines.length - 1] === '') lines.pop();
           const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l) => '+' + l) }] }, cut);
           info = { file, kind: 'shell', created: true, patch };
@@ -285,7 +315,8 @@ function editsIn(git: string, root: string, since: number, now: number, timeoutM
       }
     } else {
       const hunks = diffs.get(c.rel);
-      if (hunks === 'binary') info = { file, kind: 'shell', noText: 'binary' };
+      // git calls a file binary only for a NUL byte: random bytes or an image without one come out as text.
+      if (hunks === 'binary' || (hunks?.length && headIsBinary(path.join(root, c.rel)))) info = { file, kind: 'shell', noText: 'binary' };
       else if (!hunks?.length) continue; // back to what was committed
       else info = { file, kind: 'shell', patch: readPatch({ structuredPatch: hunks }, cut) };
     }

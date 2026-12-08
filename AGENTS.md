@@ -28,7 +28,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 版本 | **1.1.0**（2026-12-07，周五上线）；之前是 1.0.0（2026-11-01）。之后的鼠标、新欢迎页、手机页和 2026-12-08 的发布前加固（hooks 不经 shell、留言只送一次且送对会话、Windows 不从当前目录启动程序等几十项修复）都在 `CHANGELOG.md` 的 Unreleased 里，**还没发版**（用户没说发就不发） |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.1.0 已于 2026-12-07 发布**（和 `v1.1.0` 标签逐字节一致；1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步），1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 576 个（`npm test`）。本机负载高时 UI 计时类用例偶尔随机失败一个（每次不同，单独重跑就过），CI 上自动重试 2 次 |
+| 测试 | 610 个（`npm test`，每个平台按平台跳过约 5 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.1.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0 就是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -83,7 +83,7 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 
 - **Hook 事件**：`UserPromptSubmit`、`PostToolUse`（matcher `*`）、`Stop`、`StopFailure`（API 出错停下：额度、过载等，面板立刻提示、这一轮不给金币）、`Notification`（只有 `permission_prompt`、`idle_prompt`、`elicitation_*` 才算“Claude 需要你”）、`SessionEnd`。Claude Code 自己送进来的消息（子代理回报 `<agent-message …>`、后台任务通知）也会触发 `UserPromptSubmit`：记成不带文字的 `sys` 事件，进行中的一轮不拆开。故意**不**挂 `PreToolUse`。参数里带标记 `--cowait-hook`，安装/卸载靠它识别。**写成 exec form**：`{"type":"command","command":"<node>","args":["<root>/dist/hook.js","--cowait-hook"]}`（独立可执行文件是 `"<exe>"` + `["hook","--cowait-hook"]`），Claude Code ≥ 2.1.139 不经 shell 直接启动。1.1 及以前写的是一行命令 `"<node>" "<hook.js>" --cowait-hook`：Claude Code 用 PowerShell 跑 hook 时（没装 Git Bash，本机装了也是）PowerShell 把带引号的第一个词当字符串，**一个 hook 都不跑**。面板启动时 `refreshHooks` 把旧写法原地升级（只在 Windows、Claude Code 够新时；备份进 `<数据目录>/backups`），`doctor` 会标出旧写法和太旧的 Claude Code。状态栏没有 exec form，用 `portableCommand`（Windows 上程序路径不加引号，有空格就用 PATH 里的名字），PowerShell 和 Git Bash 都能跑。所有 settings 备份都放 `<数据目录>/backups`，不放项目的 `.claude/` 里（git 不忽略，可能被提交）。
 - **hook 的铁律**：无第三方依赖、永远 exit 0、4 秒硬超时、只在有留言要转达时才输出。`COWAIT_INTERNAL=1` 时什么都不做。Windows 上退出前要等 `stdout.write` 回调。`hook.ts` 的入口判断靠 esbuild define `__COWAIT_HOOK_ENTRY__`（否则 cli 包里也带着 hook 代码，每条命令都会触发一次 hook）。延迟：Windows 独立可执行文件约 32 ms，`node dist/hook.js` 约 50 ms。
-- **命令改的文件**（`shelledits.ts`）：Claude 常用 Bash/PowerShell（`sed -i`、脚本、生成器）改文件，Edit 工具的 payload 里没有这些。`PostToolUse` 的 Bash/PowerShell 事件之后，hook 用 `git status --porcelain -z` 找 mtime 落在 `[现在 - duration_ms - 1.5 s, 现在 + 1.5 s]` 的文件，`git diff HEAD` 拿差异（新文件整个读），记进事件的 `edits`，面板给每个文件一张 `kind: shell` 卡（标“命令改的 · 对比上次提交”）。只读命令（`ls`/`cat`/`grep`/`git status`/`Get-Content`…，有 `>` 重定向、反引号、`$(` 就不算只读）不查；`git status` 超过 1.2 秒的仓库 24 小时内不再查（`<数据目录>/slowgit/`）；`.gitattributes` 里 `-diff` 的文件 git 当二进制，不出卡。代价：Windows 上可能写文件的命令 hook 从约 80 ms 变成约 250 ms（主要是启动 git）。已知限制：命令删掉/改名的文件不出卡；差异对比的是上次提交，之前几轮没提交的改动会一起出现。
+- **命令改的文件**（`shelledits.ts`）：Claude 常用 Bash/PowerShell（`sed -i`、脚本、生成器）改文件，Edit 工具的 payload 里没有这些。`PostToolUse` 的 Bash/PowerShell 事件之后，hook 用 `git status --porcelain -z` 找 mtime 落在 `[现在 - duration_ms - 1.5 s, 现在 + 1.5 s]` 的文件，`git diff HEAD` 拿差异（新文件整个读），记进事件的 `edits`，面板给每个文件一张 `kind: shell` 卡（标“命令改的 · 对比上次提交”）。只读命令（`ls`/`cat`/`grep`/`git status`/`Get-Content`…，有 `>` 重定向、反引号、`$(` 就不算只读）不查；git 单次超时 2.5 秒、整次检查最多 3.2 秒；一小时内 `git status` 超时两次的仓库，这一小时里不再查（`<数据目录>/slowgit/` 记超时的时间点）。项目里未跟踪的子仓库（`?? dir/` 且里面有 `.git`，不是 submodule）也会查，最多 3 个。二进制文件出一张不显示内容的卡（`noText: 'binary'`）：git 只认含 0 字节的文件为二进制，所以另外用 `looksBinary`（有 0 字节或不是合法 UTF-8）判断新文件和改过的文件；超过 256 KB 的新文件是 `noText: 'large'`。代价：Windows 上可能写文件的命令 hook 从约 80 ms 变成约 250 ms（主要是启动 git）。已知限制：命令删掉/改名的文件不出卡；差异对比的是上次提交，之前几轮没提交的改动会一起出现。
 - **按轮审阅**（`engine/reducer.ts`、`ui/Review.tsx`）：`prompt` 事件开一个 `TurnMeta`（`key = sid@turnStart`，`title` 来自事件的 `p`），同一轮里同一个文件的修改合到一张卡的 `more` 里（每卡最多 20 处）。面板按轮分组、**最新的一轮在前**，选中项按卡片 id 记（不按下标，新改动进来光标不会跳）。旧版本存下的没有 `turn` 的卡片，`normalizeState` 按会话和 10 分钟静默切成轮。
 - **诚实审阅**：`Review.tsx` 的模块级 `dwell` 累计每张卡当前内容（`id:处数`）**真正显示在屏幕上的时长**（切走、看帮助时暂停）。`y` 和 `Y` 都用 `isSkim(改动行数, 显示时长)` 判断：不够就算“没看就过”（通过但不加能量、不计覆盖率）。整轮每个文件都真看过 → `fullTurn`（每轮只奖励一次，`TurnMeta.full`）。放了 24 小时没人看的卡由 `sweep` 归档成跳过（`totals.expired`）。
 - **进度**（`engine/progress.ts`）：调用方用 `track(s, 活动)` 记今天的 `DayStat`（`state.days`，留 120 天）和 XP；App 的 `update()` 之后调用 `settleProgress` 发放任务/成就/升级并返回事件（第一次 settle 时 `level === 0`，已经满足的成就静默发放，不刷屏）。连续天数只认“有用的一天”：审过 ≥1 个文件、刷 ≥5 张卡、或解出每日谜题。今日任务按日期哈希挑：审阅/学习/游戏各一个。周回顾：每周第一次打开时显示上周（`lastRecap` 记已显示的周）。
@@ -150,7 +150,7 @@ docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 576 个测试
+npm test              # 先打包再跑 610 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png
@@ -187,6 +187,8 @@ cowait report --days 7   # 审阅报告，存到 <数据目录>/reports/
 24. **按审阅规则写测试**：卡片显示时长不够（`isSkim`）时，`y` 和留言都算“没看就过”，不加能量、不计 `flagged`/`reviewed`。测试里要先 `sleep` 够时间（两行改动约 800 ms）再按键，否则会一直等一个永远不会变的计数。
 25. **Claude 不只用 Edit 改文件**：真实试玩时 Claude 一条 Bash 命令（`sed -i` + 新建文件 + `npm test`）改了 3 个文件，审阅页一张卡都没有，提醒说“改了 0 个文件”。单元测试只喂 Edit/Write 的 payload 测不出来；改 hook 或审阅逻辑后，用真实 `claude -p` 让它“用一条 shell 命令改文件”验证一次。
 26. **等画面要等新画面独有的字**：UI 测试 `press`/`until` 等的文字如果旧画面上已经有（游戏列表里就有“Debug Dungeon”），会立刻满足、下一个键就送错了页面。等新画面才有的词（如“gear shop”）；用 `until` 等条件，别用固定 `sleep`。
+27. **Ink 的 `useInput` 每次渲染都重新订阅（在 `useEffect` 里）**：渲染之后、effect 跑之前到的键，交给的是上一次渲染的处理函数，读到的是旧 state。按键处理里要用的数据走 ref（`decksRef`、`useRefState`），别直接读 state；2026-12-08 真实试玩时“g 复用已有卡组”就因此失效过。
+28. **玩家会一路狂按 Enter**：对话类界面在重要画面（结局、新一班的标题卡）出现时要有一小段冷静期（`Friday.tsx` 的 `CALM_MS = 700`），否则连按的 Enter 会直接跳过结局、开始下一周（第二班起要花能量）。
 
 ## 8. 路线图 / 还没做的
 

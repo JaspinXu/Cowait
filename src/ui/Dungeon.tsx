@@ -119,7 +119,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
       : run?.phase === 'battle'
         ? t(lang, 'gm_keys')
         : run?.phase === 'reward'
-          ? t(lang, 'gm_back_hub')
+          ? t(lang, 'gm_reward_keys')
           : t(lang, 'gm_menu_keys');
   useHint(setHint, hint, active);
 

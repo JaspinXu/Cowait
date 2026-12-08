@@ -177,6 +177,34 @@ describe('diff rows', () => {
     expect(two.filter((l) => l.type === 'cut').map((l) => l.no)).toEqual([312, 312]);
   });
 
+  it('shows a written file without an extra empty line for its final line break', () => {
+    // Real play: a 3-line file written with Write showed a 4th, empty "+" line and counted +4.
+    const lines = cardDiff({ file: 'x', kind: 'write', created: true, hunks: [{ old: '', new: 'a\r\nb\n\nc\n' }] });
+    expect(lines.map((l) => [l.type, l.text])).toEqual([
+      ['hunk', '@@ new file @@'],
+      ['add', 'a'],
+      ['add', 'b'],
+      ['add', ''],
+      ['add', 'c'],
+    ]);
+    expect(diffStats(lines)).toEqual({ add: 4, del: 0 });
+    // A file holding only a line break is still one (empty) line.
+    expect(diffStats(cardDiff({ file: 'x', kind: 'write', hunks: [{ old: '', new: '\n' }] }))).toEqual({ add: 1, del: 0 });
+  });
+
+  it('heads a new file a command made the same way as one written with Write', () => {
+    const shell = cardDiff({ file: 'x', kind: 'shell', created: true, patch: [{ oldStart: 0, newStart: 1, lines: ['+a', '+b'] }] });
+    expect(shell[0]).toEqual({ type: 'hunk', text: '@@ new file @@' });
+    const changed = cardDiff({ file: 'x', kind: 'shell', patch: [{ oldStart: 4, newStart: 4, lines: ['-a', '+b'] }] });
+    expect(changed[0]).toEqual({ type: 'hunk', text: '@@ -4 +4 @@' });
+  });
+
+  it('says a binary or very large file is not shown, instead of drawing its bytes', () => {
+    const lines = cardDiff({ file: 'logo.bin', kind: 'shell', created: true, noText: 'binary' });
+    expect(lines).toEqual([{ type: 'notext', text: 'binary' }]);
+    expect(diffRows(lines, 40)).toEqual([{ type: 'notext', text: 'binary', no: undefined }]);
+  });
+
   it('draws control sequences from cards saved by older versions as a visible ␛, never raw', () => {
     // An old log or state.json can still hold a change made before the hook cleaned them.
     const card = { file: 'x', kind: 'write' as const, hunks: [{ old: '', new: 'a\x1b]52;c;ZWNobyBwd25lZAo=\x07b\x07\x9b31m\rc' }] };

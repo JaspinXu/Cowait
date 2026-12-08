@@ -72,6 +72,9 @@ describe('an AI deck being written', () => {
       await press(app, '\t', 'Friday Ship'); // Review → Play
       await press(app, '\t', 'Q:'); // → Learn
       await press(app, 'g', 'Writing cards');
+      // Which way it is written: an API key is billed.
+      await until(() => (app.lastFrame() ?? '').includes('(API · claude-haiku-5-5)'));
+      expect(app.lastFrame()).toContain('(API · claude-haiku-5-5)');
       // Away and back while it is still being written.
       await press(app, '\t', 'Which phone');
       await press(app, SHIFT_TAB, 'Q:');

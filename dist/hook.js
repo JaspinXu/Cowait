@@ -587,6 +587,27 @@ function parseDiff(out) {
   }
   return files;
 }
+function looksBinary(buf) {
+  if (buf.includes(0)) return true;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(buf, { stream: true });
+    return false;
+  } catch {
+    return true;
+  }
+}
+function headIsBinary(file) {
+  let fd;
+  try {
+    fd = fs3.openSync(file, "r");
+    const buf = Buffer.alloc(8192);
+    return looksBinary(buf.subarray(0, fs3.readSync(fd, buf, 0, buf.length, 0)));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== void 0) fs3.closeSync(fd);
+  }
+}
 function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_MS) {
   if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return null;
   if (readOnlyCommand(command)) return [];
@@ -662,15 +683,15 @@ function editsIn(git, root, since, now, timeoutMs, end, top) {
       if (c.size > MAX_NEW_BYTES) {
         info = { file, kind: "shell", created: true, noText: "large" };
       } else {
-        let text;
+        let buf;
         try {
-          text = fs3.readFileSync(path5.join(root, c.rel), "utf8");
+          buf = fs3.readFileSync(path5.join(root, c.rel));
         } catch {
           continue;
         }
-        if (text.includes("\0")) info = { file, kind: "shell", created: true, noText: "binary" };
+        if (looksBinary(buf)) info = { file, kind: "shell", created: true, noText: "binary" };
         else {
-          const lines = text.split(/\r?\n/);
+          const lines = buf.toString("utf8").split(/\r?\n/);
           if (lines.length && lines[lines.length - 1] === "") lines.pop();
           const patch = readPatch({ structuredPatch: [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }] }, cut);
           info = { file, kind: "shell", created: true, patch };
@@ -678,7 +699,7 @@ function editsIn(git, root, since, now, timeoutMs, end, top) {
       }
     } else {
       const hunks = diffs.get(c.rel);
-      if (hunks === "binary") info = { file, kind: "shell", noText: "binary" };
+      if (hunks === "binary" || hunks?.length && headIsBinary(path5.join(root, c.rel))) info = { file, kind: "shell", noText: "binary" };
       else if (!hunks?.length) continue;
       else info = { file, kind: "shell", patch: readPatch({ structuredPatch: hunks }, cut) };
     }

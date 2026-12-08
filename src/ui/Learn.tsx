@@ -5,7 +5,7 @@ import { nextCard, rate, dueCount, lastRated, type Rating } from '../learn/srs.j
 import { localDay } from '../engine/state.js';
 import { ECON } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
-import { aiErrorText, detectProvider } from '../learn/llm.js';
+import { aiErrorText, detectProvider, providerLabel } from '../learn/llm.js';
 import { changesKey, generateCodebaseDeck, generateTopicDeck } from '../learn/generate.js';
 // Decks saved by older versions (or edited by hand) are drawn through the same filter as new ones.
 import { safeText } from '../events.js';
@@ -117,10 +117,13 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
     if (writing.busy) return setMsg(t(lang, 'ln_busy_gen'));
     // Busy from the first moment: two quick presses must not both get past the check above.
     setWriting(true, t(lang, 'ln_generating'));
-    if (!(await detectProvider(cfg))) {
+    const provider = await detectProvider(cfg);
+    if (!provider) {
       setWriting(false, t(lang, 'ln_no_provider'));
       return;
     }
+    // Say which way: with an API key set, decks are billed to that key.
+    setWriting(true, t(lang, 'ln_generating_via', { via: providerLabel(provider, cfg) }));
     try {
       const d = await make();
       saveDeck(d);

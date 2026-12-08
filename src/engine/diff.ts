@@ -62,13 +62,18 @@ function shownDiff(card: EditInfo): DiffLine[] {
   const out: DiffLine[] = [];
   if (card.patch?.length) {
     for (const h of card.patch) fromPatchLines(h.oldStart, h.newStart, h.lines, out);
+    // A new file a command made: the same header as one Claude wrote with its Write tool.
+    if (card.created && out[0]?.type === 'hunk') out[0] = { type: 'hunk', text: '@@ new file @@' };
     return out;
   }
   for (const h of card.hunks ?? []) {
     if (!h.old) {
       // New content (new file or a Write without a diff): show it all as additions.
       out.push({ type: 'hunk', text: card.created ? '@@ new file @@' : '@@ written @@' });
-      h.new.split('\n').forEach((text, i) => out.push({ type: 'add', text, no: i + 1 }));
+      // A file ends with a line break: that is not one more (empty) line.
+      const added = h.new.split('\n').map((l) => (l.endsWith('\r') ? l.slice(0, -1) : l));
+      if (added.length > 1 && added[added.length - 1] === '') added.pop();
+      added.forEach((text, i) => out.push({ type: 'add', text, no: i + 1 }));
       continue;
     }
     const p = structuredPatch('a', 'b', h.old.endsWith('\n') ? h.old : h.old + '\n', h.new.endsWith('\n') ? h.new : h.new + '\n', '', '', { context: 3 });

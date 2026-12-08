@@ -47,12 +47,14 @@ type Term = { stdin: { write: (s: string) => void }; lastFrame: () => string | u
  * mounted the next tab would reach the old one, so tests must not race ahead of the render.
  */
 const press = async (app: Term, key: string, shows: string) => {
-  const before = app.lastFrame();
+  // The last line holds toasts, which come and go on their own (an achievement, say).
+  const screen = () => (app.lastFrame() ?? '').split('\n').slice(0, -1).join('\n');
+  const before = screen();
   app.stdin.write(key);
   await until(() => (app.lastFrame() ?? '').includes(shows), 1500);
   // On a slow CI runner the key can still beat the handler of the screen it was meant for (the
   // screen is drawn before its handler attaches). Nothing moved: it was lost, send it again.
-  if (!(app.lastFrame() ?? '').includes(shows) && app.lastFrame() === before) {
+  if (!(app.lastFrame() ?? '').includes(shows) && screen() === before) {
     app.stdin.write(key);
     await until(() => (app.lastFrame() ?? '').includes(shows));
   }
@@ -101,8 +103,7 @@ describe('panel', () => {
 
     // Flag the second one with a note for Claude, after reading it (a note on an unread change pays nothing).
     await sleep(800);
-    app.stdin.write('n');
-    await sleep(40);
+    await press(app, 'n', 'Tell Claude');
     app.stdin.write('please keep undefined');
     await sleep(40);
     expect(app.lastFrame()).toContain('please keep undefined');
@@ -174,16 +175,16 @@ describe('panel', () => {
   it('never drops keystrokes when typing fast (no re-render between keys)', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     emit(editEv(Date.now(), '/p/x.ts', 'a', 'b', '/p'));
-    await sleep(120);
-    app.stdin.write('\t'); // leave review…
-    await sleep(40);
+    await until(() => (app.lastFrame() ?? '').includes('x.ts'));
+    await press(app, '\t', 'Stack Puzzle'); // leave review…
     app.stdin.write('\t');
     app.stdin.write('\t');
     app.stdin.write('\t');
     app.stdin.write('\t'); // …and come back
-    await sleep(60);
-    app.stdin.write('n');
-    await sleep(30);
+    await until(() => (app.lastFrame() ?? '').includes('x.ts'));
+    await sleep(50);
+    // Fast typing is about the note box: once it is open, nothing between keys.
+    await press(app, 'n', 'Tell Claude');
     for (const ch of 'returning 201 breaks 前端') app.stdin.write(ch);
     app.stdin.write('\r');
     await sleep(60);
@@ -196,9 +197,8 @@ describe('panel', () => {
     const t = Date.now();
     emit({ t, k: 'prompt', sid: 's', cwd: '/p' });
     emit(editEv(t + 1, '/p/x.ts', 'a', 'b', '/p'));
-    await sleep(100);
-    app.stdin.write('n');
-    await sleep(30);
+    await until(() => (app.lastFrame() ?? '').includes('x.ts'));
+    await press(app, 'n', 'Tell Claude');
     app.stdin.write('ke');
     emit({ t: t + 9000, k: 'stop', sid: 's', cwd: '/p' }); // Claude finishes mid-sentence
     await until(() => (app.lastFrame() ?? '').includes('Claude finished'));

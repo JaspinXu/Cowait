@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Box, Text, useInput } from 'ink';
 import stringWidth from 'string-width';
 import {
@@ -38,6 +38,8 @@ export const INSIGHT_READS = 3;
 /** Terminal rows of a portrait: two pixels a row. */
 const PORTRAIT_ROWS = SPRITE_H / 2;
 const MIN_PORTRAIT_ROWS = 10;
+/** How long the ending's title card and the menu after it ignore Enter (see calmUntil). */
+const CALM_MS = 700;
 
 /** ██▌░░ for a 0–10 meter in five cells. */
 function cells(v: number): string {
@@ -186,6 +188,14 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
   const allShown = !cur || (pos.line >= lines.length - 1 && !typing);
   // The ending's title card comes after its lines.
   const [titled, setTitled, titledRef] = useRefState(false);
+  // Enter pressed again and again to read faster must not skip what the end of a week shows: its
+  // title card, then the menu, where Enter starts a shift that may cost energy. Both ignore Enter
+  // for a moment after they appear (real play: four quick presses went from the last line of an
+  // ending to a new, paid week without the ending ever being seen).
+  const calmUntil = useRef(0);
+  const calm = () => {
+    calmUntil.current = Date.now() + CALM_MS;
+  };
 
   useEffect(() => {
     if (posRef.current.beat !== beat) setPos(fresh(beat));
@@ -244,6 +254,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
       if (blocked()) return;
       if (key.escape) return onExit();
       const go = key.return || input === ' ';
+      if (go && Date.now() < calmUntil.current) return;
       if (!run) {
         if (key.return) startShift();
         return;
@@ -276,11 +287,16 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
         case 'ending':
           if (!go) return;
           if (!titledRef.current) {
-            if (nextBeat() === 'end') setTitled(true);
-          } else
+            if (nextBeat() === 'end') {
+              setTitled(true);
+              calm();
+            }
+          } else {
+            calm();
             update((s) => {
               s.friday = null;
             });
+          }
           return;
       }
     },

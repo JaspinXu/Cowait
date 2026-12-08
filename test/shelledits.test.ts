@@ -149,15 +149,21 @@ describe.skipIf(!hasGit)('a shell command that changed files', () => {
     // Real Claude Code (2026-12-08): a command that rewrote an image and made a new one gave no card at all.
     const dir = repo();
     fs.writeFileSync(path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]));
+    // No NUL byte: git diffs these as text. Real Claude Code wrote 16 random bytes like this, and the card showed garbage.
+    fs.writeFileSync(path.join(dir, 'seed.bin'), Buffer.from([0xc3, 0x28, 0x41, 0x9f, 0xfe]));
     git(dir, 'add', '-A');
     git(dir, 'commit', '-qm', 'logo');
     fs.writeFileSync(path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 9, 9]));
+    fs.writeFileSync(path.join(dir, 'seed.bin'), Buffer.from([0xa0, 0xa1, 0x41, 0xff, 0x0a]));
     fs.writeFileSync(path.join(dir, 'icon.bin'), Buffer.from([0, 1, 2, 3]));
+    fs.writeFileSync(path.join(dir, 'random.bin'), Buffer.from([0x8f, 0x31, 0xe2, 0x7f, 0xb4, 0x12, 0xd9, 0x40]));
     bash(dir, 'python make_icons.py', 500);
     const got = edits();
     expect(got.map((e) => [path.basename(e.file), e.noText, !!e.created]).sort()).toEqual([
       ['icon.bin', 'binary', true],
       ['logo.png', 'binary', false],
+      ['random.bin', 'binary', true],
+      ['seed.bin', 'binary', false],
     ]);
     const st = newState();
     applyEvents(st, readEvents(home) as IEvent[]);
@@ -281,5 +287,17 @@ describe.skipIf(!hasGit)('a repository where git is too slow', () => {
     expect(shellEdits(dir, 500, now + 3000, 'node x.js')).toBeNull();
     // An hour after the first timeout it is tried again.
     expect(shellEdits(dir, 500, now + 3600_000 + 1500, 'node x.js')).not.toBeNull();
+  });
+});
+
+describe('telling binary files from text', () => {
+  it('calls bytes binary for a NUL or for anything that is not UTF-8, and leaves text alone', async () => {
+    const { looksBinary } = await import('../src/shelledits.js');
+    expect(looksBinary(Buffer.from('plain text\nwith 中文 and emoji 🎉\n'))).toBe(false);
+    expect(looksBinary(Buffer.from([0x61, 0, 0x62]))).toBe(true);
+    expect(looksBinary(Buffer.from([0x8f, 0x31, 0xe2, 0x7f, 0xb4]))).toBe(true);
+    // A read that stops in the middle of a character is still text.
+    expect(looksBinary(Buffer.from('中文', 'utf8').subarray(0, 4))).toBe(false);
+    expect(looksBinary(Buffer.alloc(0))).toBe(false);
   });
 });
