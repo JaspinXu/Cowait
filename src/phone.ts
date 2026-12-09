@@ -17,7 +17,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { runCmd, winCtl, type Cells, type Inset, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState, type WinTarget } from './winctl.js';
 import { systemExe } from './exepath.js';
 import { dataDir } from './paths.js';
-import { findBrowser, IPHONE_ASPECT, kickPane, PhoneViewer, streamReady } from './phoneview.js';
+import { findBrowser, IPHONE_ASPECT, kickPane, PhoneViewer, streamReady, type PhoneButton } from './phoneview.js';
 
 export type PhoneKind = 'iphone' | 'android';
 export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
@@ -528,6 +528,8 @@ export interface PhoneView {
   docked?: boolean;
   /** Pane is open, and Cowait waits for it to mirror the phone to show it on the tab. */
   waiting?: boolean;
+  /** Cowait's own iPhone window shows the phone on the tab: its buttons and screenshots work. */
+  viewing?: boolean;
 }
 
 /** Cowait's own window showing the phone's screen (phoneview.ts); tests swap in a fake. */
@@ -536,6 +538,12 @@ export interface ScreenViewer {
   /** Start it over `r`; how far the browser's own frame reaches in on each side, or null if it did not come up. */
   open(r: Rect): Promise<Inset | null>;
   close(): void;
+  /** The phone's screen, narrow side over long side; undefined when the stream does not say. */
+  shape?(): Promise<number | undefined>;
+  /** Press one of the phone's buttons; false when it did not go through. */
+  press?(button: PhoneButton): Promise<boolean>;
+  /** The screen as it shows now, saved as a PNG in dir: the file, or null. */
+  shot?(dir: string): Promise<string | null>;
 }
 
 /** Viewers still open when the panel quits close with it: without the panel their page has nothing to show. */
@@ -591,6 +599,8 @@ export class PhoneSession {
   pollMs = 1500;
   /** On the tab instead of Pane's own window. */
   private viewer?: ScreenViewer;
+  /** The shape of the phone the viewer shows (narrow side over long side). */
+  private viewAspect?: number;
   /** The viewer's own frame, cut away on the tab. */
   private inset?: Inset;
   /** Pane mirrors the phone: the viewer can show it as soon as the tab shows. */
@@ -698,8 +708,10 @@ export class PhoneSession {
   private async toViewer(gen = this.gen): Promise<void> {
     if (gen !== this.gen || this.view.tool !== 'pane' || this.view.status !== 'on' || this.viewer || !this.slot) return;
     const ctl = this.ctl();
-    const r = await this.panelRect(IPHONE_ASPECT);
-    const viewer = r ? this.paneViewer() : null;
+    const viewer = this.paneViewer();
+    // As tall as the tab allows and exactly as wide as this phone's screen: no bars beside the picture.
+    const aspect = (viewer && (await viewer.shape?.())) || IPHONE_ASPECT;
+    const r = viewer ? await this.panelRect(aspect) : null;
     if (!r || !viewer || !ctl.dock) return this.set({ waiting: false });
     // Tracked from the start: the panel quitting while the window comes up closes it too.
     keepTrack(viewer);
@@ -715,11 +727,12 @@ export class PhoneSession {
       return this.set({ waiting: false });
     }
     this.viewer = viewer;
+    this.viewAspect = aspect;
     this.inset = inset;
     this.placed = r;
     this.away = false;
     await ctl.hide(TARGETS.pane);
-    this.set({ status: 'on', docked: true, waiting: false });
+    this.set({ status: 'on', docked: true, waiting: false, viewing: true });
   }
 
   /** The viewer goes; Pane's own window is where it was (on the taskbar). */
@@ -729,8 +742,26 @@ export class PhoneSession {
       openViewers.delete(this.viewer);
     }
     this.viewer = undefined;
+    this.viewAspect = undefined;
     this.paneReady = false;
     this.inset = undefined;
+    if (this.view.viewing) this.set({ viewing: false });
+  }
+
+  /** Press one of the iPhone's buttons through Cowait's own window; false when there is none or it did not go through. */
+  async press(button: PhoneButton): Promise<boolean> {
+    return (await this.viewer?.press?.(button)) ?? false;
+  }
+
+  /** Where screenshots go: Pictures/Cowait, or the data folder where there is no Pictures folder. */
+  shotDir = (): string => {
+    const pics = path.join(os.homedir(), 'Pictures');
+    return fs.existsSync(pics) ? path.join(pics, 'Cowait') : path.join(dataDir(), 'screenshots');
+  };
+
+  /** The iPhone's screen as it shows now, saved as a PNG: the file, or null. */
+  async shot(dir = this.shotDir()): Promise<string | null> {
+    return (await this.viewer?.shot?.(dir)) ?? null;
   }
 
   /** Where a phone of this shape goes on the phone tab, in screen pixels; null when it cannot go there. */
@@ -745,7 +776,7 @@ export class PhoneSession {
 
   /** The shape the phone has on the tab: Cowait's viewer, or the tool's own window. */
   private shape(tool: PhoneTool): number | undefined {
-    return this.viewer ? IPHONE_ASPECT : ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]);
+    return this.viewer ? (this.viewAspect ?? IPHONE_ASPECT) : ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]);
   }
 
   /**
@@ -856,6 +887,11 @@ export class PhoneSession {
       const tool = this.view.tool;
       if (!tool || (this.view.status !== 'on' && this.view.status !== 'hidden')) return;
       const ctl = this.ctl();
+      // The window came off the panel behind Cowait's back (the helper holding it restarted): back on.
+      if (this.view.docked && ctl.lost?.()) {
+        this.placed = undefined;
+        if (this.view.status === 'on') await this.fit();
+      }
       if (this.viewer) {
         // Pane quit: so does its picture.
         if ((await ctl.state(TARGETS.pane)) === 'none') {

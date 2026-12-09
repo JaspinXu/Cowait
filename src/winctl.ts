@@ -80,6 +80,11 @@ export interface WinCtl {
   dock?(t: WinTarget, r: Rect, inset?: Inset): Promise<boolean>;
   /** An ordinary window again. */
   undock?(): Promise<boolean>;
+  /**
+   * Whether the window on the panel was let go of since last asked (the helper holding it quit and a
+   * new one started): it is an ordinary window again, and has to be docked again.
+   */
+  lost?(): boolean;
   /** Ask the window to close, as its close button would (the app quits or disconnects). */
   close?(t: WinTarget): Promise<boolean>;
   /**
@@ -141,6 +146,8 @@ public static class CowaitWin {
   [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
   [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
   [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+  [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out RECT r);
 
   static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
   const uint NOSIZE = 0x1, NOMOVE = 0x2, NOZORDER = 0x4, FRAMECHANGED = 0x20, NOACTIVATE = 0x10, SHOWWINDOW = 0x40;
@@ -234,6 +241,9 @@ public static class CowaitWin {
   static bool right;
   // Cowait wants it out; it is hidden only because the panel's terminal tab is not the one showing.
   static bool wanted, paneAway;
+  // The part of a framed window that shows (its frame cut away), in the window's own pixels; cutW 0: none.
+  static int cutL, cutT, cutW, cutH;
+  public static int recuts;
   static Thread follower;
 
   /**
@@ -262,7 +272,9 @@ public static class CowaitWin {
       SetLong(h, OWNER, t);
       SetWindowPos(h, NOTOPMOST, 0, 0, 0, 0, NOMOVE | NOSIZE | NOACTIVATE);
       bool ok = SetWindowPos(h, IntPtr.Zero, x - l, y - tp, w + l + rt, hh + tp + b, NOACTIVATE | SHOWWINDOW | (framed ? 0 : FRAMECHANGED));
-      SetWindowRgn(h, framed ? CreateRectRgn(l, tp, l + w, tp + hh) : IntPtr.Zero, true);
+      cutL = l; cutT = tp; cutW = framed ? w : 0; cutH = hh;
+      if (framed) Cut(h);
+      else SetWindowRgn(h, IntPtr.Zero, true);
       RECT r = Frame(t);
       right = r.R - (x + w) < x - r.L;
       dx = x - l - (right ? r.R : r.L);
@@ -280,7 +292,22 @@ public static class CowaitWin {
     }
   }
 
+  /**
+   * Only the picture shows, with a phone's round corners. Kept up by the follower: a browser sets its
+   * window's region itself now and then (its frame redrawn), and the title bar would show again.
+   */
+  static void Cut(IntPtr h) {
+    int round = cutW / 4;
+    SetWindowRgn(h, CreateRoundRectRgn(cutL, cutT, cutL + cutW + 1, cutT + cutH + 1, round, round), true);
+  }
+
+  static bool CutGone(IntPtr h) {
+    RECT b;
+    return GetWindowRgnBox(h, out b) == 0 || b.L != cutL || b.T != cutT;
+  }
+
   static void Release(IntPtr h) {
+    cutW = 0;
     bool hidden = !IsWindowVisible(h);
     SetLong(h, OWNER, IntPtr.Zero);
     // Only the frame back: the rest of the old style would also say whether it is visible, and a window
@@ -329,6 +356,7 @@ public static class CowaitWin {
         GetWindowRect(docked, out p);
         int x = (right ? r.R : r.L) + dx, y = r.T + dy;
         if (p.L != x || p.T != y) SetWindowPos(docked, IntPtr.Zero, x, y, 0, 0, NOSIZE | NOZORDER | NOACTIVATE);
+        if (cutW > 0 && IsWindowVisible(docked) && CutGone(docked)) { Cut(docked); recuts++; }
         if (wanted && s == 0 && IsWindowVisible(docked)) { ShowWindow(docked, 0); paneAway = true; }
         else if (wanted && s == 1 && paneAway) { Bring(docked, false); paneAway = false; }
       }
@@ -477,6 +505,7 @@ while ($true) {
       'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
       'close' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Close($h) } }
       'ping' { $out = 'ok' }
+      'recuts' { $out = [string][CowaitWin]::recuts }
     }
   } catch { $out = 'err ' + $_.Exception.Message }
   [Console]::Out.WriteLine($a[0] + $tab + $out)
@@ -488,6 +517,9 @@ export class WindowsCtl implements WinCtl {
   private ps?: ChildProcessWithoutNullStreams;
   private pending = new Map<number, (line: string) => void>();
   private seq = 0;
+  /** A window is docked by the helper running now; dropped: that helper quit while one was. */
+  private holding = false;
+  private dropped = false;
   private buf = '';
 
   /** `send`: tests answer for the PowerShell helper, one reply line per command. */
@@ -524,6 +556,9 @@ export class WindowsCtl implements WinCtl {
     const fail = () => {
       if (this.ps !== ps) return;
       this.ps = undefined;
+      // On its way out the helper gave the window back its frame and owner: it is not on the panel now.
+      if (this.holding) this.dropped = true;
+      this.holding = false;
       for (const done of this.pending.values()) done('err exit');
       this.pending.clear();
     };
@@ -599,10 +634,18 @@ export class WindowsCtl implements WinCtl {
   }
   async dock(t: WinTarget, r: Rect, inset?: Inset): Promise<boolean> {
     const i = inset ?? { l: 0, t: 0, r: 0, b: 0 };
-    return (await this.call(['dock', ...this.who(t), process.pid, r.x, r.y, r.w, r.h, i.l, i.t, i.r, i.b])) === 'True';
+    const ok = (await this.call(['dock', ...this.who(t), process.pid, r.x, r.y, r.w, r.h, i.l, i.t, i.r, i.b])) === 'True';
+    if (ok) this.holding = true;
+    return ok;
   }
   async undock(): Promise<boolean> {
+    this.holding = false;
     return (await this.call(['undock', '', ''])) === 'True';
+  }
+  lost(): boolean {
+    const was = this.dropped;
+    this.dropped = false;
+    return was;
   }
   async close(t: WinTarget): Promise<boolean> {
     return (await this.call(['close', ...this.who(t)])) === 'True';

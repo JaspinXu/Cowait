@@ -453,7 +453,7 @@ function helpContent(lang, env2 = process.env) {
             ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
             ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
             ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
-            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002"],
+            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002iPhone \u5728\u9762\u677F\u4E0A\u65F6\uFF0C\u4E0A\u9762\u4E00\u6392\u662F\u624B\u673A\u6309\u952E\u548C\u622A\u56FE\u3002"],
             ["\u6211", "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u3001\u6210\u5C31\u3001\u8BBE\u7F6E\u3002"]
           ]
         },
@@ -482,7 +482,7 @@ function helpContent(lang, env2 = process.env) {
           ["Review", "Each turn's files. y fine, n write Claude a line, Y whole turn. Only what you read counts."],
           ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
           ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
-          ["Phone", "Your phone on (or beside) the panel while Claude works."],
+          ["Phone", "Your phone on (or beside) the panel while Claude works. With an iPhone on the panel, the row above it has its buttons and a screenshot."],
           ["Me", "Level, streak, quests, achievements, settings."]
         ]
       },
@@ -893,6 +893,18 @@ var init_i18n = __esm({
         ph_dock_hidden: "\u25CB \u5DF2\u6536\u8D77\uFF08{tool}\uFF09",
         ph_dock_redo: " \u6446\u6B63 ",
         ph_follow_short: "\u8DDF\u7740 Claude",
+        ph_keys_dock_view: "h \u6536\u8D77 \xB7 x \u5173\u95ED \xB7 s \u622A\u56FE \xB7 1\u20134 -/+ l \u624B\u673A\u6309\u952E",
+        ph_b_home: "\u4E3B\u5C4F\u5E55",
+        ph_b_switcher: "\u591A\u4EFB\u52A1",
+        ph_b_notifications: "\u901A\u77E5",
+        ph_b_control: "\u63A7\u5236\u4E2D\u5FC3",
+        ph_b_voldown: "\u97F3\u91CF-",
+        ph_b_volup: "\u97F3\u91CF+",
+        ph_b_lock: "\u9501\u5C4F",
+        ph_b_shot: "\u622A\u56FE",
+        ph_shot_ok: "\u622A\u56FE\u5DF2\u4FDD\u5B58\uFF1A{path}",
+        ph_shot_none: "\u6CA1\u622A\u5230\uFF1A\u753B\u9762\u8FD8\u6CA1\u51FA\u6765",
+        ph_press_failed: "\u624B\u673A\u6CA1\u6536\u5230\uFF1APane \u8FD8\u5728\u6295\u5C4F\u5417\uFF1F",
         ph_dock_hint: "\u6309 Enter \u6216\u70B9\u201C\u663E\u793A\u201D\u62FF\u51FA\u6765\u3002\u6253\u5F00\u201C\u8DDF\u7740 Claude\u201D\u65F6\uFF0CClaude \u4E00\u5F00\u5DE5\u5B83\u5C31\u81EA\u5DF1\u56DE\u6765\u3002",
         ph_keys_hidden: "Enter \u663E\u793A \xB7 r \u6446\u56DE\u53BB \xB7 x \u5173\u95ED \xB7 f \u8DDF\u7740 Claude",
         wl_lead: "\u4F60\u7ED9 Claude \u6D3E\u6D3B\uFF0C\u5B83\u53BB\u5199\u4EE3\u7801\uFF1B\u8FD9\u51E0\u5206\u949F\uFF0CCowait \u8BA9\u4F60\u6709\u4E8B\u53EF\u505A\uFF1A",
@@ -1315,6 +1327,18 @@ var init_i18n = __esm({
         ph_dock_hidden: "\u25CB Tucked away ({tool})",
         ph_dock_redo: " Refit ",
         ph_follow_short: "Follow Claude",
+        ph_keys_dock_view: "h hide \xB7 x close \xB7 s screenshot \xB7 1\u20134 -/+ l phone keys",
+        ph_b_home: "Home",
+        ph_b_switcher: "Apps",
+        ph_b_notifications: "Alerts",
+        ph_b_control: "Controls",
+        ph_b_voldown: "Vol-",
+        ph_b_volup: "Vol+",
+        ph_b_lock: "Lock",
+        ph_b_shot: "Screenshot",
+        ph_shot_ok: "Screenshot saved: {path}",
+        ph_shot_none: "No screenshot: no picture yet",
+        ph_press_failed: "The phone did not get it: is Pane still mirroring?",
         ph_dock_hint: "Enter or Show brings it back. With Follow Claude on, it comes back by itself when Claude starts.",
         ph_keys_hidden: "Enter show \xB7 r move back \xB7 x close \xB7 f follow Claude",
         wl_lead: "While Claude writes code, Cowait gives you something to do:",
@@ -3899,6 +3923,8 @@ public static class CowaitWin {
   [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetLong(IntPtr h, int i, IntPtr v);
   [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
   [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+  [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out RECT r);
 
   static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
   const uint NOSIZE = 0x1, NOMOVE = 0x2, NOZORDER = 0x4, FRAMECHANGED = 0x20, NOACTIVATE = 0x10, SHOWWINDOW = 0x40;
@@ -3992,6 +4018,9 @@ public static class CowaitWin {
   static bool right;
   // Cowait wants it out; it is hidden only because the panel's terminal tab is not the one showing.
   static bool wanted, paneAway;
+  // The part of a framed window that shows (its frame cut away), in the window's own pixels; cutW 0: none.
+  static int cutL, cutT, cutW, cutH;
+  public static int recuts;
   static Thread follower;
 
   /**
@@ -4020,7 +4049,9 @@ public static class CowaitWin {
       SetLong(h, OWNER, t);
       SetWindowPos(h, NOTOPMOST, 0, 0, 0, 0, NOMOVE | NOSIZE | NOACTIVATE);
       bool ok = SetWindowPos(h, IntPtr.Zero, x - l, y - tp, w + l + rt, hh + tp + b, NOACTIVATE | SHOWWINDOW | (framed ? 0 : FRAMECHANGED));
-      SetWindowRgn(h, framed ? CreateRectRgn(l, tp, l + w, tp + hh) : IntPtr.Zero, true);
+      cutL = l; cutT = tp; cutW = framed ? w : 0; cutH = hh;
+      if (framed) Cut(h);
+      else SetWindowRgn(h, IntPtr.Zero, true);
       RECT r = Frame(t);
       right = r.R - (x + w) < x - r.L;
       dx = x - l - (right ? r.R : r.L);
@@ -4038,7 +4069,22 @@ public static class CowaitWin {
     }
   }
 
+  /**
+   * Only the picture shows, with a phone's round corners. Kept up by the follower: a browser sets its
+   * window's region itself now and then (its frame redrawn), and the title bar would show again.
+   */
+  static void Cut(IntPtr h) {
+    int round = cutW / 4;
+    SetWindowRgn(h, CreateRoundRectRgn(cutL, cutT, cutL + cutW + 1, cutT + cutH + 1, round, round), true);
+  }
+
+  static bool CutGone(IntPtr h) {
+    RECT b;
+    return GetWindowRgnBox(h, out b) == 0 || b.L != cutL || b.T != cutT;
+  }
+
   static void Release(IntPtr h) {
+    cutW = 0;
     bool hidden = !IsWindowVisible(h);
     SetLong(h, OWNER, IntPtr.Zero);
     // Only the frame back: the rest of the old style would also say whether it is visible, and a window
@@ -4087,6 +4133,7 @@ public static class CowaitWin {
         GetWindowRect(docked, out p);
         int x = (right ? r.R : r.L) + dx, y = r.T + dy;
         if (p.L != x || p.T != y) SetWindowPos(docked, IntPtr.Zero, x, y, 0, 0, NOSIZE | NOZORDER | NOACTIVATE);
+        if (cutW > 0 && IsWindowVisible(docked) && CutGone(docked)) { Cut(docked); recuts++; }
         if (wanted && s == 0 && IsWindowVisible(docked)) { ShowWindow(docked, 0); paneAway = true; }
         else if (wanted && s == 1 && paneAway) { Bring(docked, false); paneAway = false; }
       }
@@ -4235,6 +4282,7 @@ while ($true) {
       'hide' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Hide($h) } }
       'close' { if ($h -eq [IntPtr]::Zero) { $out = 'none' } else { $out = [string][CowaitWin]::Close($h) } }
       'ping' { $out = 'ok' }
+      'recuts' { $out = [string][CowaitWin]::recuts }
     }
   } catch { $out = 'err ' + $_.Exception.Message }
   [Console]::Out.WriteLine($a[0] + $tab + $out)
@@ -4250,6 +4298,9 @@ while ($true) {
       ps;
       pending = /* @__PURE__ */ new Map();
       seq = 0;
+      /** A window is docked by the helper running now; dropped: that helper quit while one was. */
+      holding = false;
+      dropped = false;
       buf = "";
       start() {
         if (this.ps) return this.ps;
@@ -4278,6 +4329,8 @@ while ($true) {
         const fail = () => {
           if (this.ps !== ps) return;
           this.ps = void 0;
+          if (this.holding) this.dropped = true;
+          this.holding = false;
           for (const done of this.pending.values()) done("err exit");
           this.pending.clear();
         };
@@ -4340,10 +4393,18 @@ while ($true) {
       }
       async dock(t2, r, inset) {
         const i = inset ?? { l: 0, t: 0, r: 0, b: 0 };
-        return await this.call(["dock", ...this.who(t2), process.pid, r.x, r.y, r.w, r.h, i.l, i.t, i.r, i.b]) === "True";
+        const ok2 = await this.call(["dock", ...this.who(t2), process.pid, r.x, r.y, r.w, r.h, i.l, i.t, i.r, i.b]) === "True";
+        if (ok2) this.holding = true;
+        return ok2;
       }
       async undock() {
+        this.holding = false;
         return await this.call(["undock", "", ""]) === "True";
+      }
+      lost() {
+        const was = this.dropped;
+        this.dropped = false;
+        return was;
       }
       async close(t2) {
         return await this.call(["close", ...this.who(t2)]) === "True";
@@ -28594,6 +28655,20 @@ import fs14 from "node:fs";
 import path14 from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawn as spawn3 } from "node:child_process";
+function savePng(dir, png, now = /* @__PURE__ */ new Date()) {
+  if (png.length < PNG.length || !png.subarray(0, PNG.length).equals(PNG)) return null;
+  const two = (n) => String(n).padStart(2, "0");
+  const stamp3 = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+  try {
+    fs14.mkdirSync(dir, { recursive: true });
+    let file = path14.join(dir, `iPhone-${stamp3}.png`);
+    for (let i = 2; fs14.existsSync(file); i++) file = path14.join(dir, `iPhone-${stamp3}-${i}.png`);
+    fs14.writeFileSync(file, png);
+    return file;
+  } catch {
+    return null;
+  }
+}
 function findBrowser(env2 = process.env, exists2 = (p) => fs14.existsSync(p)) {
   const pf = env2.ProgramFiles || "C:\\Program Files";
   const pf86 = env2["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
@@ -28649,7 +28724,7 @@ function readFrame(body2) {
     return null;
   }
 }
-var VIEW_TITLE, VIEW_TARGET, IPHONE_ASPECT, STREAM, PANE, GETS, POSTS, PhoneViewer, PAGE_HTML, PAGE_JS;
+var VIEW_TITLE, VIEW_TARGET, IPHONE_ASPECT, STREAM, PANE, sleep, SHOT_MAX, PNG, GETS, POSTS, PhoneViewer, PAGE_HTML, WHEEL_JS, PAGE_JS;
 var init_phoneview = __esm({
   "src/phoneview.ts"() {
     "use strict";
@@ -28658,6 +28733,9 @@ var init_phoneview = __esm({
     IPHONE_ASPECT = 0.46;
     STREAM = { host: "127.0.0.1", port: 8766 };
     PANE = { host: "127.0.0.1", port: 8765 };
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    SHOT_MAX = 40 * 1024 * 1024;
+    PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
     GETS = /* @__PURE__ */ new Set(["codec", "stream.bin"]);
     POSTS = /* @__PURE__ */ new Set(["touch", "button", "key", "pli", "restart"]);
     PhoneViewer = class {
@@ -28674,6 +28752,9 @@ var init_phoneview = __esm({
       inset;
       waiters = [];
       stream;
+      /** The page listening for what Cowait asks of it (a screenshot). */
+      pages = /* @__PURE__ */ new Set();
+      shots = /* @__PURE__ */ new Map();
       /** The page's address. */
       url() {
         return `http://127.0.0.1:${this.port}/${this.token}/?lang=${this.opts.lang}`;
@@ -28734,6 +28815,67 @@ var init_phoneview = __esm({
           this.waiters.push(done);
         });
       }
+      /** The phone's screen, its narrow side over its long side, as the stream reports it; undefined when it does not. */
+      async shape() {
+        const r = await request(this.stream, "GET", "/codec", void 0, 1500);
+        if (!r || r.status !== 200) return void 0;
+        try {
+          const d = JSON.parse(r.body).display;
+          const w = Number(d?.width), h = Number(d?.height);
+          if (!(w > 0 && h > 0)) return void 0;
+          const ratio = Math.min(w, h) / Math.max(w, h);
+          return ratio >= 0.3 && ratio <= 0.8 ? ratio : void 0;
+        } catch {
+          return void 0;
+        }
+      }
+      /** Press one of the phone's buttons. False when the stream server did not take it. */
+      async press(button) {
+        const send = async (name) => {
+          const r = await request(this.stream, "POST", "/button", JSON.stringify({ name, state: "press" }), 3e3);
+          return !!r && r.status >= 200 && r.status < 300;
+        };
+        if (button === "notifications" || button === "control") return this.swipeDown(button === "notifications" ? 16e3 : 58e3);
+        if (button !== "switcher") return send(button);
+        if (!await send("home")) return false;
+        await sleep(120);
+        return send("home");
+      }
+      /** A finger from the very top edge two thirds of the way down: iOS takes it as a system gesture only from the edge. */
+      async swipeDown(x) {
+        const touch = async (type, y) => {
+          const r = await request(this.stream, "POST", "/touch", JSON.stringify({ type, x, y }), 3e3);
+          return !!r && r.status >= 200 && r.status < 300;
+        };
+        if (!await touch("contact", 0)) return false;
+        for (let i = 1; i <= 12; i++) {
+          await sleep(16);
+          await touch("contact", Math.round(42e3 * i / 12));
+        }
+        return touch("release", 42e3);
+      }
+      /**
+       * The picture as it shows now, saved as a PNG in dir: the page has it (it decodes the video), so the
+       * page is asked for it. Null when no page is showing, it has no picture yet, or it does not answer.
+       */
+      shot(dir, waitMs = 8e3) {
+        if (!this.pages.size) return Promise.resolve(null);
+        const id = randomBytes(6).toString("hex");
+        return new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            this.shots.delete(id);
+            resolve(null);
+          }, waitMs);
+          this.shots.set(id, (png) => {
+            clearTimeout(timer);
+            this.shots.delete(id);
+            resolve(png ? savePng(dir, png) : null);
+          });
+          for (const page of this.pages) page.write(`data: ${JSON.stringify({ cmd: "shot", id })}
+
+`);
+        });
+      }
       /** The window and the server go; Pane keeps running. */
       close() {
         try {
@@ -28743,6 +28885,9 @@ var init_phoneview = __esm({
         this.browser = void 0;
         this.inset = void 0;
         for (const w of this.waiters.splice(0)) w(null);
+        for (const done of [...this.shots.values()]) done(null);
+        for (const page of this.pages) page.destroy();
+        this.pages.clear();
         this.server?.close();
         this.server?.closeAllConnections?.();
         this.server = void 0;
@@ -28774,6 +28919,28 @@ var init_phoneview = __esm({
           return void res.end(PAGE_JS);
         }
         if (req.method === "GET" && GETS.has(name)) return this.pass(req, res, "GET", name);
+        if (req.method === "GET" && name === "events") {
+          res.writeHead(200, { ...common, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
+          res.write(": cowait\n\n");
+          this.pages.add(res);
+          res.on("close", () => this.pages.delete(res));
+          return;
+        }
+        if (req.method === "POST" && name === "shot") {
+          const chunks = [];
+          let size = 0;
+          req.on("data", (c) => {
+            size += c.length;
+            if (size > SHOT_MAX) req.destroy();
+            else chunks.push(c);
+          });
+          req.on("end", () => {
+            this.shots.get(url.searchParams.get("id") ?? "")?.(size ? Buffer.concat(chunks) : null);
+            res.writeHead(204, common);
+            res.end();
+          });
+          return;
+        }
         if (req.method === "POST" && (POSTS.has(name) || name === "frame")) {
           let body2 = "";
           let big = false;
@@ -28850,6 +29017,63 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
 </body>
 </html>
 `;
+    WHEEL_JS = String.raw`function wheelDrag(touch, now) {
+    // How far the finger goes in one step (16 ms) at most, and the room it has.
+    var GLIDE = 65535 * 0.012;
+    var LO = 1500, HI = 65535 - 1500;
+    var w = null;
+    function clampIn(v) { return Math.max(LO, Math.min(HI, v)); }
+    // Where a drag may start: away from the edges, where it would pull down Control Center or go Home.
+    function startAt(p) { return { x: Math.max(6000, Math.min(59535, p.x)), y: Math.max(9000, Math.min(56535, p.y)) }; }
+    function aim(dx, dy) {
+      var tx = w.tx - dx, ty = w.ty - dy;
+      // What does not fit in this drag waits for the next one.
+      w.rx += tx - clampIn(tx);
+      w.ry += ty - clampIn(ty);
+      w.tx = clampIn(tx);
+      w.ty = clampIn(ty);
+      w.last = now();
+      w.still = 0;
+    }
+    function begin(p0, dx, dy) {
+      var timer = w ? w.timer : setInterval(step, 16);
+      w = { p0: p0, p: p0, tx: p0.x, ty: p0.y, rx: 0, ry: 0, last: now(), still: 0, timer: timer };
+      touch("contact", p0);
+      aim(dx, dy);
+    }
+    function step() {
+      if (!w) return;
+      var dx = w.tx - w.p.x, dy = w.ty - w.p.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= 1) {
+        var k = Math.min(1, GLIDE / d);
+        w.p = { x: Math.round(w.p.x + dx * k), y: Math.round(w.p.y + dy * k) };
+        w.still = 0;
+        return touch("contact", w.p, true);
+      }
+      var more = Math.abs(w.rx) >= 1 || Math.abs(w.ry) >= 1;
+      if (!more && now() - w.last < 120) return;
+      // Hold still (the same spot again, not merged away as a move), then lift.
+      touch("contact", w.p);
+      if (++w.still < (more ? 3 : 6)) return;
+      touch("release", w.p);
+      // Out of room in this drag: the rest goes on in a new one, from where this one began.
+      if (more) return begin(w.p0, -w.rx, -w.ry);
+      stop();
+    }
+    function stop() {
+      if (!w) return;
+      clearInterval(w.timer);
+      if (w.still < 6) touch("release", w.p);
+      w = null;
+    }
+    return {
+      on: function () { return !!w; },
+      start: function (p, dx, dy) { begin(startAt(p), dx, dy); },
+      add: function (dx, dy) { if (w) aim(dx, dy); },
+      stop: stop,
+    };
+  }`;
     PAGE_JS = String.raw`(function () {
   "use strict";
   var zh = new URLSearchParams(location.search).get("lang") === "zh";
@@ -28884,14 +29108,8 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
     return sideways && nativeWide !== frameWide ? 0 : display.rotation;
   }
 
-  function draw() {
-    queued = false;
-    var f = frame;
-    if (!f) return;
-    var dpr = window.devicePixelRatio || 1;
-    var cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    var ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  // The screen in a frame: its size without the encoder's padding, and how far to turn it.
+  function shape(f) {
     var fw = f.displayWidth, fh = f.displayHeight;
     // The encoder pads the screen to whole blocks.
     if (display) {
@@ -28901,7 +29119,19 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
     }
     var rot = rotationOf(f);
     var side = Math.abs(rot % 180) === 90;
-    var sw = side ? fh : fw, sh = side ? fw : fh;
+    return { fw: fw, fh: fh, rot: rot, side: side, sw: side ? fh : fw, sh: side ? fw : fh };
+  }
+
+  function draw() {
+    queued = false;
+    var f = frame;
+    if (!f) return;
+    var dpr = window.devicePixelRatio || 1;
+    var cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    var ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    var g = shape(f);
+    var fw = g.fw, fh = g.fh, rot = g.rot, side = g.side, sw = g.sw, sh = g.sh;
     var scale = Math.min(cw / sw, ch / sh);
     var w = Math.round(sw * scale), h = Math.round(sh * scale);
     var x = Math.round((cw - w) / 2), y = Math.round((ch - h) / 2);
@@ -29038,6 +29268,36 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
     return true;
   }
 
+  // ---------------------------------------------------------------- screenshots
+  // The screen as it shows now, at the phone's own resolution, as a PNG for Cowait to save.
+  function shoot(id) {
+    var f = frame;
+    function send(blob) {
+      fetch("shot?id=" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "image/png" }, body: blob || "" }).catch(function () {});
+    }
+    if (!f || typeof OffscreenCanvas === "undefined") return send(null);
+    try {
+      var g = shape(f);
+      var c = new OffscreenCanvas(g.sw, g.sh);
+      var cx = c.getContext("2d");
+      cx.translate(g.sw / 2, g.sh / 2);
+      if (g.rot) cx.rotate(g.rot * Math.PI / 180);
+      cx.drawImage(f, 0, 0, g.fw, g.fh, -g.fw / 2, -g.fh / 2, g.fw, g.fh);
+      c.convertToBlob({ type: "image/png" }).then(send, function () { send(null); });
+    } catch (e) {
+      // The frame went (a new one came) as it was drawn: no picture, said at once rather than after the wait.
+      send(null);
+    }
+  }
+  // What Cowait asks of the page.
+  if (window.EventSource) {
+    new EventSource("events").onmessage = function (e) {
+      var m = null;
+      try { m = JSON.parse(e.data); } catch (x) {}
+      if (m && m.cmd === "shot" && typeof m.id === "string") shoot(m.id);
+    };
+  }
+
   (async function loop() {
     tellFrame();
     while (await run().catch(function () { return true; })) await sleep(1000);
@@ -29123,37 +29383,21 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
   canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); home(); });
 
   // ---------------------------------------------------------------- the wheel scrolls
-  // A turn of the wheel is a finger dragging the page: it touches down where the pointer is, moves
-  // with the wheel, and lifts once the wheel rests. Down the wheel, down the page.
-  var wheel = null;
-  var WHEEL_UNIT = 65535 * 0.0012;
-  function endWheel() {
-    if (!wheel) return;
-    clearTimeout(wheel.timer);
-    touch("release", wheel.p);
-    wheel = null;
-  }
+  // A notch of the wheel (100 px) moves the page a tenth of the screen; down the wheel, down the page.
+  var WHEEL_UNIT = 65535 * 0.001;
+  var wheel = wheelDrag(touch, function () { return Date.now(); });
+  function endWheel() { wheel.stop(); }
   canvas.addEventListener("wheel", function (e) {
     e.preventDefault();
     if (down !== null) return;
     var px = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1;
     var dx = e.deltaX * px * WHEEL_UNIT, dy = e.deltaY * px * WHEEL_UNIT;
-    if (!wheel) {
-      var p = at(e);
-      if (!p) return;
-      // Away from the edges, where a drag would pull down Control Center or go Home.
-      p = { x: Math.max(6000, Math.min(59535, p.x)), y: Math.max(9000, Math.min(56535, p.y)) };
-      wheel = { p: p, timer: 0 };
-      touch("contact", p);
-    }
-    var nx = wheel.p.x - dx, ny = wheel.p.y - dy;
-    // Out of room: lift, and the next turn starts a new drag where the pointer is.
-    if (nx < 1000 || nx > 64535 || ny < 1000 || ny > 64535) { endWheel(); return; }
-    wheel.p = { x: Math.round(nx), y: Math.round(ny) };
-    touch("contact", wheel.p, true);
-    clearTimeout(wheel.timer);
-    wheel.timer = setTimeout(endWheel, 140);
+    if (wheel.on()) return wheel.add(dx, dy);
+    var p = at(e);
+    if (p) wheel.start(p, dx, dy);
   }, { passive: false });
+
+  ${WHEEL_JS}
 
   // ---------------------------------------------------------------- the keyboard
   // Keys go by position (KeyboardEvent.code) as USB HID usages: the phone lays them out itself.
@@ -29469,7 +29713,7 @@ function keepTrack(v) {
     for (const x of openViewers) x.close();
   });
 }
-var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, ADB_COMMAND, XDOTOOL_COMMAND, exists, PANE_NAME, FOLDERS_PS, folders, ASPECT, ON_PANEL, sameRect, openViewers, exitHook, sleep, PhoneSession, phone;
+var PANE_URL, APPLE_DEVICES_URL, ACCESSIBILITY_URL, MIRRORING_APP, TARGETS, ADB_COMMAND, XDOTOOL_COMMAND, exists, PANE_NAME, FOLDERS_PS, folders, ASPECT, ON_PANEL, sameRect, openViewers, exitHook, sleep2, PhoneSession, phone;
 var init_phone = __esm({
   "src/phone.ts"() {
     "use strict";
@@ -29511,7 +29755,7 @@ var init_phone = __esm({
     sameRect = (a, b) => a && b ? a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h : a === b;
     openViewers = /* @__PURE__ */ new Set();
     exitHook = false;
-    sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
     PhoneSession = class {
       constructor(ctl = winCtl) {
         this.ctl = ctl;
@@ -29554,6 +29798,8 @@ var init_phone = __esm({
       pollMs = 1500;
       /** On the tab instead of Pane's own window. */
       viewer;
+      /** The shape of the phone the viewer shows (narrow side over long side). */
+      viewAspect;
       /** The viewer's own frame, cut away on the tab. */
       inset;
       /** Pane mirrors the phone: the viewer can show it as soon as the tab shows. */
@@ -29598,7 +29844,7 @@ var init_phone = __esm({
           while ((st = await ctl.state(target)) === "none" && Date.now() < until) {
             const failed = this.app?.tool === tool ? this.app.failed : void 0;
             if (failed) return end(failed);
-            await sleep(400);
+            await sleep2(400);
           }
           if (st === "none") return end(this.running(tool) ? "running" : "nowindow");
           if (stale()) return letGo();
@@ -29627,7 +29873,7 @@ var init_phone = __esm({
       async watchPane(gen) {
         const gone = () => gen !== this.gen || this.view.tool !== "pane" || this.view.status === "off" || !!this.viewer;
         if (!await this.paneStream.ready()) await this.paneStream.kick().catch(() => void 0);
-        while (!gone() && !await this.paneStream.ready()) await sleep(this.pollMs);
+        while (!gone() && !await this.paneStream.ready()) await sleep2(this.pollMs);
         if (gone()) return;
         this.paneReady = true;
         await this.serial(() => this.toViewer(gen));
@@ -29641,26 +29887,28 @@ var init_phone = __esm({
       async toViewer(gen = this.gen) {
         if (gen !== this.gen || this.view.tool !== "pane" || this.view.status !== "on" || this.viewer || !this.slot) return;
         const ctl = this.ctl();
-        const r = await this.panelRect(IPHONE_ASPECT);
-        const viewer = r ? this.paneViewer() : null;
+        const viewer = this.paneViewer();
+        const aspect = viewer && await viewer.shape?.() || IPHONE_ASPECT;
+        const r = viewer ? await this.panelRect(aspect) : null;
         if (!r || !viewer || !ctl.dock) return this.set({ waiting: false });
         keepTrack(viewer);
         this.opening = viewer;
         const inset = await viewer.open(r).finally(() => this.opening = void 0);
         let st = "none";
         const until = Date.now() + this.waitMs;
-        while (inset && gen === this.gen && (st = await ctl.state(viewer.target)) === "none" && Date.now() < until) await sleep(200);
+        while (inset && gen === this.gen && (st = await ctl.state(viewer.target)) === "none" && Date.now() < until) await sleep2(200);
         if (!inset || st === "none" || gen !== this.gen || !await ctl.dock(viewer.target, r, inset)) {
           viewer.close();
           openViewers.delete(viewer);
           return this.set({ waiting: false });
         }
         this.viewer = viewer;
+        this.viewAspect = aspect;
         this.inset = inset;
         this.placed = r;
         this.away = false;
         await ctl.hide(TARGETS.pane);
-        this.set({ status: "on", docked: true, waiting: false });
+        this.set({ status: "on", docked: true, waiting: false, viewing: true });
       }
       /** The viewer goes; Pane's own window is where it was (on the taskbar). */
       dropViewer() {
@@ -29669,8 +29917,23 @@ var init_phone = __esm({
           openViewers.delete(this.viewer);
         }
         this.viewer = void 0;
+        this.viewAspect = void 0;
         this.paneReady = false;
         this.inset = void 0;
+        if (this.view.viewing) this.set({ viewing: false });
+      }
+      /** Press one of the iPhone's buttons through Cowait's own window; false when there is none or it did not go through. */
+      async press(button) {
+        return await this.viewer?.press?.(button) ?? false;
+      }
+      /** Where screenshots go: Pictures/Cowait, or the data folder where there is no Pictures folder. */
+      shotDir = () => {
+        const pics = path15.join(os7.homedir(), "Pictures");
+        return fs15.existsSync(pics) ? path15.join(pics, "Cowait") : path15.join(dataDir(), "screenshots");
+      };
+      /** The iPhone's screen as it shows now, saved as a PNG: the file, or null. */
+      async shot(dir = this.shotDir()) {
+        return await this.viewer?.shot?.(dir) ?? null;
       }
       /** Where a phone of this shape goes on the phone tab, in screen pixels; null when it cannot go there. */
       async panelRect(aspect) {
@@ -29683,7 +29946,7 @@ var init_phone = __esm({
       }
       /** The shape the phone has on the tab: Cowait's viewer, or the tool's own window. */
       shape(tool) {
-        return this.viewer ? IPHONE_ASPECT : ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]);
+        return this.viewer ? this.viewAspect ?? IPHONE_ASPECT : ON_PANEL[tool] && (this.aspect ?? ON_PANEL[tool]);
       }
       /**
        * The phone tab tells where its empty area is while it shows (`slot`, in cells), and null when it
@@ -29779,6 +30042,10 @@ var init_phone = __esm({
           const tool = this.view.tool;
           if (!tool || this.view.status !== "on" && this.view.status !== "hidden") return;
           const ctl = this.ctl();
+          if (this.view.docked && ctl.lost?.()) {
+            this.placed = void 0;
+            if (this.view.status === "on") await this.fit();
+          }
           if (this.viewer) {
             if (await ctl.state(TARGETS.pane) === "none") {
               await ctl.undock?.();
@@ -29945,6 +30212,13 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
     if (tool === "pane" && env2.pane && !cfg.panePath) setCfg({ ...cfg, panePath: env2.pane });
     void phone.open(tool, env2);
   };
+  const phoneKey = (id) => {
+    if (id === "shot") {
+      void phone.shot().then((file) => file ? toast(t(lang, "ph_shot_ok", { path: tidyPath(file) }), "green") : toast(t(lang, "ph_shot_none"), "yellow"));
+      return;
+    }
+    void phone.press(id).then((ok2) => ok2 || toast(t(lang, "ph_press_failed"), "yellow"));
+  };
   const submitPath = (raw) => {
     setTyping(false);
     const p = raw.trim().replace(/^["']|["']$/g, "");
@@ -29973,7 +30247,9 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
           setTyping(true);
         } else if (/^[1-4]$/.test(input)) runStep(list[Number(input) - 1]);
       } else if (st === "on") {
-        if (input === "h") void phone.hide();
+        const pk = phone.view.viewing ? PHONE_KEYS.find((k) => k.key === (input === "=" ? "+" : input)) : void 0;
+        if (pk) phoneKey(pk.id);
+        else if (input === "h") void phone.hide();
         else if (input === "r") void phone.redock();
         else if (input === "x") void phone.close();
       } else if (st === "hidden") {
@@ -29987,13 +30263,16 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
   const status = view.tool === tool ? view.status : "off";
   const docked = !!view.docked && view.tool === tool;
   const rootRef = (0, import_react40.useRef)(null);
+  const topRef = (0, import_react40.useRef)(null);
   (0, import_react40.useEffect)(() => {
     const r = rootRef.current ? rectOf(rootRef.current) : null;
-    const slot = r && (active || !cfg.phoneFollow) ? { x: r.x, y: r.y + DOCK_TOP, w: width - 1, h: height - DOCK_TOP } : null;
+    const top = topRef.current ? rectOf(topRef.current) : null;
+    const rows = top && r ? top.y + top.h - r.y : DOCK_TOP;
+    const slot = r && (active || !cfg.phoneFollow) ? { x: r.x, y: r.y + rows, w: width - 1, h: height - rows } : null;
     void phone.present(slot && slot.h >= 8 && slot.w >= 12 ? slot : null);
   });
   (0, import_react40.useEffect)(() => () => void phone.present(null), []);
-  const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? t(lang, "ph_path_keys") : status === "on" ? t(lang, docked ? "ph_keys_dock_on" : "ph_keys_on") : status === "hidden" ? t(lang, docked ? "ph_keys_dock_hidden" : "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
+  const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? t(lang, "ph_path_keys") : status === "on" ? t(lang, docked ? view.viewing ? "ph_keys_dock_view" : "ph_keys_dock_on" : "ph_keys_on") : status === "hidden" ? t(lang, docked ? "ph_keys_dock_hidden" : "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
   useHint(setHint, hint2, active);
   const follow = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("f"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { wrap: "truncate-end", children: [
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: cfg.phoneFollow ? "green" : "gray", children: cfg.phoneFollow ? "[\u2713] " : "[ ] " }),
@@ -30022,14 +30301,20 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
   const name = toolName(tool, lang);
   if ((status === "on" || status === "hidden") && docked) {
     return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
-      header,
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, wrap: "truncate-end", color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_dock_on" : "ph_dock_hidden", { tool: name }) }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_dock_redo") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: topRef, flexDirection: "column", width: w, children: [
+        header,
+        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, wrap: "truncate-end", color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_dock_on" : "ph_dock_hidden", { tool: name }) }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_dock_redo") }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
+        ] }),
+        follow,
+        status === "on" && view.viewing ? (
+          // The phone's buttons, as keycaps: a row, or two in a narrow panel.
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { width: w, flexWrap: "wrap", children: PHONE_KEYS.map((k) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginRight: 1, onClick: () => phoneKey(k.id), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "gray", children: ` ${t(lang, k.label)} ` }) }, k.id)) })
+        ) : null
       ] }),
-      follow,
       status === "hidden" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { marginTop: 1, flexDirection: "column", children: [
         /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_dock_hint"), width: w, color: "gray" }),
         /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
@@ -30087,7 +30372,7 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
     triedWith(tool) !== "phone" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, triedWith(tool) === "emulator" ? "ph_emulator_only" : "ph_untested"), width: w, color: "gray" }) : null
   ] });
 }
-var import_react40, import_jsx_runtime13, tidyPath, DOCK_TOP, toolName, HOW;
+var import_react40, import_jsx_runtime13, tidyPath, DOCK_TOP, PHONE_KEYS, toolName, HOW;
 var init_Phone = __esm({
   async "src/ui/Phone.tsx"() {
     "use strict";
@@ -30104,6 +30389,16 @@ var init_Phone = __esm({
       return p.toLowerCase().startsWith(home.toLowerCase()) ? "~" + p.slice(home.length) : p;
     };
     DOCK_TOP = 3;
+    PHONE_KEYS = [
+      { key: "1", id: "home", label: "ph_b_home" },
+      { key: "2", id: "switcher", label: "ph_b_switcher" },
+      { key: "3", id: "notifications", label: "ph_b_notifications" },
+      { key: "4", id: "control", label: "ph_b_control" },
+      { key: "-", id: "volume-down", label: "ph_b_voldown" },
+      { key: "+", id: "volume-up", label: "ph_b_volup" },
+      { key: "l", id: "lock", label: "ph_b_lock" },
+      { key: "s", id: "shot", label: "ph_b_shot" }
+    ];
     toolName = (tool, lang) => tool === "pane" ? "Pane" : tool === "scrcpy" ? "scrcpy" : lang === "zh" ? "iPhone \u955C\u50CF" : "iPhone Mirroring";
     HOW = {
       applerun: "ph_h_applerun",

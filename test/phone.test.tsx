@@ -483,6 +483,13 @@ describe('the phone on the phone tab itself (Windows Terminal)', () => {
 class TwoWindows implements WinCtl {
   st: Record<string, WinState> = { pane: 'shown', view: 'none' };
   calls: string[] = [];
+  /** The helper restarted, and the window on the panel is an ordinary one again. */
+  dropped = false;
+  lost() {
+    const was = this.dropped;
+    this.dropped = false;
+    return was;
+  }
   private key(t: { title?: string }) {
     return t.title === 'Cowait iPhone' ? 'view' : 'pane';
   }
@@ -617,6 +624,50 @@ describe("Pane's picture in Cowait's own window on the tab", () => {
     expect(ctl.calls.at(-1)).toBe('hide view');
     await phone.claudeStarted();
     expect(ctl.calls.at(-1)).toBe('dock view inset 8,31,8,8');
+  });
+
+  it("fits the window to the phone's own screen, and presses its buttons through it", async () => {
+    const pressed: string[] = [];
+    const make = phone.paneViewer;
+    phone.paneViewer = () => ({
+      ...make()!,
+      shape: async () => 0.5,
+      press: async (b: string) => (pressed.push(b), true),
+      shot: async (dir: string) => path.join(dir, 'shot.png'),
+    });
+    // Nothing on the tab yet: nothing to press.
+    expect(await phone.press('home')).toBe(false);
+    expect(await phone.shot('D:/pics')).toBeNull();
+    mirroring = true;
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.viewing === true);
+    expect(viewers.opened[0].w / viewers.opened[0].h).toBeCloseTo(0.5, 2);
+    expect(await phone.press('lock')).toBe(true);
+    expect(pressed).toEqual(['lock']);
+    expect(await phone.shot('D:/pics')).toBe(path.join('D:/pics', 'shot.png'));
+    // Fitting it again keeps the phone's shape.
+    ctl.calls.length = 0;
+    await phone.redock();
+    expect(ctl.calls).toContain('dock view inset 8,31,8,8');
+    await phone.release();
+    expect(phone.view.viewing).toBe(false);
+    expect(await phone.press('home')).toBe(false);
+  });
+
+  it("puts the window back on the tab when it came off behind Cowait's back", async () => {
+    mirroring = true;
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.docked === true);
+    ctl.calls.length = 0;
+    await phone.sync();
+    expect(ctl.calls.filter((c) => c.startsWith('dock'))).toHaveLength(0);
+    // The helper holding it quit (it lets go on its way out) and a new one started.
+    ctl.dropped = true;
+    await phone.sync();
+    expect(ctl.calls).toContain('dock view inset 8,31,8,8');
+    expect(phone.view).toMatchObject({ status: 'on', docked: true, viewing: true });
   });
 
   it('does not ask Pane to start when it already mirrors', async () => {
@@ -1021,6 +1072,53 @@ describe('the phone tab', () => {
     await until(() => app!.lastFrame().includes('Open (scrcpy)'));
     await until(() => panel.calls.at(-1)!.startsWith('dock '));
     expect(panel.calls.at(-1)).toMatch(/^dock /);
+  });
+
+  it.skipIf(process.platform !== 'win32')("with the iPhone on the tab, its buttons are a row above it, by click or key", async () => {
+    const two = new TwoWindows();
+    setWinCtl(two);
+    phone.grid = () => ({ cols: 60, rows: 26 });
+    const saved = { viewer: phone.paneViewer, stream: phone.paneStream, viewable: phone.viewable, poll: phone.pollMs, shotDir: phone.shotDir };
+    const pressed: string[] = [];
+    try {
+      phone.viewable = () => true;
+      phone.pollMs = 10;
+      phone.paneStream = { ready: async () => true, kick: async () => undefined };
+      phone.shotDir = () => 'D:/pics';
+      phone.paneViewer = () => ({
+        target: { title: 'Cowait iPhone', cls: 'Chrome' },
+        open: async () => ((two.st.view = 'shown'), { l: 8, t: 31, r: 8, b: 8 }),
+        close: () => void (two.st.view = 'none'),
+        shape: async () => 0.46,
+        press: async (b: string) => (pressed.push(b), true),
+        shot: async (dir: string) => path.join(dir, 'iPhone-1.png'),
+      });
+      phone.detect = async () => ({ platform: 'win32', pane: 'C:/x/Pane.exe', apple: true });
+      await open({ phone: 'iphone' });
+      await clickOn(app!, ' Phone ');
+      await until(() => app!.lastFrame().includes('▶ Open phone'));
+      await clickOn(app!, '▶ Open phone');
+      await until(() => app!.lastFrame().includes(' Screenshot'));
+      const frame = app!.lastFrame();
+      for (const b of ['Home', 'Apps', 'Alerts', 'Controls', 'Vol-', 'Vol+', 'Lock']) expect(frame).toContain(b);
+      expect(frame).toContain('1–4 -/+ l phone keys');
+      expect(widest(frame)).toBeLessThanOrEqual(60);
+      // The phone starts on the row right below the buttons.
+      const lines = frame.split('\n');
+      const below = lines.findIndex((l) => l.includes(' Screenshot')) + 1;
+      await until(() => (phone as unknown as { slot?: { y: number } }).slot?.y === below);
+      await clickOn(app!, ' Home ');
+      await until(() => pressed.length === 1);
+      app!.stdin.write('2');
+      await until(() => pressed.length === 2);
+      app!.stdin.write('+');
+      await until(() => pressed.length === 3);
+      expect(pressed).toEqual(['home', 'switcher', 'volume-up']);
+      app!.stdin.write('s');
+      await until(() => app!.lastFrame().includes('Screenshot saved'));
+    } finally {
+      Object.assign(phone, { paneViewer: saved.viewer, paneStream: saved.stream, viewable: saved.viewable, pollMs: saved.poll, shotDir: saved.shotDir });
+    }
   });
 
   it('says why it cannot move windows, and what to do about it', async () => {

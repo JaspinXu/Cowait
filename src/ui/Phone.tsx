@@ -4,6 +4,7 @@ import stringWidth from 'string-width';
 import { Box, Text, type DOMElement } from 'ink';
 import { t, type Key, type Lang } from '../i18n.js';
 import { copyText, openUrl, paneAt, phone, ready, steps, toolFor, triedWith, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
+import type { PhoneButton } from '../phoneview.js';
 import { InputLine, Para, useHint, useLine, type ModeProps, useKeys } from './common.js';
 import { Click, pressKey, rectOf, KEY } from './mouse.js';
 
@@ -15,6 +16,18 @@ const tidyPath = (p: string) => {
 
 /** Rows at the top of the phone tab above the phone, when the phone sits on the tab: name, state and buttons, Follow Claude. */
 const DOCK_TOP = 3;
+
+/** The iPhone's buttons on the tab while Cowait's own window shows it, with their keys. */
+const PHONE_KEYS: { key: string; id: PhoneButton | 'shot'; label: Key }[] = [
+  { key: '1', id: 'home', label: 'ph_b_home' },
+  { key: '2', id: 'switcher', label: 'ph_b_switcher' },
+  { key: '3', id: 'notifications', label: 'ph_b_notifications' },
+  { key: '4', id: 'control', label: 'ph_b_control' },
+  { key: '-', id: 'volume-down', label: 'ph_b_voldown' },
+  { key: '+', id: 'volume-up', label: 'ph_b_volup' },
+  { key: 'l', id: 'lock', label: 'ph_b_lock' },
+  { key: 's', id: 'shot', label: 'ph_b_shot' },
+];
 
 const toolName = (tool: PhoneTool, lang: Lang) => (tool === 'pane' ? 'Pane' : tool === 'scrcpy' ? 'scrcpy' : lang === 'zh' ? 'iPhone 镜像' : 'iPhone Mirroring');
 
@@ -100,6 +113,15 @@ export function Phone({ cfg, lang, active, blocked, width, height, setHint, setC
     void phone.open(tool, env);
   };
 
+  // The phone's own buttons, through Cowait's iPhone window.
+  const phoneKey = (id: PhoneButton | 'shot') => {
+    if (id === 'shot') {
+      void phone.shot().then((file) => (file ? toast(t(lang, 'ph_shot_ok', { path: tidyPath(file) }), 'green') : toast(t(lang, 'ph_shot_none'), 'yellow')));
+      return;
+    }
+    void phone.press(id).then((ok) => ok || toast(t(lang, 'ph_press_failed'), 'yellow'));
+  };
+
   const submitPath = (raw: string) => {
     setTyping(false);
     // A file dropped on the terminal arrives as its path, quoted when it has spaces.
@@ -132,7 +154,9 @@ export function Phone({ cfg, lang, active, blocked, width, height, setHint, setC
           setTyping(true);
         } else if (/^[1-4]$/.test(input)) runStep(list[Number(input) - 1]);
       } else if (st === 'on') {
-        if (input === 'h') void phone.hide();
+        const pk = phone.view.viewing ? PHONE_KEYS.find((k) => k.key === (input === '=' ? '+' : input)) : undefined;
+        if (pk) phoneKey(pk.id);
+        else if (input === 'h') void phone.hide();
         else if (input === 'r') void phone.redock();
         else if (input === 'x') void phone.close();
       } else if (st === 'hidden') {
@@ -147,12 +171,16 @@ export function Phone({ cfg, lang, active, blocked, width, height, setHint, setC
   const status = view.tool === tool ? view.status : 'off';
   const docked = !!view.docked && view.tool === tool;
   const rootRef = useRef<DOMElement>(null);
+  // The rows above the phone, when it is on the tab: the phone goes right below them.
+  const topRef = useRef<DOMElement>(null);
   // Where the phone goes on this tab (below its top rows) while the tab shows, also before it opens:
   // a phone that sits on the panel goes there, and out of sight while the tab does not show (another
   // tab, help; an alert too, unless Follow Claude is off).
   useEffect(() => {
     const r = rootRef.current ? rectOf(rootRef.current) : null;
-    const slot = r && (active || !cfg.phoneFollow) ? { x: r.x, y: r.y + DOCK_TOP, w: width - 1, h: height - DOCK_TOP } : null;
+    const top = topRef.current ? rectOf(topRef.current) : null;
+    const rows = top && r ? top.y + top.h - r.y : DOCK_TOP;
+    const slot = r && (active || !cfg.phoneFollow) ? { x: r.x, y: r.y + rows, w: width - 1, h: height - rows } : null;
     void phone.present(slot && slot.h >= 8 && slot.w >= 12 ? slot : null);
   });
   useEffect(() => () => void phone.present(null), []);
@@ -161,7 +189,7 @@ export function Phone({ cfg, lang, active, blocked, width, height, setHint, setC
     : line.value !== null
       ? t(lang, 'ph_path_keys')
       : status === 'on'
-        ? t(lang, docked ? 'ph_keys_dock_on' : 'ph_keys_on')
+        ? t(lang, docked ? (view.viewing ? 'ph_keys_dock_view' : 'ph_keys_dock_on') : 'ph_keys_on')
         : status === 'hidden'
           ? t(lang, docked ? 'ph_keys_dock_hidden' : 'ph_keys_hidden')
           : tool === 'pane'
@@ -226,30 +254,42 @@ export function Phone({ cfg, lang, active, blocked, width, height, setHint, setC
   const name = toolName(tool, lang);
 
   // ---------------------------------------------------------------- the phone is open, on this tab
-  // DOCK_TOP rows, then the phone's window over the rest of the tab.
+  // The rows at the top (topRef), then the phone's window over the rest of the tab.
   if ((status === 'on' || status === 'hidden') && docked) {
     return (
       <Box ref={rootRef} flexDirection="column" width={w}>
-        {header}
-        <Box width={w}>
-          <Box flexGrow={1} flexShrink={1}>
-            <Text bold wrap="truncate-end" color={status === 'on' ? 'green' : 'gray'}>
-              {t(lang, status === 'on' ? 'ph_dock_on' : 'ph_dock_hidden', { tool: name })}
-            </Text>
+        <Box ref={topRef} flexDirection="column" width={w}>
+          {header}
+          <Box width={w}>
+            <Box flexGrow={1} flexShrink={1}>
+              <Text bold wrap="truncate-end" color={status === 'on' ? 'green' : 'gray'}>
+                {t(lang, status === 'on' ? 'ph_dock_on' : 'ph_dock_hidden', { tool: name })}
+              </Text>
+            </Box>
+            <Click flexShrink={0} marginLeft={1} onClick={() => pressKey(status === 'on' ? 'h' : KEY.enter)}>
+              <Text inverse color="cyan">
+                {t(lang, status === 'on' ? 'ph_hide' : 'ph_show')}
+              </Text>
+            </Click>
+            <Click flexShrink={0} marginLeft={1} onClick={() => pressKey('r')}>
+              <Text inverse>{t(lang, 'ph_dock_redo')}</Text>
+            </Click>
+            <Click flexShrink={0} marginLeft={1} onClick={() => pressKey('x')}>
+              <Text inverse>{t(lang, 'ph_close')}</Text>
+            </Click>
           </Box>
-          <Click flexShrink={0} marginLeft={1} onClick={() => pressKey(status === 'on' ? 'h' : KEY.enter)}>
-            <Text inverse color="cyan">
-              {t(lang, status === 'on' ? 'ph_hide' : 'ph_show')}
-            </Text>
-          </Click>
-          <Click flexShrink={0} marginLeft={1} onClick={() => pressKey('r')}>
-            <Text inverse>{t(lang, 'ph_dock_redo')}</Text>
-          </Click>
-          <Click flexShrink={0} marginLeft={1} onClick={() => pressKey('x')}>
-            <Text inverse>{t(lang, 'ph_close')}</Text>
-          </Click>
+          {follow}
+          {status === 'on' && view.viewing ? (
+            // The phone's buttons, as keycaps: a row, or two in a narrow panel.
+            <Box width={w} flexWrap="wrap">
+              {PHONE_KEYS.map((k) => (
+                <Click key={k.id} flexShrink={0} marginRight={1} onClick={() => phoneKey(k.id)}>
+                  <Text inverse color="gray">{` ${t(lang, k.label)} `}</Text>
+                </Click>
+              ))}
+            </Box>
+          ) : null}
         </Box>
-        {follow}
         {status === 'hidden' ? (
           <Box marginTop={1} flexDirection="column">
             <Para text={t(lang, 'ph_dock_hint')} width={w} color="gray" />

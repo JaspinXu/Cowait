@@ -32,6 +32,34 @@ export const STREAM = { host: '127.0.0.1', port: 8766 };
 /** Pane's own server: asking it to start mirroring is what its "Start mirroring" button does. */
 export const PANE = { host: '127.0.0.1', port: 8765 };
 
+/**
+ * What Cowait can do on the iPhone, as Pane's own buttons do: `switcher` is Home twice, and
+ * `notifications`/`control` swipe down from the top edge on its left/right.
+ */
+export type PhoneButton = 'home' | 'switcher' | 'notifications' | 'control' | 'lock' | 'volume-up' | 'volume-down';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The most a screenshot may weigh (a PNG of the phone's whole screen is a few MB). */
+const SHOT_MAX = 40 * 1024 * 1024;
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** A screenshot from the page, saved in dir as iPhone-<date>-<time>.png; null when it is not a PNG or cannot be written. */
+export function savePng(dir: string, png: Buffer, now = new Date()): string | null {
+  if (png.length < PNG.length || !png.subarray(0, PNG.length).equals(PNG)) return null;
+  const two = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    let file = path.join(dir, `iPhone-${stamp}.png`);
+    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `iPhone-${stamp}-${i}.png`);
+    fs.writeFileSync(file, png);
+    return file;
+  } catch {
+    return null;
+  }
+}
+
 /** Requests the page may make, passed on to the stream server. */
 const GETS = new Set(['codec', 'stream.bin']);
 const POSTS = new Set(['touch', 'button', 'key', 'pli', 'restart']);
@@ -109,6 +137,9 @@ export class PhoneViewer {
   private inset?: Inset;
   private waiters: ((inset: Inset | null) => void)[] = [];
   private readonly stream: { host: string; port: number };
+  /** The page listening for what Cowait asks of it (a screenshot). */
+  private readonly pages = new Set<http.ServerResponse>();
+  private readonly shots = new Map<string, (png: Buffer | null) => void>();
 
   constructor(private opts: ViewerOptions) {
     this.stream = opts.stream ?? STREAM;
@@ -178,6 +209,69 @@ export class PhoneViewer {
     });
   }
 
+  /** The phone's screen, its narrow side over its long side, as the stream reports it; undefined when it does not. */
+  async shape(): Promise<number | undefined> {
+    const r = await request(this.stream, 'GET', '/codec', undefined, 1500);
+    if (!r || r.status !== 200) return undefined;
+    try {
+      const d = (JSON.parse(r.body) as { display?: { width?: unknown; height?: unknown } }).display;
+      const w = Number(d?.width), h = Number(d?.height);
+      if (!(w > 0 && h > 0)) return undefined;
+      const ratio = Math.min(w, h) / Math.max(w, h);
+      return ratio >= 0.3 && ratio <= 0.8 ? ratio : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Press one of the phone's buttons. False when the stream server did not take it. */
+  async press(button: PhoneButton): Promise<boolean> {
+    const send = async (name: string) => {
+      const r = await request(this.stream, 'POST', '/button', JSON.stringify({ name, state: 'press' }), 3000);
+      return !!r && r.status >= 200 && r.status < 300;
+    };
+    if (button === 'notifications' || button === 'control') return this.swipeDown(button === 'notifications' ? 16000 : 58000);
+    if (button !== 'switcher') return send(button);
+    if (!(await send('home'))) return false;
+    await sleep(120);
+    return send('home');
+  }
+
+  /** A finger from the very top edge two thirds of the way down: iOS takes it as a system gesture only from the edge. */
+  private async swipeDown(x: number): Promise<boolean> {
+    const touch = async (type: string, y: number) => {
+      const r = await request(this.stream, 'POST', '/touch', JSON.stringify({ type, x, y }), 3000);
+      return !!r && r.status >= 200 && r.status < 300;
+    };
+    if (!(await touch('contact', 0))) return false;
+    for (let i = 1; i <= 12; i++) {
+      await sleep(16);
+      await touch('contact', Math.round((42000 * i) / 12));
+    }
+    return touch('release', 42000);
+  }
+
+  /**
+   * The picture as it shows now, saved as a PNG in dir: the page has it (it decodes the video), so the
+   * page is asked for it. Null when no page is showing, it has no picture yet, or it does not answer.
+   */
+  shot(dir: string, waitMs = 8000): Promise<string | null> {
+    if (!this.pages.size) return Promise.resolve(null);
+    const id = randomBytes(6).toString('hex');
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.shots.delete(id);
+        resolve(null);
+      }, waitMs);
+      this.shots.set(id, (png) => {
+        clearTimeout(timer);
+        this.shots.delete(id);
+        resolve(png ? savePng(dir, png) : null);
+      });
+      for (const page of this.pages) page.write(`data: ${JSON.stringify({ cmd: 'shot', id })}\n\n`);
+    });
+  }
+
   /** The window and the server go; Pane keeps running. */
   close(): void {
     try {
@@ -189,6 +283,9 @@ export class PhoneViewer {
     this.inset = undefined;
     // An open still waiting for the window gives up now.
     for (const w of this.waiters.splice(0)) w(null);
+    for (const done of [...this.shots.values()]) done(null);
+    for (const page of this.pages) page.destroy();
+    this.pages.clear();
     this.server?.close();
     this.server?.closeAllConnections?.();
     this.server = undefined;
@@ -222,6 +319,28 @@ export class PhoneViewer {
       return void res.end(PAGE_JS);
     }
     if (req.method === 'GET' && GETS.has(name)) return this.pass(req, res, 'GET', name);
+    if (req.method === 'GET' && name === 'events') {
+      res.writeHead(200, { ...common, 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive' });
+      res.write(': cowait\n\n');
+      this.pages.add(res);
+      res.on('close', () => this.pages.delete(res));
+      return;
+    }
+    if (req.method === 'POST' && name === 'shot') {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      req.on('data', (c: Buffer) => {
+        size += c.length;
+        if (size > SHOT_MAX) req.destroy();
+        else chunks.push(c);
+      });
+      req.on('end', () => {
+        this.shots.get(url.searchParams.get('id') ?? '')?.(size ? Buffer.concat(chunks) : null);
+        res.writeHead(204, common);
+        res.end();
+      });
+      return;
+    }
     if (req.method === 'POST' && (POSTS.has(name) || name === 'frame')) {
       let body = '';
       let big = false;
@@ -335,6 +454,70 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
  * frame, 2 key frame after which the decoder starts over, 3 new video parameters (JSON, like /codec),
  * 4 the screen turned (JSON {rotation}). Touches are 0..65535 across and down the picture as shown.
  */
+/**
+ * The mouse wheel as a finger dragging the page (part of the page's script, on its own to be tested).
+ * It touches down where the pointer is and glides after the wheel a little at a time: a jump reads
+ * as a flick, and the page would fly on. Once the wheel rests the finger holds still for a moment
+ * before it lifts, so the page stops where it is. touch(type, p, move) is the page's; now() the clock.
+ */
+export const WHEEL_JS = String.raw`function wheelDrag(touch, now) {
+    // How far the finger goes in one step (16 ms) at most, and the room it has.
+    var GLIDE = 65535 * 0.012;
+    var LO = 1500, HI = 65535 - 1500;
+    var w = null;
+    function clampIn(v) { return Math.max(LO, Math.min(HI, v)); }
+    // Where a drag may start: away from the edges, where it would pull down Control Center or go Home.
+    function startAt(p) { return { x: Math.max(6000, Math.min(59535, p.x)), y: Math.max(9000, Math.min(56535, p.y)) }; }
+    function aim(dx, dy) {
+      var tx = w.tx - dx, ty = w.ty - dy;
+      // What does not fit in this drag waits for the next one.
+      w.rx += tx - clampIn(tx);
+      w.ry += ty - clampIn(ty);
+      w.tx = clampIn(tx);
+      w.ty = clampIn(ty);
+      w.last = now();
+      w.still = 0;
+    }
+    function begin(p0, dx, dy) {
+      var timer = w ? w.timer : setInterval(step, 16);
+      w = { p0: p0, p: p0, tx: p0.x, ty: p0.y, rx: 0, ry: 0, last: now(), still: 0, timer: timer };
+      touch("contact", p0);
+      aim(dx, dy);
+    }
+    function step() {
+      if (!w) return;
+      var dx = w.tx - w.p.x, dy = w.ty - w.p.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= 1) {
+        var k = Math.min(1, GLIDE / d);
+        w.p = { x: Math.round(w.p.x + dx * k), y: Math.round(w.p.y + dy * k) };
+        w.still = 0;
+        return touch("contact", w.p, true);
+      }
+      var more = Math.abs(w.rx) >= 1 || Math.abs(w.ry) >= 1;
+      if (!more && now() - w.last < 120) return;
+      // Hold still (the same spot again, not merged away as a move), then lift.
+      touch("contact", w.p);
+      if (++w.still < (more ? 3 : 6)) return;
+      touch("release", w.p);
+      // Out of room in this drag: the rest goes on in a new one, from where this one began.
+      if (more) return begin(w.p0, -w.rx, -w.ry);
+      stop();
+    }
+    function stop() {
+      if (!w) return;
+      clearInterval(w.timer);
+      if (w.still < 6) touch("release", w.p);
+      w = null;
+    }
+    return {
+      on: function () { return !!w; },
+      start: function (p, dx, dy) { begin(startAt(p), dx, dy); },
+      add: function (dx, dy) { if (w) aim(dx, dy); },
+      stop: stop,
+    };
+  }`;
+
 export const PAGE_JS = String.raw`(function () {
   "use strict";
   var zh = new URLSearchParams(location.search).get("lang") === "zh";
@@ -369,14 +552,8 @@ export const PAGE_JS = String.raw`(function () {
     return sideways && nativeWide !== frameWide ? 0 : display.rotation;
   }
 
-  function draw() {
-    queued = false;
-    var f = frame;
-    if (!f) return;
-    var dpr = window.devicePixelRatio || 1;
-    var cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
-    var ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  // The screen in a frame: its size without the encoder's padding, and how far to turn it.
+  function shape(f) {
     var fw = f.displayWidth, fh = f.displayHeight;
     // The encoder pads the screen to whole blocks.
     if (display) {
@@ -386,7 +563,19 @@ export const PAGE_JS = String.raw`(function () {
     }
     var rot = rotationOf(f);
     var side = Math.abs(rot % 180) === 90;
-    var sw = side ? fh : fw, sh = side ? fw : fh;
+    return { fw: fw, fh: fh, rot: rot, side: side, sw: side ? fh : fw, sh: side ? fw : fh };
+  }
+
+  function draw() {
+    queued = false;
+    var f = frame;
+    if (!f) return;
+    var dpr = window.devicePixelRatio || 1;
+    var cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    var ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    var g = shape(f);
+    var fw = g.fw, fh = g.fh, rot = g.rot, side = g.side, sw = g.sw, sh = g.sh;
     var scale = Math.min(cw / sw, ch / sh);
     var w = Math.round(sw * scale), h = Math.round(sh * scale);
     var x = Math.round((cw - w) / 2), y = Math.round((ch - h) / 2);
@@ -523,6 +712,36 @@ export const PAGE_JS = String.raw`(function () {
     return true;
   }
 
+  // ---------------------------------------------------------------- screenshots
+  // The screen as it shows now, at the phone's own resolution, as a PNG for Cowait to save.
+  function shoot(id) {
+    var f = frame;
+    function send(blob) {
+      fetch("shot?id=" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "image/png" }, body: blob || "" }).catch(function () {});
+    }
+    if (!f || typeof OffscreenCanvas === "undefined") return send(null);
+    try {
+      var g = shape(f);
+      var c = new OffscreenCanvas(g.sw, g.sh);
+      var cx = c.getContext("2d");
+      cx.translate(g.sw / 2, g.sh / 2);
+      if (g.rot) cx.rotate(g.rot * Math.PI / 180);
+      cx.drawImage(f, 0, 0, g.fw, g.fh, -g.fw / 2, -g.fh / 2, g.fw, g.fh);
+      c.convertToBlob({ type: "image/png" }).then(send, function () { send(null); });
+    } catch (e) {
+      // The frame went (a new one came) as it was drawn: no picture, said at once rather than after the wait.
+      send(null);
+    }
+  }
+  // What Cowait asks of the page.
+  if (window.EventSource) {
+    new EventSource("events").onmessage = function (e) {
+      var m = null;
+      try { m = JSON.parse(e.data); } catch (x) {}
+      if (m && m.cmd === "shot" && typeof m.id === "string") shoot(m.id);
+    };
+  }
+
   (async function loop() {
     tellFrame();
     while (await run().catch(function () { return true; })) await sleep(1000);
@@ -608,37 +827,21 @@ export const PAGE_JS = String.raw`(function () {
   canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); home(); });
 
   // ---------------------------------------------------------------- the wheel scrolls
-  // A turn of the wheel is a finger dragging the page: it touches down where the pointer is, moves
-  // with the wheel, and lifts once the wheel rests. Down the wheel, down the page.
-  var wheel = null;
-  var WHEEL_UNIT = 65535 * 0.0012;
-  function endWheel() {
-    if (!wheel) return;
-    clearTimeout(wheel.timer);
-    touch("release", wheel.p);
-    wheel = null;
-  }
+  // A notch of the wheel (100 px) moves the page a tenth of the screen; down the wheel, down the page.
+  var WHEEL_UNIT = 65535 * 0.001;
+  var wheel = wheelDrag(touch, function () { return Date.now(); });
+  function endWheel() { wheel.stop(); }
   canvas.addEventListener("wheel", function (e) {
     e.preventDefault();
     if (down !== null) return;
     var px = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1;
     var dx = e.deltaX * px * WHEEL_UNIT, dy = e.deltaY * px * WHEEL_UNIT;
-    if (!wheel) {
-      var p = at(e);
-      if (!p) return;
-      // Away from the edges, where a drag would pull down Control Center or go Home.
-      p = { x: Math.max(6000, Math.min(59535, p.x)), y: Math.max(9000, Math.min(56535, p.y)) };
-      wheel = { p: p, timer: 0 };
-      touch("contact", p);
-    }
-    var nx = wheel.p.x - dx, ny = wheel.p.y - dy;
-    // Out of room: lift, and the next turn starts a new drag where the pointer is.
-    if (nx < 1000 || nx > 64535 || ny < 1000 || ny > 64535) { endWheel(); return; }
-    wheel.p = { x: Math.round(nx), y: Math.round(ny) };
-    touch("contact", wheel.p, true);
-    clearTimeout(wheel.timer);
-    wheel.timer = setTimeout(endWheel, 140);
+    if (wheel.on()) return wheel.add(dx, dy);
+    var p = at(e);
+    if (p) wheel.start(p, dx, dy);
   }, { passive: false });
+
+  ${WHEEL_JS}
 
   // ---------------------------------------------------------------- the keyboard
   // Keys go by position (KeyboardEvent.code) as USB HID usages: the phone lays them out itself.

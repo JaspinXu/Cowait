@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';
 import vm from 'node:vm';
+import fs from 'node:fs';
+import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import type { ChildProcess } from 'node:child_process';
-import { findBrowser, kickPane, PAGE_JS, PhoneViewer, readFrame, streamReady } from '../src/phoneview.js';
+import { findBrowser, kickPane, PAGE_JS, PhoneViewer, readFrame, savePng, streamReady, WHEEL_JS } from '../src/phoneview.js';
 import { tempDir } from './helpers.js';
 
 /** Stands in for pymobiledevice3's stream server (and Pane's), remembering what reached it. */
@@ -168,6 +170,74 @@ describe("Cowait's own iPhone window", () => {
     expect(ended).toBe(true);
   });
 
+  it("presses the phone's buttons as Pane's own do", async () => {
+    const buttons = () => up.got.filter((g) => g.path === '/button').map((g) => JSON.parse(g.body));
+    expect(await viewer.press('volume-up')).toBe(true);
+    expect(buttons()).toEqual([{ name: 'volume-up', state: 'press' }]);
+    up.got.length = 0;
+    // The app switcher: Home twice.
+    expect(await viewer.press('switcher')).toBe(true);
+    expect(buttons()).toEqual([
+      { name: 'home', state: 'press' },
+      { name: 'home', state: 'press' },
+    ]);
+    // Notifications: a finger from the very top edge on the left, two thirds down, and up.
+    up.got.length = 0;
+    expect(await viewer.press('notifications')).toBe(true);
+    const moves = up.got.filter((g) => g.path === '/touch').map((g) => JSON.parse(g.body) as { type: string; x: number; y: number });
+    expect(moves[0]).toEqual({ type: 'contact', x: 16000, y: 0 });
+    expect(moves.at(-1)).toEqual({ type: 'release', x: 16000, y: 42000 });
+    expect(moves.every((m, i) => i === 0 || m.y >= moves[i - 1].y)).toBe(true);
+    // Control Center: the same on the right.
+    up.got.length = 0;
+    await viewer.press('control');
+    expect(up.got.find((g) => g.path === '/touch')?.body).toBe(JSON.stringify({ type: 'contact', x: 58000, y: 0 }));
+    // Pane stopped: false, for the panel to say so.
+    up.close();
+    expect(await viewer.press('home')).toBe(false);
+  });
+
+  it("knows the phone's shape from the stream, to fit the window to it", async () => {
+    expect(await viewer.shape()).toBeCloseTo(1206 / 2622, 4);
+    // Turned on its side: the same phone.
+    up.setCodec({ codec: 'x', description: 'y', display: { width: 2622, height: 1206 } });
+    expect(await viewer.shape()).toBeCloseTo(1206 / 2622, 4);
+    // Nothing said, or nonsense: the usual iPhone shape is used instead.
+    up.setCodec({ codec: 'x', description: 'y' });
+    expect(await viewer.shape()).toBeUndefined();
+    up.setCodec({ codec: 'x', description: 'y', display: { width: 100, height: 100 } });
+    expect(await viewer.shape()).toBeUndefined();
+    up.setCodec(null);
+    expect(await viewer.shape()).toBeUndefined();
+  });
+
+  it('saves the screenshot its page sends when asked, and only from its page', async () => {
+    const dir = tempDir('shots-');
+    // No page showing: nothing to take.
+    expect(await viewer.shot(dir, 200)).toBeNull();
+    // Another site cannot listen in.
+    expect((await ask(port, 'GET', base + 'events', { origin: 'https://evil.example' })).status).toBe(403);
+    // The page: it listens for what Cowait asks, and answers with its picture.
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('picture')]);
+    const page = http.get({ host: '127.0.0.1', port, path: base + 'events', headers: { Host: `127.0.0.1:${port}` } }, (res) => {
+      res.setEncoding('utf8');
+      res.on('data', (c: string) => {
+        const m = /data: (.*)\n/.exec(c);
+        if (!m) return;
+        const { id } = JSON.parse(m[1]) as { id: string };
+        const post = http.request({ host: '127.0.0.1', port, method: 'POST', path: `${base}shot?id=${id}`, headers: { Host: `127.0.0.1:${port}`, 'Content-Type': 'image/png' } });
+        post.end(png);
+      });
+    });
+    await new Promise((r) => setTimeout(r, 100));
+    const file = await viewer.shot(dir);
+    page.destroy();
+    expect(file).not.toBeNull();
+    expect(path.dirname(file!)).toBe(dir);
+    expect(path.basename(file!)).toMatch(/^iPhone-\d{4}-\d\d-\d\d-\d{6}\.png$/);
+    expect(fs.readFileSync(file!)).toEqual(png);
+  });
+
   it('a window still coming up gives up at once when it is closed', async () => {
     const opening = viewer.open({ x: 0, y: 0, w: 200, h: 430 }, 10_000);
     await new Promise((r) => setTimeout(r, 20));
@@ -212,6 +282,100 @@ describe("Cowait's own iPhone window", () => {
     expect(await streamReady({ host: '127.0.0.1', port: 1 })).toBe(false);
     await kickPane(stream);
     expect(up.got.find((g) => g.path === '/api/screen')).toMatchObject({ method: 'POST', body: JSON.stringify({ transport: 'auto' }) });
+  });
+});
+
+/** The page's wheel on a clock the test turns: every touch it sends, in order. */
+function wheelOnClock() {
+  const sent: { type: string; x: number; y: number; move: boolean; t: number }[] = [];
+  let clock = 0;
+  let tick: (() => void) | null = null;
+  const ctx = vm.createContext({
+    setInterval: (f: () => void) => ((tick = f), 1),
+    clearInterval: () => (tick = null),
+  });
+  type Drag = { on(): boolean; start(p: { x: number; y: number }, dx: number, dy: number): void; add(dx: number, dy: number): void; stop(): void };
+  const make = vm.runInContext(`(${WHEEL_JS})`, ctx) as (touch: unknown, now: () => number) => Drag;
+  const drag = make((type: string, p: { x: number; y: number }, move?: boolean) => sent.push({ type, x: p.x, y: p.y, move: !!move, t: clock }), () => clock);
+  return {
+    drag,
+    sent,
+    /** Let ms go by, a step every 16 ms. */
+    run(ms: number) {
+      for (let end = clock + ms; clock < end; ) {
+        clock += 16;
+        tick?.();
+      }
+    },
+  };
+}
+
+describe('the mouse wheel on the iPhone', () => {
+  const NOTCH = 65535 * 0.001 * 100;
+
+  it('drags the page smoothly, and holds still before it lets go, so the page stops instead of flying on', () => {
+    const w = wheelOnClock();
+    // Three notches down in quick succession.
+    w.drag.start({ x: 30000, y: 30000 }, 0, NOTCH);
+    w.run(30);
+    w.drag.add(0, NOTCH);
+    w.run(30);
+    w.drag.add(0, NOTCH);
+    w.run(2000);
+    expect(w.drag.on()).toBe(false);
+    const { sent } = w;
+    expect(sent[0]).toMatchObject({ type: 'contact', x: 30000, y: 30000 });
+    // Down the wheel, down the page: the finger goes up, by just what the wheel turned.
+    const last = sent.at(-1)!;
+    expect(last.type).toBe('release');
+    expect(30000 - last.y).toBeCloseTo(3 * NOTCH, -1);
+    // Never a jump: a step at a time, each a short way.
+    for (let i = 1; i < sent.length; i++) expect(Math.abs(sent[i].y - sent[i - 1].y)).toBeLessThanOrEqual(65535 * 0.012 + 1);
+    // Before letting go the finger rests where it is for a while: no speed left for a fling.
+    const before = sent.slice(-7, -1);
+    expect(before.every((s) => s.type === 'contact' && s.y === last.y && !s.move)).toBe(true);
+    expect(last.t - before[0].t).toBeGreaterThanOrEqual(80);
+  });
+
+  it('goes on in a new drag when a long scroll runs out of room', () => {
+    const w = wheelOnClock();
+    w.drag.start({ x: 30000, y: 30000 }, 0, 8 * NOTCH);
+    w.run(5000);
+    const releases = w.sent.filter((s) => s.type === 'release');
+    expect(releases.length).toBe(2);
+    // The second drag starts where the first did, and the two together go the whole way.
+    const second = w.sent.findIndex((s, i) => i > 0 && w.sent[i - 1].type === 'release');
+    expect(w.sent[second]).toMatchObject({ type: 'contact', x: 30000, y: 30000 });
+    const first = 30000 - w.sent[second - 1].y;
+    expect(first + (30000 - releases[1].y)).toBeCloseTo(8 * NOTCH, -1);
+    // Never near the edges, where a drag means Control Center or Home.
+    expect(Math.min(...w.sent.map((s) => s.y))).toBeGreaterThanOrEqual(1500);
+  });
+
+  it('starts away from the edges, and lets go at once when you click', () => {
+    const w = wheelOnClock();
+    w.drag.start({ x: 100, y: 64000 }, 0, -NOTCH);
+    expect(w.sent[0]).toMatchObject({ type: 'contact', x: 6000, y: 56535 });
+    w.run(32);
+    w.drag.stop();
+    expect(w.sent.at(-1)!.type).toBe('release');
+    expect(w.sent.filter((s) => s.type === 'release')).toHaveLength(1);
+    expect(w.drag.on()).toBe(false);
+  });
+});
+
+describe('screenshots', () => {
+  it('keeps only a PNG, and never writes over one already there', () => {
+    const dir = tempDir('png-');
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const at = new Date(2026, 11, 9, 14, 5, 7);
+    expect(savePng(dir, Buffer.from('<html>'), at)).toBeNull();
+    expect(savePng(dir, Buffer.alloc(0), at)).toBeNull();
+    const a = savePng(dir, png, at)!;
+    expect(path.basename(a)).toBe('iPhone-2026-12-09-140507.png');
+    const b = savePng(dir, png, at)!;
+    expect(path.basename(b)).toBe('iPhone-2026-12-09-140507-2.png');
+    expect(fs.readdirSync(dir)).toHaveLength(2);
   });
 });
 
