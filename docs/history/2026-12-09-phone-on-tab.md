@@ -50,6 +50,8 @@ iPhone 窗口是 Chrome 或 Edge 的 `--app` 窗口（每台 Windows 都有 Edge
 
 ## 6. 还剩什么
 
+- 推送之后用户用真 iPhone 试了一次，说“好像还有问题”，具体是什么还没说（用户要先关终端）。下一次会话先问清楚现象再查。
+
 - 用户用真 iPhone 试 Cowait 的 iPhone 窗口。
 - iPhone 的声音（见第 1 节）。
 - macOS（iPhone 镜像）、Linux（scrcpy + xdotool）、真 Android 手机：代码按工具文档实现，没在真机上跑过。

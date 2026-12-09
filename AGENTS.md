@@ -210,7 +210,7 @@ claude plugin test plugin   # /cowait 插件的 10 个测试（不在 npm test �
 3. 手动发 npm 新版本：这台电脑上默认 registry 是 npmmirror，要加 `--registry https://registry.npmjs.org`；在 Claude 的命令通道里没法完成两步验证，要用户在自己的 PowerShell 窗口里运行 `npm publish --registry https://registry.npmjs.org`（测试刚跑过可以加 `--ignore-scripts`），按 Enter 打开浏览器确认。登录会过期（1.1.0 时就过期了）：先 `npm login --registry https://registry.npmjs.org`。可以用 `wt.exe -w new powershell -NoExit -File <脚本>` 给用户开一个窗口，里面依次运行登录和发布。**npm 从工作目录打包**：发完之前工作区要和标签一致，没提交的改动先 `git stash`。
 
 **产品**（开源项目，按社区反馈来）：
-- 手机页：等用户用真 iPhone 试 Cowait 自己的 iPhone 窗口（Pane 投屏后画面进手机页、滚轮、右键回主屏幕、键盘、`x` 关闭），再按反馈调；iPhone 的声音（Pane 不把声音转到 Windows；可以考虑 Windows 的 AudioPlaybackConnection 把电脑当成 iPhone 的蓝牙音箱）；macOS（iPhone 镜像）、Linux、真 Android 手机找机会验证。scrcpy 由面板 detached 启动时不会多出控制台窗口（2026-12-09 用模拟器确认：没有 conhost 子进程）。
+- 手机页：**2026-12-09 用户用真 iPhone 试了 Cowait 自己的 iPhone 窗口，说“好像还有问题”，没来得及说是什么**。下次先请用户描述或截图（画面有没有进手机页、清不清楚、滚轮/点击/右键回主屏幕/键盘/`x` 关闭哪个不对、Pane 有没有开始投屏），再按现象查；复现时设 `COWAIT_WINLOG=<文件>` 记下窗口助手的每条命令。iPhone 的声音（Pane 不把声音转到 Windows；可以考虑 Windows 的 AudioPlaybackConnection 把电脑当成 iPhone 的蓝牙音箱）；macOS（iPhone 镜像）、Linux、真 Android 手机找机会验证。scrcpy 由面板 detached 启动时不会多出控制台窗口（2026-12-09 用模拟器确认：没有 conhost 子进程）。
 - 多人审阅覆盖率汇总（例如 `cowait report --merge` 合并几个人导出的数据）。
 - “提前问”假设队列（创立时的方向 B）：会改变 Claude 的行为，做之前和用户确认、做成可选。
 - 更多每日内容：每日谜题的往期补做、周挑战；随 Claude 产出成长的基地经营。
