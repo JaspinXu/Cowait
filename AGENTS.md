@@ -26,11 +26,11 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.2.0**（2026-12-08：鼠标、新欢迎页、手机页，以及发布前加固：hooks 不经 shell、留言只送一次且送对会话、Windows 不从当前目录启动程序等几十项修复）；之前是 1.1.0（2026-12-07，周五上线）、1.0.0（2026-11-01）。之后的改动写进 `CHANGELOG.md` 的 Unreleased，用户没说发就不发 |
+| 版本 | **1.3.0**（2026-12-09：手机放进手机页、Windows 上 Cowait 自己的 iPhone 窗口（滚轮、手机按键、截图，真 iPhone 实测）、`/cowait` 插件和 `cowait close`、周五上线在窄面板也画立绘）；之前是 1.2.0（2026-12-08，鼠标、新欢迎页、手机页、发布前加固）、1.1.0（2026-12-07，周五上线）、1.0.0（2026-11-01）。之后的改动写进 `CHANGELOG.md` 的 Unreleased，用户没说发就不发 |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
-| npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.2.0 已于 2026-12-08 发布**（用户本人两步验证；和 `v1.2.0` 标签逐字节一致，sha1 `5640da52…`；从 npm 装到干净目录实测 `--version`、hook、`doctor` 都通过）；1.1.0 是 2026-12-07，1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步，1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
+| npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.3.0 标签已推（2026-12-09），npm 等用户本人发布**（仓库没有 `NPM_TOKEN`，按第 8 节第 3 条手动发）；1.2.0 是 2026-12-08（和 `v1.2.0` 标签逐字节一致，sha1 `5640da52…`），1.1.0 是 2026-12-07，1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步，1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
 | 测试 | 695 个（`npm test`，每个平台按平台跳过约 6 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
-| 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.2.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0、1.2.0 都是这样），没说就不要推 |
+| 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.3.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0、1.2.0、1.3.0 都是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
 | 独立可执行文件 | Bun 编译。Windows x64 版在用户电脑上实测通过（面板、hook、doctor、install）；Linux x64 和 macOS arm64 在 v1.0.0 的 release workflow 冒烟测试里运行通过；linux-arm64、darwin-x64 只编译过、没运行过（本机 WSL 坏了） |

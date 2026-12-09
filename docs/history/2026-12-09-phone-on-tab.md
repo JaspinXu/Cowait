@@ -2,7 +2,7 @@
 
 用户第一次用真 iPhone 在 Windows 上跑通 Pane 之后的原话：“这只是在 win 连 ios 成功了，我手头没有安卓手机，有 mac 但短期内用不到，所以其他几种情况希望你能搞定，另外，目前这个 pane 窗口是浮于终端窗口之上的另一个窗口，且他的 pane 窗口多了一堆我们并不需要的功能，且不够清晰也没有接到右边侧边栏手机面板里面，且无法使用滚轮滑动屏幕，声音也是在原手机上，我们是否可以改造 pane repo 的代码，来实现更适配于我们这个项目的效果”。
 
-结果：手机放进了手机页（Windows Terminal 里），iPhone 改用 Cowait 自己的窗口显示 Pane 的画面，安卓在模拟器上实测通过。没有 fork Pane。还没发版（CHANGELOG 的 Unreleased）。
+结果：手机放进了手机页（Windows Terminal 里），iPhone 改用 Cowait 自己的窗口显示 Pane 的画面，安卓在模拟器上实测通过。没有 fork Pane。用户真机试用后的三个问题修完，用户说“发”，2026-12-09 发了 1.3.0。
 
 ## 1. 为什么不 fork Pane
 
