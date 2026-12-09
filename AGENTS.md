@@ -34,10 +34,10 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
 | 独立可执行文件 | Bun 编译。Windows x64 版在用户电脑上实测通过（面板、hook、doctor、install）；Linux x64 和 macOS arm64 在 v1.0.0 的 release workflow 冒烟测试里运行通过；linux-arm64、darwin-x64 只编译过、没运行过（本机 WSL 坏了） |
-| 用户电脑上的安装 | `G:\Cowait`（git clone），`cowait` 通过 `npm install -g G:\Cowait` 装在 PATH 上（全局 node_modules 里是改名前的 `cowait` 链接，指向 G:\Cowait）。**这台电脑别再 `npm i -g cowait-cli`**：两个包都提供 `cowait` 命令会冲突；真要换成 npm 版，先 `npm rm -g cowait` |
+| 用户电脑上的安装 | **2026-12-09 项目暂告一段落，本地整体清理了**：`G:\Cowait`、全局 `cowait` 链接、测安卓用的 `G:ndroid`（SDK、模拟器、scrcpy）和 `~/.android`、Pane 审查材料 `G:\paneaudit`、旧会话记录都删了（不可再生的进了回收站）。**再开发时**：`git clone https://github.com/JaspinXu/Cowait G:\Cowait` → `npm install --cache G:\Cowait\.npm-cache` → `npm install -g G:\Cowait`（`cowait` 命令指向 clone）→ 在 `G:\Cowait` 里 `cowait install --project`。别同时 `npm i -g cowait-cli`：两个包都提供 `cowait` 命令会冲突 |
 | 数据目录 | `G:\Cowait\data`（clone 安装数据跟着程序走；npm 和独立可执行文件用 `~/.cowait`） |
 | **用户全局 Claude Code 配置** | **没装**。`C:\Users\19826\.claude\settings.json` 没动过；改全局之前必须再问用户 |
-| 项目级安装 | `G:\Cowait` 本项目已 `cowait install --project`（`.claude/settings.local.json`，已 gitignore） |
+| 项目级安装 | 重新 clone 后在 `G:\Cowait` 里 `cowait install --project`（写 `.claude/settings.local.json`，已 gitignore） |
 | 使用方式 | 用户在 Windows Terminal 里开 Claude Code，`cowait split`（或插件的 `/cowait`）把面板开在右边 40%，用 Cowait 开发 Cowait |
 | `/cowait` 插件 | `plugin/`（Claude Code 插件，只有一个 hooks 模块 `plugin/hooks/register.ts`）+ 仓库根目录 `.claude-plugin/marketplace.json`，别人用 `/plugin install cowait --marketplace JaspinXu/Cowait` 装。`/cowait` 跑 `cowait split`、`/cowait close` 跑 `cowait close`（`$.process.run`，不经模型、不花 token，`immediate` 所以 Claude 干活时也能用）；Windows 上用全路径 `cmd.exe`（npm 装的是 `cowait.cmd`）并设 `NoDefaultCurrentDirectoryInExePath=1`；找不到命令时提示安装，1.2.0 没有 `close` 时提示更新。2026-12-08 在 Claude Code 2.1.337 + Windows Terminal 实测打开、关闭、已在运行、用法提示都对。插件有自己的版本（`plugin/.claude-plugin/plugin.json`），改了插件要升版本，别人 `claude plugin update` 才拿得到 |
 
@@ -55,7 +55,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 - README 保持双语风格（居中标题 + 动图 + 徽章 + 导航行 + 叙事开头 + 三列亮点表），中英文同步改；徽章和“开发”一节里的测试数跟着改。
 - **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 全部由 `npm run media` 从真实面板录出来，界面改了就重录。官网 `site/` 也是浅色。
 - **记录每轮标题是有意改变的隐私边界**：hook 只存你消息的第一行（最多 60 字），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别再往日志里存更多 prompt 内容。
-- **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL，用户自己下载），画面不经过 Cowait，这样 Cowait 才能保持 MIT。Pane 1.4.0 已做过静态审查（2026-12-07，结论见 README“关于 Pane”）：exe 与源码和官方 PyPI 包一致、不外传；发现一个本地服务的问题，**按 Pane 的 SECURITY.md 私下报告，细节不要写进这个公开仓库（2026-12-09 已用用户的 Gmail 私下发邮件给维护者：Pane 仓库没开 GitHub 私密报告；等对方回复）**。Pane 出新版本时，README 里的版本和哈希要跟着重新核对。
+- **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL，用户自己下载），画面不经过 Cowait，这样 Cowait 才能保持 MIT。Pane 1.4.0 已做过静态审查（2026-12-07，结论见 README“关于 Pane”）：exe 与源码和官方 PyPI 包一致、不外传；发现一个本地服务的问题，**按 Pane 的 SECURITY.md 私下报告，细节不要写进这个公开仓库（2026-12-09 已用用户的 Gmail 私下发邮件给维护者：Pane 仓库没开 GitHub 私密报告；等对方回复；审查材料 `G:\paneaudit` 已随本地清理进了回收站，发出的邮件在用户 Gmail 的已发送里）**。Pane 出新版本时，README 里的版本和哈希要跟着重新核对。
 - 用户偏好“能用浏览器做的就用浏览器做”；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用他电脑上的 Codex。
 
 ## 4. 用户电脑环境（Windows 11）
