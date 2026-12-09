@@ -201,6 +201,7 @@ claude plugin test plugin   # /cowait 插件的 10 个测试（不在 npm test �
 31. **组件里按天判断要用面板传下来的 `now`，别用 `Date.now()`**：测试固定了时间，代码一半读 `now`、一半读真实时钟，就成了只在某几天能过的定时炸弹。2026-12-09 刚过午夜，“午夜前开始的每日谜题算前一天”的测试挂了：`Puzzle.tsx` 判断算不算当天用的是 `Date.now()`，测试固定在 12-07/12-08，真实日期一变就不对了。`Date.now()` 只用来记开始时间、当随机种子。
 32. **摆别人的窗口，样式位和 SDL 都会坑你**（2026-12-09 用 scrcpy 实测）：改 `GWL_STYLE` 时只动自己要改的位（标题栏、边框），别把整份旧样式写回去：里面的 `WS_VISIBLE`、`WS_MINIMIZE` 会让窗口“被标成可见/最小化”却没真的显示或还原。scrcpy（SDL）一次 `ShowWindow` 只走一步：隐藏的窗口最小化只会被显示出来，隐藏+最小化的窗口第一次“显示”还是最小化（所以有 `Bring` 循环、`Release` 先设空区域再显示再最小化）。改完用 `IsWindowVisible`/`IsIconic` 真看一遍，别信返回值。
 33. **Windows 助手的三个坑**：PowerShell 脚本太长放不进命令行（32767 字符，`spawn ENAMETOOLONG`），用环境变量 `COWAIT_WINCTL` + `Invoke-Expression` 传；`detached: true` 启动的 PowerShell 会自己开控制台、读不到管道输入，别用；调试脚本里调了 `FreeConsole` 的别在 Claude 的 PowerShell 工具里直接跑（那个会话的输出会断），从 Bash 里 `powershell.exe -File` 跑。
+34. **在真机上测 iPhone 窗口**（2026-12-09）：别碰用户自己的面板，用 esbuild 把一个引用 `src/phoneview.ts`、`src/winctl.ts` 的小脚本打包再跑（`WindowsCtl` 的管道都 unref 了，脚本要 `setInterval` 保活，否则 node 直接退出）；`Dock` 只认 Windows Terminal，要在 `wt -w new` 开的窗口里跑，conhost 不行；用 CDP 把测试窗口标题改掉，免得和用户的 `Cowait iPhone` 混。判断画面动没动用截图的像素差和整体位移，不用看内容。手机上的操作测完要恢复：多任务里中间那张卡不一定是刚才的 App，先截图看清再点。
 
 ## 8. 路线图 / 还没做的
 
