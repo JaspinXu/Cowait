@@ -1098,10 +1098,10 @@ describe('the phone tab', () => {
       await clickOn(app!, ' Phone ');
       await until(() => app!.lastFrame().includes('▶ Open phone'));
       await clickOn(app!, '▶ Open phone');
-      await until(() => app!.lastFrame().includes(' Screenshot'));
+      // The footer comes a render after the buttons (the tab reports its keys from an effect): wait for both.
+      await until(() => app!.lastFrame().includes(' Screenshot') && app!.lastFrame().includes('1–4 -/+ l phone keys'));
       const frame = app!.lastFrame();
       for (const b of ['Home', 'Apps', 'Alerts', 'Controls', 'Vol-', 'Vol+', 'Lock']) expect(frame).toContain(b);
-      expect(frame).toContain('1–4 -/+ l phone keys');
       expect(widest(frame)).toBeLessThanOrEqual(60);
       // The phone starts on the row right below the buttons.
       const lines = frame.split('\n');
