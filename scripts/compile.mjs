@@ -3,9 +3,10 @@
 //
 //   node scripts/compile.mjs                           all five targets
 //   node scripts/compile.mjs --target bun-linux-x64    only these (repeat, or separate with commas)
-//   node scripts/compile.mjs --sums                    only rewrite release/SHA256SUMS (e.g. after codesigning)
+//   node scripts/compile.mjs --sums                    only rewrite release/SHA256SUMS and the notices (e.g. after codesigning)
 //
-// Output: release/cowait-<os>-<arch>[.exe] and release/SHA256SUMS (sha256sum format).
+// Output: release/cowait-<os>-<arch>[.exe], release/SHA256SUMS (sha256sum format) and
+// release/THIRD_PARTY_LICENSES.txt (dist/'s, plus the Bun runtime the executables carry).
 // Bun comes from $BUN, else `bun` on PATH, else `npx bun@BUN_VERSION`.
 // Cross-compiling downloads each target's runtime (~100 MB) once. Unless BUN_INSTALL_CACHE_DIR is
 // set, that cache goes to node_modules/.cache/bun inside this clone instead of the home folder.
@@ -14,6 +15,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BUN_NOTICE } from './notices.mjs';
 
 const TARGETS = ['bun-windows-x64', 'bun-linux-x64', 'bun-linux-arm64', 'bun-darwin-x64', 'bun-darwin-arm64'];
 const BUN_VERSION = '1.4.4';
@@ -77,6 +79,18 @@ function writeSums() {
   console.log(`  ${'SHA256SUMS'.padEnd(28)} ${files.length} file(s)`);
 }
 
+/** The executables carry dist/cli.js's libraries and the Bun runtime: their notices go in the release. */
+function writeNotices() {
+  const dist = 'dist/THIRD_PARTY_LICENSES.txt';
+  if (!fs.existsSync(dist)) {
+    console.error(`${dist} is missing: run node scripts/build.mjs`);
+    process.exit(1);
+  }
+  const text = fs.readFileSync(dist, 'utf8').replace('Written by scripts/build.mjs', 'Written by scripts/build.mjs and scripts/compile.mjs');
+  fs.writeFileSync(path.join(OUT, 'THIRD_PARTY_LICENSES.txt'), `${text.trimEnd()}\n\n${BUN_NOTICE}`);
+  console.log(`  ${'THIRD_PARTY_LICENSES.txt'.padEnd(28)} dist/'s + the Bun runtime`);
+}
+
 const argv = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -100,3 +114,4 @@ if (!argv.includes('--sums')) {
 }
 console.log('');
 writeSums();
+writeNotices();

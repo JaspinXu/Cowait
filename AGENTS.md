@@ -9,7 +9,8 @@
 > [鼠标与手机页](docs/history/2026-12-07-mouse-phone.md)（降低上手门槛、全鼠标操作、把手机投到面板旁边）、
 > [发布前加固](docs/history/2026-12-08-release-hardening.md)（按“明天交给上万用户”的标准全面审查：83 条问题分 8 组并行修复，真实 Claude Code 端到端验证）、
 > [手机放进手机页](docs/history/2026-12-09-phone-on-tab.md)（不 fork Pane，Cowait 自己的 iPhone 窗口；安卓模拟器实测）、
-> [宣传片](docs/history/2026-12-10-promo-film.md)（76 秒，面板画面从真实面板录，官网和 README 都放了）。
+> [宣传片](docs/history/2026-12-10-promo-film.md)（76 秒，面板画面从真实面板录，官网和 README 都放了）、
+> [许可证复核](docs/history/2026-12-10-licenses.md)（MIT 仍最合适；补上打包进去的第三方库和 Bun 的许可证声明）。
 > 和用户沟通用**中文**。
 
 ---
@@ -21,7 +22,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 **游戏**（周五上线：像素视觉小说；捉虫地牢、栈机谜题、代码速打）、**学习**（抽认卡，含“用 Claude 刚写的代码出题”）、**手机**（把 iPhone/Android 投屏窗口摆到面板旁边，Claude 干完自动收起）、**我**（等级、连续天数、今日任务、成就、设置）。
 经济：⚡ 能量靠你认真审代码/刷卡/任务赚、用来玩游戏（先审后玩；没看就过不算）；💰 金币只看 Claude 的成果（干活 +3、测试通过 +10）。
 产品主线：审阅是核心，游戏和学习是奖励；激励必须对齐；审阅覆盖率必须可信；留存靠“每天都有理由回来”（连续天数、每日谜题、任务、周回顾），而不是挂机奖励。
-**开源、免费、没有付费版**（MIT，用户 2026-11-01 决定）：不要再加付费墙、许可证或“Pro”之类的东西，除非用户主动提出。
+**开源、免费、没有付费版**（MIT，用户 2026-11-01 决定，2026-12-10 复核过）：不要再加付费墙、许可证或“Pro”之类的东西，除非用户主动提出。
 
 ## 2. 当前状态（2026-12-08）
 
@@ -30,7 +31,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 版本 | **1.3.0**（2026-12-09：手机放进手机页、Windows 上 Cowait 自己的 iPhone 窗口（滚轮、手机按键、截图，真 iPhone 实测）、`/cowait` 插件和 `cowait close`、周五上线在窄面板也画立绘）；之前是 1.2.0（2026-12-08，鼠标、新欢迎页、手机页、发布前加固）、1.1.0（2026-12-07，周五上线）、1.0.0（2026-11-01）。之后的改动写进 `CHANGELOG.md` 的 Unreleased，用户没说发就不发 |
 | 仓库 | **公开** `https://github.com/JaspinXu/Cowait`，MIT 开源（仓库名首字母大写是用户要求） |
 | npm | 包名 **`cowait-cli`**（命令仍是 `cowait`），**1.3.0 已于 2026-12-09 发布**（用户本人两步验证；和 `v1.3.0` 标签逐字节一致，sha1 `c6317253…`；从 npm 装到干净目录实测 `--version`、hook、`close`、`doctor` 都通过）；1.2.0 是 2026-12-08，1.1.0 是 2026-12-07，1.0.0 是 2026-11-01。npm 页面上的 README 是发布时那一版，之后的改动要等下次发版才同步，1.0.0 从 npm 装到干净目录实测可用（`--version`、`doctor` 的 hook 实测都通过）。`cowait` 被 npm 拒了：和一个已有的空包 `co-wait` 太像（npm 防仿冒规则），用户选了 `cowait-cli`。npm 账号 `jaspin`，开了两步验证 |
-| 测试 | 695 个（`npm test`，每个平台按平台跳过约 6 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
+| 测试 | 698 个（`npm test`，每个平台按平台跳过约 6 个）。UI 测试按坑 17/26 等画面再按键，2026-12-08 整套在本机满载下连跑两次全过；CI 上失败的用例仍自动重试 2 次 |
 | 分发渠道 | npm（见上）和从源码装（`git clone` + `npm install -g .`）。**官网已上线** https://jaspinxu.github.io/Cowait/ （Pages 用 Actions 部署，改 `site/` 或 `docs/media/` 就会自动发布；有 `llms.txt`、站点地图、schema.org 结构化数据）。**独立可执行文件已发布**：GitHub Release 最新是 `v1.3.0`（每版 5 个平台 + 安装脚本 + SHA256SUMS，Linux x64 和 macOS arm64 冒烟测试通过；1.0.0 的 Windows 版从 Release 用 install.ps1 装到测试目录实测通过）。发布标签：用户明确说"发"之后 Claude 可以推（1.1.0、1.2.0、1.3.0 都是这样），没说就不要推 |
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
@@ -56,8 +57,8 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 - README 保持双语风格（居中标题 + 动图 + 徽章 + 导航行 + 叙事开头 + 三列亮点表），中英文同步改；徽章和“开发”一节里的测试数跟着改。
 - **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 全部由 `npm run media` 从真实面板录出来，界面改了就重录；例外是宣传片 `film-*`，由 `promo/` 渲染（见 `promo/README.md`），界面、功能或数字变了要核对台词、重录 `promo/film/panel.json` 再重渲。官网 `site/` 也是浅色。
 - **记录每轮标题是有意改变的隐私边界**：hook 只存你消息的第一行（最多 60 字），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别再往日志里存更多 prompt 内容。
-- **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL，用户自己下载），画面不经过 Cowait，这样 Cowait 才能保持 MIT。Pane 1.4.0 已做过静态审查（2026-12-07，结论见 README“关于 Pane”）：exe 与源码和官方 PyPI 包一致、不外传；发现一个本地服务的问题，**按 Pane 的 SECURITY.md 私下报告，细节不要写进这个公开仓库（2026-12-09 已用用户的 Gmail 私下发邮件给维护者：Pane 仓库没开 GitHub 私密报告；等对方回复；审查材料 `G:\paneaudit` 已随本地清理进了回收站，发出的邮件在用户 Gmail 的已发送里）**。Pane 出新版本时，README 里的版本和哈希要跟着重新核对。
-- 用户偏好“能用浏览器做的就用浏览器做”；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用他电脑上的 Codex。
+- **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL，用户自己下载），画面不经过 Cowait，这样 Cowait 才能保持 MIT。**打包进 `dist/` 的库**：`build.mjs` 把它们的许可证全文写进 `dist/THIRD_PARTY_LICENSES.txt`（随 npm 包发出），白名单（MIT/ISC/BSD/Apache-2.0/0BSD，`scripts/notices.mjs`）以外的许可证或拿不到许可证文本的包会让构建失败：加依赖撞上了就换库，别直接改白名单；npm 包里没有许可证文件的（如 `yoga-layout`）在 `COPYRIGHT` 里补版权行。Release 附带加了 Bun 一节的同名文件（`compile.mjs` 写）。宣传片配乐是 Pixabay Content License，不归 MIT（README 写了）。Pane 1.4.0 已做过静态审查（2026-12-07，结论见 README“关于 Pane”）：exe 与源码和官方 PyPI 包一致、不外传；发现一个本地服务的问题，**按 Pane 的 SECURITY.md 私下报告，细节不要写进这个公开仓库（2026-12-09 已用用户的 Gmail 私下发邮件给维护者：Pane 仓库没开 GitHub 私密报告；等对方回复；审查材料 `G:\paneaudit` 已随本地清理进了回收站，发出的邮件在用户 Gmail 的已发送里）**。Pane 出新版本时，README 里的版本和哈希要跟着重新核对。
+- 用户偏好“能用浏览器做的就用浏览器做”；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用用户电脑上的 Codex。
 
 ## 4. 用户电脑环境（Windows 11）
 
@@ -128,7 +129,8 @@ src/
   demo.ts            `cowait demo`（每轮带标题）；导出 CWD/EDITS/TITLES 给录图用
   cli.ts             所有子命令
 scripts/
-  build.mjs          esbuild 打包（define __COWAIT_VERSION__、__COWAIT_HOOK_ENTRY__）
+  build.mjs          esbuild 打包（define __COWAIT_VERSION__、__COWAIT_HOOK_ENTRY__），并写 dist/THIRD_PARTY_LICENSES.txt
+  notices.mjs        第三方许可证：从 metafile 拼清单、白名单检查；Bun 运行时那一节（compile.mjs 用）
   compile.mjs        Bun 编五个平台的独立可执行文件到 release/（gitignore）
   install.sh / install.ps1   独立可执行文件安装脚本（校验 SHA256、装到用户目录、重复运行即升级）
   site.mjs           把 site/ 和 docs/media 拼成可发布的官网目录（默认 data/site）
@@ -158,7 +160,7 @@ promo/               宣传片的源：capture（真实面板录成 panel.json�
 ## 6. 常用命令
 
 ```bash
-npm test              # 先打包再跑 695 个测试
+npm test              # 先打包再跑 698 个测试
 npm run build         # tsc 类型检查 + esbuild 打包（改完 src 必须跑，并提交 dist）
 npm run compile       # Bun 编独立可执行文件到 release/（--target bun-windows-x64 只编一个）
 npm run media         # 重录 docs/media（中英 GIF + 4 张截图，约 2 分钟）；只要截图：npm run media -- png

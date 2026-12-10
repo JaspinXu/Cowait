@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-695%20passing-2ea44f" alt="695 tests passing">
+<img src="https://img.shields.io/badge/tests-698%20passing-2ea44f" alt="698 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -348,7 +348,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 695 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 698 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)
@@ -385,5 +385,7 @@ scripts/                build, compile, install scripts, media recording
 ## License
 
 [MIT](LICENSE)
+
+The libraries bundled into `dist/cli.js` (Ink, React and their dependencies) keep their own licenses, all MIT, ISC or BSD; their notices are in [`dist/THIRD_PARTY_LICENSES.txt`](dist/THIRD_PARTY_LICENSES.txt), which the build writes and checks. The standalone executables also carry the Bun runtime: each release has a `THIRD_PARTY_LICENSES.txt` that covers it too. The music in the promo film is [“Funky Friday Night”](https://pixabay.com/music/video-games-funky-friday-night-chiptune-upbeat-electronic-synth-90s-happy-160030/) by melodyayresgriffiths, used under the Pixabay Content License; it is not part of the MIT license.
 
 Cowait is an independent project, not affiliated with or endorsed by Anthropic, Apple, Google, or the makers of Pane and scrcpy. Claude and Claude Code are trademarks of Anthropic; iPhone and iPhone Mirroring are trademarks of Apple Inc.; Android is a trademark of Google LLC. They are named here only to say what Cowait works with.

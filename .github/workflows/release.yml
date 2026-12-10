@@ -101,10 +101,11 @@ jobs:
         with:
           name: binaries-darwin-signed
           path: signed
-      - name: Checksums and install scripts
+      - name: Checksums, license notices and install scripts
         run: |
           # The signed macOS binaries replace the unsigned ones.
           cp -f signed/cowait-darwin-* release/
+          # Also writes release/THIRD_PARTY_LICENSES.txt (from the committed dist/ + the Bun runtime).
           node scripts/compile.mjs --sums
           cp scripts/install.sh scripts/install.ps1 release/
           cat release/SHA256SUMS
@@ -114,7 +115,7 @@ jobs:
         run: |
           pre=""
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" release/cowait-* release/SHA256SUMS release/install.sh release/install.ps1 \
+          gh release create "$GITHUB_REF_NAME" release/cowait-* release/SHA256SUMS release/THIRD_PARTY_LICENSES.txt release/install.sh release/install.ps1 \
             --title "Cowait $GITHUB_REF_NAME" --generate-notes --verify-tag $pre
       - name: Publish to npm
         if: env.HAS_NPM_TOKEN == 'true'

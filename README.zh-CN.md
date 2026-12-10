@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-695%20%E9%80%9A%E8%BF%87-2ea44f" alt="695 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-698%20%E9%80%9A%E8%BF%87-2ea44f" alt="698 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -343,7 +343,7 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 695 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
+npm test          # 先打包，再跑 698 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）
@@ -380,5 +380,7 @@ scripts/                打包、编译、安装脚本、录制配图
 ## License
 
 [MIT](LICENSE)
+
+打包进 `dist/cli.js` 的第三方库（Ink、React 和它们的依赖）保留各自的许可证，都是 MIT、ISC 或 BSD；它们的版权声明在 [`dist/THIRD_PARTY_LICENSES.txt`](dist/THIRD_PARTY_LICENSES.txt)，由构建脚本生成并检查。独立可执行文件里还带着 Bun 运行时，每个 Release 附带的 `THIRD_PARTY_LICENSES.txt` 也包括它。宣传片的配乐是 melodyayresgriffiths 的[「Funky Friday Night」](https://pixabay.com/music/video-games-funky-friday-night-chiptune-upbeat-electronic-synth-90s-happy-160030/)，按 Pixabay Content License 使用，不在 MIT 许可范围内。
 
 Cowait 是独立项目，和 Anthropic、Apple、Google 以及 Pane、scrcpy 的作者都没有关联，也没有得到他们的认可。Claude 和 Claude Code 是 Anthropic 的商标；iPhone 和 iPhone 镜像（iPhone Mirroring）是 Apple Inc. 的商标；Android 是 Google LLC 的商标。这里提到它们只是为了说明 Cowait 能和什么一起用。

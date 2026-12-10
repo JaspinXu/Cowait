@@ -1,7 +1,8 @@
 // Bundle Cowait into two self-contained files so it runs straight from a clone,
 // with no `npm install` on the user's machine.
 import { build } from 'esbuild';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { thirdPartyNotices } from './notices.mjs';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 
@@ -12,7 +13,9 @@ const common = {
   platform: 'node',
   format: 'esm',
   target: 'node20',
+  // The bundled libraries' licenses go in one file instead (dist/THIRD_PARTY_LICENSES.txt, below).
   legalComments: 'none',
+  metafile: true,
   logLevel: 'warning',
   // CommonJS dependencies (React) call require(); give the ESM bundle one.
   banner: { js: "import { createRequire as __cowaitRequire } from 'node:module'; const require = __cowaitRequire(import.meta.url);" },
@@ -47,5 +50,15 @@ const common = {
 
 // The hook runs on every tool call: keep it tiny and dependency-free.
 // __COWAIT_HOOK_ENTRY__ says which bundle may start a hook run on load (see src/hook.ts).
-await build({ ...common, define: { ...common.define, __COWAIT_HOOK_ENTRY__: 'true' }, entryPoints: ['src/hook.ts'], outfile: 'dist/hook.js' });
-await build({ ...common, define: { ...common.define, __COWAIT_HOOK_ENTRY__: 'false' }, entryPoints: ['src/cli.ts'], outfile: 'dist/cli.js' });
+const hook = await build({ ...common, define: { ...common.define, __COWAIT_HOOK_ENTRY__: 'true' }, entryPoints: ['src/hook.ts'], outfile: 'dist/hook.js' });
+const cli = await build({ ...common, define: { ...common.define, __COWAIT_HOOK_ENTRY__: 'false' }, entryPoints: ['src/cli.ts'], outfile: 'dist/cli.js' });
+
+// The notices of every library that made it into the bundles. Stops the build (with the bundles
+// removed) when one is under a license Cowait cannot ship under MIT, or ships no license text.
+try {
+  writeFileSync('dist/THIRD_PARTY_LICENSES.txt', thirdPartyNotices([hook.metafile, cli.metafile]));
+} catch (e) {
+  rmSync('dist', { recursive: true, force: true });
+  console.error(e.message);
+  process.exit(1);
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Third-party license notices.** `dist/cli.js` bundles Ink, React and 35 other libraries (MIT, ISC and BSD), and the build used to drop their copyright notices. The build now writes them all to `dist/THIRD_PARTY_LICENSES.txt` (in the npm package too), and stops if a bundled library is under any other license or ships no license text, so a copyleft dependency cannot slip in. Releases add a `THIRD_PARTY_LICENSES.txt` that also covers the Bun runtime inside the standalone executables (JavaScriptCore is LGPL-2: it says how to rebuild with your own). The README says the promo film's music is under the Pixabay Content License, not MIT.
+
 ## 1.3.0 · 2026-12-09
 
 **Your phone on the Phone tab**
