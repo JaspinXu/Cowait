@@ -5,12 +5,16 @@
 <link rel="icon" href="data:,">
 <title>Cowait for Claude Code: the film</title>
 <style>
+  /* Chinese: Noto Sans SC (SIL OFL, fonts/OFL.txt), cut down to the film's characters by promo/fonts.py; only Han
+     characters and full-width punctuation (symbols such as ⎿ keep the fonts they always had) */
+  @font-face { font-family: "Noto Sans SC Film"; src: url("fonts/noto-sans-sc.woff2") format("woff2"); font-weight: 100 900;
+    unicode-range: U+2E80-2FDF, U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF; }
   :root {
     --teal: #0B7A83; --teal-ink: #0b6b73; --mint: #E3F1F2; --ink: #18212C; --ink-2: #4b5563; --line: #e3e8ee;
     --paper: #F6F8FA; --amber: #9a6700; --red: #cf222e; --green: #1a7f37; --orange: #d97706;
-    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-    --text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-    --mono: Consolas, "Cascadia Mono", ui-monospace, monospace;
+    --display: "Segoe UI Variable Display", "Segoe UI", "Noto Sans SC Film", system-ui, sans-serif;
+    --text: "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC Film", system-ui, sans-serif;
+    --mono: Consolas, "Cascadia Mono", "Noto Sans SC Film", ui-monospace, monospace;
   }
   html, body { margin: 0; background: #000; }
   #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); font-family: var(--display); color: var(--ink); }
@@ -26,6 +30,17 @@
   .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 0.04em 0.14em; margin-bottom: -0.14em; }
   .w > span { display: inline-block; }
   .fact { font: 600 34px/1.35 var(--text); color: var(--ink-2); letter-spacing: -0.01em; }
+  /* Chinese wants its own spacing: the Latin display tracking crowds Han characters */
+  .zh .display { letter-spacing: 0.01em; line-height: 1.1; }
+  .zh .fact, .zh .tag, .zh .gname, .zh .sub, .zh .meta { letter-spacing: 0.02em; }
+
+  /* burned-in subtitles (the Chinese cut): one line on a light plate, clear of the platforms' captions and buttons */
+  .subs { position: absolute; left: 0; right: 0; z-index: 90; text-align: center; pointer-events: none; }
+  .h .subs { bottom: 46px; }
+  .v .subs { top: 1350px; }
+  .subs span { display: inline-block; padding: 10px 30px 12px; border-radius: 18px; background: rgba(255,255,255,.95); color: var(--ink);
+    font: 700 52px/1.3 var(--text); letter-spacing: 0.03em; white-space: nowrap; box-shadow: 0 8px 26px rgba(24,33,44,.13), 0 0 0 1px rgba(24,33,44,.06); }
+  .h .subs span { font-size: 42px; }
 
   .cursor { position: absolute; left: 0; top: 0; width: 26px; height: 38px; transform-origin: 0 0; filter: drop-shadow(0 3px 5px rgba(0,0,0,.35)); z-index: 80; }
   .ripple { position: absolute; border-radius: 50%; border: 4px solid var(--teal); z-index: 79; }
@@ -72,7 +87,7 @@
   .term i { font-style: normal; display: block; flex: none; height: 20px; text-align: center; position: relative; }
   .term .w0 { width: 0 } .term .w1 { width: 9px } .term .w2 { width: 18px }
   .term .b { font-weight: 700 } .term .d { opacity: .5 }
-  .term .cjk { font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; font-size: 16px; }
+  .term .cjk { font-family: "Noto Sans SC Film", sans-serif; font-size: 16px; }
   .term .emo { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-size: 13px; }
   .term i::before { content: ""; position: absolute; border: 0 solid currentColor; }
   .term .h::before { left: 0; right: 0; top: 9.25px; border-top-width: 1.5px }
@@ -107,6 +122,18 @@
   .cmd .pr { color: #7dd3c0; }
   .meta { position: absolute; font: 600 32px var(--text); color: var(--ink-2); white-space: nowrap; }
   .meta b { color: var(--teal); font-weight: 700; }
+
+  .v .meta { font-size: 42px; }
+
+  /* the covers (?cover=WxH) */
+  .coverbrand { display: flex; align-items: center; gap: .3em; white-space: nowrap; color: var(--ink); }
+  .coverbrand .logo { width: 1.3em; height: 1.3em; display: block; }
+  .coverbrand b { font: 700 1.3em var(--display); letter-spacing: -0.04em; }
+  .coverbrand span:last-child { font: 600 .8em var(--text); color: var(--ink-2); margin-left: .2em; }
+  .covertitle { font-weight: 800; line-height: 1.16; letter-spacing: 0.01em; color: var(--ink); white-space: nowrap; }
+  .en .covertitle { letter-spacing: -0.035em; line-height: 1.04; }
+  .covertitle em { font-style: normal; color: var(--teal); }
+  .covertag { font: 700 1em var(--text); color: #fff; background: var(--teal); padding: .4em 1em; border-radius: .6em; white-space: nowrap; box-shadow: 0 10px 26px rgba(11,122,131,.3); }
 </style>
 </head>
 <body>

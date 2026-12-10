@@ -16,6 +16,7 @@ import { claimNotes } from '../src/feedback.js';
 import { saveDeck } from '../src/learn/decks.js';
 import { beginShift, newWeek } from '../src/game/friday.js';
 import type { IEvent } from '../src/events.js';
+import type { Lang } from '../src/i18n.js';
 import { renderSized } from '../test/render.js';
 
 export interface Frame {
@@ -29,7 +30,9 @@ export interface Clip {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SID = 'demo';
-const NOTE = 'returning 201 breaks the frontend, keep 200';
+/** The panel's language: capture.mjs sets it from its --lang (the film has a cut per language). */
+const LANG: Lang = process.env.COWAIT_PROMO_LANG === 'zh' ? 'zh' : 'en';
+const NOTE = { en: 'returning 201 breaks the frontend, keep 200', zh: '返回 201 前端会报错，保持 200' }[LANG];
 
 /** Someone a few days in: a streak going, a few levels, some energy. */
 function seasoned(): State {
@@ -61,8 +64,8 @@ function open(home: string, cols: number, rows: number, initial: State, prepare 
   process.env.COWAIT_HOME = home;
   prepare();
   // The panel reads config.json as it runs: write the shot's settings there too.
-  saveConfig({ ...DEFAULT_CONFIG, lang: 'en', bell: false, ...cfg });
-  return renderSized(<App cfg={{ ...DEFAULT_CONFIG, lang: 'en', bell: false, ...cfg }} lang="en" initial={initial} daily={0} pollMs={50} />, cols, rows);
+  saveConfig({ ...DEFAULT_CONFIG, lang: LANG, bell: false, ...cfg });
+  return renderSized(<App cfg={{ ...DEFAULT_CONFIG, lang: LANG, bell: false, ...cfg }} lang={LANG} initial={initial} daily={0} pollMs={50} />, cols, rows);
 }
 
 function claude(home: string) {
@@ -131,7 +134,7 @@ export async function turn(home: string, cols: number, rows: number): Promise<Cl
   const c = claude(home);
   const r = recorder(app);
   await r.at(1500);
-  c.prompt(TITLES.en[0]);
+  c.prompt(TITLES[LANG][0]);
   r.mark('prompt');
   await r.at(3000);
   c.tool('Read');
@@ -173,7 +176,7 @@ export async function glance(home: string, cols: number, rows: number, wait: num
   const app = open(home, cols, rows, s);
   const c = claude(home);
   const r = recorder(app);
-  c.prompt(TITLES.en[1]);
+  c.prompt(TITLES[LANG][1]);
   c.tool('Edit', { edit: EDITS[4] });
   c.tool('Write', { edit: EDITS[3] });
   await r.at(600);
@@ -230,7 +233,7 @@ export async function fridayChoice(home: string, cols: number, rows: number): Pr
   const app = open(home, cols, rows, s, undefined, { motion: false });
   const r = recorder(app);
   await r.at(300);
-  for (let i = 0; i < 6 && !/1-2 choose/.test(app.lastFrame()); i++) {
+  for (let i = 0; i < 6 && !/1-2 (choose|选择)/.test(app.lastFrame()); i++) {
     await r.key(' ');
     await sleep(150);
   }
@@ -243,7 +246,7 @@ export async function fridayChoice(home: string, cols: number, rows: number): Pr
 
 /** Press Tab until the Play tab's game list is up (the panel may pick a tab of its own as it starts). */
 async function playTab(app: { lastFrame: () => string }, r: { key: (s: string) => Promise<void> }) {
-  for (let i = 0; i < 6 && !/Friday Ship/.test(app.lastFrame()); i++) {
+  for (let i = 0; i < 6 && !/Friday Ship|周五上线/.test(app.lastFrame()); i++) {
     await r.key('\t');
     await sleep(350);
   }
@@ -261,7 +264,7 @@ async function game(home: string, cols: number, rows: number, keys: string[], wa
     // `@line:N`: type the first N characters of the line the game shows (Code Sprint picks its snippet at random).
     const m = /^@line:(\d+)$/.exec(keys[i]);
     const plain = app.lastFrame().replace(/\x1b\[[0-9;]*m/g, '');
-    const line = m ? (/snippets\n\s*\n?\s*(\S.*)/.exec(plain)?.[1] ?? '').slice(0, Number(m[1])) : keys[i];
+    const line = m ? (/(?:snippets|内置代码片段)\n\s*\n?\s*(\S.*)/.exec(plain)?.[1] ?? '').slice(0, Number(m[1])) : keys[i];
     await r.type(line, 70);
     await sleep(waits[i] ?? 300);
   }
@@ -283,14 +286,20 @@ export async function learn(home: string, cols: number, rows: number): Promise<s
   const app = open(home, cols, rows, s, () =>
     saveDeck({
       id: 'changes-demo',
-      title: 'Recent changes · 2026-12-10 09:30',
+      title: { en: 'Recent changes · 2026-12-10 09:30', zh: '最近的改动 · 2026-12-10 09:30' }[LANG],
       generated: true,
       createdAt: Date.now(),
       cards: [
         {
           id: 'changes-demo.1',
-          q: 'Why does POST /orders now run OrderInput.safeParse before db.orders.create?',
-          a: 'So a malformed body is rejected with a 400 and the validation errors instead of being written to the database.',
+          q: {
+            en: 'Why does POST /orders now run OrderInput.safeParse before db.orders.create?',
+            zh: '为什么 POST /orders 现在要先跑 OrderInput.safeParse，再调用 db.orders.create？',
+          }[LANG],
+          a: {
+            en: 'So a malformed body is rejected with a 400 and the validation errors instead of being written to the database.',
+            zh: '这样格式不对的请求会直接返回 400 和校验错误，而不是写进数据库。',
+          }[LANG],
         },
       ],
     }),

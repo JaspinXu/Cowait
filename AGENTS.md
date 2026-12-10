@@ -9,7 +9,7 @@
 > [鼠标与手机页](docs/history/2026-12-07-mouse-phone.md)（降低上手门槛、全鼠标操作、把手机投到面板旁边）、
 > [发布前加固](docs/history/2026-12-08-release-hardening.md)（按“明天交给上万用户”的标准全面审查：83 条问题分 8 组并行修复，真实 Claude Code 端到端验证）、
 > [手机放进手机页](docs/history/2026-12-09-phone-on-tab.md)（不 fork Pane，Cowait 自己的 iPhone 窗口；安卓模拟器实测）、
-> [宣传片](docs/history/2026-12-10-promo-film.md)（76 秒，面板画面从真实面板录，官网和 README 都放了）、
+> [宣传片](docs/history/2026-12-10-promo-film.md)（76 秒，面板画面从真实面板录，官网和 README 都放了；另有一条中文配音的竖屏版，同一个文件发抖音、小红书、B 站）、
 > [许可证复核](docs/history/2026-12-10-licenses.md)（MIT 仍最合适；补上打包进去的第三方库和 Bun 的许可证声明）。
 > 和用户沟通用**中文**。
 
@@ -55,7 +55,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 - 每次改进后：跑测试 → 提交 → **推到 GitHub**。提交身份 `Zhaobin Xu <sea.xuo@gmail.com>`，加你所在环境要求的 AI 署名行。
 - 仓库命名不要连字符/下划线；不留过程文件和一次性脚本；**删文件前先告诉用户删哪些**。
 - README 保持双语风格（居中标题 + 动图 + 徽章 + 导航行 + 叙事开头 + 三列亮点表），中英文同步改；徽章和“开发”一节里的测试数跟着改。
-- **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 全部由 `npm run media` 从真实面板录出来，界面改了就重录；例外是宣传片 `film-*`，由 `promo/` 渲染（见 `promo/README.md`），界面、功能或数字变了要核对台词、重录 `promo/film/panel.json` 再重渲。官网 `site/` 也是浅色。
+- **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 全部由 `npm run media` 从真实面板录出来，界面改了就重录；例外是宣传片 `film-*`，由 `promo/` 渲染（见 `promo/README.md`），界面、功能或数字变了要核对台词、重录 `promo/film/panel.json` 再重渲。中文竖屏版（`render.mjs --cut zh`，中文旁白在 `promo/voice/zh/`、面板在 `panel.zh.json`）的成片和封面不进仓库；改了 `lib.js`/`film.js` 要抽帧核对英文片没变。官网 `site/` 也是浅色。
 - **记录每轮标题是有意改变的隐私边界**：hook 只存你消息的第一行（最多 60 字），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别再往日志里存更多 prompt 内容。
 - **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL，用户自己下载），画面不经过 Cowait，这样 Cowait 才能保持 MIT。**打包进 `dist/` 的库**：`build.mjs` 把它们的许可证全文写进 `dist/THIRD_PARTY_LICENSES.txt`（随 npm 包发出），白名单（MIT/ISC/BSD/Apache-2.0/0BSD，`scripts/notices.mjs`）以外的许可证或拿不到许可证文本的包会让构建失败：加依赖撞上了就换库，别直接改白名单；npm 包里没有许可证文件的（如 `yoga-layout`）在 `COPYRIGHT` 里补版权行。Release 附带加了 Bun 一节的同名文件（`compile.mjs` 写）。宣传片配乐是 Pixabay Content License，不归 MIT（README 写了）。Pane 1.4.0 已做过静态审查（2026-12-07，结论见 README“关于 Pane”）：exe 与源码和官方 PyPI 包一致、不外传；发现一个本地服务的问题，**按 Pane 的 SECURITY.md 私下报告，细节不要写进这个公开仓库（2026-12-09 已用用户的 Gmail 私下发邮件给维护者：Pane 仓库没开 GitHub 私密报告；等对方回复；审查材料 `G:\paneaudit` 已随本地清理进了回收站，发出的邮件在用户 Gmail 的已发送里）**。Pane 出新版本时，README 里的版本和哈希要跟着重新核对。
 - 用户偏好“能用浏览器做的就用浏览器做”；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用用户电脑上的 Codex。

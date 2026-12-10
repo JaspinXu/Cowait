@@ -3,7 +3,7 @@
  * Records the promo film's panel footage from the real panel (promo/capture.tsx) and writes
  * promo/film/panel.json: each clip's frames as terminal HTML (one <i> per cell, as
  * scripts/media/record.mjs draws them), how long each stayed up, and the clip's marks.
- *   node promo/capture.mjs [scratch dir]     (default: data/.promo, removed afterwards)
+ *   node promo/capture.mjs [scratch dir] [--lang zh]   (default: data/.promo; English → panel.json, Chinese → panel.zh.json)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,11 @@ import { build } from 'esbuild';
 import stringWidth from 'string-width';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const tmp = path.resolve(process.argv[2] || path.join(root, 'data', '.promo'));
+const args = process.argv.slice(2);
+const li = args.indexOf('--lang');
+const LANG = li >= 0 ? args.splice(li, 2)[1] : 'en';
+process.env.COWAIT_PROMO_LANG = LANG;
+const tmp = path.resolve(args[0] || path.join(root, 'data', '.promo'));
 const COLS = 70;
 const ROWS = 28;
 
@@ -143,7 +147,7 @@ for (const name of ['fridayChoice', 'puzzle', 'sprint', 'learn', 'me']) {
   out.stills[name] = termRows(await cap[name](home(name), COLS, ROWS));
   console.log('still', name);
 }
-const target = path.join(root, 'promo', 'film', 'panel.json');
+const target = path.join(root, 'promo', 'film', LANG === 'zh' ? 'panel.zh.json' : 'panel.json');
 fs.mkdirSync(path.dirname(target), { recursive: true });
 fs.writeFileSync(target, JSON.stringify(out));
 // Plain-text dump of every frame and still, to check the shots without a browser.
