@@ -1,0 +1,56 @@
+1
+00:00:00,800 --> 00:00:03,360
+Half of working with Claude Code is waiting.
+
+2
+00:00:04,300 --> 00:00:07,900
+You watch the spinner, while the code it writes
+goes by unread.
+
+3
+00:00:11,200 --> 00:00:13,510
+Cowait turns that wait into review.
+
+4
+00:00:14,800 --> 00:00:19,360
+It's a side panel that sits right next to
+Claude. One command opens it.
+
+5
+00:00:21,800 --> 00:00:26,530
+After every turn, it lists what Claude changed,
+titled with what you asked for.
+
+6
+00:00:30,700 --> 00:00:36,670
+Type one line about a change, and Claude gets it on its
+very next step, without being interrupted.
+
+7
+00:00:37,400 --> 00:00:39,380
+Approve the rest with one key.
+
+8
+00:00:41,300 --> 00:00:45,660
+A quick glance doesn't count. Only what you
+actually read earns energy.
+
+9
+00:00:46,800 --> 00:00:53,230
+Spend it on Friday Ship. It's a pixel-art visual
+novel about a week with an AI coding agent.
+
+10
+00:00:53,400 --> 00:00:58,470
+Or a daily puzzle, a typing sprint, and
+flashcards on the code Claude just wrote.
+
+11
+00:01:01,000 --> 00:01:05,810
+Streaks and daily quests bring you back, earned
+by reviewing, never by idling.
+
+12
+00:01:08,300 --> 00:01:13,380
+Cowait. Made for Claude Code. Free and open
+source. Install it with one line.

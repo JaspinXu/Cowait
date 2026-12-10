@@ -22,12 +22,15 @@
 </p>
 
 <h3>
+<a href="https://jaspinxu.github.io/Cowait/?lang=en#film">▶ The film</a> ·
 <a href="#install">Install</a> ·
 <a href="#the-five-tabs">The five tabs</a> ·
 <a href="#a-reason-to-come-back-every-day">Every day</a> ·
 <a href="#open-source">Open source</a> ·
 <a href="#privacy">Privacy</a>
 </h3>
+
+<a href="https://jaspinxu.github.io/Cowait/?lang=en#film"><img src="docs/media/film-en.jpg" alt="Watch the 76-second Cowait film" width="640"></a>
 
 </div>
 

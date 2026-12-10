@@ -8,7 +8,8 @@
 > [周五上线](docs/history/2026-12-07-friday-ship.md)（借鉴之前做过的网页视觉小说，做成终端里的像素视觉小说）、
 > [鼠标与手机页](docs/history/2026-12-07-mouse-phone.md)（降低上手门槛、全鼠标操作、把手机投到面板旁边）、
 > [发布前加固](docs/history/2026-12-08-release-hardening.md)（按“明天交给上万用户”的标准全面审查：83 条问题分 8 组并行修复，真实 Claude Code 端到端验证）、
-> [手机放进手机页](docs/history/2026-12-09-phone-on-tab.md)（不 fork Pane，Cowait 自己的 iPhone 窗口；安卓模拟器实测）。
+> [手机放进手机页](docs/history/2026-12-09-phone-on-tab.md)（不 fork Pane，Cowait 自己的 iPhone 窗口；安卓模拟器实测）、
+> [宣传片](docs/history/2026-12-10-promo-film.md)（76 秒，面板画面从真实面板录，官网和 README 都放了）。
 > 和用户沟通用**中文**。
 
 ---
@@ -34,7 +35,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
 | 独立可执行文件 | Bun 编译。Windows x64 版在用户电脑上实测通过（面板、hook、doctor、install）；Linux x64 和 macOS arm64 在 v1.0.0 的 release workflow 冒烟测试里运行通过；linux-arm64、darwin-x64 只编译过、没运行过（本机 WSL 坏了） |
-| 用户电脑上的安装 | **2026-12-09 项目暂告一段落，本地整体清理了**：`G:\Cowait`、全局 `cowait` 链接、测安卓用的 `G:ndroid`（SDK、模拟器、scrcpy）和 `~/.android`、Pane 审查材料 `G:\paneaudit`、旧会话记录都删了（不可再生的进了回收站）。**再开发时**：`git clone https://github.com/JaspinXu/Cowait G:\Cowait` → `npm install --cache G:\Cowait\.npm-cache` → `npm install -g G:\Cowait`（`cowait` 命令指向 clone）→ 在 `G:\Cowait` 里 `cowait install --project`。别同时 `npm i -g cowait-cli`：两个包都提供 `cowait` 命令会冲突 |
+| 用户电脑上的安装 | **2026-12-10 为做宣传片重新 clone 到 `G:\Cowait` 并装了依赖（`node_modules`、`.npm-cache`），没有全局链接、没装 hook。** 之前：**2026-12-09 项目暂告一段落，本地整体清理了**：`G:\Cowait`、全局 `cowait` 链接、测安卓用的 `G:ndroid`（SDK、模拟器、scrcpy）和 `~/.android`、Pane 审查材料 `G:\paneaudit`、旧会话记录都删了（不可再生的进了回收站）。**再开发时**：`git clone https://github.com/JaspinXu/Cowait G:\Cowait` → `npm install --cache G:\Cowait\.npm-cache` → `npm install -g G:\Cowait`（`cowait` 命令指向 clone）→ 在 `G:\Cowait` 里 `cowait install --project`。别同时 `npm i -g cowait-cli`：两个包都提供 `cowait` 命令会冲突 |
 | 数据目录 | `G:\Cowait\data`（clone 安装数据跟着程序走；npm 和独立可执行文件用 `~/.cowait`） |
 | **用户全局 Claude Code 配置** | **没装**。`C:\Users\19826\.claude\settings.json` 没动过；改全局之前必须再问用户 |
 | 项目级安装 | 重新 clone 后在 `G:\Cowait` 里 `cowait install --project`（写 `.claude/settings.local.json`，已 gitignore） |
@@ -53,7 +54,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 - 每次改进后：跑测试 → 提交 → **推到 GitHub**。提交身份 `Zhaobin Xu <sea.xuo@gmail.com>`，加你所在环境要求的 AI 署名行。
 - 仓库命名不要连字符/下划线；不留过程文件和一次性脚本；**删文件前先告诉用户删哪些**。
 - README 保持双语风格（居中标题 + 动图 + 徽章 + 导航行 + 叙事开头 + 三列亮点表），中英文同步改；徽章和“开发”一节里的测试数跟着改。
-- **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 全部由 `npm run media` 从真实面板录出来，界面改了就重录。官网 `site/` 也是浅色。
+- **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 全部由 `npm run media` 从真实面板录出来，界面改了就重录；例外是宣传片 `film-*`，由 `promo/` 渲染（见 `promo/README.md`），界面、功能或数字变了要核对台词、重录 `promo/film/panel.json` 再重渲。官网 `site/` 也是浅色。
 - **记录每轮标题是有意改变的隐私边界**：hook 只存你消息的第一行（最多 60 字），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别再往日志里存更多 prompt 内容。
 - **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL，用户自己下载），画面不经过 Cowait，这样 Cowait 才能保持 MIT。Pane 1.4.0 已做过静态审查（2026-12-07，结论见 README“关于 Pane”）：exe 与源码和官方 PyPI 包一致、不外传；发现一个本地服务的问题，**按 Pane 的 SECURITY.md 私下报告，细节不要写进这个公开仓库（2026-12-09 已用用户的 Gmail 私下发邮件给维护者：Pane 仓库没开 GitHub 私密报告；等对方回复；审查材料 `G:\paneaudit` 已随本地清理进了回收站，发出的邮件在用户 Gmail 的已发送里）**。Pane 出新版本时，README 里的版本和哈希要跟着重新核对。
 - 用户偏好“能用浏览器做的就用浏览器做”；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用他电脑上的 Codex。
@@ -138,7 +139,8 @@ site/index.html      产品官网（中英双语、浅色、单文件）
 test/                vitest（vitest.config.ts 只收 test/，否则会把 .claude/worktrees 里的副本也跑一遍）
 plugin/              /cowait 的 Claude Code 插件（hooks/register.ts + register.test.ts；.claude-plugin/types/ 是引擎写的，已忽略）
 .claude-plugin/      marketplace.json：让这个仓库本身就是插件市场，列出 plugin/
-docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*.png（phone 只给官网用）
+docs/media/          README 配图：demo-*.gif、review/friday/learn/phone/me-*.png（phone 只给官网用）；宣传片 film-en/zh.mp4 和封面
+promo/               宣传片的源：capture（真实面板录成 panel.json）、film/（逐帧渲染的网页）、render.mjs、mix.py、旁白；音乐不进仓库
 ```
 
 ### 关键数字

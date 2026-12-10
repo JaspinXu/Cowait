@@ -12,3 +12,5 @@ coverage/
 .claude/*.cowait-backup-*
 # Agent worktrees (Claude Code)
 .claude/worktrees/
+# Promo film music: Pixabay downloads (licence: Pixabay Content License), see promo/README.md
+promo/music/

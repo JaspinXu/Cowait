@@ -9,6 +9,9 @@
 (function () {
   var l = null;
   try { l = localStorage.getItem('cowait-lang'); } catch (e) {}
+  // a link may name the language (the READMEs link to the film with ?lang=)
+  var q = /[?&]lang=(zh|en)/.exec(location.search);
+  if (q) l = q[1];
   var langs = navigator.languages || [navigator.language || ''];
   for (var i = 0; i < langs.length && l !== 'zh' && l !== 'en'; i++) {
     var x = String(langs[i]).toLowerCase();
@@ -142,6 +145,8 @@ h1 .line { display: block; white-space: nowrap; }
 .screen img { width: 100%; height: auto; }
 .pause { display: block; margin: 10px 0 0 auto; font: 500 13.5px var(--sans); color: var(--muted); background: none; border: 0; padding: 4px 6px; cursor: pointer; }
 .pause:hover { color: var(--ink); }
+.film { max-width: 960px; }
+.film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--panel); }
 .pause .play, .pause.paused .stop { display: none; }
 .pause.paused .play { display: inline; }
 
@@ -283,6 +288,19 @@ footer .grow { flex: 1; }
     </div>
   </header>
 </div>
+
+<section id="film">
+  <div class="wrap">
+    <h2><span lang="zh-CN">76 秒看懂 Cowait</span><span lang="en">Cowait in 76 seconds</span></h2>
+    <p class="intro" lang="zh-CN">从等待、审阅到每天回来的理由。英文旁白，中文字幕。</p>
+    <p class="intro" lang="en">From the wait, to the review, to a reason to come back every day.</p>
+    <!-- Only the shown language's film can load (preload="none"; the other is display: none). Made in promo/ from the real panel. -->
+    <div class="screen film">
+      <video lang="zh-CN" controls playsinline preload="none" poster="media/film-poster.jpg" width="1920" height="1080"><source src="media/film-zh.mp4" type="video/mp4"></video>
+      <video lang="en" controls playsinline preload="none" poster="media/film-poster.jpg" width="1920" height="1080"><source src="media/film-en.mp4" type="video/mp4"></video>
+    </div>
+  </div>
+</section>
 
 <section>
   <div class="wrap">
@@ -568,6 +586,7 @@ footer .grow { flex: 1; }
   updateCmd();
   document.getElementById('lang').addEventListener('click', function () {
     var l = lang() === 'zh' ? 'en' : 'zh';
+    document.querySelectorAll('video').forEach(function (v) { v.pause(); });
     root.setAttribute('data-lang', l);
     root.lang = l === 'zh' ? 'zh-CN' : 'en';
     try { localStorage.setItem('cowait-lang', l); } catch (e) {}

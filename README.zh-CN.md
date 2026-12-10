@@ -22,12 +22,15 @@
 </p>
 
 <h3>
+<a href="https://jaspinxu.github.io/Cowait/?lang=zh#film">▶ 宣传片</a> ·
 <a href="#安装">安装</a> ·
 <a href="#五个页面">五个页面</a> ·
 <a href="#每天都有理由回来">每天都有理由回来</a> ·
 <a href="#开源">开源</a> ·
 <a href="#隐私">隐私</a>
 </h3>
+
+<a href="https://jaspinxu.github.io/Cowait/?lang=zh#film"><img src="docs/media/film-zh.jpg" alt="观看 76 秒的 Cowait 宣传片（英文旁白，中文字幕）" width="640"></a>
 
 </div>
 
