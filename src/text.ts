@@ -9,7 +9,7 @@
 import stringWidth from 'string-width';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const CLOSE = new Set(Array.from('，。、；：？！）》」』】〕〉…’”'));
+const CLOSE = new Set(Array.from('，。、；：？！）》」』】〕〉…’”.,;:!?)]}%'));
 const OPEN = new Set(Array.from('（《「『【〔〈‘“'));
 
 const first = (s: string) => Array.from(s)[0] ?? '';

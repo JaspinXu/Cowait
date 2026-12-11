@@ -22,6 +22,12 @@
 | 使用方式 | 用户在 Windows Terminal 里开 Claude Code，`cowait split`（或插件的 `/cowait`）把面板开在右边 40%，用 Cowait 开发 Cowait |
 | `/cowait` 插件 | `plugin/`（Claude Code 插件，只有一个 hooks 模块 `plugin/hooks/register.ts`）+ 仓库根目录 `.claude-plugin/marketplace.json`，别人用 `/plugin install cowait --marketplace JaspinXu/Cowait` 装。`/cowait` 跑 `cowait split`、`/cowait close` 跑 `cowait close`（`$.process.run`，不经模型、不花 token，`immediate` 所以 Claude 干活时也能用）；Windows 上用全路径 `cmd.exe`（npm 装的是 `cowait.cmd`）并设 `NoDefaultCurrentDirectoryInExePath=1`；找不到命令时提示安装，1.2.0 没有 `close` 时提示更新。2026-12-08 在 Claude Code 2.1.337 + Windows Terminal 实测打开、关闭、已在运行、用法提示都对。插件有自己的版本（`plugin/.claude-plugin/plugin.json`），改了插件要升版本，别人 `claude plugin update` 才拿得到 |
 
+## 在等别人的
+
+- awesome-claude-code [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)：用户本人提交（规则要求真人），等维护者审核。
+- Pane：发现的本地服务问题已按它的 SECURITY.md 私下报告维护者，等回复；细节不进公开仓库。
+- 手机页：用户真机试用后提的三个问题已修，等用户用真 iPhone 再试一次。
+
 ## 发布清单
 
 **发布清单**（仓库已经公开；下面每一步都要用户点头，用户没提之前不要做，也不要反复催）：

@@ -33,15 +33,14 @@
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ （`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务。README 用 CI 徽章，测试数不写死 |
-| 等别人 | awesome-claude-code [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923) 等审核；Pane 的问题已私下报告维护者，等回复；手机页新版等用户用真 iPhone 再试 |
 | 用户全局配置 | `~/.claude/settings.json` 没装 Cowait |
-| 本机 | 见 [docs/maintainer.md](docs/maintainer.md)“发布和渠道的现状”里“用户电脑上的安装”一行 |
+| 在等别人的、本机装了什么 | 见 [docs/maintainer.md](docs/maintainer.md) |
 
 ## 3. 开发上手
 
 ```bash
-git clone https://github.com/JaspinXu/Cowait G:\Cowait
-npm install --cache G:\Cowait\.npm-cache   # 只有开发依赖
+git clone https://github.com/JaspinXu/Cowait && cd Cowait
+npm install                  # 只有开发依赖（用户电脑上：clone 到 G:\Cowait，加 --cache G:\Cowait\.npm-cache）
 npm test                     # 先打包（dist/），再跑全部测试
 npm run typecheck            # 只做类型检查
 npm run build                # 类型检查 + 打包 dist/cli.js、dist/hook.js（改了 src 必须跑，dist 一起提交）
@@ -53,6 +52,7 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 ```
 
 - **在这个仓库里用 Cowait 开发 Cowait**：`npm install -g G:\Cowait`（命令指向 clone），在仓库里 `cowait install --project`。hook 就是本仓库的 `dist/hook.js`，每次打包都会被替换，改坏了 `git checkout dist/`；正在跑的面板用的是启动时的代码，看新效果要 `q` 再 `cowait split`。别同时 `npm i -g cowait-cli`（两个包都提供 `cowait`）。
+- **在 60 列下看自己的改动**：把终端窗格拉到 60 列跑 `node dist/cli.js demo --fast`；或者照 `test/narrow.test.tsx` 写 `renderSized(<App … />, 60, 26)`，打印 `lastFrame()`。
 - 草稿和试验数据放 `data/scratch`（已 gitignore），别放仓库根目录。
 
 ## 4. 必须遵守的约定
@@ -61,7 +61,7 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 - **改 `~/.claude/settings.json`（全局）之前必须得到用户明确同意。** 默认用 `--project`。
 - **对外发布的动作先问用户**：npm publish、打 release tag、改 GitHub Pages 设置。改 `site/` 或 `docs/media` 推到 main 是正常提交（会自动部署）。发版流程见 [docs/maintainer.md](docs/maintainer.md)。
 - **仓库是公开的**：提交前确认没有密钥和隐私信息。Pane 那个问题的细节不要写进仓库（只写“已私下报告”）。
-- **一切放 G 盘**（用户 C 盘快满了）：npm 缓存 `G:\Cowait\.npm-cache`，录图临时文件 `data/.media`，草稿 `data/scratch`。
+- **用户电脑上一切放 G 盘**（C 盘快满了）：npm 缓存 `G:\Cowait\.npm-cache`，录图临时文件 `data/.media`，草稿 `data/scratch`。
 - **`dist/` 已提交**：`src/` 和 `dist/` 一起提交，用户 `git pull` 就生效。
 - 每次改进：测试 → 提交 → **推到 GitHub**。提交身份 `Zhaobin Xu <sea.xuo@gmail.com>`，加你所在环境要求的 AI 署名行。
 - 仓库保持干净：不留过程文件和一次性脚本；删文件时说清删了哪些。
@@ -70,7 +70,7 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 - **隐私边界**：hook 只存你消息的第一行（最多 60 字，作为这一轮的标题），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别往日志里存更多 prompt 内容。
 - **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL），这样 Cowait 才能保持 MIT。打包进 `dist/` 的库只能是白名单许可证（`scripts/notices.mjs`），撞上了就换库，别改白名单。
 - **启动外部程序都走 `src/exepath.ts`**：`systemExe()`（Windows 自带工具的全路径）、`onPath()`（只在 PATH 的绝对目录里找）、`shellExe()`（全路径 cmd.exe）。Windows 默认会先在当前目录找程序，别人仓库里的 `wt.exe` 会被执行。
-- 用户偏好“能用浏览器做的就用浏览器做”；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用用户电脑上的 Codex。
+- 用户的偏好：能用浏览器做的就用浏览器做；GitHub 操作用已登录的 `gh`（JaspinXu）；需要插画时用用户电脑上的 Codex。
 
 ## 5. 代码地图
 
@@ -111,7 +111,7 @@ promo/               宣传片的源（见 promo/README.md）
 | 想改 | 改这里 | 再看 |
 |---|---|---|
 | 某个页面的界面或按键 | `src/ui/<页面>.tsx` | `test/ui.test.tsx`、`narrow.test.tsx`（60 列）、`mouse.test.tsx` |
-| 文案（中英） | `src/i18n.ts`，两种语言都加 | 帮助页也在这里（`helpContent`） |
+| 文案（中英） | `src/i18n.ts`：`S.zh` 和 `S.en` 各加同名的键，用 `t(lang, 'key', { n })`；`{n:file\|files}` 是英文单复数 | 帮助页也在这里（`helpContent`），改了按键要同步 |
 | 一个设置 | `src/config.ts`（类型、默认值、`SETTING_RULES`），`ui/Me.tsx` 的 `toggles` | 两份 README 的配置表（`test/cli.test.ts` 会查） |
 | 奖励和数字 | `engine/economy.ts`、`engine/progress.ts`、`game/*.ts` | `docs/architecture.md` 的关键数字，README 的货币表 |
 | hook 记什么 | `src/events.ts`、`src/hook.ts` | 用真的 `claude -p` 验证（坑 22、25） |
@@ -122,10 +122,11 @@ promo/               宣传片的源（见 promo/README.md）
 ## 6. 改界面的做法和完成标准
 
 - 按键用 `common.tsx` 的 `useKeys`（不要 `useInput`），底栏提示用 `useHint`；按键处理里读的状态走 ref（`useRefState`、`useLine`）。
-- 按 60 列窄分屏设计，最少 40 列；大段文字用 `Para`/`Labeled`（Ink 只在空格处折行）。新页面要过 60×26 的溢出检查。
+- 按 60 列窄分屏设计，最少 40 列；大段文字用 `Para`/`Labeled`（Ink 只在空格处折行）。
+- **加一个新页面**：`App.tsx` 的页面列表、页签和 `TIPS`（第一次打开的提示），`i18n.ts` 的页签名、提示和帮助页一节，`useKeys` + `useHint`，`test/narrow.test.tsx` 的 60×26 溢出检查，两份 README。
 - 文字和终端：emoji 宽度不可靠（坑 4），显示外来文字前过 `safeText`。
 - 测试：`renderSized` 测窄屏；换页面用 `press`、等状态用 `until`，等新画面才有的字，不用固定 `sleep`；按 `y` 之前要让卡片显示够时间（`isSkim`）。组件里按天判断用传下来的 `now`。
-- **完成标准**：`npm test` 全过 → `CHANGELOG.md` 的 Unreleased 写一条（用户看得到的变化）→ 用户看得到的就同步两份 README → 界面变了就 `npm run media` → `src/` 和 `dist/` 一起提交 → 推送 → 看 CI。改了 hook 或审阅逻辑，再用真实 Claude Code 跑一轮。
+- **完成标准**：`npm test` 全过 → `CHANGELOG.md` 的 Unreleased 写一条（用户看得到的变化）→ 用户看得到的就同步两份 README → 界面变了就 `npm run media` → `src/` 和 `dist/` 一起提交 → 推送 → 看 CI（`gh run watch`）。改了 hook 或审阅逻辑，再用真实 Claude Code 跑一轮。
 
 ## 7. 架构一屏
 
@@ -149,8 +150,8 @@ Claude Code ──hooks──▶ hook ──append──▶ <数据目录>/event
 - **测试**：假终端会合并紧挨着的写入（3）；`ink-testing-library` 固定 100 列，窄屏用 `renderSized`（12）；一个失败会连锁拖垮一片，`setup.ts` 每个用例后卸载（23）；先等够显示时间再审（24）；等新画面独有的字（26）；按天判断用 `now`（31）；时序问题在本机抓，CI 会重试 2 次（17）。
 - **状态和文件**：`normalizeState` 新字段要显式给默认值（5）；JSON 读取走 `parseJson`（BOM，7）；`dist/cli.js` 强制 LF（8）。
 - **真实验证**：hook 能不能跑要用真的 `claude -p` 测（22）；Claude 也用 shell 命令改文件（25）；从 Claude Code 里开的面板带着它的环境变量（29）。
-- **Windows 桌面实测**：往面板发键用 `AttachConsole` + `WriteConsoleInput`（19）；`wt -w 0` 是最近用过的窗口（30）；窗口样式和 SDL（32）；PowerShell 助手（20、33）；真 iPhone（34）。
-- **写文件的脚本**：Python 普通字符串里的 `\b`、`\a` 会变成看不见的控制字符（35）；Git Bash 会把 `/xxx` 参数改成 Windows 路径（30、36）。
+- **在用户的 Windows 桌面上实测**（真终端、窗口、手机）：先读 19、20、29、30、32–34、36。
+- **用脚本写文件**：Python 普通字符串里的 `\b`、`\a` 会变成看不见的控制字符（35）。
 
 ## 9. 会话结束前
 

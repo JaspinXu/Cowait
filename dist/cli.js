@@ -945,7 +945,7 @@ var init_i18n = __esm({
         wl_demo: "\u5148\u770B\u6F14\u793A\uFF08\u5047\u6570\u636E\uFF0C\u4E0D\u6539\u4EFB\u4F55\u8BBE\u7F6E\uFF0C\u6309 q \u56DE\u6765\uFF09",
         demo_tag: "\u6F14\u793A \xB7 q \u9000\u51FA",
         demo_tag_back: "\u6F14\u793A \xB7 q \u56DE\u5230 Cowait",
-        tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1AClaude \u6539\u7684\u6BCF\u4E2A\u6587\u4EF6\u662F\u4E00\u5F20\u5361\u3002\u770B\u5B8C\u6309 y \u901A\u8FC7\uFF0C\u6709\u95EE\u9898\u6309 n \u5199\u4E00\u53E5\uFF1B\u5E95\u4E0B\u7684\u6309\u952E\u4E5F\u80FD\u7528\u9F20\u6807\u70B9\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
+        tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1A\u770B\u5B8C Claude \u6539\u7684\u6587\u4EF6\uFF0C\u6CA1\u95EE\u9898\u6309 y\uFF0C\u6709\u8BDD\u6309 n \u544A\u8BC9 Claude\uFF08\u5E95\u680F\u7684\u6309\u952E\u4E5F\u80FD\u70B9\uFF09\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
         tip_game: "\u7528 \u26A1 \u73A9\u3002\u5468\u4E94\u4E0A\u7EBF\u6BCF\u5929\u7B2C\u4E00\u73ED\u514D\u8D39\uFF0C\u6BCF\u65E5\u8C1C\u9898\u4E5F\u514D\u8D39\u3002\u70B9\u6E38\u620F\u540D\u5C31\u80FD\u5F00\u59CB\u3002",
         tip_learn: "\u62BD\u8BA4\u5361\uFF1A\u5148\u81EA\u5DF1\u60F3\u7B54\u6848\uFF0C\u518D\u6309\u7A7A\u683C\u7FFB\u9762\uFF0C\u6309\u8BB0\u4F4F\u4E86\u591A\u5C11\u6253\u5206\u3002",
         tip_me: "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u90FD\u5728\u8FD9\uFF1B\u6309 s\uFF08\u6216\u70B9\u5E95\u680F\u7684 s\uFF09\u6253\u5F00\u8BBE\u7F6E\u3002",
@@ -1385,7 +1385,7 @@ var init_i18n = __esm({
         wl_demo: "See a demo first (made-up data, changes nothing)",
         demo_tag: "demo \xB7 q quits",
         demo_tag_back: "demo \xB7 q back to Cowait",
-        tip_review: "New here? Each file Claude changes is a card. Read it, then y if fine or n to write one line; the keys at the bottom are clickable too. Only what you really read earns \u26A1.",
+        tip_review: "New here? Read each file Claude changed, then y if it's fine or n to tell Claude (the keys below are clickable too). Only what you really read earns \u26A1.",
         tip_game: "Spend \u26A1 here. The first Friday Ship shift each day is free, and so is the daily puzzle. Click a game to start.",
         tip_learn: "Flashcards: think of the answer, press Space to flip, then grade how well you knew it.",
         tip_me: "Your level, streak and daily quests. Press s (or click it in the footer) for settings.",
@@ -1803,7 +1803,7 @@ var init_text = __esm({
     "use strict";
     init_string_width();
     graphemes = new Intl.Segmenter(void 0, { granularity: "grapheme" });
-    CLOSE = new Set(Array.from("\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF1F\uFF01\uFF09\u300B\u300D\u300F\u3011\u3015\u3009\u2026\u2019\u201D"));
+    CLOSE = new Set(Array.from("\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF1F\uFF01\uFF09\u300B\u300D\u300F\u3011\u3015\u3009\u2026\u2019\u201D.,;:!?)]}%"));
     OPEN = new Set(Array.from("\uFF08\u300A\u300C\u300E\u3010\u3014\u3008\u2018\u201C"));
     first = (s) => Array.from(s)[0] ?? "";
     last = (s) => Array.from(s).at(-1) ?? "";
