@@ -150,6 +150,25 @@ function panelEnv(env2) {
   for (const [k, v] of Object.entries(env2)) if (k !== "NO_COLOR" && !CLAUDE_SHELL_MARKER.test(k)) out[k] = v;
   return out;
 }
+function manualSplit(env2, platform2, zh) {
+  const mac = platform2 === "darwin";
+  if (env2.TERM_PROGRAM === "vscode") {
+    const ide = env2.CURSOR_TRACE_ID ? "Cursor" : "VS Code";
+    const key2 = mac ? "\u2318\\" : "Ctrl+Shift+5";
+    return zh ? `\u5728 ${ide} \u7684\u7EC8\u7AEF\u91CC\uFF1A\u70B9\u7EC8\u7AEF\u9762\u677F\u53F3\u4E0A\u89D2\u7684\u300C\u62C6\u5206\u7EC8\u7AEF\u300D\uFF08\u6216\u6309 ${key2}\uFF09\uFF0C\u5728\u65B0\u7684\u4E00\u534A\u91CC\u8FD0\u884C\uFF1Acowait` : `In ${ide}'s terminal: click Split Terminal at the top right of the terminal panel (or press ${key2}), then run this in the new half: cowait`;
+  }
+  if (/^JetBrains/i.test(env2.TERMINAL_EMULATOR ?? ""))
+    return zh ? "\u5728 IDE \u7684\u7EC8\u7AEF\u91CC\uFF1A\u53F3\u952E\u7EC8\u7AEF\u6807\u7B7E\u9875 \u2192\u300CSplit Right\u300D\uFF0C\u5728\u65B0\u7684\u4E00\u534A\u91CC\u8FD0\u884C\uFF1Acowait" : "In the IDE's terminal: right-click the terminal tab \u2192 Split Right, then run this in the new half: cowait";
+  if (env2.TERM_PROGRAM === "Apple_Terminal")
+    return zh ? "macOS \u81EA\u5E26\u7684\u300C\u7EC8\u7AEF\u300D\u4E0D\u80FD\u5206\u5C4F\uFF1A\u6309 \u2318N \u5F00\u4E00\u4E2A\u65B0\u7A97\u53E3\uFF0C\u6446\u5728\u8FD9\u4E2A\u7A97\u53E3\u65C1\u8FB9\uFF0C\u5728\u91CC\u9762\u8FDB\u5165\u9879\u76EE\u76EE\u5F55\u8FD0\u884C\uFF1Acowait\uFF08iTerm2\u3001WezTerm\u3001kitty \u548C tmux \u91CC cowait split \u80FD\u76F4\u63A5\u5206\u5C4F\uFF09" : "macOS Terminal cannot split panes: press \u2318N for a new window, put it beside this one, and run this in your project folder there: cowait (in iTerm2, WezTerm, kitty or tmux, cowait split opens the pane for you)";
+  if (env2.TERM_PROGRAM === "ghostty" || env2.TERM_PROGRAM === "WarpTerminal") {
+    const name = env2.TERM_PROGRAM === "ghostty" ? "Ghostty" : "Warp";
+    return zh ? `\u5728 ${name} \u91CC\u5411\u53F3\u5206\u51FA\u4E00\u4E2A\u7A97\u683C\uFF0C\u5728\u91CC\u9762\u8FD0\u884C\uFF1Acowait` : `Split this ${name} window to the right, then run this in the new pane: cowait`;
+  }
+  if (platform2 === "win32" && !env2.WT_SESSION)
+    return zh ? "\u8FD9\u4E2A\u63A7\u5236\u53F0\u7A97\u53E3\u4E0D\u80FD\u5206\u5C4F\u3002\u5728 Windows Terminal \u91CC\u8FD0\u884C cowait split \u5C31\u80FD\u76F4\u63A5\u5206\u5C4F\uFF1B\u6216\u8005\u518D\u5F00\u4E00\u4E2A\u7A97\u53E3\uFF0C\u5728\u9879\u76EE\u76EE\u5F55\u91CC\u8FD0\u884C\uFF1Acowait" : "This console window cannot split. In Windows Terminal, cowait split opens the pane for you; or open a second window and run this in your project folder: cowait";
+  return zh ? "\u6CA1\u68C0\u6D4B\u5230\u80FD\u81EA\u52A8\u5206\u5C4F\u7684\u7EC8\u7AEF\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\uFF09\u3002\u8BF7\u81EA\u5DF1\u5F00\u4E00\u4E2A\u65B0\u7EC8\u7AEF\u7A97\u53E3\u6216\u5206\u5C4F\uFF0C\u8FD0\u884C\uFF1Acowait" : "No terminal that Cowait can split was detected (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2). Open another pane and run: cowait";
+}
 function splitPlan(cmd, cwd2, env2 = process.env, ctx = {}) {
   const pct3 = splitPercent(ctx.cols);
   if (env2.TMUX) {
@@ -32795,9 +32814,7 @@ async function cmdSplit(lang) {
     return;
   }
   if (!plan) {
-    console.log(
-      zh ? "\u6CA1\u68C0\u6D4B\u5230\u80FD\u81EA\u52A8\u5206\u5C4F\u7684\u7EC8\u7AEF\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\uFF09\u3002\u8BF7\u81EA\u5DF1\u5F00\u4E00\u4E2A\u65B0\u7EC8\u7AEF\u7A97\u53E3\u6216\u5206\u5C4F\uFF0C\u8FD0\u884C\uFF1Acowait" : "No terminal that Cowait can split was detected (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2). Open another pane and run: cowait"
-    );
+    console.log(manualSplit(env2, process.platform, zh));
     return;
   }
   const name = SPLIT_NAMES[plan.via];

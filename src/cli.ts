@@ -36,7 +36,7 @@ import {
 import { statusLine } from './statusline.js';
 import { aiErrorText, apiHost, detectProvider, providerLabel } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
-import { appVersion, isCompiled, isWsl, panelEnv, selfCommand, splitPlan } from './runtime.js';
+import { appVersion, isCompiled, isWsl, manualSplit, panelEnv, selfCommand, splitPlan } from './runtime.js';
 import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
 import { levelInfo, levelTitle, streak } from './engine/progress.js';
 
@@ -655,11 +655,7 @@ async function cmdSplit(lang: Lang): Promise<void> {
     return;
   }
   if (!plan) {
-    console.log(
-      zh
-        ? '没检测到能自动分屏的终端（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2）。请自己开一个新终端窗口或分屏，运行：cowait'
-        : 'No terminal that Cowait can split was detected (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2). Open another pane and run: cowait',
-    );
+    console.log(manualSplit(env, process.platform, zh));
     return;
   }
   const name = SPLIT_NAMES[plan.via];

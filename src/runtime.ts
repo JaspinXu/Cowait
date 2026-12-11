@@ -156,6 +156,39 @@ export function panelEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 /**
+ * When `cowait split` cannot open the pane itself: how to do it by hand in the terminal it runs in.
+ * Claude Code often runs in an IDE's terminal (VS Code, Cursor, JetBrains), and none of them can be
+ * split from the command line, but each has a button or key for it.
+ */
+export function manualSplit(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, zh: boolean): string {
+  const mac = platform === 'darwin';
+  if (env.TERM_PROGRAM === 'vscode') {
+    const ide = env.CURSOR_TRACE_ID ? 'Cursor' : 'VS Code';
+    const key = mac ? '⌘\\' : 'Ctrl+Shift+5';
+    return zh
+      ? `在 ${ide} 的终端里：点终端面板右上角的「拆分终端」（或按 ${key}），在新的一半里运行：cowait`
+      : `In ${ide}'s terminal: click Split Terminal at the top right of the terminal panel (or press ${key}), then run this in the new half: cowait`;
+  }
+  if (/^JetBrains/i.test(env.TERMINAL_EMULATOR ?? ''))
+    return zh ? '在 IDE 的终端里：右键终端标签页 →「Split Right」，在新的一半里运行：cowait' : "In the IDE's terminal: right-click the terminal tab → Split Right, then run this in the new half: cowait";
+  if (env.TERM_PROGRAM === 'Apple_Terminal')
+    return zh
+      ? 'macOS 自带的「终端」不能分屏：按 ⌘N 开一个新窗口，摆在这个窗口旁边，在里面进入项目目录运行：cowait（iTerm2、WezTerm、kitty 和 tmux 里 cowait split 能直接分屏）'
+      : "macOS Terminal cannot split panes: press ⌘N for a new window, put it beside this one, and run this in your project folder there: cowait (in iTerm2, WezTerm, kitty or tmux, cowait split opens the pane for you)";
+  if (env.TERM_PROGRAM === 'ghostty' || env.TERM_PROGRAM === 'WarpTerminal') {
+    const name = env.TERM_PROGRAM === 'ghostty' ? 'Ghostty' : 'Warp';
+    return zh ? `在 ${name} 里向右分出一个窗格，在里面运行：cowait` : `Split this ${name} window to the right, then run this in the new pane: cowait`;
+  }
+  if (platform === 'win32' && !env.WT_SESSION)
+    return zh
+      ? '这个控制台窗口不能分屏。在 Windows Terminal 里运行 cowait split 就能直接分屏；或者再开一个窗口，在项目目录里运行：cowait'
+      : 'This console window cannot split. In Windows Terminal, cowait split opens the pane for you; or open a second window and run this in your project folder: cowait';
+  return zh
+    ? '没检测到能自动分屏的终端（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2）。请自己开一个新终端窗口或分屏，运行：cowait'
+    : 'No terminal that Cowait can split was detected (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2). Open another pane and run: cowait';
+}
+
+/**
  * How to open the panel in a split next to the current pane, or null when no supported
  * terminal is detected. Multiplexers come first: tmux inside WezTerm should split the tmux window.
  * Every launcher gets the command as separate arguments, never as one concatenated shell string,

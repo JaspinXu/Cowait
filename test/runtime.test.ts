@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { appVersion, isBunfsPath, isCompiled, isWsl, packageRoot, panelEnv, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
+import { appVersion, isBunfsPath, isCompiled, isWsl, manualSplit, packageRoot, panelEnv, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
 import { dataDir } from '../src/paths.js';
 import { hookExec, hookStatus, install, stableNode, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
 import { addNote } from '../src/feedback.js';
@@ -330,5 +330,23 @@ describe('cowait split', () => {
     expect(shQuote('a b')).toBe("'a b'");
     expect(shQuote("it's")).toBe(`'it'\\''s'`);
     expect(shQuote('$HOME')).toBe("'$HOME'");
+  });
+});
+
+describe('when cowait split cannot open the pane itself', () => {
+  it("says how to split the terminal it runs in, by hand", () => {
+    expect(manualSplit({ TERM_PROGRAM: 'vscode' }, 'win32', false)).toMatch(/VS Code's terminal: click Split Terminal .*Ctrl\+Shift\+5/);
+    expect(manualSplit({ TERM_PROGRAM: 'vscode' }, 'darwin', false)).toContain('⌘\\');
+    expect(manualSplit({ TERM_PROGRAM: 'vscode', CURSOR_TRACE_ID: 'x' }, 'linux', true)).toContain('Cursor 的终端');
+    expect(manualSplit({ TERMINAL_EMULATOR: 'JetBrains-JediTerm' }, 'linux', false)).toContain('Split Right');
+    expect(manualSplit({ TERM_PROGRAM: 'Apple_Terminal' }, 'darwin', false)).toContain('⌘N');
+    expect(manualSplit({ TERM_PROGRAM: 'ghostty' }, 'darwin', false)).toContain('Ghostty');
+    expect(manualSplit({}, 'win32', false)).toContain('Windows Terminal, cowait split opens the pane');
+    expect(manualSplit({}, 'linux', false)).toContain('Open another pane and run: cowait');
+  });
+
+  it('every hint ends with the command to run', () => {
+    for (const env of [{ TERM_PROGRAM: 'vscode' }, { TERMINAL_EMULATOR: 'JetBrains-JediTerm' }, { TERM_PROGRAM: 'WarpTerminal' }, {}])
+      for (const zh of [true, false]) expect(manualSplit(env, 'linux', zh)).toMatch(/cowait/);
   });
 });
