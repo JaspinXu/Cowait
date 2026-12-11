@@ -665,6 +665,8 @@ var init_i18n = __esm({
         rv_open_gone: "\u8FD9\u4E2A\u6587\u4EF6\u5DF2\u7ECF\u4E0D\u5728\u4E86\uFF08\u88AB\u5220\u6389\u6216\u6539\u540D\u4E86\uFF09",
         rv_empty: "\u2713 \u90FD\u5BA1\u5B8C\u4E86",
         rv_empty_first: "\u8FD8\u6CA1\u6709\u8981\u5BA1\u7684\u6539\u52A8",
+        rv_empty_working: "Claude \u6B63\u5728\u5E72\u6D3B",
+        rv_empty_working_d: "\u5B83\u6539\u7684\u6587\u4EF6\u4F1A\u8FB9\u6539\u8FB9\u51FA\u73B0\u5728\u8FD9\u91CC\uFF0C\u4E00\u8F6E\u4E00\u7EC4\u3002\u7B49\u7684\u65F6\u5019\u53EF\u4EE5\u6309 Tab \u53BB\u73A9\u6216\u5B66\u3002",
         rv_last: "\u4E0A\u4E00\u8F6E\u300C{title}\u300D\xB7 {n} \u4E2A\u6587\u4EF6 \xB7 {ago}\u524D",
         rv_last_running: "\u8FD9\u4E00\u8F6E\u300C{title}\u300D\u8FD8\u5728\u8FDB\u884C\uFF0C\u5DF2\u7ECF\u6539\u7684 {n} \u4E2A\u6587\u4EF6\u90FD\u5904\u7406\u4E86",
         rv_empty_wait: "Claude \u4E0B\u6B21\u6539\u4EE3\u7801\uFF0C\u8FD9\u91CC\u4F1A\u6309\u8F6E\u5217\u51FA\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002",
@@ -1110,6 +1112,8 @@ var init_i18n = __esm({
         rv_open_gone: "This file is gone (deleted or renamed since)",
         rv_empty: "\u2713 All caught up",
         rv_empty_first: "Nothing to review yet",
+        rv_empty_working: "Claude is working",
+        rv_empty_working_d: "The files it changes show up here as it goes, one group per turn. Tab to play or learn meanwhile.",
         rv_last: 'Last turn "{title}" \xB7 {n} {n:file|files} \xB7 {ago} ago',
         rv_last_running: 'This turn "{title}" is still going; {n} {n:file|files} so far, all handled',
         rv_empty_wait: "When Claude changes code, each turn's files show up here.",
@@ -24332,6 +24336,8 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     const found = [...st.turns].reverse().find((m) => m.files > 0);
     const last2 = found?.title ? { ...found, title: safeText(found.title) } : found;
     const lastAt = last2 ? last2.end ?? Math.max(last2.start, ...st.review.filter((c) => c.turn === last2.key).map((c) => c.last ?? c.t)) : 0;
+    const fresh = !!setup || !last2 && st.totals.cards === 0;
+    const working = !last2 && busySessions(st).length > 0;
     return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
       setup === "wait" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rv_wait") }),
@@ -24341,7 +24347,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         setup === "hook" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: paraW }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_home"), width: paraW }),
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_then"), width: paraW, color: "gray" })
       ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: last2 ? "green" : void 0, children: t(lang, last2 ? "rv_empty" : "rv_empty_first") }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: last2 ? "green" : working ? "cyan" : void 0, children: t(lang, last2 ? "rv_empty" : working ? "rv_empty_working" : "rv_empty_first") }),
         last2 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
           Para,
           {
@@ -24349,10 +24355,12 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
             width: paraW,
             color: "gray"
           }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_empty_wait"), width: paraW, color: "gray" })
+        ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, working ? "rv_empty_working_d" : "rv_empty_wait"), width: paraW, color: "gray" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Today, { st, lang, width: paraW, now })
+      !fresh && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Today, { st, lang, width: paraW, now })
+      ] })
     ] });
   }
   const gi = groups.findIndex((g) => g.key === group.key);

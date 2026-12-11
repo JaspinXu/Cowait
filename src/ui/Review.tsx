@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Box, Text } from 'ink';
 import stringWidth from 'string-width';
-import { pendingCards, recordNote, turnByKey, type ReviewCard, type State, type TurnMeta } from '../engine/state.js';
+import { busySessions, pendingCards, recordNote, turnByKey, type ReviewCard, type State, type TurnMeta } from '../engine/state.js';
 import { applyVerdict, isSkim } from '../engine/economy.js';
 import { cardDiff, diffRows, diffStats } from '../engine/diff.js';
 import { addNote } from '../feedback.js';
@@ -389,6 +389,10 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     const last = found?.title ? { ...found, title: safeText(found.title) } : found;
     // A turn with no end may just have missed its Stop (Esc): only a live one is "still going".
     const lastAt = last ? (last.end ?? Math.max(last.start, ...st.review.filter((c) => c.turn === last.key).map((c) => c.last ?? c.t))) : 0;
+    // Before the first change ever, the one thing that matters is how the first one gets here: level, streak
+    // and quests (on the Me tab too) wait until there is something to show for them.
+    const fresh = !!setup || (!last && st.totals.cards === 0);
+    const working = !last && busySessions(st).length > 0;
     return (
       <Box flexDirection="column">
         {setup === 'wait' ? (
@@ -414,8 +418,8 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
           </>
         ) : (
           <>
-            <Text bold color={last ? 'green' : undefined}>
-              {t(lang, last ? 'rv_empty' : 'rv_empty_first')}
+            <Text bold color={last ? 'green' : working ? 'cyan' : undefined}>
+              {t(lang, last ? 'rv_empty' : working ? 'rv_empty_working' : 'rv_empty_first')}
             </Text>
             {last ? (
               <Para
@@ -428,12 +432,16 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
                 color="gray"
               />
             ) : (
-              <Para text={t(lang, 'rv_empty_wait')} width={paraW} color="gray" />
+              <Para text={t(lang, working ? 'rv_empty_working_d' : 'rv_empty_wait')} width={paraW} color="gray" />
             )}
           </>
         )}
-        <Text> </Text>
-        <Today st={st} lang={lang} width={paraW} now={now} />
+        {!fresh && (
+          <>
+            <Text> </Text>
+            <Today st={st} lang={lang} width={paraW} now={now} />
+          </>
+        )}
       </Box>
     );
   }

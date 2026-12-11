@@ -7,6 +7,7 @@
 
 **Easier first run**
 - **`cowait split` in a terminal it cannot split says how to do it there.** In VS Code's or Cursor's terminal (where many people run Claude Code) it points to the Split Terminal button and its key; in a JetBrains IDE to Split Right; in macOS Terminal to a second window; in Ghostty and Warp to their own split; in a plain Windows console to Windows Terminal. It used to list the terminals it supports and stop there.
+- **The first Review screen says one thing.** Until the first change arrives (or while Cowait still needs hooking up), the tab shows only what happens next; level, streak and quests appear once there is something behind them. While Claude works on its first turn, it says the files will show up there as Claude goes, instead of "Nothing to review yet".
 
 **Review first, really**
 - **Changes made while the panel was closed come first.** Open the panel after Claude has worked without it, and it now opens on Review with those changes. It used to pick its first tab from the saved state, before reading what Claude had done, so a morning backlog opened on the game list with "Review 6" waiting in the corner.

@@ -311,6 +311,24 @@ describe('first run', () => {
     app.unmount();
   });
 
+  it('before the first change, Review only says how it will get there: no level or quests yet', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('Nothing to review yet'));
+    expect(app.lastFrame()).not.toContain("Today's quests");
+    // Claude starts its first turn: the panel says where its files will appear.
+    emit({ t: Date.now(), k: 'prompt', sid: 's', cwd: '/proj', p: 'add a cart' });
+    await until(() => (app.lastFrame() ?? '').includes('Claude is working'));
+    expect(app.lastFrame()).toContain('show up here as it goes');
+    expect(app.lastFrame()).not.toContain("Today's quests");
+    app.unmount();
+    // Once changes have come and gone, the empty tab shows the day's progress again.
+    const seen = ready();
+    seen.totals.cards = 3;
+    const back = render(<App cfg={cfgEn} lang="en" initial={seen} daily={0} pollMs={30} />);
+    await until(() => (back.lastFrame() ?? '').includes("Today's quests"));
+    back.unmount();
+  });
+
   it('after a reset, offers to hook up again when nothing is hooked, even if Claude Code was heard from before', async () => {
     // state.json lost (no backup) after `cowait uninstall`: an old event log means "no setup hint",
     // but the welcome screen must not claim Cowait is hooked into Claude Code.
