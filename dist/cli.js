@@ -30591,6 +30591,7 @@ var init_Phone = __esm({
 var App_exports = {};
 __export(App_exports, {
   App: () => App2,
+  mergeRewards: () => mergeRewards,
   noteTarget: () => noteTarget,
   projectFolder: () => projectFolder,
   toastLines: () => toastLines
@@ -30610,6 +30611,19 @@ function shortPath(p, room) {
   let tail = "";
   for (let i = chars.length - 1; i >= 0 && stringWidth(chars[i] + tail) <= room - 1; i--) tail = chars[i] + tail;
   return "\u2026" + tail;
+}
+function mergeRewards(first2, queue, width) {
+  if (first2.kind !== "reward") return { toast: first2, taken: 0 };
+  let text = first2.text;
+  let taken = 0;
+  for (const q2 of queue) {
+    if (q2.kind !== "reward" || q2.color !== first2.color) break;
+    const joined = `${text} \xB7 ${q2.text}`;
+    if (wrapText(joined, width).length > 2) break;
+    text = joined;
+    taken++;
+  }
+  return { toast: { ...first2, text }, taken };
 }
 function toastLines(text, width) {
   const lines = wrapText(text, width);
@@ -30717,6 +30731,8 @@ function RecapView({ r, lang, width }) {
 function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, onClose, notice }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
+  const widthRef = (0, import_react41.useRef)(cols);
+  widthRef.current = cols;
   const narrowRef = (0, import_react41.useRef)(false);
   narrowRef.current = cols < PANEL_MIN_COLS;
   const [cfg, setCfgState] = (0, import_react41.useState)(initialCfg);
@@ -30755,15 +30771,20 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   modeRef.current = mode;
   const pump = () => {
     if (toastTimer.current) return;
-    const next = toastQueue.current.shift();
-    setToast(next ?? null);
-    if (!next) return;
+    const head = toastQueue.current.shift();
+    if (!head) {
+      setToast(null);
+      return;
+    }
+    const { toast: next, taken } = mergeRewards(head, toastQueue.current, widthRef.current - 1);
+    toastQueue.current.splice(0, taken);
+    setToast(next);
     toastTimer.current = setTimeout(
       () => {
         toastTimer.current = void 0;
         pump();
       },
-      next.kind === "reward" ? REWARD_MS : FEEDBACK_MS
+      next.kind === "reward" ? REWARD_MS + taken * 1e3 : FEEDBACK_MS
     );
   };
   const pushToast = (x) => {

@@ -3,7 +3,7 @@ import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render } from 'ink-testing-library';
-import { App, projectFolder } from '../src/ui/App.js';
+import { App, projectFolder, mergeRewards } from '../src/ui/App.js';
 import { localDay, newState, type State } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig } from '../src/config.js';
@@ -1230,4 +1230,18 @@ describe('narrow side panel (60 columns)', () => {
       app.unmount();
     }, 15_000); // it reads each change long enough to count
   }
+});
+
+describe('rewards that arrive together', () => {
+  const r = (text: string, color = 'yellow') => ({ text, color, kind: 'reward' as const });
+  it('show as one toast while they fit on two lines', () => {
+    const { toast, taken } = mergeRewards(r('✓ Quest done +2⚡'), [r('🏆 Achievement "First Look" +3⚡'), r('★ Level 2', 'magenta')], 59);
+    expect(taken).toBe(1);
+    expect(toast.text).toBe('✓ Quest done +2⚡ · 🏆 Achievement "First Look" +3⚡');
+  });
+  it('one too long for two lines waits its turn; feedback is never merged', () => {
+    const long = r('x '.repeat(60).trim());
+    expect(mergeRewards(r('✓ Quest done +2⚡'), [long], 59).taken).toBe(0);
+    expect(mergeRewards({ text: '✓ +1⚡', color: 'green', kind: 'feedback' }, [r('a')], 59).taken).toBe(0);
+  });
 });

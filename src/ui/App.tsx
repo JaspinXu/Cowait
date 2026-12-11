@@ -26,7 +26,7 @@ import { splitByWidth, wrapText } from '../text.js';
 import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
 
 type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string };
-type Toast = { text: string; color: string; kind: 'feedback' | 'reward' };
+export type Toast = { text: string; color: string; kind: 'feedback' | 'reward' };
 type Overlay = 'welcome' | 'recap' | 'help' | null;
 
 /** Changes folded from the event log are written to disk at most this often (the log can replay them). */
@@ -61,6 +61,24 @@ function shortPath(p: string, room: number): string {
   let tail = '';
   for (let i = chars.length - 1; i >= 0 && stringWidth(chars[i] + tail) <= room - 1; i--) tail = chars[i] + tail;
   return '…' + tail;
+}
+
+/**
+ * Rewards that arrive together (a quest, the achievement it unlocks, a level) show as one toast while
+ * they fit on two lines, instead of one after another: a queue of them hid the footer's keys for ten seconds.
+ */
+export function mergeRewards(first: Toast, queue: Toast[], width: number): { toast: Toast; taken: number } {
+  if (first.kind !== 'reward') return { toast: first, taken: 0 };
+  let text = first.text;
+  let taken = 0;
+  for (const q of queue) {
+    if (q.kind !== 'reward' || q.color !== first.color) break;
+    const joined = `${text} · ${q.text}`;
+    if (wrapText(joined, width).length > 2) break;
+    text = joined;
+    taken++;
+  }
+  return { toast: { ...first, text }, taken };
 }
 
 export function toastLines(text: string, width: number): string[] {
@@ -252,6 +270,8 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
 export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, onClose, notice }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
+  const widthRef = useRef(cols);
+  widthRef.current = cols;
   // Too narrow to draw: only a message shows, so keys must not act unseen (q still quits).
   const narrowRef = useRef(false);
   narrowRef.current = cols < PANEL_MIN_COLS;
@@ -297,15 +317,20 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // Feedback (✓ +1⚡) replaces feedback right away; rewards (quests, achievements) queue up.
   const pump = () => {
     if (toastTimer.current) return;
-    const next = toastQueue.current.shift();
-    setToast(next ?? null);
-    if (!next) return;
+    const head = toastQueue.current.shift();
+    if (!head) {
+      setToast(null);
+      return;
+    }
+    const { toast: next, taken } = mergeRewards(head, toastQueue.current, widthRef.current - 1);
+    toastQueue.current.splice(0, taken);
+    setToast(next);
     toastTimer.current = setTimeout(
       () => {
         toastTimer.current = undefined;
         pump();
       },
-      next.kind === 'reward' ? REWARD_MS : FEEDBACK_MS,
+      next.kind === 'reward' ? REWARD_MS + taken * 1000 : FEEDBACK_MS,
     );
   };
   const pushToast = (x: Toast) => {
