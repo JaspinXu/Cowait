@@ -740,6 +740,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       setCfg({ ...cfg, autoMode: !cfg.autoMode });
       showToast(t(lang, cfg.autoMode ? 'auto_off' : 'auto_on'), 'gray');
     }
+    else if (input === 'd' && demoKeyNow()) {
+      onDemo!();
+      exit();
+    }
     else if (input === 'i' && !hooked) {
       if (inProject) hookUp('project');
       else showToast(t(lang, 'i_home'), 'yellow');
@@ -814,6 +818,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // first event (a running session picks new hooks up by itself; if it does not, a new one will).
   const neverHeard = st.offset === 0 && Object.keys(st.sessions).length === 0 && st.totals.turns === 0 && st.totals.cards === 0;
   const setup: ModeProps['setup'] = !neverHeard ? null : !hooked ? (inProject ? 'hook' : 'home') : demo ? null : 'wait';
+  // Until the first real change, the empty Review tab offers the demo (it comes back here when it quits).
+  function demoKeyNow(): boolean {
+    return !!onDemo && !demo && modeRef.current === 'review' && ref.current.totals.cards === 0 && pendingCards(ref.current).length === 0;
+  }
   const modeProps: ModeProps = {
     st,
     update,
@@ -827,6 +835,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
     setup,
+    demoKey: !!onDemo && !demo && st.totals.cards === 0,
     toast: showToast,
     setHint,
     setCfg,

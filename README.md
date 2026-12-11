@@ -46,7 +46,7 @@ On the welcome screen press **Enter** to hook up this project, then give Claude 
 - **Undo:** `cowait uninstall`, then `npm rm -g cowait-cli`. Hooks of your own are never touched.
 - **Does it slow Claude down?** The hook takes about 50 ms per event (a little more after a shell command, when it asks git what changed), always exits 0 and has a hard 4-second limit.
 - **Does my code go anywhere?** No. Everything stays on your machine; the only network calls are a daily version check you can turn off and the AI flashcards when you ask for them. See [Privacy](#privacy).
-- **Just looking?** `cowait demo` runs a made-up Claude session you can click through. No Claude Code needed, nothing changed.
+- **Just looking?** `cowait demo` runs a made-up Claude session you can click through (or press **d** in the panel until Claude's first change). No Claude Code needed, nothing changed.
 - **Terminal can't split by itself?** `cowait split` opens the pane in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2. Anywhere else (VS Code's terminal, a JetBrains IDE, macOS Terminal) it tells you how to split it, then run `cowait` in the new pane. The panel is laid out for 60 columns or more and needs at least 40.
 - **Other ways in:** a standalone binary without Node, a `/cowait` command inside Claude Code, or a git clone. See [More ways to install](#more-ways-to-install).
 

@@ -329,6 +329,30 @@ describe('first run', () => {
     back.unmount();
   });
 
+  it('until the first change, d on the empty Review opens the demo (and only there)', async () => {
+    let asked = 0;
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} onDemo={() => asked++} />);
+    await until(() => (app.lastFrame() ?? '').includes('d shows the demo'));
+    await press(app, '\t', 'Friday Ship');
+    app.stdin.write('d');
+    await sleep(80);
+    expect(asked).toBe(0);
+    await press(app, '\u001b[Z', 'd shows the demo');
+    app.stdin.write('d');
+    await until(() => asked === 1);
+    app.unmount();
+    // Once a real change has come in, d is nothing on Review and the line is gone.
+    const seen = ready();
+    seen.totals.cards = 2;
+    const back = render(<App cfg={cfgEn} lang="en" initial={seen} daily={0} pollMs={30} onDemo={() => asked++} />);
+    await until(() => (back.lastFrame() ?? '').includes("Today's quests"));
+    expect(back.lastFrame()).not.toContain('d shows the demo');
+    back.stdin.write('d');
+    await sleep(80);
+    expect(asked).toBe(1);
+    back.unmount();
+  });
+
   it('after a reset, offers to hook up again when nothing is hooked, even if Claude Code was heard from before', async () => {
     // state.json lost (no backup) after `cowait uninstall`: an old event log means "no setup hint",
     // but the welcome screen must not claim Cowait is hooked into Claude Code.

@@ -674,6 +674,8 @@ var init_i18n = __esm({
         rv_setup: "Cowait \u8FD8\u6CA1\u63A5\u5165 Claude Code\u3002",
         rv_setup_cmd: "\u6309 i \u4E3A\u5F53\u524D\u9879\u76EE\u63A5\u5165\uFF0C\u6216\u8005\u8FD0\u884C cowait install --project",
         rv_setup_then: "\u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4F1A\u81EA\u5DF1\u52A0\u8F7D\u3002\u53EA\u60F3\u5148\u770B\u770B\u6548\u679C\uFF1Acowait demo",
+        rv_setup_then_d: "\u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4F1A\u81EA\u5DF1\u52A0\u8F7D\u3002",
+        rv_demo: "\u53EA\u60F3\u5148\u770B\u770B\uFF1F\u6309 d \u770B\u6F14\u793A\uFF1A\u4E00\u4E2A\u5047\u7684 Claude \u5728\u5E72\u6D3B\uFF0C\u6BCF\u4E2A\u9875\u9762\u90FD\u80FD\u8BD5\uFF0C\u6309 q \u56DE\u5230\u8FD9\u91CC\u3002",
         // me
         me_level: "Lv.{l} {title}",
         me_streak: "\u{1F525} \u8FDE\u7EED {n} \u5929",
@@ -1121,6 +1123,8 @@ var init_i18n = __esm({
         rv_setup: "Cowait is not hooked into Claude Code yet.",
         rv_setup_cmd: "Press i to hook up this project, or run cowait install --project",
         rv_setup_then: "Running Claude Code sessions pick it up by themselves. Just looking? Try: cowait demo",
+        rv_setup_then_d: "Running Claude Code sessions pick it up by themselves.",
+        rv_demo: "Just looking? d shows the demo: a made-up Claude at work, every tab to try; q comes back here.",
         me_level: "Lv.{l} {title}",
         me_streak: "\u{1F525} {n}-day streak",
         me_streak_todo: "not yet today",
@@ -24166,7 +24170,7 @@ function turnLine(g, st, lang, now, manyProjects) {
   if (manyProjects) bits.push(safeText(path13.basename(g.cards[0].cwd)));
   return bits.join(" \xB7 ");
 }
-function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, toast, setHint, focusTurn, clearFocus }) {
+function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, demoKey, toast, setHint, focusTurn, clearFocus }) {
   const groups = (0, import_react31.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
   const flat = (0, import_react31.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState(null);
@@ -24345,7 +24349,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
       ] }) : setup ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "rv_setup") }),
         setup === "hook" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: paraW }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_home"), width: paraW }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_then"), width: paraW, color: "gray" })
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, demoKey ? "rv_setup_then_d" : "rv_setup_then"), width: paraW, color: "gray" })
       ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: last2 ? "green" : working ? "cyan" : void 0, children: t(lang, last2 ? "rv_empty" : working ? "rv_empty_working" : "rv_empty_first") }),
         last2 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
@@ -24356,6 +24360,10 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
             color: "gray"
           }
         ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, working ? "rv_empty_working_d" : "rv_empty_wait"), width: paraW, color: "gray" })
+      ] }),
+      fresh && demoKey && !working && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("d"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_demo"), width: paraW, color: "magenta" }) })
       ] }),
       !fresh && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
@@ -31129,6 +31137,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     } else if (input === "a") {
       setCfg({ ...cfg, autoMode: !cfg.autoMode });
       showToast(t(lang, cfg.autoMode ? "auto_off" : "auto_on"), "gray");
+    } else if (input === "d" && demoKeyNow()) {
+      onDemo();
+      exit();
     } else if (input === "i" && !hooked) {
       if (inProject) hookUp("project");
       else showToast(t(lang, "i_home"), "yellow");
@@ -31205,6 +31216,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   tipShown.current = tipText ? mode : null;
   const neverHeard = st.offset === 0 && Object.keys(st.sessions).length === 0 && st.totals.turns === 0 && st.totals.cards === 0;
   const setup = !neverHeard ? null : !hooked ? inProject ? "hook" : "home" : demo ? null : "wait";
+  function demoKeyNow() {
+    return !!onDemo && !demo && modeRef.current === "review" && ref.current.totals.cards === 0 && pendingCards(ref.current).length === 0;
+  }
   const modeProps = {
     st,
     update,
@@ -31218,6 +31232,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
     setup,
+    demoKey: !!onDemo && !demo && st.totals.cards === 0,
     toast: showToast,
     setHint,
     setCfg,

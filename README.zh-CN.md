@@ -46,7 +46,7 @@ cowait split                  # 在右边分屏打开面板
 - **怎么撤销：** `cowait uninstall`，再 `npm rm -g cowait-cli`。你自己的 hook 一个都不会动。
 - **会不会拖慢 Claude？** hook 每个事件约 50 毫秒（shell 命令之后要问 git 改了什么，会多一点），永远以 0 退出，有 4 秒硬超时。
 - **代码会不会传出去？** 不会。所有东西都在你的电脑上；唯一的联网是每天一次可以关掉的版本检查，以及你主动让 AI 出抽认卡的时候。见[隐私](#隐私)。
-- **只想先看看？** `cowait demo` 模拟一个正在干活的 Claude，每个页面都能点一遍。不用装 Claude Code，什么都不改。
+- **只想先看看？** `cowait demo` 模拟一个正在干活的 Claude，每个页面都能点一遍（在 Claude 第一次改代码之前，面板里按 **d** 也行）。不用装 Claude Code，什么都不改。
 - **终端不能自动分屏？** `cowait split` 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里直接分屏。别的地方（VS Code 的终端、JetBrains IDE、macOS 自带的“终端”）它会告诉你在那里怎么分屏，分好后在新窗格里运行 `cowait`。面板按 60 列以上设计，最少要 40 列。
 - **其他装法：** 不用 Node 的独立可执行文件、Claude Code 里的 `/cowait` 命令、从源码装。见[更多安装方式](#更多安装方式)。
 

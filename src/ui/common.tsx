@@ -29,6 +29,8 @@ export interface ModeProps {
    * Hooked up but nothing heard from Claude Code yet: say what to do until it arrives ('wait').
    */
   setup: 'hook' | 'home' | 'wait' | null;
+  /** `d` opens the demo from here (made-up data; quitting it comes back): offered until the first real change. */
+  demoKey: boolean;
   /** One line at the bottom of the panel for a moment (rewards, confirmations). */
   toast: (text: string, color?: string) => void;
   /** The key hint the footer shows for this mode right now. */

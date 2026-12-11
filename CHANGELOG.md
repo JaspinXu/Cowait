@@ -8,6 +8,7 @@
 **Easier first run**
 - **`cowait split` in a terminal it cannot split says how to do it there.** In VS Code's or Cursor's terminal (where many people run Claude Code) it points to the Split Terminal button and its key; in a JetBrains IDE to Split Right; in macOS Terminal to a second window; in Ghostty and Warp to their own split; in a plain Windows console to Windows Terminal. It used to list the terminals it supports and stop there.
 - **The first Review screen says one thing.** Until the first change arrives (or while Cowait still needs hooking up), the tab shows only what happens next; level, streak and quests appear once there is something behind them. While Claude works on its first turn, it says the files will show up there as Claude goes, instead of "Nothing to review yet".
+- **`d` on the empty Review tab opens the demo** until the first real change arrives: a made-up Claude at work, every tab to try, and `q` comes back to the real panel. It was only on the welcome screen.
 - **Rewards that arrive together show together.** A quest, the achievement it unlocks and a level-up used to queue for 3.5 seconds each, hiding the footer's keys; while they fit on two lines they now share one toast.
 - **A shorter first tip on Review**, and English punctuation after an emoji or Chinese no longer wraps onto a line of its own.
 

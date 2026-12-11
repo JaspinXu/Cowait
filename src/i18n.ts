@@ -139,6 +139,8 @@ const S = {
     rv_setup: 'Cowait 还没接入 Claude Code。',
     rv_setup_cmd: '按 i 为当前项目接入，或者运行 cowait install --project',
     rv_setup_then: '正在运行的 Claude Code 会自己加载。只想先看看效果：cowait demo',
+    rv_setup_then_d: '正在运行的 Claude Code 会自己加载。',
+    rv_demo: '只想先看看？按 d 看演示：一个假的 Claude 在干活，每个页面都能试，按 q 回到这里。',
     // me
     me_level: 'Lv.{l} {title}',
     me_streak: '🔥 连续 {n} 天',
@@ -587,6 +589,8 @@ const S = {
     rv_setup: 'Cowait is not hooked into Claude Code yet.',
     rv_setup_cmd: 'Press i to hook up this project, or run cowait install --project',
     rv_setup_then: 'Running Claude Code sessions pick it up by themselves. Just looking? Try: cowait demo',
+    rv_setup_then_d: 'Running Claude Code sessions pick it up by themselves.',
+    rv_demo: 'Just looking? d shows the demo: a made-up Claude at work, every tab to try; q comes back here.',
     me_level: 'Lv.{l} {title}',
     me_streak: '🔥 {n}-day streak',
     me_streak_todo: 'not yet today',
