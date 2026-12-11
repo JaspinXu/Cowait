@@ -22927,6 +22927,7 @@ function predictWait(history, cwd2, elapsedMs = 0) {
 function chooseMode(s, cfg, predictedMs) {
   if (pendingCards(s).length > 0) return "review";
   if (s.totals.turns === 0 && s.totals.cards === 0) return "review";
+  if (busySessions(s).length === 0) return "review";
   const short2 = predictedMs !== null && predictedMs < cfg.shortWaitSec * 1e3;
   if (short2) return "learn";
   const midWeek = !!s.friday && s.friday.phase !== "intro";
@@ -30720,6 +30721,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     }
     return () => clearTimeout(toastTimer.current);
   }, []);
+  const firstTick = (0, import_react41.useRef)(true);
   const tick2 = () => {
     if (takeQuitRequest()) {
       onClose?.();
@@ -30760,6 +30762,17 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     if (s) commit(s, !rotated && !archived);
     if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
     if (sigs.length) onSignals(sigs, s ?? cur);
+    if (firstTick.current) {
+      firstTick.current = false;
+      if (s && autoRef.current) {
+        const next = chooseMode(s, cfgRef.current, predictWait(s.history));
+        if (next !== modeRef.current) {
+          setHint("");
+          modeRef.current = next;
+          setMode(next);
+        }
+      }
+    }
     if (archived) showToast(t(lang, "expired", { n: archived }), "gray");
     const dropped = sigs.reduce((n, x) => n + (x.type === "dropped" ? x.count : 0), 0);
     if (dropped) pushToast({ text: t(lang, "dropped", { n: dropped }), color: "yellow", kind: "reward" });

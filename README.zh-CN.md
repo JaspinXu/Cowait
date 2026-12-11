@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-698%20%E9%80%9A%E8%BF%87-2ea44f" alt="698 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-701%20%E9%80%9A%E8%BF%87-2ea44f" alt="701 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -169,7 +169,7 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 - **d**：先看演示（假数据，不改任何设置；按 `q` 回到这里）
 - **Esc**（或 **q**）：以后再说；随时可以运行 `cowait install`
 
-每一行也都能直接用鼠标点。接入后重启 Claude Code，给它派个活，面板就动起来了。`cowait doctor` 会自检一遍（真的跑一次 hook）。
+每一行也都能直接用鼠标点。接入后给 Claude Code 派个活，面板就动起来了：已经在运行的会话会自己加载 hooks（Claude Code 2.1.341 实测），哪个会话没反应就新开一个。`cowait doctor` 会自检一遍（真的跑一次 hook）。
 
 ## 五个页面
 
@@ -308,7 +308,7 @@ flowchart LR
 | 键 | 默认 | 含义 |
 |---|---|---|
 | `lang` | `auto` | `zh` / `en` / `auto`（跟随系统语言） |
-| `autoMode` | `true` | 自动切换页面：有改动先审，等得短刷卡，等得长玩游戏 |
+| `autoMode` | `true` | 自动切换页面：有改动先审，等得短刷卡，等得长玩游戏；Claude 在等你时停在审阅页 |
 | `feedback` | `true` | 是否把留言转达给 Claude（关掉后 `n` 只在本地标出，不发送） |
 | `bell` | `true` | Claude 完成或需要你时响铃 |
 | `promptTitles` | `true` | 记录你每条消息的第一行作为这一轮的标题（只存本机） |
@@ -343,7 +343,7 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 698 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
+npm test          # 先打包，再跑 701 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）
@@ -369,7 +369,6 @@ scripts/                打包、编译、安装脚本、录制配图
 ## 已知限制
 
 - **需要第二个窗格。** Claude Code 占着自己的终端，Cowait 只能待在旁边。
-- **装好后要重启 Claude Code。** 正在运行的会话不会重新加载 hooks。
 - **在一轮快结束时留的话，会让 Claude 多跑一轮。** Stop hook 就是这样让它处理你的意见的。不想要可以在设置里关掉留言转达。
 - **被你中断的回合。** 按 Esc 打断时 Claude Code 不会发 Stop 事件，Cowait 会在静默 15 分钟后把会话标为空闲。
 - **“看过”是启发式判断。** 只看改动在屏幕上停留了多久，不知道你的眼睛在看哪。

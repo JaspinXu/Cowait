@@ -469,6 +469,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
 
   // Poll the event log the hook appends to. The timer calls the latest render's tick, so a setting
   // changed while the panel runs (follow, bell, language) applies to the next signal.
+  const firstTick = useRef(true);
   const tick = () => {
     // `cowait close` (or /cowait close in Claude Code): leave exactly as q does. First, so nothing below can stop it.
     if (takeQuitRequest()) {
@@ -511,6 +512,19 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     if (s) commit(s, !rotated && !archived);
     if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
     if (sigs.length) onSignals(sigs, s ?? cur);
+    // The first read catches up on what Claude did while the panel was closed. The starting tab was
+    // picked before that, from the saved state: pick again, so changes nobody has read come first.
+    if (firstTick.current) {
+      firstTick.current = false;
+      if (s && autoRef.current) {
+        const next = chooseMode(s, cfgRef.current, predictWait(s.history));
+        if (next !== modeRef.current) {
+          setHint('');
+          modeRef.current = next;
+          setMode(next);
+        }
+      }
+    }
     if (archived) showToast(t(lang, 'expired', { n: archived }), 'gray');
     // Once per batch, even when catching up: changes nobody will ever see in the queue.
     const dropped = sigs.reduce((n, x) => n + (x.type === 'dropped' ? x.count : 0), 0);

@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-698%20passing-2ea44f" alt="698 tests passing">
+<img src="https://img.shields.io/badge/tests-701%20passing-2ea44f" alt="701 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -174,7 +174,7 @@ The first time, a welcome screen asks:
 - **d**: see the demo first (made-up data, changes nothing; `q` brings you back here)
 - **Esc** (or **q**): later; `cowait install` works any time
 
-Every line on it is also a button. Restart Claude Code, give it a task, and the panel comes alive. `cowait doctor` checks everything, including a real run of the hook.
+Every line on it is also a button. Give Claude Code a task and the panel comes alive: sessions already running pick up the hooks by themselves (tried with Claude Code 2.1.341); if one stays quiet, start a new session. `cowait doctor` checks everything, including a real run of the hook.
 
 ## The five tabs
 
@@ -313,7 +313,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | Key | Default | Meaning |
 |---|---|---|
 | `lang` | `auto` | `zh` / `en` / `auto` (system language) |
-| `autoMode` | `true` | switch tabs automatically: changes first, short waits learn, long waits play |
+| `autoMode` | `true` | switch tabs automatically: changes first, short waits learn, long waits play; while Claude waits for you, the panel stays on Review |
 | `feedback` | `true` | relay your notes to Claude (off: `n` still flags the file, nothing is sent) |
 | `bell` | `true` | ring when Claude finishes or needs you |
 | `promptTitles` | `true` | keep the first line of each message as the turn's title (local only) |
@@ -348,7 +348,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 698 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 701 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)
@@ -374,7 +374,6 @@ scripts/                build, compile, install scripts, media recording
 ## Known limitations
 
 - **It needs a second pane.** Claude Code owns its terminal, so Cowait lives next to it.
-- **Restart Claude Code after installing.** Running sessions don't reload hooks.
 - **A note left as a turn ends makes Claude run one more step.** That is how the Stop hook lets it act on your note. Turn note relay off in settings if you'd rather not.
 - **Interrupted turns.** When you press Esc, Claude Code sends no Stop event; Cowait marks the session idle after 15 quiet minutes.
 - **"Read" is a heuristic.** It knows how long a change was on screen, not where your eyes were.

@@ -172,6 +172,15 @@ describe('auto mode', () => {
     s.fridayFree = localDay(Date.now());
     expect(chooseMode(s, cfg, 120_000)).toBe('learn');
   });
+
+  it('while Claude waits for you, stays on review: your next message is the thing to do, not a game', () => {
+    const s = newState();
+    applyEvents(s, [edit(1), { t: 2, k: 'stop', sid: 's', cwd: '/p' } as any]);
+    applyVerdict(s, s.review[0].id, 'ok');
+    expect(s.sessions.s.status).toBe('idle');
+    expect(chooseMode(s, cfg, 120_000)).toBe('review');
+    expect(chooseMode(s, cfg, 20_000)).toBe('review');
+  });
 });
 
 describe('diff rendering', () => {

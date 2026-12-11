@@ -1,5 +1,5 @@
 import type { Config } from '../config.js';
-import { localDay, pendingCards, type State, type TurnRecord } from './state.js';
+import { busySessions, localDay, pendingCards, type State, type TurnRecord } from './state.js';
 
 export type Mode = 'review' | 'game' | 'learn' | 'phone' | 'me';
 export const MODES: Mode[] = ['review', 'game', 'learn', 'phone', 'me'];
@@ -38,12 +38,16 @@ export function predictWait(history: TurnRecord[], cwd?: string, elapsedMs = 0):
 /**
  * Auto mode: what fits this wait?
  *  - Claude's changes waiting for review always come first (review first, then play).
+ *  - Claude waiting for you is no wait at all: review stays, and the next message is yours to write.
  *  - A short wait gets flashcards; a long one gets a game (if there is energy for it).
  */
 export function chooseMode(s: State, cfg: Config, predictedMs: number | null): Mode {
   if (pendingCards(s).length > 0) return 'review';
   // First run: show what Cowait is for (and how to hook it up) before offering a game.
   if (s.totals.turns === 0 && s.totals.cards === 0) return 'review';
+  // Nobody is working: a game now would keep you from giving Claude its next task. The next
+  // turn's start picks again, for its wait.
+  if (busySessions(s).length === 0) return 'review';
   const short = predictedMs !== null && predictedMs < cfg.shortWaitSec * 1000;
   if (short) return 'learn';
   const midWeek = !!s.friday && s.friday.phase !== 'intro';

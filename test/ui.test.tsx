@@ -340,15 +340,15 @@ describe('first run', () => {
   it('Esc on the welcome screen changes nothing on disk but never shows it again', async () => {
     const proj = tempDir('proj-');
     const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={proj} />);
-    await sleep(60);
-    app.stdin.write('\x1b');
-    await sleep(80);
+    await press(app, '\x1b', 'cowait install --project');
+    await until(() => loadState().onboarded);
     expect(fs.existsSync(path.join(proj, '.claude'))).toBe(false);
     expect(loadState().onboarded).toBe(true);
     // Still not hooked up: the review tab explains how, and i does it.
     expect(app.lastFrame()).toContain('cowait install --project');
+    await sleep(50); // the review tab's keys attach a beat after it is drawn (pitfall 17)
     app.stdin.write('i');
-    await sleep(60);
+    await until(() => fs.existsSync(path.join(proj, '.claude', 'settings.local.json')));
     expect(fs.existsSync(path.join(proj, '.claude', 'settings.local.json'))).toBe(true);
     app.unmount();
   });
@@ -1041,6 +1041,33 @@ describe('auto mode and restarts', () => {
     emit({ t: Date.now() + 1, k: 'stop', sid: 's', cwd: '/proj' });
     await sleep(120);
     expect(app.lastFrame()).toContain('Claude finished');
+    app.unmount();
+  });
+
+  it('opens on Review when Claude changed files while the panel was closed', async () => {
+    // Someone who has used it before: with nothing waiting, auto mode would open the game list.
+    const s = { ...ready(), totals: { ...ready().totals, turns: 5 } };
+    const t = Date.now();
+    emit({ t: t - 3_600_000, k: 'prompt', sid: 's', cwd: '/proj', p: 'Fix the login bug' });
+    emit(editEv(t - 3_590_000, '/proj/login.ts', 'a', 'b'));
+    emit({ t: t - 3_580_000, k: 'stop', sid: 's', cwd: '/proj' });
+    const app = render(<App cfg={cfgEn} lang="en" initial={s} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('login.ts'));
+    expect(app.lastFrame()).toContain('Fix the login bug');
+    app.unmount();
+  });
+
+  it('catching up does not take you off a tab you picked', async () => {
+    const s = { ...ready(), totals: { ...ready().totals, turns: 5 } };
+    const app = render(<App cfg={cfgEn} lang="en" initial={s} daily={0} pollMs={30} />);
+    await sleep(80);
+    await press(app, '\t', 'Learn');
+    const t = Date.now();
+    emit({ t: t - 3_600_000, k: 'prompt', sid: 's', cwd: '/proj' });
+    emit(editEv(t - 3_590_000, '/proj/late.ts', 'a', 'b'));
+    await until(() => (app.lastFrame() ?? '').includes('Review 1'));
+    await sleep(100);
+    expect(app.lastFrame()).not.toContain('late.ts');
     app.unmount();
   });
 
