@@ -1046,17 +1046,25 @@ describe('the phone tab', () => {
   });
 
   it('says so when Pane keeps the picture in its own window, in both languages, within 60 columns', async () => {
-    for (const lang of ['en', 'zh'] as const) {
-      await open({ phone: 'iphone' }, lang);
-      await clickOn(app!, lang === 'en' ? ' Phone ' : ' 手机 ');
-      (phone as unknown as { set(v: object): void }).set({ status: 'on', tool: 'pane', paneOwn: true });
-      const said = lang === 'en' ? "stays in Pane's own window" : '手机留在 Pane 自己的窗口里';
-      await until(() => app!.lastFrame().replace(/\s+/g, ' ').includes(said));
-      expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
-      app!.unmount();
-      phone.reset();
+    // Pane is the iPhone's tool on Windows only: be Windows here, whatever runs the tests.
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    try {
+      for (const lang of ['en', 'zh'] as const) {
+        await open({ phone: 'iphone' }, lang);
+        await clickOn(app!, lang === 'en' ? ' Phone ' : ' 手机 ');
+        (phone as unknown as { set(v: object): void }).set({ status: 'on', tool: 'pane', paneOwn: true });
+        const said = lang === 'en' ? "stays in Pane's own window" : '手机留在 Pane 自己的窗口里';
+        await until(() => app!.lastFrame().replace(/\s+/g, ' ').includes(said));
+        expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+        app!.unmount();
+        app = undefined;
+        phone.reset();
+      }
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
     }
-  });
+  }, 15_000);
 
   it('opens the phone, and Claude finishing tucks it away until the next task', async () => {
     await open({ phone: 'android' });

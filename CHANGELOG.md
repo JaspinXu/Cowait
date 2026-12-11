@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 · 2026-12-12
 
 **Open the change in your editor**
 - **`o` on the Review tab opens the file in your own editor, at the line that changed** (or click the file's name). A narrow pane shows the change; your editor shows it in its file. Cowait uses the `editor` setting if you set one (`cowait config editor "code -g {file}:{line}"`), else `$VISUAL` / `$EDITOR` when it names an editor with a window, else the editor whose terminal the panel runs in, else the first of VS Code, Cursor, Windsurf, Zed, Sublime Text and the JetBrains IDEs on your PATH. Terminal editors are passed over: they would take over the panel. Tried on Windows with VS Code from a real panel.

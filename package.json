@@ -1,6 +1,6 @@
 {
   "name": "cowait-cli",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Cowait for Claude Code: a terminal side panel that shows what each turn changed, relays one-line notes to Claude without interrupting it, and fills the wait with a daily puzzle, a card game or flashcards.",
   "main": "dist/cli.js",
   "scripts": {
