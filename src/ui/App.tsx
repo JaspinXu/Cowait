@@ -264,7 +264,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const autoRef = useRef(initialCfg.autoMode);
   autoRef.current = cfg.autoMode;
   // The key handler reads these through refs: a key that arrives before the next render must
-  // see the alert or overlay it has just closed as closed (pitfall 1 in AGENTS.md).
+  // see the alert or overlay it has just closed as closed (pitfall 1 in docs/pitfalls.md).
   const [alert, setAlert, alertRef] = useRefState<Alert | null>(null);
   const [toast, setToastState] = useState<Toast | null>(null);
   const toastRef = useRef<Toast | null>(null);

@@ -188,7 +188,7 @@ type KeyHandler = Parameters<typeof useInput>[0];
 /**
  * Ink's useInput, always calling the handler of the latest committed render. Ink subscribes the
  * handler in an effect, after the new frame is drawn: a key arriving in between reached the previous
- * render's handler and acted on old state (AGENTS.md pitfall 27). The subscription itself changes
+ * render's handler and acted on old state (docs/pitfalls.md, 27). The subscription itself changes
  * exactly as before, so handlers still run in the same order.
  */
 export function useKeys(handler: KeyHandler, opts?: { isActive?: boolean }): void {
