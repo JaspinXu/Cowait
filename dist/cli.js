@@ -395,7 +395,8 @@ var init_config = __esm({
       mouse: true,
       phone: "",
       panePath: "",
-      phoneFollow: true
+      phoneFollow: true,
+      editor: ""
     };
     bool = { kind: "bool" };
     SETTING_RULES = {
@@ -415,7 +416,8 @@ var init_config = __esm({
       // none: not chosen yet (an empty argument is hard to type in some shells)
       phone: { kind: "enum", values: ["iphone", "android", "none"] },
       panePath: { kind: "text", empty: true },
-      phoneFollow: bool
+      phoneFollow: bool,
+      editor: { kind: "text", empty: true }
     };
   }
 });
@@ -450,7 +452,7 @@ function helpContent(lang, env2 = process.env) {
         {
           title: "\u4E94\u4E2A\u9875\u9762\uFF08Tab \u5207\u6362\uFF0C\u6216\u76F4\u63A5\u70B9\uFF09",
           rows: [
-            ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
+            ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\uFF0Co \u5728\u7F16\u8F91\u5668\u91CC\u6253\u5F00\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
             ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
             ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
             ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002iPhone \u5728\u9762\u677F\u4E0A\u65F6\uFF0C\u4E0A\u9762\u4E00\u6392\u662F\u624B\u673A\u6309\u952E\u548C\u622A\u56FE\u3002"],
@@ -479,7 +481,7 @@ function helpContent(lang, env2 = process.env) {
       {
         title: "Five tabs (Tab or click to switch)",
         rows: [
-          ["Review", "Each turn's files. y fine, n write Claude a line, Y whole turn. Only what you read counts."],
+          ["Review", "Each turn's files. y fine, n write Claude a line, Y whole turn, o open in your editor. Only what you read counts."],
           ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
           ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
           ["Phone", "Your phone on (or beside) the panel while Claude works. With an iPhone on the panel, the row above it has its buttons and a screenshot."],
@@ -636,8 +638,12 @@ var init_i18n = __esm({
         rv_turn_none: "\u2713 \u6574\u8F6E\u901A\u8FC7 \xB7 {n} \u4E2A\u6587\u4EF6\u8FD8\u6CA1\u770B\uFF08\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
         rv_skip_all_ask: "\u518D\u6309\u4E00\u6B21 S \u8DF3\u8FC7\u5168\u90E8 {n} \u4E2A\uFF08\u7B97\u8DF3\u8FC7\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
         rv_skip_all_done: "\u5DF2\u8DF3\u8FC7 {n} \u4E2A",
-        rv_keys: "y \u6CA1\u95EE\u9898 \xB7 n \u544A\u8BC9 Claude \xB7 Y \u6574\u8F6E\u901A\u8FC7 \xB7 \u2190\u2192 \u6362\u6587\u4EF6 \xB7 \u2191\u2193 \u6EDA\u52A8",
-        rv_keys_short: "y \u901A\u8FC7 \xB7 n \u7559\u8A00 \xB7 Y \u6574\u8F6E \xB7 \u2190\u2192 \xB7 \u2191\u2193",
+        rv_keys: "y \u6CA1\u95EE\u9898 \xB7 n \u544A\u8BC9 Claude \xB7 Y \u6574\u8F6E\u901A\u8FC7 \xB7 o \u5728\u7F16\u8F91\u5668\u91CC\u770B \xB7 \u2190\u2192 \u6362\u6587\u4EF6 \xB7 \u2191\u2193",
+        rv_keys_short: "y \u901A\u8FC7 \xB7 n \u7559\u8A00 \xB7 Y \u6574\u8F6E \xB7 o \u6253\u5F00 \xB7 \u2190\u2192 \xB7 \u2191\u2193",
+        rv_open_ok: "\u5DF2\u5728 {name} \u6253\u5F00\uFF0C\u7B2C {line} \u884C",
+        rv_open_fail: "{name} \u6CA1\u6253\u5F00\uFF1A\u7528 cowait config editor \u6362\u4E00\u4E2A\u547D\u4EE4\u8BD5\u8BD5",
+        rv_open_none: '\u6CA1\u627E\u5230\u80FD\u6253\u5F00\u5B83\u7684\u7F16\u8F91\u5668\u3002\u6307\u5B9A\u4E00\u4E2A\uFF1Acowait config editor "code -g {file}:{line}"',
+        rv_open_gone: "\u8FD9\u4E2A\u6587\u4EF6\u5DF2\u7ECF\u4E0D\u5728\u4E86\uFF08\u88AB\u5220\u6389\u6216\u6539\u540D\u4E86\uFF09",
         rv_empty: "\u2713 \u90FD\u5BA1\u5B8C\u4E86",
         rv_empty_first: "\u8FD8\u6CA1\u6709\u8981\u5BA1\u7684\u6539\u52A8",
         rv_last: "\u4E0A\u4E00\u8F6E\u300C{title}\u300D\xB7 {n} \u4E2A\u6587\u4EF6 \xB7 {ago}\u524D",
@@ -1077,8 +1083,12 @@ var init_i18n = __esm({
         rv_turn_none: "\u2713 Turn approved \xB7 {n} {n:file|files} unread (not counted as reviewed)",
         rv_skip_all_ask: "Press S again to skip all {n} (counted as skipped, not reviewed)",
         rv_skip_all_done: "Skipped {n}",
-        rv_keys: "y fine \xB7 n tell Claude \xB7 Y whole turn \xB7 \u2190\u2192 files \xB7 \u2191\u2193 scroll",
-        rv_keys_short: "y ok \xB7 n note \xB7 Y turn \xB7 \u2190\u2192 \xB7 \u2191\u2193",
+        rv_keys: "y fine \xB7 n tell Claude \xB7 Y whole turn \xB7 o editor \xB7 \u2190\u2192 files \xB7 \u2191\u2193",
+        rv_keys_short: "y ok \xB7 n note \xB7 Y turn \xB7 o open \xB7 \u2190\u2192 \xB7 \u2191\u2193",
+        rv_open_ok: "Opened in {name} at line {line}",
+        rv_open_fail: "{name} did not open: try another command with cowait config editor",
+        rv_open_none: 'No editor found to open it in. Name yours: cowait config editor "code -g {file}:{line}"',
+        rv_open_gone: "This file is gone (deleted or renamed since)",
         rv_empty: "\u2713 All caught up",
         rv_empty_first: "Nothing to review yet",
         rv_last: 'Last turn "{title}" \xB7 {n} {n:file|files} \xB7 {ago} ago',
@@ -18060,8 +18070,8 @@ var init_ink_devtools = __esm({
 
 // node_modules/ink/build/reconciler.js
 async function loadPackageJson() {
-  const fs17 = await import("node:fs");
-  const content = fs17.readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const fs18 = await import("node:fs");
+  const content = fs18.readFileSync(new URL("../package.json", import.meta.url), "utf8");
   return JSON.parse(content);
 }
 var import_react_reconciler, import_constants, Scheduler, import_react, diff, cleanupYogaNode, currentUpdatePriority, currentRootNode, packageJson, reconciler_default;
@@ -20998,8 +21008,8 @@ var init_ErrorOverview = __esm({
     init_dist3();
     init_Box();
     init_Text();
-    cleanupPath = (path19) => {
-      return path19?.replace(`file://${cwd()}/`, "");
+    cleanupPath = (path20) => {
+      return path20?.replace(`file://${cwd()}/`, "");
     };
     stackUtils = new import_stack_utils.default({
       cwd: cwd(),
@@ -23047,16 +23057,16 @@ var init_base2 = __esm({
           }
         }
       }
-      addToPath(path19, added, removed, oldPosInc, options) {
-        const last2 = path19.lastComponent;
+      addToPath(path20, added, removed, oldPosInc, options) {
+        const last2 = path20.lastComponent;
         if (last2 && !options.oneChangePerToken && last2.added === added && last2.removed === removed) {
           return {
-            oldPos: path19.oldPos + oldPosInc,
+            oldPos: path20.oldPos + oldPosInc,
             lastComponent: { count: last2.count + 1, added, removed, previousComponent: last2.previousComponent }
           };
         } else {
           return {
-            oldPos: path19.oldPos + oldPosInc,
+            oldPos: path20.oldPos + oldPosInc,
             lastComponent: { count: 1, added, removed, previousComponent: last2 }
           };
         }
@@ -23450,6 +23460,123 @@ var init_diff2 = __esm({
     init_libesm();
     init_events();
     init_text();
+  }
+});
+
+// src/editor.ts
+import { spawn as spawn3 } from "node:child_process";
+import path12 from "node:path";
+function styleArgs(style, file, line) {
+  if (style === "goto") return ["-g", `${file}:${line}`];
+  if (style === "colon") return [`${file}:${line}`];
+  return ["--line", String(line), file];
+}
+function known(program) {
+  const base = path12.win32.basename(path12.posix.basename(program)).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
+  return EDITORS.find((e) => e.bin === base);
+}
+function splitCommand(s) {
+  const out = [];
+  let cur = "";
+  let quote = null;
+  let has2 = false;
+  for (const ch of s.trim()) {
+    if (quote) {
+      if (ch === quote) quote = null;
+      else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      has2 = true;
+    } else if (/\s/.test(ch)) {
+      if (cur || has2) out.push(cur);
+      cur = "";
+      has2 = false;
+    } else cur += ch;
+  }
+  if (cur || has2) out.push(cur);
+  return out;
+}
+function editorCommand(file, line, setting, opts = {}) {
+  const env2 = opts.env ?? process.env;
+  const platform2 = opts.platform ?? process.platform;
+  const which = opts.which ?? ((bin) => onPath(bin, env2, platform2));
+  const ln = Math.max(1, Math.floor(line) || 1);
+  const find = (program) => path12.isAbsolute(program) || path12.win32.isAbsolute(program) ? program : which(program);
+  const words2 = splitCommand(setting);
+  if (words2.length) {
+    const exe = find(words2[0]);
+    if (!exe) return null;
+    const rest = words2.slice(1);
+    const fill = (w) => w.replaceAll("{file}", file).replaceAll("{line}", String(ln));
+    const args = rest.some((w) => w.includes("{file}")) ? rest.map(fill) : [...rest.map(fill), file];
+    return { exe, args, name: known(words2[0])?.name ?? path12.win32.basename(path12.posix.basename(words2[0])) };
+  }
+  for (const v of [env2.VISUAL, env2.EDITOR]) {
+    const program = v ? splitCommand(v)[0] : void 0;
+    const k = program ? known(program) : void 0;
+    const exe = program && k ? find(program) : void 0;
+    if (k && exe) return { exe, args: styleArgs(k.style, file, ln), name: k.name };
+  }
+  if (env2.TERM_PROGRAM === "vscode") {
+    const k = EDITORS.find((e) => e.bin === (env2.CURSOR_TRACE_ID ? "cursor" : "code"));
+    const exe = which(k.bin);
+    if (exe) return { exe, args: styleArgs(k.style, file, ln), name: k.name };
+  }
+  for (const k of EDITORS) {
+    const exe = which(k.bin);
+    if (exe) return { exe, args: styleArgs(k.style, file, ln), name: k.name };
+  }
+  return null;
+}
+function launchPlan(cmd, platform2 = process.platform) {
+  if (platform2 !== "win32" || !/\.(cmd|bat)$/i.test(cmd.exe)) return { exe: cmd.exe, args: cmd.args, verbatim: false };
+  const words2 = [cmd.exe, ...cmd.args];
+  if (words2.some((w) => /["%\r\n]/.test(w))) return null;
+  return { exe: systemExe("cmd"), args: ["/d", "/s", "/c", `"${words2.map((w) => `"${w}"`).join(" ")}"`], verbatim: true };
+}
+function openInEditor(cmd) {
+  const plan = launchPlan(cmd);
+  if (!plan) return Promise.resolve("failed");
+  return new Promise((resolve) => {
+    try {
+      const child = spawn3(plan.exe, plan.args, { detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: plan.verbatim });
+      child.once("error", () => resolve("failed"));
+      child.once("spawn", () => {
+        child.unref();
+        resolve("ok");
+      });
+    } catch {
+      resolve("failed");
+    }
+  });
+}
+var EDITORS, editor;
+var init_editor = __esm({
+  "src/editor.ts"() {
+    "use strict";
+    init_exepath();
+    EDITORS = [
+      { bin: "code", name: "VS Code", style: "goto" },
+      { bin: "cursor", name: "Cursor", style: "goto" },
+      { bin: "windsurf", name: "Windsurf", style: "goto" },
+      { bin: "code-insiders", name: "VS Code Insiders", style: "goto" },
+      { bin: "codium", name: "VSCodium", style: "goto" },
+      { bin: "zed", name: "Zed", style: "colon" },
+      { bin: "subl", name: "Sublime Text", style: "colon" },
+      { bin: "idea", name: "IntelliJ IDEA", style: "jetbrains" },
+      { bin: "webstorm", name: "WebStorm", style: "jetbrains" },
+      { bin: "pycharm", name: "PyCharm", style: "jetbrains" },
+      { bin: "goland", name: "GoLand", style: "jetbrains" },
+      { bin: "rider", name: "Rider", style: "jetbrains" },
+      { bin: "clion", name: "CLion", style: "jetbrains" },
+      { bin: "rustrover", name: "RustRover", style: "jetbrains" },
+      { bin: "phpstorm", name: "PhpStorm", style: "jetbrains" },
+      { bin: "rubymine", name: "RubyMine", style: "jetbrains" }
+    ];
+    editor = {
+      command: (file, line, setting) => editorCommand(file, line, setting),
+      open: (cmd) => openInEditor(cmd)
+    };
   }
 });
 
@@ -23921,7 +24048,8 @@ var init_Today = __esm({
 });
 
 // src/ui/Review.tsx
-import path12 from "node:path";
+import fs13 from "node:fs";
+import path13 from "node:path";
 function startDwell(key2) {
   stopDwell();
   showing = { key: key2, since: Date.now() };
@@ -23934,6 +24062,11 @@ function stopDwell() {
 }
 function shownMs(key2) {
   return (dwell.get(key2) ?? 0) + (showing?.key === key2 ? Date.now() - showing.since : 0);
+}
+function lineToOpen(rows, from) {
+  const numbered = (r) => !r.cont && r.no !== void 0;
+  const at = rows.slice(from).find((r) => r.type === "add" && numbered(r)) ?? rows.find((r) => r.type === "add" && numbered(r));
+  return at?.no ?? rows.find((r) => (r.type === "ctx" || r.type === "del") && numbered(r))?.no ?? 1;
 }
 function reviewGroups(s) {
   const pend = pendingCards(s);
@@ -23948,7 +24081,7 @@ function reviewGroups(s) {
 }
 function rel(file, cwd2) {
   if (cwd2 && normPath(file).startsWith(normPath(cwd2) + "/")) {
-    const r = path12.relative(cwd2, file);
+    const r = path13.relative(cwd2, file);
     if (r && !r.startsWith("..")) return r.replace(/\\/g, "/");
   }
   return file.replace(/\\/g, "/");
@@ -24007,7 +24140,7 @@ function turnLine(g, st, lang, now, manyProjects) {
   if (m?.pass) bits.push(t(lang, "rv_pass"));
   else if (m?.fail) bits.push(t(lang, "rv_fail"));
   bits.push(t(lang, "rv_files", { n: g.cards.length }));
-  if (manyProjects) bits.push(safeText(path12.basename(g.cards[0].cwd)));
+  if (manyProjects) bits.push(safeText(path13.basename(g.cards[0].cwd)));
   return bits.join(" \xB7 ");
 }
 function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, toast, setHint, focusTurn, clearFocus }) {
@@ -24061,6 +24194,15 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     const g = groups[Math.max(0, Math.min(groups.length - 1, gi2 + d))];
     if (g?.pending[0]) setSel(g.pending[0].id);
     setScroll(0);
+  };
+  const openFile = () => {
+    if (!card2) return;
+    const file2 = path13.isAbsolute(card2.file) ? card2.file : path13.resolve(card2.cwd || ".", card2.file);
+    if (!fs13.existsSync(file2)) return toast(t(lang, "rv_open_gone"), "yellow");
+    const at = lineToOpen(rows, sc);
+    const cmd = editor.command(file2, at, cfg.editor);
+    if (!cmd) return toast(t(lang, "rv_open_none"), "yellow");
+    void editor.open(cmd).then((r) => toast(t(lang, r === "ok" ? "rv_open_ok" : "rv_open_fail", { name: cmd.name, line: at }), r === "ok" ? "cyan" : "yellow"));
   };
   const skipAllAsked = (0, import_react31.useRef)(0);
   const skipAll = () => {
@@ -24154,6 +24296,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         setTyping(true);
       } else if (key2.rightArrow || input === "l") go(1);
       else if (key2.leftArrow || input === "h") go(-1);
+      else if (input === "o") openFile();
       else if (input === "]") goTurn(1);
       else if (input === "[") goTurn(-1);
       else if (key2.downArrow || input === "j") setScroll(Math.min(maxScroll, sc + 1));
@@ -24219,7 +24362,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         }
       }
     ) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { wrap: "truncate-start", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: openFile, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { wrap: "truncate-start", children: [
       /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", bold: true, children: file }),
       /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
         "  ",
@@ -24237,7 +24380,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
           ] })
         ] })
       ] })
-    ] }),
+    ] }) }),
     /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexDirection: "column", height: view, onScroll: (d) => setScroll(Math.max(0, Math.min(maxScroll, sc + d * 3))), children: shownRows.map((r, k) => {
       if (r.type === "hunk")
         return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
@@ -24276,6 +24419,7 @@ var init_Review = __esm({
     init_economy();
     init_diff2();
     init_feedback();
+    init_editor();
     init_events();
     init_paths();
     init_i18n();
@@ -24313,8 +24457,8 @@ __export(decks_exports, {
   saveDeck: () => saveDeck,
   tx: () => tx
 });
-import fs13 from "node:fs";
-import path13 from "node:path";
+import fs14 from "node:fs";
+import path14 from "node:path";
 function tx(t2, lang) {
   return typeof t2 === "string" ? t2 : t2[lang];
 }
@@ -24329,14 +24473,14 @@ function loadUserDecks() {
   const dir = paths.decks();
   let files = [];
   try {
-    files = fs13.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
+    files = fs14.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
   } catch {
     return [];
   }
   const out = [];
   for (const f2 of files) {
     try {
-      const d = parseJson(fs13.readFileSync(path13.join(dir, f2), "utf8"));
+      const d = parseJson(fs14.readFileSync(path14.join(dir, f2), "utf8"));
       if (d && d.id && Array.isArray(d.cards) && d.cards.length) out.push(d);
     } catch {
     }
@@ -24348,7 +24492,7 @@ function allDecks() {
 }
 function saveDeck(d) {
   ensureDir(paths.decks());
-  writeJsonAtomic(path13.join(paths.decks(), `${d.id}.json`), d, true);
+  writeJsonAtomic(path14.join(paths.decks(), `${d.id}.json`), d, true);
 }
 var BUILTIN_DECKS;
 var init_decks = __esm({
@@ -25573,9 +25717,9 @@ function solve(start, target, buttons, maxDepth = HINT_DEPTH, budget = HINT_BUDG
         if (parent.has(k)) continue;
         parent.set(k, [sk, i]);
         if (k === goal) {
-          const path19 = [];
-          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path19.push(at[1]);
-          return path19.reverse();
+          const path20 = [];
+          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path20.push(at[1]);
+          return path20.reverse();
         }
         if (left > 0 && Math.abs(r.length - target.length) <= left) next.push([r, k]);
       }
@@ -25655,12 +25799,12 @@ function tryGenerate(seed, difficulty) {
   const buttons = pickButtons(rnd, spec.buttons);
   const start = pickStart(rnd, buttons);
   const [lo, hi] = spec.par;
-  const known = /* @__PURE__ */ new Set([...start, ...buttons.filter((b) => b.kind === "push").map((b) => b.n)]);
+  const known2 = /* @__PURE__ */ new Set([...start, ...buttons.filter((b) => b.kind === "push").map((b) => b.n)]);
   const tiers = [[], [], []];
   for (const c of explore(start, buttons, lo, hi)) {
     if (c.stack.some((v) => Math.abs(v) > TARGET_MAX)) continue;
     if (oneButtonOnly(start, c.stack, c.d, buttons)) continue;
-    const fresh = c.stack.filter((v) => !known.has(v)).length;
+    const fresh = c.stack.filter((v) => !known2.has(v)).length;
     tiers[fresh === c.stack.length ? 0 : fresh > 0 ? 1 : 2].push(c);
   }
   const tier = tiers.find((t2) => t2.length);
@@ -25732,10 +25876,10 @@ function reset(run) {
 }
 function hint(run) {
   if (run.solved) return null;
-  const path19 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
-  if (!path19 || !path19.length) return null;
+  const path20 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
+  if (!path20 || !path20.length) return null;
   run.hints++;
-  return path19[0];
+  return path20[0];
 }
 function stars(puzzle, len, hints) {
   if (len <= puzzle.par && hints === 0) return 3;
@@ -26598,20 +26742,20 @@ function endingById(id) {
 }
 function checkRun(run) {
   if (!run) return { run, fixed: null };
-  const known = (id) => typeof id === "string" && !!STORY.cards[id];
-  const pickOk = (p) => !!p && known(p.card) && !!STORY.cards[p.card].options[p.choice];
+  const known2 = (id) => typeof id === "string" && !!STORY.cards[id];
+  const pickOk = (p) => !!p && known2(p.card) && !!STORY.cards[p.card].options[p.choice];
   const meters = (m) => !!m && METERS.every((k) => typeof m[k] === "number");
   if (typeof run !== "object" || !Number.isInteger(run.day) || run.day < 1 || run.day > DAYS || !meters(run.meters) || !meters(run.start)) return { run: null, fixed: "dropped" };
   if (run.phase === "ending") return endingById(run.ending) ? { run, fixed: null } : { run: null, fixed: "dropped" };
   const today = Array.isArray(run.today) ? run.today : [];
   const lists = [run.used, run.queue, run.deck];
-  const tidy2 = lists.every(Array.isArray) && run.used.every(known) && run.queue.every((q2) => known(q2?.card)) && run.deck.every(known);
-  const shiftOk = run.phase === "intro" || run.phase === "report" && today.every(pickOk) || (run.phase === "card" || run.phase === "react") && known(run.card) && today.every(pickOk) && (run.phase === "card" || run.choice !== null && !!STORY.cards[run.card].options[run.choice]);
+  const tidy2 = lists.every(Array.isArray) && run.used.every(known2) && run.queue.every((q2) => known2(q2?.card)) && run.deck.every(known2);
+  const shiftOk = run.phase === "intro" || run.phase === "report" && today.every(pickOk) || (run.phase === "card" || run.phase === "react") && known2(run.card) && today.every(pickOk) && (run.phase === "card" || run.choice !== null && !!STORY.cards[run.card].options[run.choice]);
   if (tidy2 && shiftOk && Array.isArray(run.today)) return { run, fixed: null };
   const r = structuredClone(run);
-  r.used = (Array.isArray(r.used) ? r.used : []).filter(known);
-  r.queue = (Array.isArray(r.queue) ? r.queue : []).filter((q2) => known(q2?.card));
-  r.deck = (Array.isArray(r.deck) ? r.deck : []).filter(known);
+  r.used = (Array.isArray(r.used) ? r.used : []).filter(known2);
+  r.queue = (Array.isArray(r.queue) ? r.queue : []).filter((q2) => known2(q2?.card));
+  r.deck = (Array.isArray(r.deck) ? r.deck : []).filter(known2);
   r.today = today;
   if (r.phase === "report") {
     r.today = today.filter(pickOk);
@@ -28652,34 +28796,34 @@ var init_Me = __esm({
 
 // src/phoneview.ts
 import http from "node:http";
-import fs14 from "node:fs";
-import path14 from "node:path";
+import fs15 from "node:fs";
+import path15 from "node:path";
 import { randomBytes } from "node:crypto";
-import { spawn as spawn3 } from "node:child_process";
+import { spawn as spawn4 } from "node:child_process";
 function savePng(dir, png, now = /* @__PURE__ */ new Date()) {
   if (png.length < PNG.length || !png.subarray(0, PNG.length).equals(PNG)) return null;
   const two = (n) => String(n).padStart(2, "0");
   const stamp3 = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
   try {
-    fs14.mkdirSync(dir, { recursive: true });
-    let file = path14.join(dir, `iPhone-${stamp3}.png`);
-    for (let i = 2; fs14.existsSync(file); i++) file = path14.join(dir, `iPhone-${stamp3}-${i}.png`);
-    fs14.writeFileSync(file, png);
+    fs15.mkdirSync(dir, { recursive: true });
+    let file = path15.join(dir, `iPhone-${stamp3}.png`);
+    for (let i = 2; fs15.existsSync(file); i++) file = path15.join(dir, `iPhone-${stamp3}-${i}.png`);
+    fs15.writeFileSync(file, png);
     return file;
   } catch {
     return null;
   }
 }
-function findBrowser(env2 = process.env, exists2 = (p) => fs14.existsSync(p)) {
+function findBrowser(env2 = process.env, exists2 = (p) => fs15.existsSync(p)) {
   const pf = env2.ProgramFiles || "C:\\Program Files";
   const pf86 = env2["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
   const local = env2.LOCALAPPDATA || "";
   const list = [
-    path14.win32.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
-    path14.win32.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
-    local && path14.win32.join(local, "Google", "Chrome", "Application", "chrome.exe"),
-    path14.win32.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
-    path14.win32.join(pf, "Microsoft", "Edge", "Application", "msedge.exe")
+    path15.win32.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+    path15.win32.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+    local && path15.win32.join(local, "Google", "Chrome", "Application", "chrome.exe"),
+    path15.win32.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+    path15.win32.join(pf, "Microsoft", "Edge", "Application", "msedge.exe")
   ];
   return list.find((p) => p && exists2(p)) || void 0;
 }
@@ -28795,7 +28939,7 @@ var init_phoneview = __esm({
             "--disable-renderer-backgrounding",
             "--disable-backgrounding-occluded-windows"
           ];
-          const start = this.opts.start ?? ((b, a) => spawn3(b, a, { stdio: "ignore", windowsHide: false }));
+          const start = this.opts.start ?? ((b, a) => spawn4(b, a, { stdio: "ignore", windowsHide: false }));
           try {
             this.browser = start(bin, args);
             this.browser.on("error", () => void 0);
@@ -29438,11 +29582,11 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
 });
 
 // src/phone.ts
-import fs15 from "node:fs";
+import fs16 from "node:fs";
 import net from "node:net";
 import os7 from "node:os";
-import path15 from "node:path";
-import { execFile as execFile2, spawn as spawn4 } from "node:child_process";
+import path16 from "node:path";
+import { execFile as execFile2, spawn as spawn5 } from "node:child_process";
 function toolFor(kind, platform2 = process.platform) {
   if (kind === "android") return "scrcpy";
   if (platform2 === "win32") return "pane";
@@ -29460,16 +29604,16 @@ function findPane(given, home = os7.homedir(), folders2 = []) {
   if (given) return paneAt(given).path;
   return newestPane([
     ...folders2,
-    path15.join(home, "Downloads"),
-    path15.join(home, "Desktop"),
-    path15.join(process.env.LOCALAPPDATA ?? path15.join(home, "AppData", "Local"), "Programs", "Pane")
+    path16.join(home, "Downloads"),
+    path16.join(home, "Desktop"),
+    path16.join(process.env.LOCALAPPDATA ?? path16.join(home, "AppData", "Local"), "Programs", "Pane")
   ]);
 }
 function shellFolders(run) {
   if (!run) return folders ??= shellFolders(runCmd);
   const encoded = Buffer.from(FOLDERS_PS, "utf16le").toString("base64");
   return run(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], 1e4).then(
-    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path15.win32.isAbsolute(l5)) : []
+    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path16.win32.isAbsolute(l5)) : []
   );
 }
 function newestPane(dirs) {
@@ -29477,15 +29621,15 @@ function newestPane(dirs) {
   for (const dir of dirs) {
     let names = [];
     try {
-      names = fs15.readdirSync(dir);
+      names = fs16.readdirSync(dir);
     } catch {
       continue;
     }
     for (const n of names) {
       if (!PANE_NAME.test(n)) continue;
-      const p = path15.join(dir, n);
+      const p = path16.join(dir, n);
       try {
-        const st = fs15.statSync(p);
+        const st = fs16.statSync(p);
         if (st.isFile() && (!best || st.mtimeMs > best.t)) best = { p, t: st.mtimeMs };
       } catch {
       }
@@ -29496,7 +29640,7 @@ function newestPane(dirs) {
 function paneAt(p) {
   let st;
   try {
-    st = fs15.statSync(p);
+    st = fs16.statSync(p);
   } catch {
     return { why: "none" };
   }
@@ -29509,26 +29653,26 @@ function paneAt(p) {
 function findBin(name) {
   const win = process.platform === "win32";
   const exe = win ? `${name}.exe` : name;
-  const dirs = (process.env.PATH ?? "").split(path15.delimiter).filter((d) => path15.isAbsolute(d));
-  if (win) dirs.push(path15.join(process.env.LOCALAPPDATA ?? path15.join(os7.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
+  const dirs = (process.env.PATH ?? "").split(path16.delimiter).filter((d) => path16.isAbsolute(d));
+  if (win) dirs.push(path16.join(process.env.LOCALAPPDATA ?? path16.join(os7.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
   else dirs.push("/opt/homebrew/bin", "/usr/local/bin", "/snap/bin");
   for (const d of dirs) {
-    const p = path15.join(d, exe);
+    const p = path16.join(d, exe);
     if (exists(p)) return p;
   }
   return void 0;
 }
 function appleApp() {
-  const local = process.env.LOCALAPPDATA ?? path15.join(os7.homedir(), "AppData", "Local");
+  const local = process.env.LOCALAPPDATA ?? path16.join(os7.homedir(), "AppData", "Local");
   try {
-    const names = fs15.readdirSync(path15.join(local, "Packages"));
+    const names = fs16.readdirSync(path16.join(local, "Packages"));
     const devices = names.find((n) => /^AppleInc\.AppleDevices_[a-z0-9]+$/i.test(n));
     if (devices) return `shell:AppsFolder\\${devices}!App`;
     if (names.some((n) => /^AppleInc\.iTunes_/i.test(n))) return "";
   } catch {
   }
   const common = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
-  if (exists(path15.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
+  if (exists(path16.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
   return void 0;
 }
 function appleService() {
@@ -29558,11 +29702,11 @@ function readAdb(out) {
 function findAdb(scrcpy, platform2 = process.platform, home = os7.homedir()) {
   const name = platform2 === "win32" ? "adb.exe" : "adb";
   try {
-    const sibling = scrcpy && path15.join(path15.dirname(fs15.realpathSync(scrcpy)), name);
+    const sibling = scrcpy && path16.join(path16.dirname(fs16.realpathSync(scrcpy)), name);
     if (sibling && exists(sibling)) return sibling;
   } catch {
   }
-  const sdk = path15.join(home, "Library", "Android", "sdk", "platform-tools", name);
+  const sdk = path16.join(home, "Library", "Android", "sdk", "platform-tools", name);
   if (platform2 === "darwin" && exists(sdk)) return sdk;
   return findBin("adb");
 }
@@ -29684,7 +29828,7 @@ function clipboardCommand(platform2 = process.platform, env2 = process.env) {
 function openUrl(url) {
   const [bin, args] = openCommand(url);
   try {
-    spawn4(bin, args, { detached: true, stdio: "ignore" }).unref();
+    spawn5(bin, args, { detached: true, stdio: "ignore" }).unref();
   } catch {
   }
 }
@@ -29692,7 +29836,7 @@ function copyText(text) {
   const [bin, args] = clipboardCommand();
   return new Promise((resolve) => {
     try {
-      const p = spawn4(bin, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+      const p = spawn5(bin, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
       p.on("error", () => resolve(false));
       p.on("exit", (code) => resolve(code === 0));
       p.stdin.end(text);
@@ -29702,7 +29846,7 @@ function copyText(text) {
   });
 }
 function startApp(bin, args, env2) {
-  const p = spawn4(bin, args, { detached: true, stdio: "ignore", env: env2 && { ...process.env, ...env2 } });
+  const p = spawn5(bin, args, { detached: true, stdio: "ignore", env: env2 && { ...process.env, ...env2 } });
   p.unref();
   return p;
 }
@@ -29735,7 +29879,7 @@ var init_phone = __esm({
     XDOTOOL_COMMAND = "sudo apt install xdotool";
     exists = (p) => {
       try {
-        return fs15.existsSync(p);
+        return fs16.existsSync(p);
       } catch {
         return false;
       }
@@ -29790,7 +29934,7 @@ var init_phone = __esm({
       /** The panel's language, for the viewer's few words. */
       lang = "en";
       /** Windows + Pane: the window that shows just the iPhone's screen on the tab, once Pane mirrors it. */
-      paneViewer = () => process.platform === "win32" && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path15.join(dataDir(), "phone-window") }) : null;
+      paneViewer = () => process.platform === "win32" && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path16.join(dataDir(), "phone-window") }) : null;
       /** Whether Cowait can show the iPhone in its own window here (Windows, with Chrome or Edge). */
       viewable = () => process.platform === "win32" && !!findBrowser();
       /** Whether Pane mirrors the phone, and asking it to start. */
@@ -29929,8 +30073,8 @@ var init_phone = __esm({
       }
       /** Where screenshots go: Pictures/Cowait, or the data folder where there is no Pictures folder. */
       shotDir = () => {
-        const pics = path15.join(os7.homedir(), "Pictures");
-        return fs15.existsSync(pics) ? path15.join(pics, "Cowait") : path15.join(dataDir(), "screenshots");
+        const pics = path16.join(os7.homedir(), "Pictures");
+        return fs16.existsSync(pics) ? path16.join(pics, "Cowait") : path16.join(dataDir(), "screenshots");
       };
       /** The iPhone's screen as it shows now, saved as a PNG: the file, or null. */
       async shot(dir = this.shotDir()) {
@@ -30425,10 +30569,10 @@ __export(App_exports, {
   toastLines: () => toastLines
 });
 import os9 from "node:os";
-import path16 from "node:path";
+import path17 from "node:path";
 function projectFolder(cwd2, home = os9.homedir()) {
-  const dir = path16.resolve(cwd2);
-  return path16.parse(dir).root !== dir && normPath(dir) !== normPath(path16.resolve(home));
+  const dir = path17.resolve(cwd2);
+  return path17.parse(dir).root !== dir && normPath(dir) !== normPath(path17.resolve(home));
 }
 function shortPath(p, room) {
   const home = os9.homedir();
@@ -30467,7 +30611,7 @@ function noteTarget(s, here = process.cwd()) {
   }
   const [sid, pick3] = [...all].sort(([, a], [, b]) => Number(b.status !== "idle") - Number(a.status !== "idle") || b.lastAt - a.lastAt)[0];
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
-  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path16.basename(pick3.cwd) : void 0 };
+  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path17.basename(pick3.cwd) : void 0 };
 }
 function Help({ lang, width }) {
   const h = helpContent(lang);
@@ -30669,7 +30813,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
-        const dir = sig.cwd ? path16.basename(sig.cwd) : "";
+        const dir = sig.cwd ? path17.basename(sig.cwd) : "";
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
         const waiting = pendingCards(s).filter((c) => c.turn === sig.turn).length;
@@ -31317,7 +31461,7 @@ __export(report_exports, {
   reportHtml: () => reportHtml,
   reportMarkdown: () => reportMarkdown
 });
-import path17 from "node:path";
+import path18 from "node:path";
 function buildReport(s, days, now = Date.now()) {
   const list = [];
   const end = new Date(now);
@@ -31332,7 +31476,7 @@ function buildReport(s, days, now = Date.now()) {
   const row = (dir) => {
     let r = byDir.get(dir);
     if (!r) {
-      r = { name: path17.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
+      r = { name: path18.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
       byDir.set(dir, r);
     }
     return r;
@@ -31545,10 +31689,10 @@ init_store();
 init_state();
 init_economy();
 init_install();
-import fs16 from "node:fs";
+import fs17 from "node:fs";
 import os10 from "node:os";
-import path18 from "node:path";
-import { spawn as spawn5, spawnSync as spawnSync3 } from "node:child_process";
+import path19 from "node:path";
+import { spawn as spawn6, spawnSync as spawnSync3 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 // src/statusline.ts
@@ -32202,8 +32346,8 @@ async function letGoOfPhone() {
 async function panelOnce(opts) {
   const home = process.env.COWAIT_HOME;
   if (opts.demo) {
-    const demoHome = path18.join(dataDir(), "demo");
-    fs16.rmSync(demoHome, { recursive: true, force: true });
+    const demoHome = path19.join(dataDir(), "demo");
+    fs17.rmSync(demoHome, { recursive: true, force: true });
     ensureDir(demoHome);
     process.env.COWAIT_HOME = demoHome;
   }
@@ -32233,7 +32377,7 @@ async function panelOnce(opts) {
   }
   const refreshed = opts.demo ? [] : ["user", "project"].map((sc) => refreshHooks(sc)).filter((r) => r !== null);
   const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
-  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs16.existsSync(paths.events());
+  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs17.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
   const [{ render: render2 }, React24, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
   let stopDemo;
@@ -32312,7 +32456,7 @@ ${t(lang, "crashed")}`);
   return result2;
 }
 async function checkUpdateCached(lang) {
-  const file = path18.join(dataDir(), "update.json");
+  const file = path19.join(dataDir(), "update.json");
   const cache3 = readJson(file, {});
   let latest = cache3.latest ?? null;
   if (!cache3.at || Date.now() - cache3.at > 24 * 60 * 60 * 1e3) {
@@ -32338,9 +32482,9 @@ ${r.from} \u2013 ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} 
   );
   const md = flag(args, "--md");
   const body2 = md ? reportMarkdown2(r, lang, version()) : reportHtml2(r, lang, version());
-  const out = opt(args, "--out") ?? path18.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
-  ensureDir(path18.dirname(out));
-  fs16.writeFileSync(out, body2);
+  const out = opt(args, "--out") ?? path19.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
+  ensureDir(path19.dirname(out));
+  fs17.writeFileSync(out, body2);
   ok(zh ? `\u62A5\u544A\u5DF2\u4FDD\u5B58\uFF1A${out}` : `Report saved: ${out}`);
   console.log("");
 }
@@ -32359,7 +32503,7 @@ async function cmdInstall(args, lang) {
   const file = claudeSettingsPath(scope);
   const statusline = flag(args, "--statusline");
   console.log(zh ? "\ncowait install \u5C06\u4F1A\uFF1A" : "\ncowait install will:");
-  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs16.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
+  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs17.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
   info(
     zh ? "\u6DFB\u52A0 6 \u6761 hooks\uFF08UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd\uFF09\uFF0C" + (scope === "user" ? "\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 Claude Code \u751F\u6548" : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : "add 6 hooks (UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd), " + (scope === "user" ? "for every project on this machine" : "for this project only")
   );
@@ -32416,17 +32560,17 @@ function cmdUninstall(args, lang) {
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 function smokeTest(exec3) {
-  const tmp = fs16.mkdtempSync(path18.join(os10.tmpdir(), "cowait-doctor-"));
+  const tmp = fs17.mkdtempSync(path19.join(os10.tmpdir(), "cowait-doctor-"));
   const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "doctor", cwd: process.cwd(), prompt: "doctor" });
   const t0 = Date.now();
   const r = spawnSync3(exec3.command, exec3.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
   const ms = Date.now() - t0;
   let logged = false;
   try {
-    logged = fs16.readFileSync(path18.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
+    logged = fs17.readFileSync(path19.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
   } catch {
   }
-  fs16.rmSync(tmp, { recursive: true, force: true });
+  fs17.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: "" };
   const detail = (r.stderr ?? "").toString().trim() || r.error?.message || (r.status === 0 ? "it ran but logged no event" : `exit ${r.status}`);
   return { ok: false, ms, detail: detail.slice(0, 300) };
@@ -32441,8 +32585,8 @@ async function cmdDoctor(lang) {
   } else {
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : bad)(`Node ${process.version} ${zh ? "\uFF08\u9700\u8981 \u2265 20\uFF09" : "(need \u2265 20)"}`);
-    const hookJs = path18.join(packageRoot(), "dist", "hook.js");
-    (fs16.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
+    const hookJs = path19.join(packageRoot(), "dist", "hook.js");
+    (fs17.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
   }
   let hook = null;
   let outdated2 = null;
@@ -32499,13 +32643,13 @@ async function cmdDoctor(lang) {
     );
   try {
     ensureDir(dataDir());
-    fs16.accessSync(dataDir(), fs16.constants.W_OK);
+    fs17.accessSync(dataDir(), fs17.constants.W_OK);
     ok(`${zh ? "\u6570\u636E\u76EE\u5F55\u53EF\u5199" : "data folder writable"}: ${dataDir()}`);
   } catch {
     bad(`${zh ? "\u6570\u636E\u76EE\u5F55\u4E0D\u53EF\u5199" : "data folder not writable"}: ${dataDir()}`);
   }
   try {
-    const m = fs16.statSync(paths.events()).mtimeMs;
+    const m = fs17.statSync(paths.events()).mtimeMs;
     info(`${zh ? "\u6700\u8FD1\u4E00\u6B21\u6536\u5230 Claude Code \u7684\u4E8B\u4EF6" : "last event from Claude Code"}: ${t(zh ? "zh" : "en", "rv_ago", { t: fmtAgo(Date.now() - m, zh ? "zh" : "en") })}`);
   } catch {
     info(
@@ -32580,7 +32724,7 @@ function spawnDetached(bin, args, env2) {
       resolve(e);
     };
     try {
-      const child = spawn5(bin, args, { detached: true, stdio: "ignore", env: env2 });
+      const child = spawn6(bin, args, { detached: true, stdio: "ignore", env: env2 });
       child.once("spawn", () => done(null));
       child.once("error", (e) => done(e));
       child.unref();
@@ -32594,7 +32738,7 @@ function runningPanel() {
   const holder = lockHolder();
   if (holder) return holder;
   const home = process.env.COWAIT_HOME;
-  process.env.COWAIT_HOME = path18.join(dataDir(), "demo");
+  process.env.COWAIT_HOME = path19.join(dataDir(), "demo");
   const demo = lockHolder();
   if (!demo) {
     if (home === void 0) delete process.env.COWAIT_HOME;
@@ -32634,7 +32778,7 @@ async function cmdSplit(lang) {
   const env2 = process.env;
   let procVersion = "";
   try {
-    if (process.platform === "linux") procVersion = fs16.readFileSync("/proc/version", "utf8");
+    if (process.platform === "linux") procVersion = fs17.readFileSync("/proc/version", "utf8");
   } catch {
   }
   const ctx = {

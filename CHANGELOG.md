@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Open the change in your editor**
+- **`o` on the Review tab opens the file in your own editor, at the line that changed** (or click the file's name). A narrow pane shows the change; your editor shows it in its file. Cowait uses the `editor` setting if you set one (`cowait config editor "code -g {file}:{line}"`), else `$VISUAL` / `$EDITOR` when it names an editor with a window, else the editor whose terminal the panel runs in, else the first of VS Code, Cursor, Windsurf, Zed, Sublime Text and the JetBrains IDEs on your PATH. Terminal editors are passed over: they would take over the panel. Tried on Windows with VS Code from a real panel.
+
 **Review first, really**
 - **Changes made while the panel was closed come first.** Open the panel after Claude has worked without it, and it now opens on Review with those changes. It used to pick its first tab from the saved state, before reading what Claude had done, so a morning backlog opened on the game list with "Review 6" waiting in the corner.
 - **No game while Claude waits for you.** Once you have read everything and Claude is waiting for your next message, the panel stays on Review instead of switching to the game list: the next thing to do is give Claude its next task. As soon as Claude starts on it, the panel picks something for the wait as before (flashcards for a short one, a game for a long one).

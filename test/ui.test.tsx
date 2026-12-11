@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { weekKey } from '../src/engine/progress.js';
 import { solve, type PuzzleRun } from '../src/game/stack.js';
 import { t } from '../src/i18n.js';
 import { allDecks } from '../src/learn/decks.js';
+import { editor, type EditorCommand } from '../src/editor.js';
 import { tempDir, tempHome } from './helpers.js';
 import { renderSized, widest } from './render.js';
 
@@ -1013,6 +1014,50 @@ describe('settings', () => {
     const f = app.lastFrame();
     expect(f).not.toMatch(/\S(on|off)$/m);
     expect(widest(f)).toBeLessThanOrEqual(40);
+    app.unmount();
+  });
+});
+
+describe('o: the file in your editor', () => {
+  const real = { ...editor };
+  afterEach(() => Object.assign(editor, real));
+
+  it('opens the file at the line that changed, and says where', async () => {
+    const dir = tempDir('proj-');
+    const file = path.join(dir, 'cart.js');
+    fs.writeFileSync(file, 'x\n'.repeat(30));
+    const opened: [string, number, string][] = [];
+    editor.command = (f, line, setting) => {
+      opened.push([f, line, setting]);
+      return { exe: 'code', args: [], name: 'VS Code' };
+    };
+    editor.open = async (_c: EditorCommand) => 'ok';
+    const app = render(<App cfg={{ ...cfgEn, editor: 'code -g {file}:{line}' }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    emit({ t: Date.now(), k: 'tool', sid: 's', cwd: dir, tool: 'Edit', edit: { file, kind: 'edit', patch: [{ oldStart: 10, newStart: 10, lines: [' keep', '-old', '+new'] }] } });
+    await until(() => (app.lastFrame() ?? '').includes('cart.js'));
+    await sleep(50);
+    app.stdin.write('o');
+    await until(() => (app.lastFrame() ?? '').includes('Opened in VS Code'));
+    expect(opened).toEqual([[file, 11, 'code -g {file}:{line}']]);
+    expect(app.lastFrame()).toContain('Opened in VS Code at line 11');
+    app.unmount();
+  });
+
+  it('says how to name an editor when none is found, and when the file is gone', async () => {
+    const dir = tempDir('proj-');
+    const file = path.join(dir, 'gone.js');
+    editor.command = () => null;
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    emit(editEv(Date.now(), file, 'a', 'b', dir));
+    await until(() => (app.lastFrame() ?? '').includes('gone.js'));
+    await sleep(50);
+    app.stdin.write('o');
+    await until(() => (app.lastFrame() ?? '').includes('is gone'));
+    expect(app.lastFrame()).toContain('is gone');
+    fs.writeFileSync(file, 'b');
+    app.stdin.write('o');
+    await until(() => (app.lastFrame() ?? '').includes('No editor found'));
+    expect(app.lastFrame()).toContain('cowait config editor');
     app.unmount();
   });
 });

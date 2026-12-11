@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import fs from 'node:fs';
 import path from 'node:path';
 import { Box, Text } from 'ink';
 import stringWidth from 'string-width';
@@ -6,6 +7,7 @@ import { pendingCards, recordNote, turnByKey, type ReviewCard, type State, type 
 import { applyVerdict, isSkim } from '../engine/economy.js';
 import { cardDiff, diffRows, diffStats } from '../engine/diff.js';
 import { addNote } from '../feedback.js';
+import { editor } from '../editor.js';
 import { safeText } from '../events.js';
 import { normPath } from '../paths.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
@@ -60,6 +62,16 @@ export interface TurnGroup {
 }
 
 const turnKeyOf = (c: ReviewCard) => c.turn ?? `legacy:${c.sid}`;
+
+/**
+ * The line to open the file at: the first added line from where you have scrolled to (what you are
+ * looking at), else the first added line, else the first numbered one.
+ */
+export function lineToOpen(rows: { type: string; no?: number; cont?: boolean }[], from: number): number {
+  const numbered = (r: { type: string; no?: number; cont?: boolean }) => !r.cont && r.no !== undefined;
+  const at = rows.slice(from).find((r) => r.type === 'add' && numbered(r)) ?? rows.find((r) => r.type === 'add' && numbered(r));
+  return at?.no ?? rows.find((r) => (r.type === 'ctx' || r.type === 'del') && numbered(r))?.no ?? 1;
+}
 
 /** Turns that still have something to review, newest first: what Claude just did is freshest in mind. */
 export function reviewGroups(s: State): TurnGroup[] {
@@ -237,6 +249,17 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     setScroll(0);
   };
 
+  /** o (or a click on the file's name): the file in your editor, at the change. */
+  const openFile = () => {
+    if (!card) return;
+    const file = path.isAbsolute(card.file) ? card.file : path.resolve(card.cwd || '.', card.file);
+    if (!fs.existsSync(file)) return toast(t(lang, 'rv_open_gone'), 'yellow');
+    const at = lineToOpen(rows, sc);
+    const cmd = editor.command(file, at, cfg.editor);
+    if (!cmd) return toast(t(lang, 'rv_open_none'), 'yellow');
+    void editor.open(cmd).then((r) => toast(t(lang, r === 'ok' ? 'rv_open_ok' : 'rv_open_fail', { name: cmd.name, line: at }), r === 'ok' ? 'cyan' : 'yellow'));
+  };
+
   // After a long session the queue can hold dozens of files. S twice clears it, counted as skipped
   // (not reviewed), so coverage stays honest. One S only asks; any other key forgets the request.
   const skipAllAsked = useRef(0);
@@ -340,6 +363,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
         setTyping(true);
       } else if (key.rightArrow || input === 'l') go(1);
       else if (key.leftArrow || input === 'h') go(-1);
+      else if (input === 'o') openFile();
       else if (input === ']') goTurn(1);
       else if (input === '[') goTurn(-1);
       else if (key.downArrow || input === 'j') setScroll(Math.min(maxScroll, sc + 1));
@@ -452,6 +476,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
           }}
         />
       ) : null}
+      <Click onClick={openFile}>
       <Text wrap="truncate-start">
         <Text color="cyan" bold>
           {file}
@@ -468,6 +493,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
           )}
         </Text>
       </Text>
+      </Click>
       {/* The wheel scrolls the change three lines at a time. */}
       <Click flexDirection="column" height={view} onScroll={(d) => setScroll(Math.max(0, Math.min(maxScroll, sc + d * 3)))}>
         {shownRows.map((r, k) => {

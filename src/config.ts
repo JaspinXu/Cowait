@@ -34,6 +34,8 @@ export interface Config {
   panePath: string;
   /** Hide the phone when Claude finishes or needs you, bring it back when you give Claude the next task. */
   phoneFollow: boolean;
+  /** `o` on the review tab opens the file with this command ({file}, {line}); '' = find VS Code, Cursor, … */
+  editor: string;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -53,6 +55,7 @@ export const DEFAULT_CONFIG: Config = {
   phone: '',
   panePath: '',
   phoneFollow: true,
+  editor: '',
 };
 
 /** What `cowait config <key> <value>` accepts for each key. */
@@ -82,6 +85,7 @@ export const SETTING_RULES: Record<keyof Config, SettingRule> = {
   phone: { kind: 'enum', values: ['iphone', 'android', 'none'] },
   panePath: { kind: 'text', empty: true },
   phoneFollow: bool,
+  editor: { kind: 'text', empty: true },
 };
 
 /** The value to store for `cowait config <key> <raw>`, or undefined when raw is not allowed. */

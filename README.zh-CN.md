@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/%E7%BB%88%E7%AB%AF%E7%95%8C%E9%9D%A2-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-701%20%E9%80%9A%E8%BF%87-2ea44f" alt="701 个测试通过">
+<img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-716%20%E9%80%9A%E8%BF%87-2ea44f" alt="716 个测试通过">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -187,6 +187,7 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 | `y` | 这个文件没问题，跳到下一个 |
 | `n` | 写一句话给 Claude（它下一步就会看到） |
 | `Y` | 整轮通过：看过的文件算审过，没看的照样通过但不算 |
+| `o` | 在你的编辑器里打开这个文件，跳到改动处（点文件名也行） |
 | `s` / `S S` | 跳过这个文件 / 连按两次跳过全部 |
 | `←→` `[ ]` `↑↓` | 换文件 / 换一轮 / 滚动 diff |
 
@@ -322,6 +323,7 @@ flowchart LR
 | `phone` | （未设） | 「手机」页用哪种手机：`iphone` / `android`（`none` 清空） |
 | `panePath` | （未设） | `Pane.exe` 的位置（不在“下载”或桌面时才需要；在「手机」页按 **p** 填它所在的文件夹也行） |
 | `phoneFollow` | `true` | Claude 干完时收起手机，派下一个活时弹回来 |
+| `editor` | （未设置） | 审阅页按 `o` 用什么打开文件，例如 `code -g {file}:{line}`、`idea --line {line} {file}`。不设置时：`$VISUAL` / `$EDITOR` 是带窗口的编辑器就用它，否则按 VS Code、Cursor、Windsurf、Zed、Sublime Text、JetBrains IDE 的顺序找 PATH 里有的 |
 
 ## 隐私
 
@@ -343,7 +345,7 @@ flowchart LR
 
 ```bash
 npm install       # 只装开发依赖（TypeScript、Ink、React、esbuild、Vitest）
-npm test          # 先打包，再跑 701 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
+npm test          # 先打包，再跑 716 个测试：hook 协议、留言路由、按轮审阅、进度系统、四个游戏、鼠标点击、手机窗口、60 列窄屏界面
 npm run build     # 类型检查 + esbuild 打包成 dist/cli.js 和 dist/hook.js（已提交，clone 下来就能用）
 npm run compile   # 用 Bun 编出五个平台的独立可执行文件到 release/
 npm run media     # 用真实面板重新录制 docs/media 里的配图（需要 Chrome 或 Edge，以及 ffmpeg）

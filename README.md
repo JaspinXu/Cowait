@@ -17,7 +17,7 @@
 <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
 <img src="https://img.shields.io/badge/TUI-Ink%20%2B%20React-61DAFB?logo=react&logoColor=black" alt="Ink + React">
 <img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/tests-701%20passing-2ea44f" alt="701 tests passing">
+<img src="https://img.shields.io/badge/tests-716%20passing-2ea44f" alt="716 tests passing">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -192,6 +192,7 @@ One group per turn, newest first. On top: the turn's title (the first line of yo
 | `y` | this file is fine, next one |
 | `n` | write Claude one line (it sees it on its next step) |
 | `Y` | approve the whole turn: files you read count, unread ones are approved but not counted |
+| `o` | open the file in your editor at the change (or click its name) |
 | `s` / `S S` | skip this file / press twice to skip everything |
 | `←→` `[ ]` `↑↓` | other file / other turn / scroll the diff |
 
@@ -327,6 +328,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | `phone` | (unset) | your phone on the Phone tab: `iphone` / `android` (`none` unsets it) |
 | `panePath` | (unset) | where `Pane.exe` is, if not in Downloads or on the Desktop (**p** on the Phone tab also takes the folder it is in) |
 | `phoneFollow` | `true` | hide the phone when Claude finishes, bring it back on the next task |
+| `editor` | (unset) | what `o` on the Review tab opens a file with, e.g. `code -g {file}:{line}` or `idea --line {line} {file}`. Unset: `$VISUAL` / `$EDITOR` when it is an editor with a window, else VS Code, Cursor, Windsurf, Zed, Sublime Text or a JetBrains IDE, whichever is on your PATH |
 
 ## Privacy
 
@@ -348,7 +350,7 @@ Picking this up with an AI agent (Claude Code, Codex, …)? Start with [`AGENTS.
 
 ```bash
 npm install       # dev dependencies only (TypeScript, Ink, React, esbuild, Vitest)
-npm test          # build, then 701 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
+npm test          # build, then 716 tests: hook protocol, note routing, turn-based review, progress, the four games, mouse clicks, the phone window, the 60-column UI
 npm run build     # typecheck + esbuild into dist/cli.js and dist/hook.js (committed, so a clone just works)
 npm run compile   # standalone binaries for five platforms into release/, with Bun
 npm run media     # re-record docs/media from the real panel (needs Chrome or Edge, and ffmpeg)
