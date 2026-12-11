@@ -18,6 +18,10 @@
   所以可以多进程并行截图。`render.mjs` 用本机 Chrome（playwright-core）逐帧截图，`mix.py` 混音，ffmpeg 编码。
 - 剪辑点都落在音乐的小节线上（135 BPM，一小节 1.77792 秒）。
 - 旁白：Kokoro-82M 的 af_heart 音色，`voice/tts.py voice/lines.json voice/` 生成，并用 faster-whisper 听写核对。
+  Kokoro 不装在常用的 Python 环境里，单独建一个（2026-12-11 在 Python 3.13 上实测过）：
+  `uv venv --python 3.13 <目录>`，再 `uv pip install --python <目录>/Scripts/python.exe kokoro soundfile faster-whisper "av<19" pip`，
+  然后 `<目录>/Scripts/python promo/voice/tts.py promo/voice/lines.json promo/voice [句子编号…]`。`av<19` 是因为 faster-whisper 1.2.1
+  还在用 PyAV 19 删掉的参数（`metadata_errors`），听写会直接报错；`pip` 是给 misaki 第一次运行时装 spaCy 的英文模型用的。
   台词里写成 "Co-wait" 是为了读对，字幕写 Cowait。人声统一到 -11.5 dB RMS，说话时音乐压低 9 dB，
   按键、提示音是合成的，整片响度 -14 LUFS。
 

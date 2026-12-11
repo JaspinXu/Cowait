@@ -10,7 +10,8 @@
 > [发布前加固](docs/history/2026-12-08-release-hardening.md)（按“明天交给上万用户”的标准全面审查：83 条问题分 8 组并行修复，真实 Claude Code 端到端验证）、
 > [手机放进手机页](docs/history/2026-12-09-phone-on-tab.md)（不 fork Pane，Cowait 自己的 iPhone 窗口；安卓模拟器实测）、
 > [宣传片](docs/history/2026-12-10-promo-film.md)（76 秒，面板画面从真实面板录，官网和 README 都放了；另做了一条给抖音、小红书、B 站的中文配音竖屏版，用户看过觉得一般，暂不发）、
-> [许可证复核](docs/history/2026-12-10-licenses.md)（MIT 仍最合适；补上打包进去的第三方库和 Bun 的许可证声明）。
+> [许可证复核](docs/history/2026-12-10-licenses.md)（MIT 仍最合适；补上打包进去的第三方库和 Bun 的许可证声明）、
+> [Python 环境迁移](docs/history/2026-12-11-python-migration.md)（本机从 Anaconda 3.11 换到 Miniforge 3.13：宣传片的脚本都实测过）。
 > 和用户沟通用**中文**。
 
 ---
@@ -24,7 +25,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 产品主线：审阅是核心，游戏和学习是奖励；激励必须对齐；审阅覆盖率必须可信；留存靠“每天都有理由回来”（连续天数、每日谜题、任务、周回顾），而不是挂机奖励。
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定，2026-12-10 复核过）：不要再加付费墙、许可证或“Pro”之类的东西，除非用户主动提出。
 
-## 2. 当前状态（2026-12-10）
+## 2. 当前状态（2026-12-11）
 
 | 项 | 状态 |
 |---|---|
@@ -36,7 +37,7 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
 | 独立可执行文件 | Bun 编译。Windows x64 版在用户电脑上实测通过（面板、hook、doctor、install）；Linux x64 和 macOS arm64 在 v1.0.0 的 release workflow 冒烟测试里运行通过；linux-arm64、darwin-x64 只编译过、没运行过（本机 WSL 坏了） |
-| 用户电脑上的安装 | **2026-12-10 为做宣传片重新 clone 过一次，做完又整体清理了：`G:\Cowait` 进了回收站；没有全局链接、没装 hook、没有 `~/.cowait`。** 之前：**2026-12-09 项目暂告一段落，本地整体清理了**：`G:\Cowait`、全局 `cowait` 链接、测安卓用的 `G:ndroid`（SDK、模拟器、scrcpy）和 `~/.android`、Pane 审查材料 `G:\paneaudit`、旧会话记录都删了（不可再生的进了回收站）。**再开发时**：`git clone https://github.com/JaspinXu/Cowait G:\Cowait` → `npm install --cache G:\Cowait\.npm-cache` → `npm install -g G:\Cowait`（`cowait` 命令指向 clone）→ 在 `G:\Cowait` 里 `cowait install --project`。别同时 `npm i -g cowait-cli`：两个包都提供 `cowait` 命令会冲突 |
+| 用户电脑上的安装 | **2026-12-10 为做宣传片、2026-12-11 为适配 Python 环境迁移各重新 clone 过一次，每次做完都整体清理了（`G:\Cowait` 进了回收站）；没有全局链接、没装 hook、没有 `~/.cowait`。** 之前：**2026-12-09 项目暂告一段落，本地整体清理了**：`G:\Cowait`、全局 `cowait` 链接、测安卓用的 `G:ndroid`（SDK、模拟器、scrcpy）和 `~/.android`、Pane 审查材料 `G:\paneaudit`、旧会话记录都删了（不可再生的进了回收站）。**再开发时**：`git clone https://github.com/JaspinXu/Cowait G:\Cowait` → `npm install --cache G:\Cowait\.npm-cache` → `npm install -g G:\Cowait`（`cowait` 命令指向 clone）→ 在 `G:\Cowait` 里 `cowait install --project`。别同时 `npm i -g cowait-cli`：两个包都提供 `cowait` 命令会冲突 |
 | 数据目录 | `G:\Cowait\data`（clone 安装数据跟着程序走；npm 和独立可执行文件用 `~/.cowait`） |
 | **用户全局 Claude Code 配置** | **没装**。`C:\Users\19826\.claude\settings.json` 没动过；改全局之前必须再问用户 |
 | 项目级安装 | 重新 clone 后在 `G:\Cowait` 里 `cowait install --project`（写 `.claude/settings.local.json`，已 gitignore） |
@@ -68,10 +69,10 @@ Cowait 是放在 Claude Code 旁边分屏里的终端面板，把等 Claude 干�
 | Shell | Windows PowerShell **5.1**；Claude Code CLI 跑在 Windows Terminal 里（`WT_SESSION` 有值） |
 | Node / npm | v24.22.1（`D:\nodejs`）/ npm 11.18.0，registry 是 npmmirror |
 | git | 2.55，`core.autocrlf=true`（仓库有 `.gitattributes` 强制 LF） |
-| 已装 | `gh`、`claude`、`codex`；ffmpeg（`D:\ffmpeg\bin`，在 PATH 里）；Python 3.11（anaconda）。**Bun 没装**，用 `npx --cache G:\Cowait\.npm-cache bun@1.4.4`（`compile.mjs` 会自己找）。WSL 的 Ubuntu 坏了（vhdx 丢了） |
+| 已装 | `gh`、`claude`、`codex`；ffmpeg（`D:\ffmpeg\bin`，在 PATH 里）；Python 3.13（Miniforge 的 `pytorch_env`，PATH 上的 `python` 就是它；2026-12-11 从 Anaconda 3.11 迁移，见 [docs/history/2026-12-11-python-migration.md](docs/history/2026-12-11-python-migration.md)）。**Bun 没装**，用 `npx --cache G:\Cowait\.npm-cache bun@1.4.4`（`compile.mjs` 会自己找）。WSL 的 Ubuntu 坏了（vhdx 丢了） |
 | 浏览器 | Chrome 在 `%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe`；也有 Edge |
 | 字体 | Consolas、微软雅黑、Segoe UI Emoji；没有 Cascadia |
-| 磁盘 | G: 约 95 GB 空闲；C: 约 21 GB 空闲 |
+| 磁盘 | G: 约 36 GB 空闲；C: 约 27 GB 空闲（2026-12-11） |
 
 PowerShell 5.1 的坑：`Set-Content -Encoding utf8` 写 BOM（JSON 读取已兼容）；不支持 `<` 重定向；管道捕获的中文会乱码（真实终端正常）；`ConvertFrom-Json` 解析大 `state.json` 会失败（用 Node）；调 Claude Code 用 `claude.cmd`。
 无头 Chrome 截图：要用 `Start-Process -Wait`（直接 `&` 调用会立刻返回）；窗口最小宽度约 500px，窄于这个的截图会被裁，不是页面的问题。
