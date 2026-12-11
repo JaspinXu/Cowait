@@ -35,7 +35,8 @@ describe.runIf(on)('phone window control on a real X11 desktop', () => {
     app.on('exit', () => (gone = true));
     try {
       await until(async () => (await ctl.state(target)) === 'shown');
-      expect(await ctl.screen()).not.toBeNull();
+      // The screen is read from the active window: openbox may take a moment to make the new one active.
+      await until(async () => (await ctl.screen()) !== null);
 
       expect(await ctl.place(target, { x: 300, y: 120, w: 320, h: 480 }, false)).toBe(true);
       await until(async () => {
@@ -55,7 +56,11 @@ describe.runIf(on)('phone window control on a real X11 desktop', () => {
       expect(said).not.toContain('X Error');
       expect(await ctl.state(target)).toBe('none');
     } finally {
-      if (!gone) app.kill();
+      if (!gone) {
+        app.kill();
+        // A retry starts by expecting no such window: wait for this one to go.
+        await until(async () => (await ctl.state(target)) === 'none').catch(() => {});
+      }
     }
   }, 60_000);
 });

@@ -9,7 +9,7 @@ import { newState } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
 import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
 import { detect, dock, findAdb, findPane, onPanel, readWmSize, paneAt, parseAdb, phone, PhoneSession, readAdb, ready, scrcpyArgs, shellFolders, steps, TARGETS, toolFor, type PhoneEnv } from '../src/phone.js';
-import { MacCtl, parseCells, parseScreen, setWinCtl, winCtl, WindowsCtl, XdoCtl, type Cells, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
+import { MacCtl, parseCells, parseScreen, runCmd, setWinCtl, winCtl, WindowsCtl, XdoCtl, type Cells, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState } from '../src/winctl.js';
 import { setInjector } from '../src/ui/mouse.js';
 import { tempDir, tempHome } from './helpers.js';
 import { clickOn, renderSized, widest } from './render.js';
@@ -144,7 +144,8 @@ describe('which tool for which phone', () => {
   });
 
   it.runIf(process.platform === 'win32')('Windows: reads the real Desktop and Downloads folders', async () => {
-    const folders = await shellFolders();
+    // The panel gives PowerShell 10 s (and looks in the usual places anyway); a cold CI runner can take longer to start it.
+    const folders = await shellFolders((bin, args) => runCmd(bin, args, 25_000));
     expect(folders).toHaveLength(2);
     for (const f of folders) expect(path.isAbsolute(f)).toBe(true);
   }, 30_000);
