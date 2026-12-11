@@ -28799,7 +28799,7 @@ function Me(props) {
         t(lang, "me_ach_recent", { name: latest.name[lang] })
       ] }) : null
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, "me_about", { v: appVersion(), repo: REPO }) })
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "me_about", { v: appVersion(), repo: REPO }), width: w, color: "gray" })
   ] });
 }
 var import_react39, import_jsx_runtime12, REPO;

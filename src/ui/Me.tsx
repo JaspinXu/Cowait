@@ -148,9 +148,8 @@ export function Me(props: ModeProps) {
           {latest ? <Text color="gray"> · {t(lang, 'me_ach_recent', { name: latest.name[lang] })}</Text> : null}
         </Text>
       </Click>
-      <Text color="gray" wrap="truncate-end">
-        {t(lang, 'me_about', { v: appVersion(), repo: REPO })}
-      </Text>
+      {/* Wrapped, not cut: the repository address is the one part worth copying. */}
+      <Para text={t(lang, 'me_about', { v: appVersion(), repo: REPO })} width={w} color="gray" />
     </Box>
   );
 }
