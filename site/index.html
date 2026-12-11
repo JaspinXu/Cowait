@@ -10,7 +10,7 @@
   var l = null;
   try { l = localStorage.getItem('cowait-lang'); } catch (e) {}
   // a link may name the language (the READMEs link to the film with ?lang=)
-  var q = /[?&]lang=(zh|en)/.exec(location.search);
+  var q = /[?&]lang=(zh|en)\b/.exec(location.search);
   if (q) l = q[1];
   var langs = navigator.languages || [navigator.language || ''];
   for (var i = 0; i < langs.length && l !== 'zh' && l !== 'en'; i++) {
@@ -277,6 +277,7 @@ footer .grow { flex: 1; }
         </div>
       </div>
       <p class="after"><span lang="zh-CN">然后在项目里运行</span><span lang="en">Then, in your project, run</span> <code translate="no">cowait split</code><span lang="zh-CN">，按一下 Enter 就接入好了。装上 Claude Code 插件后，在 Claude Code 里输入 </span><span lang="en"> and press Enter once to hook it up. With the Claude Code plugin, typing </span><code translate="no">/cowait</code><span lang="zh-CN"> 也能打开。</span><span lang="en"> in Claude Code opens it too.</span></p>
+      <p class="after"><span lang="zh-CN">只改这个项目自己的设置，</span><span lang="en">It only touches this project's settings, and </span><code translate="no">cowait uninstall</code><span lang="zh-CN"> 就能撤掉。想先看看？</span><span lang="en"> takes it out. Just looking? </span><code translate="no">cowait demo</code><span lang="zh-CN"> 用假数据把每个页面走一遍，什么都不改。</span><span lang="en"> walks through every tab with made-up data and changes nothing.</span></p>
     </div>
     <div>
       <!-- Only the shown language's GIF loads (lazy skips a hidden image). A still for reduced motion, and a pause button: it loops for 44 s. -->
@@ -454,8 +455,8 @@ footer .grow { flex: 1; }
     </details>
     <details>
       <summary><span lang="zh-CN">支持哪些终端和系统？</span><span lang="en">Which terminals and systems?</span></summary>
-      <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏；别的终端自己开一个窗格运行 <code translate="no">cowait</code> 就行。</p>
-      <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2; elsewhere, open a pane and run <code translate="no">cowait</code>.</p>
+      <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏；在别的终端里（VS Code 和 JetBrains 的终端、macOS 自带的“终端”），它会告诉你那里怎么分屏，分好后在新窗格里运行 <code translate="no">cowait</code> 就行。</p>
+      <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2; elsewhere (VS Code's or a JetBrains terminal, macOS Terminal) it tells you how to split that one, then run <code translate="no">cowait</code> in the new pane.</p>
     </details>
     <details>
       <summary><span lang="zh-CN">能在 Claude Code 里用斜杠命令打开吗？</span><span lang="en">Can I open it with a slash command in Claude Code?</span></summary>
