@@ -96,9 +96,13 @@ function request(target: { host: string; port: number }, method: string, p: stri
   });
 }
 
-/** Pane is mirroring: the stream server answers with the video's parameters. */
-export async function streamReady(stream = STREAM): Promise<boolean> {
+/**
+ * Pane is mirroring: the stream server answers with the video's parameters. 'locked': it is up but turns
+ * Cowait away (401/403: the picture is for Pane's own window only), so that window shows the phone.
+ */
+export async function streamReady(stream = STREAM): Promise<boolean | 'locked'> {
   const r = await request(stream, 'GET', '/codec', undefined, 1500);
+  if (r && (r.status === 401 || r.status === 403)) return 'locked';
   if (!r || r.status !== 200) return false;
   try {
     const info = JSON.parse(r.body) as { codec?: unknown; description?: unknown };

@@ -530,6 +530,8 @@ export interface PhoneView {
   waiting?: boolean;
   /** Cowait's own iPhone window shows the phone on the tab: its buttons and screenshots work. */
   viewing?: boolean;
+  /** Pane mirrors but does not let Cowait show its picture: Pane's own window stays on the tab. */
+  paneOwn?: boolean;
 }
 
 /** Cowait's own window showing the phone's screen (phoneview.ts); tests swap in a fake. */
@@ -679,7 +681,7 @@ export class PhoneSession {
     // Only where the picture can go on the tab: Windows Terminal, and a browser for the viewer.
     const watch = tool === 'pane' && this.viewable() && (await this.panelRect(IPHONE_ASPECT)) !== null;
     if (stale()) return letGo();
-    this.set({ status: 'on', docked, waiting: watch });
+    this.set({ status: 'on', docked, waiting: watch, paneOwn: false });
     if (watch) void this.watchPane(gen);
   }
 
@@ -691,9 +693,12 @@ export class PhoneSession {
   /** Wait for Pane to mirror the phone (asking it to start, as its button would), then show it on the tab. */
   private async watchPane(gen: number): Promise<void> {
     const gone = () => gen !== this.gen || this.view.tool !== 'pane' || this.view.status === 'off' || !!this.viewer;
-    if (!(await this.paneStream.ready())) await this.paneStream.kick().catch(() => undefined);
-    while (!gone() && !(await this.paneStream.ready())) await sleep(this.pollMs);
+    let ready = await this.paneStream.ready();
+    if (ready === false) await this.paneStream.kick().catch(() => undefined);
+    while (!gone() && (ready = await this.paneStream.ready()) === false) await sleep(this.pollMs);
     if (gone()) return;
+    // Pane mirrors, but keeps its picture to itself: its own window, already on the tab, shows the phone.
+    if (ready === 'locked') return this.set({ waiting: false, paneOwn: true });
     this.paneReady = true;
     await this.serial(() => this.toViewer(gen));
   }

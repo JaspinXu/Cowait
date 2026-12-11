@@ -898,6 +898,7 @@ var init_i18n = __esm({
         ph_tip_pane: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\u3002\u7528\u5B8C\u6309 x \u5173\u95ED\uFF08\u4E0D\u53EA\u662F\u6536\u8D77\uFF09\uFF1APane \u5F00\u7740\u65F6\uFF0C\u672C\u673A\u4E00\u76F4\u6709\u4E00\u4E2A\u80FD\u64CD\u4F5C\u624B\u673A\u7684\u670D\u52A1\u3002",
         ph_tip_pane_dock: "\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u6EDA\u8F6E\u4E0A\u4E0B\u7FFB\uFF0C\u53F3\u952E\u56DE\u4E3B\u5C4F\u5E55\uFF1B\u70B9\u4E00\u4E0B\u753B\u9762\u518D\u6253\u5B57\u5C31\u662F\u624B\u673A\u952E\u76D8\u3002\u7528\u5B8C\u6309 x \u5173\u95ED\uFF0CPane \u4E5F\u4E00\u8D77\u5173\u3002",
         ph_pane_wait: "\u5728 Pane \u91CC\u70B9 Start mirroring\uFF08\u624B\u673A\u4FDD\u6301\u89E3\u9501\uFF09\u3002\u753B\u9762\u4E00\u51FA\u6765\uFF0CCowait \u5C31\u6362\u6210\u53EA\u6709\u5C4F\u5E55\u7684\u7A97\u53E3\uFF0C\u8D34\u5728\u8FD9\u4E00\u9875\u4E0A\u3002",
+        ph_pane_own: "\u8FD9\u4E2A Pane \u4E0D\u8BA9\u522B\u7684\u7A0B\u5E8F\u663E\u793A\u5B83\u7684\u753B\u9762\uFF0C\u6240\u4EE5\u624B\u673A\u7559\u5728 Pane \u81EA\u5DF1\u7684\u7A97\u53E3\u91CC\uFF0C\u6309\u952E\u4E5F\u5728\u5B83\u7684\u5DE5\u5177\u680F\u4E0A\u3002",
         ph_tip_scrcpy: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u6EDA\u8F6E\u4E0A\u4E0B\u7FFB\uFF0C\u53F3\u952E\u662F\u8FD4\u56DE\u3002\u58F0\u97F3\u4E5F\u5728\u7535\u8111\u4E0A\u653E\uFF08\u5B89\u5353 11 \u8D77\uFF09\u3002\u6309 x \u5173\u95ED\u5C31\u65AD\u5F00\u3002",
         ph_tip_mirroring: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u90FD\u80FD\u7528\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
         ph_third: "{tool} \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF1BCowait \u53EA\u8D1F\u8D23\u6253\u5F00\u5B83\u3001\u628A\u7A97\u53E3\u6446\u5230\u624B\u673A\u9875\u4E0A\uFF08\u6216\u9762\u677F\u65C1\u8FB9\uFF09\uFF0C\u753B\u9762\u4E0D\u7ECF\u8FC7 Cowait\u3002",
@@ -1340,6 +1341,7 @@ var init_i18n = __esm({
         ph_tip_pane: "In the phone window: click to tap, drag to swipe, right-click for Home. When you are done, press x to close it rather than hiding it: while Pane runs, a local service that can operate the phone stays up.",
         ph_tip_pane_dock: "Click to tap, drag to swipe, the wheel scrolls, right-click is Home; click the picture and type to use the phone keyboard. Press x when you are done: Pane closes too.",
         ph_pane_wait: "Press Start mirroring in Pane (keep the phone unlocked). Once the picture is up, Cowait shows just the screen, right on this tab.",
+        ph_pane_own: "This Pane does not let other programs show its picture, so the phone stays in Pane's own window, with its buttons in Pane's toolbar.",
         ph_tip_scrcpy: "In the phone window: click to tap, drag to swipe, the wheel scrolls, right-click for Back. Sound plays on the computer too (Android 11 and later). Press x to close it and disconnect.",
         ph_tip_mirroring: "Click, drag and scroll in the phone window. Close it to disconnect.",
         ph_third: "{tool} is separate open-source software; Cowait only opens it and places its window (on the phone tab, or beside the panel). The picture never passes through Cowait.",
@@ -28880,6 +28882,7 @@ function request(target, method, p, body2, ms = 2e3) {
 }
 async function streamReady(stream = STREAM) {
   const r = await request(stream, "GET", "/codec", void 0, 1500);
+  if (r && (r.status === 401 || r.status === 403)) return "locked";
   if (!r || r.status !== 200) return false;
   try {
     const info2 = JSON.parse(r.body);
@@ -30042,7 +30045,7 @@ var init_phone = __esm({
         this.away = false;
         const watch = tool === "pane" && this.viewable() && await this.panelRect(IPHONE_ASPECT) !== null;
         if (stale()) return letGo();
-        this.set({ status: "on", docked, waiting: watch });
+        this.set({ status: "on", docked, waiting: watch, paneOwn: false });
         if (watch) void this.watchPane(gen);
       }
       /** The window Cowait moves for this phone: its own viewer while that shows the phone, else the tool's. */
@@ -30052,9 +30055,11 @@ var init_phone = __esm({
       /** Wait for Pane to mirror the phone (asking it to start, as its button would), then show it on the tab. */
       async watchPane(gen) {
         const gone = () => gen !== this.gen || this.view.tool !== "pane" || this.view.status === "off" || !!this.viewer;
-        if (!await this.paneStream.ready()) await this.paneStream.kick().catch(() => void 0);
-        while (!gone() && !await this.paneStream.ready()) await sleep2(this.pollMs);
+        let ready2 = await this.paneStream.ready();
+        if (ready2 === false) await this.paneStream.kick().catch(() => void 0);
+        while (!gone() && (ready2 = await this.paneStream.ready()) === false) await sleep2(this.pollMs);
         if (gone()) return;
+        if (ready2 === "locked") return this.set({ waiting: false, paneOwn: true });
         this.paneReady = true;
         await this.serial(() => this.toViewer(gen));
       }
@@ -30517,6 +30522,8 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
       view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_pane_wait"), width: w, color: "yellow" }) : null,
       view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }) : null,
+      view.paneOwn && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_pane_own"), width: w, color: "gray" }) : null,
+      view.paneOwn && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_tip_${tool}`), width: w, color: "gray" })
     ] });
   }

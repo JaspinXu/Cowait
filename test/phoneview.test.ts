@@ -12,6 +12,8 @@ import { tempDir } from './helpers.js';
 function fakeUpstream() {
   const got: { method: string; path: string; body: string; origin?: string }[] = [];
   let codec: object | null = { codec: 'hvc1.1.6.L153.B0', description: 'AAAA', display: { width: 1206, height: 2622, rotation: 0 } };
+  /** A Pane that keeps its stream for its own window. */
+  let locked = false;
   /** Pane stops mirroring halfway through the video: the connection just goes. */
   let drop = false;
   const server = http.createServer((req, res) => {
@@ -19,6 +21,7 @@ function fakeUpstream() {
     req.on('data', (c) => (body += c));
     req.on('end', () => {
       got.push({ method: req.method ?? '', path: req.url ?? '', body, origin: req.headers.origin });
+      if (locked) return void res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="screen"' }).end();
       if (req.url === '/codec') {
         if (!codec) return void res.writeHead(503).end();
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -40,6 +43,7 @@ function fakeUpstream() {
     got,
     server,
     setCodec: (c: object | null) => (codec = c),
+    lock: (on: boolean) => (locked = on),
     dropStream: () => (drop = true),
     listen: () => new Promise<number>((r) => server.listen(0, '127.0.0.1', () => r((server.address() as { port: number }).port))),
     close: () => {
@@ -280,6 +284,10 @@ describe("Cowait's own iPhone window", () => {
     up.setCodec({ codec: 'x' });
     expect(await streamReady(stream)).toBe(false);
     expect(await streamReady({ host: '127.0.0.1', port: 1 })).toBe(false);
+    // A Pane that keeps its stream to itself: up, but not for Cowait.
+    up.lock(true);
+    expect(await streamReady(stream)).toBe('locked');
+    up.lock(false);
     await kickPane(stream);
     expect(up.got.find((g) => g.path === '/api/screen')).toMatchObject({ method: 'POST', body: JSON.stringify({ transport: 'auto' }) });
   });

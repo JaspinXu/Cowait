@@ -328,6 +328,8 @@ export function Phone({ cfg, lang, active, blocked, width, height, setHint, setC
         <Text> </Text>
         {view.waiting && status === 'on' ? <Para text={t(lang, 'ph_pane_wait')} width={w} color="yellow" /> : null}
         {view.waiting && status === 'on' ? <Text> </Text> : null}
+        {view.paneOwn && status === 'on' ? <Para text={t(lang, 'ph_pane_own')} width={w} color="gray" /> : null}
+        {view.paneOwn && status === 'on' ? <Text> </Text> : null}
         <Para text={t(lang, `ph_tip_${tool}` as Key)} width={w} color="gray" />
       </Box>
     );

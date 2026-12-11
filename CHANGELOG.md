@@ -17,6 +17,9 @@
 - **No game while Claude waits for you.** Once you have read everything and Claude is waiting for your next message, the panel stays on Review instead of switching to the game list: the next thing to do is give Claude its next task. As soon as Claude starts on it, the panel picks something for the wait as before (flashcards for a short one, a game for a long one).
 - The README no longer says to restart Claude Code after installing: running sessions pick up the hooks by themselves (tried with Claude Code 2.1.341).
 
+**Phone**
+- **A Pane that keeps its picture to itself no longer leaves the Phone tab waiting.** If Pane's stream turns Cowait away, the tab stops saying the picture will come onto it, and says the phone stays in Pane's own window (with its buttons in Pane's toolbar). Cowait's own iPhone window is used wherever Pane still allows it.
+
 - **Third-party license notices.** `dist/cli.js` bundles Ink, React and 35 other libraries (MIT, ISC and BSD), and the build used to drop their copyright notices. The build now writes them all to `dist/THIRD_PARTY_LICENSES.txt` (in the npm package too), and stops if a bundled library is under any other license or ships no license text, so a copyleft dependency cannot slip in. Releases add a `THIRD_PARTY_LICENSES.txt` that also covers the Bun runtime inside the standalone executables (JavaScriptCore is LGPL-2: it says how to rebuild with your own). The README says the promo film's music is under the Pixabay Content License, not MIT.
 
 ## 1.3.0 · 2026-12-09

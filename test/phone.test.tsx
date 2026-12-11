@@ -542,7 +542,7 @@ describe("Pane's picture in Cowait's own window on the tab", () => {
   const slot = { x: 0, y: 6, w: 44, h: 22 };
   const env: PhoneEnv = { platform: 'win32', pane: 'C:/x/Pane.exe', apple: true };
   let ctl: TwoWindows;
-  let mirroring = false;
+  let mirroring: boolean | 'locked' = false;
   let kicked = 0;
   let viewers: { opened: Rect[]; closed: number; top: { l: number; t: number; r: number; b: number } | null };
   const real = { viewer: phone.paneViewer, stream: phone.paneStream, viewable: phone.viewable, poll: phone.pollMs };
@@ -625,6 +625,32 @@ describe("Pane's picture in Cowait's own window on the tab", () => {
     expect(ctl.calls.at(-1)).toBe('hide view');
     await phone.claudeStarted();
     expect(ctl.calls.at(-1)).toBe('dock view inset 8,31,8,8');
+  });
+
+  it('a Pane that keeps its picture to itself: its own window stays, and the tab stops waiting', async () => {
+    await phone.present(slot);
+    await phone.open('pane', env);
+    expect(phone.view).toMatchObject({ status: 'on', waiting: true });
+    await until(() => kicked > 0);
+    // You pressed Start mirroring in Pane; its stream server is up, but not for Cowait.
+    mirroring = 'locked';
+    await until(() => phone.view.paneOwn === true);
+    expect(phone.view).toMatchObject({ status: 'on', waiting: false, paneOwn: true });
+    expect(viewers.opened).toHaveLength(0);
+    expect(ctl.calls).not.toContain('hide pane');
+    // Opened again, it starts out waiting as before.
+    await phone.release();
+    mirroring = false;
+    await phone.open('pane', env);
+    expect(phone.view).toMatchObject({ status: 'on', waiting: true, paneOwn: false });
+  });
+
+  it('a locked Pane is not asked to start mirroring', async () => {
+    mirroring = 'locked';
+    await phone.present(slot);
+    await phone.open('pane', env);
+    await until(() => phone.view.paneOwn === true);
+    expect(kicked).toBe(0);
   });
 
   it("fits the window to the phone's own screen, and presses its buttons through it", async () => {
@@ -1017,6 +1043,19 @@ describe('the phone tab', () => {
     expect(loadConfig().phone).toBe('android');
     expect(app!.lastFrame()).toContain('Android · mirrored with scrcpy');
     expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+  });
+
+  it('says so when Pane keeps the picture in its own window, in both languages, within 60 columns', async () => {
+    for (const lang of ['en', 'zh'] as const) {
+      await open({ phone: 'iphone' }, lang);
+      await clickOn(app!, lang === 'en' ? ' Phone ' : ' 手机 ');
+      (phone as unknown as { set(v: object): void }).set({ status: 'on', tool: 'pane', paneOwn: true });
+      const said = lang === 'en' ? "stays in Pane's own window" : '手机留在 Pane 自己的窗口里';
+      await until(() => app!.lastFrame().replace(/\s+/g, ' ').includes(said));
+      expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);
+      app!.unmount();
+      phone.reset();
+    }
   });
 
   it('opens the phone, and Claude finishing tucks it away until the next task', async () => {

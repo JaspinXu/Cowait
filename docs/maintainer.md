@@ -25,7 +25,7 @@
 ## 在等别人的
 
 - awesome-claude-code [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)：用户本人提交（规则要求真人），等维护者审核。
-- Pane：发现的本地服务问题已按它的 SECURITY.md 私下报告维护者，等回复；细节不进公开仓库。
+- Pane：发现的本地服务问题已按它的 SECURITY.md 私下报告，维护者已回复；Pane 发新版之前细节不进公开仓库。新版 Pane 不让别的程序读它的画面（401），Cowait 已做退路：手机页不再一直等，手机留在 Pane 自己的窗口。下一版出来后：用真 iPhone 复测手机页。
 - 手机页：用户真机试用后提的三个问题已修，等用户用真 iPhone 再试一次。
 
 ## 发布清单
