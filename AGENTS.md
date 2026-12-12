@@ -29,7 +29,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.3.0** 已发布（npm `cowait-cli`、GitHub Release 五个平台、官网）。之后的改动写在 `CHANGELOG.md` 的 Unreleased，**用户说发才发** |
+| 版本 | **1.4.0** 已发布（2026-12-12；npm `cowait-cli`、GitHub Release 五个平台、官网）。之后的改动写在 `CHANGELOG.md` 新开的 `## Unreleased`，**用户说发才发** |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ （`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务。README 用 CI 徽章，测试数不写死 |
