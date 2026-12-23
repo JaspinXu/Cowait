@@ -106,7 +106,7 @@ AI 出题是 Cowait 唯一用到模型的地方：用便宜的小模型（Haiku�
 
 ### 手机
 
-反正都要拿起手机？「手机」页把 iPhone 或安卓的画面放到页面上（在 Windows Terminal 里；别的终端里放在终端旁边），Claude 一干完手机就让开，“回来看看”这一刻还能叫到你。Cowait 自己不投屏：它启动 [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（Windows 上的 iPhone）、iPhone 镜像（macOS）或 [scrcpy](https://github.com/Genymobile/scrcpy)（安卓），再摆放它们的窗口。需要准备什么、实测过哪些、接入 Pane 之前我们查过什么：[docs/phone.zh-CN.md](docs/phone.zh-CN.md)。
+反正都要拿起手机？「手机」页把安卓的画面放到页面上（在 Windows Terminal 里；别的终端里放在终端旁边），iPhone 摆在终端旁边，Claude 一干完手机就让开，“回来看看”这一刻还能叫到你。Cowait 自己不投屏：它启动 [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（Windows 上的 iPhone）、iPhone 镜像（macOS）或 [scrcpy](https://github.com/Genymobile/scrcpy)（安卓），再摆放它们的窗口。需要准备什么、实测过哪些、接入 Pane 之前我们查过什么：[docs/phone.zh-CN.md](docs/phone.zh-CN.md)。
 
 ### 我，以及每天回来的理由
 

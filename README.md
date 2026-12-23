@@ -106,7 +106,7 @@ AI decks are the only part of Cowait that uses a model: a small, cheap one (Haik
 
 ### Phone
 
-Reaching for your phone anyway? The Phone tab puts your iPhone or Android screen on the tab itself (in Windows Terminal; beside the terminal elsewhere), and when Claude finishes, the phone steps aside so the "come and look" moment still reaches you. Cowait mirrors nothing itself: it starts [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) (iPhone on Windows), iPhone Mirroring (macOS) or [scrcpy](https://github.com/Genymobile/scrcpy) (Android) and moves their window. What you need, what has been tried, and what we checked in Pane before pointing Cowait at it: [docs/phone.md](docs/phone.md).
+Reaching for your phone anyway? The Phone tab puts your Android screen on the tab itself (in Windows Terminal; beside the terminal elsewhere) or your iPhone right beside the terminal, and when Claude finishes, the phone steps aside so the "come and look" moment still reaches you. Cowait mirrors nothing itself: it starts [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows) (iPhone on Windows), iPhone Mirroring (macOS) or [scrcpy](https://github.com/Genymobile/scrcpy) (Android) and moves their window. What you need, what has been tried, and what we checked in Pane before pointing Cowait at it: [docs/phone.md](docs/phone.md).
 
 ### Me, and a reason to come back every day
 

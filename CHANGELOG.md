@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The Phone tab says what happens with Pane 1.5.0**: press Start mirroring in Pane once, and the iPhone stays in Pane's own window beside the terminal. The texts still described the window Cowait showed with older versions.
+
 ## 1.5.0 · 2026-12-23
 
 **Not only Claude Code**
