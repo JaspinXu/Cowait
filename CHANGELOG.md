@@ -11,6 +11,7 @@
 - **`npx cowait-cli demo`** is now the first line of the README and the website. When the demo ends it says how to go on: install, `cd` into a project, `cowait split`.
 - **Hooks are never written from an npx run** (or `pnpm dlx`, `bunx`). They would have pointed into a cache that gets cleaned, and failed on every tool call from then on. Such a run offers the demo and the install command instead.
 - **The website opens with a turn to review yourself**: press y and n in a terminal on the page, and a made-up Claude picks up your note.
+- **The website keeps the demo command within reach**: scroll past the first screen and it stays in the bar at the top; on a phone, where nothing can be installed, that button sends the page to your computer instead.
 
 ## 1.4.0 · 2026-12-12
 
