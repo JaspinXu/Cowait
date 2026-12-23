@@ -16,6 +16,8 @@ Cowait mirrors nothing itself: it starts the app, finds its window, and moves, h
 
 What has been tried: on Windows, an iPhone with Pane, Cowait's own iPhone window included (on a real iPhone: the picture, the wheel, every button, screenshots), and Android with an Android emulator. macOS and Linux follow the tools' documentation and have not been tried on a device yet.
 
+**Use Pane 1.5.0 or newer.** In older versions a web page you visited could control the mirrored iPhone; we reported it, and [1.5.0](https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/tag/v1.5.0) refuses such requests (checked on 2026-12-23).
+
 **About Pane.** Pane is a young project by one developer, and `Pane.exe` is not code-signed. Before pointing Cowait at it, we read Pane 1.4.0's source and took its `Pane.exe` apart (SHA-256 `c909bc3d…cbc099b9`, the one in its release): it is built from the tagged source and unmodified PyPI packages, and it sends nothing anywhere except to the phone (the first time, it downloads the developer disk image from GitHub and has Apple's signing server approve it for your phone, as Xcode does). Two habits are still worth keeping: while Pane runs it keeps a local service that can operate the phone, so **close the phone window when you are done** instead of only hiding it; and turn Developer Mode off on the iPhone when you stop mirroring for a while. Cowait only runs a file named like Pane's download (`Pane.exe`, `Pane (1).exe`, `Pane-1.4.0.exe`), shows which one, and keeps using the one you opened first (**p** to change it).
 
 [Back to the README](../README.md#phone)

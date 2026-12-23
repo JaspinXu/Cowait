@@ -60,7 +60,7 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 - **产品名中英文都只叫 Cowait。**
 - **改 `~/.claude/settings.json`（全局）之前必须得到用户明确同意。** 默认用 `--project`。别的工具的全局配置（`~/.codex/hooks.json` 等）一样。
 - **对外发布的动作先问用户**：npm publish、打 release tag、改 GitHub Pages 设置。改 `site/` 或 `docs/media` 推到 main 是正常提交（会自动部署）。发版流程见 [docs/maintainer.md](docs/maintainer.md)。
-- **仓库是公开的**：提交前确认没有密钥和隐私信息。Pane 那个问题的细节不要写进仓库（只写“已私下报告”）。
+- **仓库是公开的**：提交前确认没有密钥和隐私信息。Pane 那个问题已随 Pane 1.5.0 公开，只写它发行说明里有的内容，不写复现步骤。
 - **用户电脑上一切放 G 盘**（C 盘快满了）：npm 缓存 `G:\Cowait\.npm-cache`，录图临时文件 `data/.media`，草稿 `data/scratch`。
 - **`dist/` 已提交**：`src/` 和 `dist/` 一起提交，用户 `git pull` 就生效。
 - 每次改进：测试 → 提交 → **推到 GitHub**。提交身份 `Zhaobin Xu <sea.xuo@gmail.com>`，加你所在环境要求的 AI 署名行。
