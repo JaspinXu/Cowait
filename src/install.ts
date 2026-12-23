@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { dataDir, packageRoot } from './paths.js';
-import { isCompiled } from './runtime.js';
+import { isCompiled, isTrial } from './runtime.js';
+import { loadConfig } from './config.js';
+import { resolveLang, t } from './i18n.js';
 import { spawnSync } from 'node:child_process';
 import { shellExe } from './exepath.js';
 import { ensureDir, parseJson, readJson, writeJsonAtomic } from './fsutil.js';
@@ -313,7 +315,10 @@ export function install(opts: {
   cwd?: string;
   /** Claude Code's version (default: `claude --version`, asked once per process). */
   version?: () => [number, number, number] | null;
+  /** Running from npx's throwaway folder (default: looked up). */
+  trial?: boolean;
 }): InstallResult {
+  if (opts.trial ?? isTrial()) throw new Error(t(resolveLang(loadConfig()), 'trial_first'));
   const file = claudeSettingsPath(opts.scope, opts.cwd);
   const { settings, existed } = readSettings(file);
   let backup: string | undefined;

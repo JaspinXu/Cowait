@@ -4,6 +4,7 @@
 
 Key facts:
 
+- Try without installing: `npx cowait-cli demo` (a made-up session; changes no settings).
 - Install: `npm install -g cowait-cli` (the command is `cowait`); Node.js 20 or newer. Or from source: `git clone https://github.com/JaspinXu/Cowait.git`, then `npm install -g .` inside it.
 - First run: `cowait split` opens the panel in a pane next to Claude Code (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2); a welcome screen hooks up the current project with one key (`cowait install --project` does the same).
 - Slash command: a small Claude Code plugin in the repository adds `/cowait` (opens the panel in a split) and `/cowait close` (quits it). Install it in Claude Code with `/plugin install cowait --marketplace JaspinXu/Cowait`. It runs the local `cowait` command directly, without a model turn.

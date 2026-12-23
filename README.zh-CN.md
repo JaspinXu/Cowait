@@ -3,36 +3,37 @@
 # Cowait
 
 **看清 Claude Code 每一轮改了什么，不打断它也能纠偏。**
-Cowait 是放在 Claude Code 旁边分屏里的小面板。Claude 每干完一轮，它按文件列出这一轮改了什么，标题就是你当时说的那句话。按一个键就算通过；打一句话，Claude 下一步就会看到。Claude 干活的时候，同一个面板里还有像素视觉小说、小游戏和抽认卡，开游戏的能量靠认真看改动来赚。
+放在 Claude Code 旁边分屏里的小面板。按一个键，这个文件就算通过；写一句话，Claude 下一步就会看到。
+免费、开源，所有东西都留在你的电脑上。
 
 [English](README.md) · **简体中文**
 
 <img src="docs/media/demo-zh.gif" alt="Claude 干活时的 Cowait 面板：一轮改动按文件列出、同一个文件的两处修改合在一起、给 Claude 的留言在它下一步就送达、完成提醒里按 Enter 直接去看、整轮通过、「周五上线」一周的第一场戏（像素角色边说边动）、“我”页的等级和连续天数" width="100%">
 
+<h3>
+<a href="https://jaspinxu.github.io/Cowait/?lang=zh">先在网页上审一轮试试</a>&emsp;
+<a href="#快速开始">安装</a>&emsp;
+<a href="https://jaspinxu.github.io/Cowait/?lang=zh#film">看宣传片</a>
+</h3>
+
 <p>
 <a href="https://www.npmjs.com/package/cowait-cli"><img src="https://img.shields.io/npm/v/cowait-cli?logo=npm&color=CB3837" alt="npm"></a>
 <a href="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml"><img src="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<img src="https://img.shields.io/badge/Claude%20Code-hooks-D97757?logo=anthropic&logoColor=white" alt="Claude Code hooks">
-<img src="https://img.shields.io/badge/%E7%B3%BB%E7%BB%9F-Windows%20%7C%20macOS%20%7C%20Linux-555" alt="Windows, macOS, Linux">
-<img src="https://img.shields.io/badge/%E7%95%8C%E9%9D%A2-%E4%B8%AD%E6%96%87%20%2F%20English-6543ee" alt="中文 / English">
-<img src="https://img.shields.io/badge/%E5%BC%80%E6%BA%90-%E5%85%8D%E8%B4%B9-2ea44f" alt="开源、免费">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 <a href="https://www.producthunt.com/products/cowait"><img src="https://img.shields.io/badge/Product%20Hunt-Cowait-DA552F?logo=producthunt&logoColor=white" alt="Cowait on Product Hunt"></a>
 </p>
-
-<h3>
-<a href="#快速开始">快速开始</a> ·
-<a href="#审阅">审阅</a> ·
-<a href="#等待的时候">等待的时候</a> ·
-<a href="#隐私">隐私</a> ·
-<a href="https://jaspinxu.github.io/Cowait/?lang=zh#film">▶ 宣传片</a>
-</h3>
 
 </div>
 
 ## 快速开始
 
-需要 Node.js 20 或更高、Claude Code 2.1.139 或更高（`claude update` 升级）。
+**先试玩。** 这条命令会放一段模拟的 Claude 会话，每个页面都能点一遍。不用安装，不用有 Claude Code，也不改任何设置：
+
+```bash
+npx cowait-cli demo
+```
+
+**再用到自己的项目上。** 需要 Node.js 20 或更高、Claude Code 2.1.139 或更高（`claude update` 升级）。
 
 ```bash
 npm install -g cowait-cli     # 命令叫 cowait
@@ -46,7 +47,6 @@ cowait split                  # 在右边分屏打开面板
 - **怎么撤销：** `cowait uninstall`，再 `npm rm -g cowait-cli`。你自己的 hook 一个都不会动。
 - **会不会拖慢 Claude？** hook 每个事件约 50 毫秒（shell 命令之后要问 git 改了什么，会多一点），永远以 0 退出，有 4 秒硬超时。
 - **代码会不会传出去？** 不会。所有东西都在你的电脑上；唯一的联网是每天一次可以关掉的版本检查，以及你主动让 AI 出抽认卡的时候。见[隐私](#隐私)。
-- **只想先看看？** `cowait demo` 模拟一个正在干活的 Claude，每个页面都能点一遍（在 Claude 第一次改代码之前，面板里按 **d** 也行）。不用装 Claude Code，什么都不改。
 - **终端不能自动分屏？** `cowait split` 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里直接分屏。别的地方（VS Code 的终端、JetBrains IDE、macOS 自带的“终端”）它会告诉你在那里怎么分屏，分好后在新窗格里运行 `cowait`。面板按 60 列以上设计，最少要 40 列。
 - **其他装法：** 不用 Node 的独立可执行文件、Claude Code 里的 `/cowait` 命令、从源码装。见[更多安装方式](#更多安装方式)。
 

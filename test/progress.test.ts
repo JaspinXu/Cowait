@@ -4,6 +4,7 @@ import { dayOf, localDay, newState, normalizeState, pendingCards, type State } f
 import { applyVerdict, ECON } from '../src/engine/economy.js';
 import {
   ACHIEVEMENTS,
+  lastWeek,
   lastWeekRecap,
   levelInfo,
   levelTitle,
@@ -79,6 +80,19 @@ describe('streak', () => {
     track(s, 'reviewed', at(2026, 10, 31));
     track(s, 'reviewed', at(2026, 11, 1));
     expect(streak(s, at(2026, 11, 1)).days).toBe(2);
+  });
+});
+
+describe('the last seven days', () => {
+  it('ends today, across a month boundary, and marks the days that counted', () => {
+    const s = newState();
+    const now = at(2026, 12, 2);
+    dayOf(s, at(2026, 11, 29)).reviewed = 1;
+    dayOf(s, now).learned = 1; // one card is not a day
+    const week = lastWeek(s, now);
+    expect(week.map((d) => d.day)).toEqual(['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);
+    expect(week.map((d) => d.on)).toEqual([false, false, false, true, false, false, false]);
+    expect(week.at(-1)).toMatchObject({ today: true, weekday: 3 });
   });
 });
 

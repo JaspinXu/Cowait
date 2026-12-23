@@ -123,6 +123,9 @@ function appVersion() {
     return "0.0.0";
   }
 }
+function isTrial(root = packageRoot()) {
+  return !isCompiled() && /[\\/](_npx|dlx(-[^\\/]*)?|bunx-[^\\/]*)[\\/]/.test(root);
+}
 function selfCommand() {
   if (isCompiled()) return [process.execPath];
   return [process.execPath, path2.join(packageRoot(), "dist", "cli.js")];
@@ -604,13 +607,9 @@ var init_i18n = __esm({
         another: "\u53E6\u4E00\u4E2A Cowait \u9762\u677F\u5DF2\u7ECF\u5728\u8FD0\u884C\uFF08PID {pid}\uFF09\u3002\u540C\u4E00\u65F6\u95F4\u53EA\u80FD\u5F00\u4E00\u4E2A\uFF0C\u4E0D\u7136\u5956\u52B1\u4F1A\u88AB\u7B97\u4E24\u6B21\u3002",
         // welcome
         wl_title: "\u6B22\u8FCE\u4F7F\u7528 Cowait",
-        wl_intro: "Claude \u5E72\u6D3B\u7684\u65F6\u5019\uFF0C\u8FD9\u91CC\u5E2E\u4F60\u628A\u7B49\u5F85\u53D8\u6210\u6709\u7528\u7684\u65F6\u95F4\uFF1A",
-        wl_review: "\u770B\u6E05 Claude \u6BCF\u4E00\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\uFF1B\u6709\u95EE\u9898\u5199\u4E00\u53E5\u8BDD\uFF0C\u5B83\u4E0B\u4E00\u6B65\u5C31\u4F1A\u770B\u5230\uFF0C\u4E0D\u7528\u6253\u65AD\u5B83\u3002",
-        wl_game: "\u5BA1\u5B8C\u5C31\u80FD\u73A9\uFF1A\u50CF\u7D20\u89C6\u89C9\u5C0F\u8BF4\u3001\u5361\u724C\u95EF\u5173\u3001\u6BCF\u65E5\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u6309\u4E00\u4E0B\u5C31\u505C\u3002",
-        wl_learn: "\u62BD\u8BA4\u5361\uFF0C\u8FD8\u80FD\u7528 Claude \u521A\u5199\u7684\u4EE3\u7801\u51FA\u9898\u8003\u4F60\u3002",
-        wl_connect: "\u8FD8\u5DEE\u4E00\u6B65\uFF1A\u63A5\u5165 Claude Code\u3002",
-        wl_here: "\u53EA\u4E3A\u8FD9\u4E2A\u9879\u76EE\u63A5\u5165",
-        wl_global: "\u4E3A\u6240\u6709\u9879\u76EE\u63A5\u5165\uFF08\u5148\u5907\u4EFD ~/.claude/settings.json\uFF09",
+        wl_connect: "\u53EA\u5DEE\u4E00\u6B65\uFF1A\u63A5\u5165 Claude Code\u3002",
+        wl_here: "\u63A5\u5165\u8FD9\u4E2A\u9879\u76EE",
+        wl_global: "\u63A5\u5165\u6240\u6709\u9879\u76EE\uFF08\u5148\u5907\u4EFD ~/.claude/settings.json\uFF09",
         wl_later: "\u4EE5\u540E\u518D\u8BF4\uFF08\u968F\u65F6\u53EF\u4EE5\u8FD0\u884C cowait install\uFF09",
         wl_ready: "\u5DF2\u7ECF\u63A5\u5165 Claude Code \u2713  \u53BB Claude Code \u91CC\u7ED9\u5B83\u6D3E\u4E2A\u6D3B\u5427\u3002",
         wl_start: "\u5F00\u59CB",
@@ -937,15 +936,21 @@ var init_i18n = __esm({
         ph_press_failed: "\u624B\u673A\u6CA1\u6536\u5230\uFF1APane \u8FD8\u5728\u6295\u5C4F\u5417\uFF1F",
         ph_dock_hint: "\u6309 Enter \u6216\u70B9\u201C\u663E\u793A\u201D\u62FF\u51FA\u6765\u3002\u6253\u5F00\u201C\u8DDF\u7740 Claude\u201D\u65F6\uFF0CClaude \u4E00\u5F00\u5DE5\u5B83\u5C31\u81EA\u5DF1\u56DE\u6765\u3002",
         ph_keys_hidden: "Enter \u663E\u793A \xB7 r \u6446\u56DE\u53BB \xB7 x \u5173\u95ED \xB7 f \u8DDF\u7740 Claude",
-        wl_lead: "\u4F60\u7ED9 Claude \u6D3E\u6D3B\uFF0C\u5B83\u53BB\u5199\u4EE3\u7801\uFF1B\u8FD9\u51E0\u5206\u949F\uFF0CCowait \u8BA9\u4F60\u6709\u4E8B\u53EF\u505A\uFF1A",
+        wl_lead: "\u6211\u662F Pip\u3002Claude \u5199\u4EE3\u7801\u7684\u65F6\u5019\uFF0C\u5B83\u6539\u4E86\u4EC0\u4E48\uFF0C\u6211\u7ED9\u4F60\u6446\u597D\u3002",
         wl_s1: "\u770B",
-        wl_s1_d: "Claude \u6BCF\u6539\u4E00\u4E2A\u6587\u4EF6\uFF0C\u8FD9\u91CC\u51FA\u4E00\u5F20\u5361\u3002\u770B\u4E00\u773C\u6309 y \u901A\u8FC7\uFF1B\u6709\u95EE\u9898\u6309 n \u5199\u4E00\u53E5\uFF0CClaude \u4E0B\u4E00\u6B65\u5C31\u770B\u5230\u3002",
+        wl_s1_d: "\u5B83\u6539\u7684\u6BCF\u4E2A\u6587\u4EF6\uFF1Ay \u901A\u8FC7\uFF0Cn \u5199\u53E5\u8BDD\u7ED9\u5B83",
         wl_s2: "\u73A9",
-        wl_s2_d: "\u8BA4\u771F\u770B\u8FC7\u7684\u6539\u52A8\u7ED9\u4F60 \u26A1\uFF0C\u7528\u6765\u73A9\u6E38\u620F\uFF1B\u4E5F\u53EF\u4EE5\u5237\u62BD\u8BA4\u5361\uFF0C\u6216\u8005\u628A\u624B\u673A\u6295\u5230\u5C4F\u5E55\u4E0A\u5237\u3002",
+        wl_s2_d: "\u8BA4\u771F\u770B\u8FC7\u5C31\u6709 \u26A1\uFF0C\u62FF\u6765\u73A9\u6E38\u620F\u3001\u5237\u5361\u7247",
         wl_s3: "\u56DE",
-        wl_s3_d: "Claude \u4E00\u5E72\u5B8C\uFF0C\u8FD9\u91CC\u5C31\u54CD\u94C3\u63D0\u9192\u4F60\u56DE\u6765\u770B\u3002",
-        wl_mouse: "\u952E\u76D8\u3001\u9F20\u6807\u90FD\u80FD\u7528\uFF1A\u70B9\u4E0B\u9762\u4EFB\u610F\u4E00\u884C\u3002",
-        wl_demo: "\u5148\u770B\u6F14\u793A\uFF08\u5047\u6570\u636E\uFF0C\u4E0D\u6539\u4EFB\u4F55\u8BBE\u7F6E\uFF0C\u6309 q \u56DE\u6765\uFF09",
+        wl_s3_d: "Claude \u4E00\u5E72\u5B8C\uFF0C\u6211\u5C31\u54CD\u94C3\u53EB\u4F60",
+        wl_mouse: "\u6309\u952E\u6216\u8005\u7528\u9F20\u6807\u70B9\uFF0C\u90FD\u884C",
+        wl_demo: "\u5148\u770B\u6F14\u793A\uFF08\u5047\u6570\u636E\uFF0C\u6309 q \u56DE\u5230\u8FD9\u91CC\uFF09",
+        wl_here_d: "\u53EA\u6539 .claude/settings.local.json\uFF0C\u968F\u65F6\u80FD\u64A4\u9500",
+        wl_trial: "npx \u53EA\u80FD\u8BD5\u73A9\u3002\u8981\u7528\u5728\u81EA\u5DF1\u7684\u9879\u76EE\u4E0A\uFF0C\u5148\u88C5\u597D\uFF1A",
+        trial_first: "\u73B0\u5728\u662F\u7528 npx \u4E34\u65F6\u8DD1\u7684\uFF0C\u88C5\u597D\u624D\u80FD\u63A5\u5165\uFF1Anpm install -g cowait-cli",
+        demo_bye: "\u8BD5\u73A9\u7ED3\u675F\uFF0C\u4F60\u7684\u8BBE\u7F6E\u4E00\u70B9\u6CA1\u52A8\u3002\u7528\u5728\u81EA\u5DF1\u7684\u9879\u76EE\u4E0A\uFF1A",
+        demo_bye_cd: "cd \u4F60\u7684\u9879\u76EE",
+        me_weekdays: "\u65E5 \u4E00 \u4E8C \u4E09 \u56DB \u4E94 \u516D",
         demo_tag: "\u6F14\u793A \xB7 q \u9000\u51FA",
         demo_tag_back: "\u6F14\u793A \xB7 q \u56DE\u5230 Cowait",
         tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1A\u770B\u5B8C Claude \u6539\u7684\u6587\u4EF6\uFF0C\u6CA1\u95EE\u9898\u6309 y\uFF0C\u6709\u8BDD\u6309 n \u544A\u8BC9 Claude\uFF08\u5E95\u680F\u7684\u6309\u952E\u4E5F\u80FD\u70B9\uFF09\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
@@ -1056,12 +1061,8 @@ var init_i18n = __esm({
         install_failed: "Could not hook up: {e}",
         another: "Another Cowait panel is already running (PID {pid}). Only one at a time, or rewards would count twice.",
         wl_title: "Welcome to Cowait",
-        wl_intro: "While Claude works, this panel turns the wait into useful time:",
-        wl_review: "See which files each Claude turn changed; write one line if something is off and Claude sees it on its next step, no interruption.",
-        wl_game: "Review first, then play: a pixel visual novel, a card dungeon, a daily puzzle, code sprints. One key to stop.",
-        wl_learn: "Flashcards, including a quiz on the code Claude just wrote.",
         wl_connect: "One step left: hook into Claude Code.",
-        wl_here: "Hook up this project only",
+        wl_here: "Hook up this project",
         wl_global: "Hook up every project (backs up settings.json)",
         wl_later: "Later (run cowait install any time)",
         wl_ready: "Hooked into Claude Code \u2713  Give Claude a task.",
@@ -1380,15 +1381,21 @@ var init_i18n = __esm({
         ph_press_failed: "The phone did not get it: is Pane still mirroring?",
         ph_dock_hint: "Enter or Show brings it back. With Follow Claude on, it comes back by itself when Claude starts.",
         ph_keys_hidden: "Enter show \xB7 r move back \xB7 x close \xB7 f follow Claude",
-        wl_lead: "While Claude writes code, Cowait gives you something to do:",
+        wl_lead: "I\u2019m Pip. While Claude writes code, I lay out what it changed.",
         wl_s1: "Read",
-        wl_s1_d: "Each file Claude changes is a card: y if it looks fine, n to tell Claude in one line.",
+        wl_s1_d: "each file: y is fine, n tells Claude",
         wl_s2: "Play",
-        wl_s2_d: "Changes you really read earn \u26A1 for games; or study flashcards, or mirror your phone.",
-        wl_s3: "Return",
-        wl_s3_d: "When Claude finishes, the panel rings you back.",
-        wl_mouse: "Keyboard or mouse: click any line below.",
-        wl_demo: "See a demo first (made-up data, changes nothing)",
+        wl_s2_d: "games and cards, on \u26A1 from reading",
+        wl_s3: "Back",
+        wl_s3_d: "I ring when Claude is done",
+        wl_mouse: "Press a key or click a line",
+        wl_demo: "See a demo first (made-up data, q comes back here)",
+        wl_here_d: "Only .claude/settings.local.json, easy to undo",
+        wl_trial: "npx is for a look round. For your own projects, install it:",
+        trial_first: "This is a throwaway npx run; install it to hook up: npm install -g cowait-cli",
+        demo_bye: "That was the demo; none of your settings changed. For your own project:",
+        demo_bye_cd: "cd your-project",
+        me_weekdays: "Su Mo Tu We Th Fr Sa",
         demo_tag: "demo \xB7 q quits",
         demo_tag_back: "demo \xB7 q back to Cowait",
         tip_review: "New here? Read each file Claude changed, then y if it's fine or n to tell Claude (the keys below are clickable too). Only what you really read earns \u26A1.",
@@ -2377,6 +2384,14 @@ function streak(s, now = Date.now()) {
   }
   return { days: n, today: doneToday };
 }
+function lastWeek(s, now = Date.now()) {
+  const today = localDay(now);
+  return [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const day = shiftDay(today, -back);
+    const [y, m, d] = day.split("-").map(Number);
+    return { day, weekday: new Date(y, m - 1, d).getDay(), on: activeDay(s.days[day]), today: back === 0 };
+  });
+}
 function hash(str2) {
   let h = 2166136261;
   for (let i = 0; i < str2.length; i++) h = Math.imul(h ^ str2.charCodeAt(i), 16777619);
@@ -3338,6 +3353,7 @@ ${LOCAL_SETTINGS_RULE}
   }
 }
 function install(opts) {
+  if (opts.trial ?? isTrial()) throw new Error(t(resolveLang(loadConfig()), "trial_first"));
   const file = claudeSettingsPath(opts.scope, opts.cwd);
   const { settings, existed } = readSettings(file);
   let backup;
@@ -3467,6 +3483,8 @@ var init_install = __esm({
     "use strict";
     init_paths();
     init_runtime();
+    init_config();
+    init_i18n();
     init_exepath();
     init_fsutil();
     HOOK_MARK = "--cowait-hook";
@@ -22983,6 +23001,430 @@ var init_predict = __esm({
   }
 });
 
+// src/game/fridayArt.ts
+var SPRITES;
+var init_fridayArt = __esm({
+  "src/game/fridayArt.ts"() {
+    "use strict";
+    SPRITES = {
+      pip: {
+        palette: { a: "#302a2a", b: "#fff9e8", c: "#f07c00", d: "#91817a", e: "#ede6d6", f: "#c5b9a5", g: "#14202b", h: "#384653", i: "#58d6c7", j: "#746b65" },
+        base: [
+          "............aaa.............",
+          "...........abcca............",
+          "..........accccca...........",
+          "..........accccca...........",
+          "...........accca............",
+          "............aaa.............",
+          "............ada.............",
+          "............ada.............",
+          "...........dddda............",
+          ".......aaaaaaaaaeeeeeaa.....",
+          ".....aeeeeeeeeeeeeeeeefa....",
+          "....aeeeeeeeeeeeeeeeeeefa...",
+          "....beeeedggggggggggggaffh..",
+          "...aeeeedggggggggggggggffh..",
+          "...aeeeeggggggggggggggggfh..",
+          "..aeeeeggggggbigggggbiggfh..",
+          "..aeeeeggggggbigggggiiggfaa.",
+          ".aaaeeeggggggiigggggiiggfdea",
+          "adeefeeggggggiigggggiiggfjfa",
+          "aeeedeegggggggggggggggggfja.",
+          "aeeeaeegggggggggggggggggfh..",
+          ".aaafeeegggggggiiiiggggffh..",
+          "..affeeeggggggggggggggffa...",
+          "...affeeebbbbbeeeeeeefffa...",
+          "....afffeeeeeeeeeffffffa....",
+          ".....affffffffffffffaah.....",
+          "......aaaaaaaaaaaaaaa.......",
+          ".....aaaaffaaaaaaeaaa......."
+        ],
+        smile: "15,20,i 18,20,i",
+        frown: "16,20,i 17,20,i 16,21,g 17,21,g",
+        talk: "15,19,i 16,19,i 17,19,i 18,19,i 15,20,i 18,20,i",
+        blink: "13,15,g 14,15,g 20,15,g 21,15,g 13,16,g 14,16,g 20,16,g 21,16,g 13,17,g 14,17,g 20,17,g 21,17,g 15,20,i 18,20,i"
+      },
+      lin: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#5f433a", d: "#f4bc7f", e: "#e3a369", f: "#c78451", g: "#ffffff", h: "#a0a0a2", i: "#807074", j: "#243e30", k: "#3d6047", l: "#f3eee5" },
+        base: [
+          ".........aaaaabbbba.........",
+          ".......aaaaaaabbbbba........",
+          "......abbbbbbbbbbbabaa......",
+          ".....abbbbbbaaabbbbabba.....",
+          "....aabbbbbbbaaabbbbbbaa....",
+          "...cabbbabbbbaaaabbbbbaa....",
+          "...cabaabbbbaaddabbbbbaaa...",
+          "...aaaaababaaddddabbbbbaa...",
+          "..aaaaababaadddddaababbbaa..",
+          "..aaaaaaaaadcaaaddaeaaabba..",
+          "..aaabaaaaaedddddddafaaaba..",
+          "..aaaaaaaadedcddcdddceaaaa..",
+          ".aabaaaddaddcaaaafdcdaacab..",
+          ".aabaadffaeeadgcccaadcaaab..",
+          ".aaaaadddaeeaddddcdcddacaa..",
+          ".aaaaaadfdeddcddcddfcdaaaa..",
+          "..aaaaaaheeeddddddddddaaaa..",
+          "..aaaaaaaaeeddddddddddaaba..",
+          "...cabaaaaeeddddcccddaaba...",
+          "....iaaaaafdeddddddddaaba...",
+          ".....aaaaaffceddddddaaa.....",
+          "........a.dfffcdddda.a......",
+          "........aaddffffaaa.........",
+          ".......ajadddffeaa..........",
+          ".....aakjaddddddajaa........",
+          "..akkkkakkadddddakkaaaaa....",
+          ".kkkkkkkakkggfffgakkkkkkk...",
+          "akkaakkkajjalllglajjakkkka.."
+        ],
+        smile: "16,17,c 19,17,c 16,18,d",
+        frown: "15,8,a 15,9,d 18,9,d 16,18,d 16,19,c 19,19,c",
+        talk: "17,19,a 18,19,a",
+        blink: "14,13,d 15,13,d 14,14,c 15,14,c 19,14,d 19,15,c"
+      },
+      jay: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#807074", d: "#5f433a", e: "#efa960", f: "#d58a44", g: "#be763c", h: "#ad4d0b", i: "#ffffff", j: "#f3eee5", k: "#6d4a36", l: "#f07c00" },
+        base: [
+          "..........aabbbaa..abb......",
+          ".......caabbbbaabaaabb......",
+          ".....a.cabbbaaaaababa.......",
+          ".....aabbbbbaaabbbbaabbba...",
+          ".....aaaaabaaaabaaaaabbbaa..",
+          "....daaaaaaaaabaaaaaabaa....",
+          "....abaaaaaaaaaaaeefaabaa...",
+          "...abbabbaaagaabaeeegaabba..",
+          "..bbbbbbbaafegabeeeeeaaaad..",
+          "..aaabaaaaaeaeeaaeeaaaaa....",
+          "...aaaaaaafeeedafeaheaaa....",
+          "..aaaaaaaaeeeaaeeeeaiaaa....",
+          "..aaaaaaaaeegjadeeejaa......",
+          "...aaageaaeejjaeeegjaa......",
+          "...aaaeghaeeeeeeeeegea......",
+          ".....aegeaaeeeeeeegeea......",
+          ".....aefheeeeeeeeeeeea......",
+          ".....aaaaaeeeeeegggee.......",
+          "......aaagkeeheeeeeeh.......",
+          ".....daaaggafekeeeee........",
+          "...aalahagggaageefha........",
+          "...dllhhageeggaaaaalaa......",
+          "..akllkaageefgggdalllla.....",
+          "..lllllllaeeeeggeahhhlla....",
+          ".allhhlllldaeeeeeahhllla....",
+          ".aalghhgllllaeeeefalllha....",
+          "alllllaaallllaeeellllallla..",
+          "lllhlllllhadhlaaalhallllllla"
+        ],
+        smile: "16,16,g 19,16,g 16,17,e",
+        frown: "15,10,e 19,10,e 16,17,e 16,18,g 19,18,g",
+        talk: "17,18,a 18,18,a",
+        blink: "13,11,e 14,11,e 19,11,e 20,11,e 12,12,e 13,12,e 14,12,e 19,12,e 20,12,e 12,13,a 13,13,a 19,13,a"
+      },
+      mia: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#266765", d: "#f0b47a", e: "#d38d50", f: "#f3eee5", g: "#327b75", h: "#6b6c6b", i: "#36373c" },
+        base: [
+          "............................",
+          ".......aaaa.................",
+          ".....aaabbba................",
+          "....aaabbbbaaaaa............",
+          "...a.abbaaaaa..a............",
+          "...aaaaaaaaaaaabaaaa........",
+          "....aaaabbaabbbbaabbaa......",
+          "..ccaaaaaabbbbaaaaaaba......",
+          ".caaacaaaaaabbaaaaaabaa.....",
+          "..c.cabbbbabaaaddddaaba.....",
+          "...ccaabbabbaaadddddabab....",
+          "....abaaaabaaeddddddabaa....",
+          "..aaabbbaabaaaaaddeaaaaa....",
+          "..a.aaaaaabaddddddeeeaba....",
+          "..a.aaaddabadaadddaadaaa....",
+          ".....aeeeabedfadddfadaac....",
+          ".....ccdeaaddeeddddedabc....",
+          ".....cacdcaddddddddddac.....",
+          ".....caaacbddddddddddac.....",
+          "......ccagcdddddaaadacc.....",
+          ".....c.cag.eddddddda.g......",
+          ".........g.eeeedddb..c......",
+          "......babcaddeeeaaab........",
+          "......abaaadddeeaaaaa.......",
+          ".....aaaaaadddddaeaaaa......",
+          "....aaahhiibeddddbhiiii.....",
+          ".habbiahiiibaddddbbiiiaaa...",
+          ".bbbbbaiiiibabbbabaiiiabba.."
+        ],
+        smile: "16,18,a 19,18,a 16,19,d",
+        frown: "15,11,a 18,11,a 15,12,d 18,12,d 16,19,d 16,20,a",
+        talk: "17,20,a 18,20,a",
+        blink: "13,14,d 14,14,d 18,14,d 19,14,d 13,15,a 18,15,a"
+      },
+      zhou: {
+        palette: { a: "#302a2a", b: "#50494d", c: "#752d30", d: "#a0a0a2", e: "#d99461", f: "#f0b47a", g: "#737477", h: "#343b57", i: "#bb7a50", j: "#ae3734", k: "#252a3f", l: "#f3eee5" },
+        base: [
+          "............aaaa.aa.........",
+          ".........aaabbbbaaaca.......",
+          "......abbbbdddbbbaabaaa.....",
+          ".....aabbbbbbbbbabaabba.....",
+          "....aabbbabdbbbbbbbaabaa....",
+          "....bbaaabbbbabbabbaaaba....",
+          "...aababbbaefaafaafffaaa....",
+          "..aabbabdbbeffffafffffab....",
+          "..abbbbddddfffffffffffaa....",
+          "...abbbdbbeffffffffffffa....",
+          "...abddgdbegaahffffifhaj....",
+          "...addbdbeefffaaaafiaafc....",
+          "....daaaaaaaaffffafafffka...",
+          "....bafaahefafaaaaaaaaa.a...",
+          "....afijfbefaflafafaffa.a...",
+          "....affjfhefaffffaffffaaa...",
+          "....affjfheeffffffffffa.....",
+          ".....afifbbeffffffiiffa.....",
+          "......aaabdgfffbbbbbbfa.....",
+          ".......aebbdbfbbffffbf......",
+          ".......aeabgbfbfaaafbd......",
+          "......aaeeeadbdbffbfda......",
+          ".....aaaeeeiabdgbbddaa......",
+          ".....ajhaeeeaaagdbdba.......",
+          "....aajhjjaeeeeeaaaa........",
+          "...aajajhhjaeeefajkja.......",
+          "aajjhhjjhhjjaeefajkjjaaaa...",
+          "ajjjhhjajjaajahhakkajajjaa.."
+        ],
+        smile: "16,19,a 19,19,a 16,20,f",
+        frown: "16,10,a 20,10,a 16,11,f 20,11,f 16,20,f 16,21,a 19,21,a",
+        talk: "17,21,a 18,21,a",
+        blink: "14,14,f 15,14,f 19,14,f 14,15,a 15,15,a 19,15,a 20,15,a"
+      },
+      ho: {
+        palette: { a: "#302a2a", b: "#cb7b8f", c: "#9d4e65", d: "#674234", e: "#aa6438", f: "#d38d50", g: "#e2a567", h: "#f3e6d3", i: "#b6a394", j: "#303956", k: "#20273c" },
+        base: [
+          "..........aaaaaaaa..........",
+          "........abbbbbbbbbba........",
+          ".......abbbcbbbbbbbba.......",
+          "......abbbbbbbbbbbbbb.......",
+          "......bbbbbbbbbbaaaaab......",
+          ".....abbbcbbbbbabbbbbb......",
+          ".....bbbbbbbbbbbbbbbbbc.....",
+          "....abbbcbbbcbbbadeeebc.....",
+          "....abbbcbbcbbbffffffdb.....",
+          "....bbbbcbbabaaaafffgab.....",
+          "....bbbbcbbbafaaafffffa.....",
+          "....bbbccbacfehihfffhha.....",
+          "....cbbbcbaaffhiafffha......",
+          "....ccbbcbaffffefffegec.....",
+          "....ccbbcbaefffffffeffc.....",
+          "....ccbbbcaeffffffefff......",
+          "....accbbbdeeffffeeffj......",
+          ".....accbbbaefffffffg.......",
+          ".....cdcccbbaeffffffa.......",
+          ".....ccccccbbddefffga.......",
+          "....accdbcccbbbaaadba.......",
+          "....ccbbbbbbccccbbccbc......",
+          "...caadbbcbbbbbbccbbakc.....",
+          ".ajjjajabbcbbbbcccbcjjkjjc..",
+          "ajjjjajjjdbcbbccbbbcjjjjjjj.",
+          "jjjkjkkkkjbbccbbbbccjkkkjkj.",
+          "jjjjjjjkjjabbbcccccbjjkjjkj.",
+          "jjjjkjkjjjjkdbbbbbbkjjjkjjj."
+        ],
+        smile: "16,17,d 19,17,d 17,18,d 18,18,d",
+        frown: "21,8,a 21,9,f 16,10,f 17,18,d 18,18,d 16,19,d 19,19,d",
+        talk: "16,18,d 17,18,d 18,18,d 17,19,a 18,19,a",
+        blink: "14,11,f 15,11,f 16,11,f 20,11,f 21,11,f 14,12,a 15,12,a 20,12,a"
+      }
+    };
+  }
+});
+
+// node_modules/react/cjs/react-jsx-runtime.production.js
+var require_react_jsx_runtime_production = __commonJS({
+  "node_modules/react/cjs/react-jsx-runtime.production.js"(exports) {
+    "use strict";
+    var REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element");
+    var REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment");
+    function jsxProd(type, config, maybeKey) {
+      var key2 = null;
+      void 0 !== maybeKey && (key2 = "" + maybeKey);
+      void 0 !== config.key && (key2 = "" + config.key);
+      if ("key" in config) {
+        maybeKey = {};
+        for (var propName in config)
+          "key" !== propName && (maybeKey[propName] = config[propName]);
+      } else maybeKey = config;
+      config = maybeKey.ref;
+      return {
+        $$typeof: REACT_ELEMENT_TYPE,
+        type,
+        key: key2,
+        ref: void 0 !== config ? config : null,
+        props: maybeKey
+      };
+    }
+    exports.Fragment = REACT_FRAGMENT_TYPE;
+    exports.jsx = jsxProd;
+    exports.jsxs = jsxProd;
+  }
+});
+
+// node_modules/react/jsx-runtime.js
+var require_jsx_runtime = __commonJS({
+  "node_modules/react/jsx-runtime.js"(exports, module) {
+    "use strict";
+    if (true) {
+      module.exports = require_react_jsx_runtime_production();
+    } else {
+      module.exports = null;
+    }
+  }
+});
+
+// src/ui/Pixel.tsx
+function pixelRows(rows, palette) {
+  const out = [];
+  for (let y = 0; y < rows.length; y += 2) {
+    const top = rows[y];
+    const bot = rows[y + 1] ?? "";
+    const spans = [];
+    for (let x = 0; x < top.length; x++) {
+      const t2 = palette[top[x]];
+      const b = palette[bot[x] ?? "."];
+      const cell = t2 ? { text: "\u2580", fg: t2, bg: b } : b ? { text: "\u2584", fg: b } : { text: " " };
+      const last2 = spans[spans.length - 1];
+      if (last2 && last2.fg === cell.fg && last2.bg === cell.bg && (last2.text[0] === cell.text || cell.text === " " && !last2.fg)) last2.text += cell.text;
+      else spans.push(cell);
+    }
+    out.push(spans);
+  }
+  return out;
+}
+function patched(base, patches) {
+  const rows = base.map((r) => r.split(""));
+  for (const p of patches) {
+    if (!p) continue;
+    for (const tok of p.split(" ")) {
+      const [x, y, k] = tok.split(",");
+      const row = rows[Number(y)];
+      if (row) row[Number(x)] = k;
+    }
+  }
+  return rows.map((r) => r.join(""));
+}
+function frameOf(s, mood, talk, blink) {
+  return patched(s.base, [mood === "neutral" ? void 0 : s[mood], talk ? s.talk : void 0, blink ? s.blink : void 0]);
+}
+function PixelArt({ rows, palette }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: pixelRows(rows, palette).map((spans, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: spans.map((s, j) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: s.fg, backgroundColor: s.bg, children: s.text }, j)) }, i)) });
+}
+function useBlink(on) {
+  const [shut, setShut] = (0, import_react29.useState)(false);
+  (0, import_react29.useEffect)(() => {
+    if (!on) return;
+    let timer;
+    const loop = () => {
+      timer = setTimeout(
+        () => {
+          setShut(true);
+          timer = setTimeout(() => {
+            setShut(false);
+            loop();
+          }, 140);
+        },
+        3e3 + Math.random() * 2e3
+      );
+    };
+    loop();
+    return () => clearTimeout(timer);
+  }, [on]);
+  return on && shut;
+}
+function Portrait({ who, mood, talking, motion, mini = false, rows }) {
+  const s = who === "-" ? void 0 : SPRITES[who];
+  const blink = useBlink(motion && !!s);
+  const size = mini ? MINI_W : SPRITE_W;
+  const tall = rows ?? size / 2;
+  if (!s) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box_default, { width: size, height: tall, flexShrink: 0 });
+  const frame = mini ? miniFrame(s, mood, talking, blink) : frameOf(s, mood, talking, blink);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PixelArt, { rows: frame.slice(0, tall * 2), palette: s.palette });
+}
+function shrinkRows(rows, freq, ox, oy) {
+  const out = [];
+  for (let y = oy; y < oy + SPRITE_H; y += 2) {
+    let line = "";
+    for (let x = ox; x < ox + SPRITE_W; x += 2) {
+      const weight = /* @__PURE__ */ new Map();
+      let solid = 0;
+      for (const [xx, yy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
+        const k = rows[yy]?.[xx] ?? ".";
+        if (k === ".") continue;
+        solid++;
+        weight.set(k, (weight.get(k) ?? 0) + 1 / Math.sqrt(freq.get(k) ?? 1));
+      }
+      let best = ".";
+      let most = 0;
+      for (const [k, v] of weight) {
+        if (v > most || v === most && (freq.get(k) ?? 0) < (freq.get(best) ?? 0)) [best, most] = [k, v];
+      }
+      line += solid > 1 ? best : ".";
+    }
+    out.push(line);
+  }
+  return out;
+}
+function miniPlan(s) {
+  let plan = minis.get(s);
+  if (plan) return plan;
+  const freq = /* @__PURE__ */ new Map();
+  for (const row of s.base) for (const k of row) if (k !== ".") freq.set(k, (freq.get(k) ?? 0) + 1);
+  let bestScore = -1;
+  for (const oy of [0, 1])
+    for (const ox of [0, 1]) {
+      const score = shrinkRows(s.base, freq, ox, oy).join("").split("").reduce((a, k) => k === "." ? a : a + 1 / Math.sqrt(freq.get(k)), 0);
+      if (score > bestScore) [bestScore, plan] = [score, { freq, ox, oy }];
+    }
+  minis.set(s, plan);
+  return plan;
+}
+function miniFrame(s, mood, talk, blink) {
+  const { freq, ox, oy } = miniPlan(s);
+  return shrinkRows(frameOf(s, mood, talk, blink), freq, ox, oy);
+}
+var import_react29, import_jsx_runtime, canDrawPixels, SPRITE_W, SPRITE_H, MINI_W, minis;
+var init_Pixel = __esm({
+  async "src/ui/Pixel.tsx"() {
+    "use strict";
+    import_react29 = __toESM(require_react(), 1);
+    await init_build2();
+    init_fridayArt();
+    init_text();
+    import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
+    canDrawPixels = colorAllowed;
+    SPRITE_W = 28;
+    SPRITE_H = 28;
+    MINI_W = SPRITE_W / 2;
+    minis = /* @__PURE__ */ new Map();
+  }
+});
+
+// src/ui/Pip.tsx
+function WithPip({ width, motion, mood = "neutral", show = true, children }) {
+  const pip = show && pipFits(width);
+  const w = pip ? width - MINI_W - GAP : width;
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { children: [
+    pip ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { marginRight: GAP, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Portrait, { who: "pip", mood, talking: false, motion, mini: true }) }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { flexDirection: "column", width: w, flexShrink: 0, children: children(w) })
+  ] });
+}
+var import_jsx_runtime2, PIP_H, GAP, MIN_W, pipFits;
+var init_Pip = __esm({
+  async "src/ui/Pip.tsx"() {
+    "use strict";
+    await init_build2();
+    await init_Pixel();
+    import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+    PIP_H = MINI_W / 2;
+    GAP = 2;
+    MIN_W = 56;
+    pipFits = (width) => canDrawPixels() && width >= MIN_W;
+  }
+});
+
 // node_modules/diff/libesm/diff/base.js
 var Diff;
 var init_base2 = __esm({
@@ -23609,59 +24051,17 @@ var init_editor = __esm({
   }
 });
 
-// node_modules/react/cjs/react-jsx-runtime.production.js
-var require_react_jsx_runtime_production = __commonJS({
-  "node_modules/react/cjs/react-jsx-runtime.production.js"(exports) {
-    "use strict";
-    var REACT_ELEMENT_TYPE = /* @__PURE__ */ Symbol.for("react.transitional.element");
-    var REACT_FRAGMENT_TYPE = /* @__PURE__ */ Symbol.for("react.fragment");
-    function jsxProd(type, config, maybeKey) {
-      var key2 = null;
-      void 0 !== maybeKey && (key2 = "" + maybeKey);
-      void 0 !== config.key && (key2 = "" + config.key);
-      if ("key" in config) {
-        maybeKey = {};
-        for (var propName in config)
-          "key" !== propName && (maybeKey[propName] = config[propName]);
-      } else maybeKey = config;
-      config = maybeKey.ref;
-      return {
-        $$typeof: REACT_ELEMENT_TYPE,
-        type,
-        key: key2,
-        ref: void 0 !== config ? config : null,
-        props: maybeKey
-      };
-    }
-    exports.Fragment = REACT_FRAGMENT_TYPE;
-    exports.jsx = jsxProd;
-    exports.jsxs = jsxProd;
-  }
-});
-
-// node_modules/react/jsx-runtime.js
-var require_jsx_runtime = __commonJS({
-  "node_modules/react/jsx-runtime.js"(exports, module) {
-    "use strict";
-    if (true) {
-      module.exports = require_react_jsx_runtime_production();
-    } else {
-      module.exports = null;
-    }
-  }
-});
-
 // src/ui/common.tsx
 function useHint(setHint, text, active = true) {
-  (0, import_react29.useEffect)(() => {
+  (0, import_react30.useEffect)(() => {
     if (active) setHint(text);
   }, [text, active]);
 }
 function Meter({ value, max, width, color = "cyan" }) {
   const filled = max > 0 ? Math.min(width, Math.round(Math.max(0, value) / max * width)) : 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color, children: "\u2501".repeat(filled) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: "gray", children: "\u2500".repeat(Math.max(0, width - filled)) })
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color, children: "\u2501".repeat(filled) }),
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "gray", children: "\u2500".repeat(Math.max(0, width - filled)) })
   ] });
 }
 function padTo(s, width) {
@@ -23677,26 +24077,26 @@ function padTo(s, width) {
 }
 function Bar({ value, max, width, color }) {
   const filled = max > 0 ? Math.round(Math.max(0, value) / max * width) : 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color, children: "\u2588".repeat(filled) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: "gray", children: "\u2591".repeat(Math.max(0, width - filled)) })
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color, children: "\u2588".repeat(filled) }),
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "gray", children: "\u2591".repeat(Math.max(0, width - filled)) })
   ] });
 }
 function Para({ text, width, ...style }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { ...style, children: wrapText(text, width).join("\n") });
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { ...style, children: wrapText(text, width).join("\n") });
 }
 function codeSpans(text, color = "yellow", env2 = process.env) {
   const parts2 = text.split("`");
   if (parts2.length < 3 || parts2.length % 2 === 0 || !colorAllowed(env2)) return text;
   return parts2.map(
-    (p, i) => i % 2 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color, children: p }, i) : p
+    (p, i) => i % 2 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color, children: p }, i) : p
   );
 }
 function Labeled({ label, text, width, labelColor, code }) {
   const body2 = wrapText(label + text, width).join("\n");
   const cut = body2.startsWith(label) ? label.length : label.trimEnd().length;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: labelColor, bold: true, children: body2.slice(0, cut) }),
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: labelColor, bold: true, children: body2.slice(0, cut) }),
     code ? codeSpans(body2.slice(cut)) : body2.slice(cut)
   ] });
 }
@@ -23707,8 +24107,8 @@ function newNoteId() {
   return Math.random().toString(36).slice(2, 10);
 }
 function useRefState(init) {
-  const ref = (0, import_react29.useRef)(init);
-  const [value, setValue] = (0, import_react29.useState)(init);
+  const ref = (0, import_react30.useRef)(init);
+  const [value, setValue] = (0, import_react30.useState)(init);
   const set = (v) => {
     ref.current = v;
     setValue(v);
@@ -23738,16 +24138,16 @@ function useLine() {
   };
 }
 function InputLine({ prompt, value }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { wrap: "truncate-start", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: "yellow", children: prompt }),
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-start", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "yellow", children: prompt }),
     value,
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { inverse: true, children: " " })
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { inverse: true, children: " " })
   ] });
 }
 function useKeys(handler, opts) {
-  const latest = (0, import_react29.useRef)(handler);
-  const active = (0, import_react29.useRef)(opts?.isActive !== false);
-  (0, import_react29.useLayoutEffect)(() => {
+  const latest = (0, import_react30.useRef)(handler);
+  const active = (0, import_react30.useRef)(opts?.isActive !== false);
+  (0, import_react30.useLayoutEffect)(() => {
     latest.current = handler;
     active.current = opts?.isActive !== false;
   });
@@ -23755,15 +24155,15 @@ function useKeys(handler, opts) {
     if (active.current) latest.current(input, key2);
   }, opts);
 }
-var import_react29, import_jsx_runtime;
+var import_react30, import_jsx_runtime3;
 var init_common = __esm({
   async "src/ui/common.tsx"() {
     "use strict";
-    import_react29 = __toESM(require_react(), 1);
+    import_react30 = __toESM(require_react(), 1);
     await init_build2();
     init_string_width();
     init_text();
-    import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -23860,17 +24260,17 @@ function Click({
   children,
   ...box
 }) {
-  const ref = (0, import_react30.useRef)(null);
-  const on = (0, import_react30.useRef)({ onClick, onRight, onScroll });
+  const ref = (0, import_react31.useRef)(null);
+  const on = (0, import_react31.useRef)({ onClick, onRight, onScroll });
   on.current = { onClick, onRight, onScroll };
-  (0, import_react30.useEffect)(() => {
+  (0, import_react31.useEffect)(() => {
     const region = { ref, on };
     regions.add(region);
     return () => {
       regions.delete(region);
     };
   }, []);
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { ref, ...box, children });
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { ref, ...box, children });
 }
 function hintParts(hint2) {
   const parts2 = [];
@@ -23891,11 +24291,11 @@ function hintParts(hint2) {
   return parts2;
 }
 function HintBar({ hint: hint2, width }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { width, height: 1, overflow: "hidden", children: hintParts(hint2).map(
-    (p, i) => p.keys ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(p.keys), children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: "cyan", children: p.key }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: "gray", children: p.label })
-    ] }) }, i) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: "gray", children: p.label }) }, i)
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { width, height: 1, overflow: "hidden", children: hintParts(hint2).map(
+    (p, i) => p.keys ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(p.keys), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", children: p.key }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: p.label })
+    ] }) }, i) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: p.label }) }, i)
   ) });
 }
 function splitMouse(chunk) {
@@ -23970,13 +24370,13 @@ function setMouseReporting(on) {
   reporting = on;
   terminal.write(on ? "\x1B[?1000h\x1B[?1006h" : "\x1B[?1000l\x1B[?1006l");
 }
-var import_react30, import_jsx_runtime2, regions, injector, KEY, watcher, typing, NAMED, SGR, PARTIAL, CUT, CUT_MS, terminal, reporting;
+var import_react31, import_jsx_runtime4, regions, injector, KEY, watcher, typing, NAMED, SGR, PARTIAL, CUT, CUT_MS, terminal, reporting;
 var init_mouse = __esm({
   async "src/ui/mouse.tsx"() {
     "use strict";
-    import_react30 = __toESM(require_react(), 1);
+    import_react31 = __toESM(require_react(), 1);
     await init_build2();
-    import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
     regions = /* @__PURE__ */ new Set();
     injector = null;
     KEY = {
@@ -24017,37 +24417,58 @@ var init_mouse = __esm({
 function Today({ st, lang, width, now }) {
   const lv = levelInfo(st.xp);
   const sk = streak(st, now);
+  const week = lastWeek(st, now);
+  const names = t(lang, "me_weekdays").split(" ");
   const quests = questProgress(st, now);
   const head = t(lang, "me_level", { l: lv.level, title: levelTitle(lv.level)[lang] });
   const nums = `${lv.into}/${lv.need}`;
   const barW = Math.max(6, Math.min(24, width - head.length * 2 - nums.length - 6));
   const doneN = quests.filter((q2) => q2.done).length;
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { bold: true, children: head }),
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: head }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Meter, { value: lv.into, max: lv.need, width: barW, color: "magenta" }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Meter, { value: lv.into, max: lv.need, width: barW, color: "magenta" }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
         nums,
         " XP"
       ] })
     ] }),
-    sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: sk.today ? "yellow" : "gray", bold: sk.today, children: t(lang, "me_streak", { n: sk.days }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: sk.today ? "green" : "yellow", children: [
+    sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: sk.today ? "yellow" : "gray", bold: sk.today, children: t(lang, "me_streak", { n: sk.days }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: sk.today ? "green" : "yellow", children: [
         " \xB7 ",
         t(lang, sk.today ? "me_streak_kept" : "me_streak_todo")
       ] }),
-      st.bestStreak > sk.days ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
+      st.bestStreak > sk.days ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
         t(lang, "me_streak_best", { n: st.bestStreak })
       ] }) : null
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Para, { text: t(lang, "me_streak_zero"), width, color: "gray" }),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { bold: true, children: t(lang, "me_quests") }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { color: "gray", children: [
+    ] }) : null,
+    week.some((d) => d.on) ? (
+      // Two columns a day in both languages (一, Mo), the mark under the first of them.
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { children: [
+          "   ",
+          week.map((d) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: d.today ? void 0 : "gray", bold: d.today, children: [
+            names[d.weekday],
+            "  "
+          ] }, d.day))
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { children: [
+          "   ",
+          week.map((d) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: d.on ? "yellow" : d.today ? "cyan" : "gray", children: [
+            d.on ? "\u25CF" : d.today ? "\u25CB" : "\xB7",
+            "   "
+          ] }, d.day))
+        ] })
+      ] })
+    ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: t(lang, "me_streak_zero"), width, color: "gray" }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: t(lang, "me_quests") }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
         " ",
         doneN,
         "/3"
@@ -24056,15 +24477,15 @@ function Today({ st, lang, width, now }) {
     quests.map(({ def, value, done }) => {
       const right = done ? `+${QUEST_ENERGY}\u26A1` : def.goal > 1 ? `${value}/${def.goal}` : "";
       const labelW = Math.max(10, width - 4 - 7);
-      return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: done ? "green" : "gray", children: done ? " \u2713 " : " \u25CB " }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: done ? "gray" : void 0, strikethrough: false, children: padTo(def.label[lang], labelW) }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: done ? "green" : "cyan", children: right.padStart(6) })
+      return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: done ? "green" : "gray", children: done ? " \u2713 " : " \u25CB " }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: done ? "gray" : void 0, strikethrough: false, children: padTo(def.label[lang], labelW) }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: done ? "green" : "cyan", children: right.padStart(6) })
       ] }, def.id);
     })
   ] });
 }
-var import_jsx_runtime3;
+var import_jsx_runtime5, TODAY_H;
 var init_Today = __esm({
   async "src/ui/Today.tsx"() {
     "use strict";
@@ -24072,7 +24493,8 @@ var init_Today = __esm({
     init_progress();
     init_i18n();
     await init_common();
-    import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+    TODAY_H = 9;
   }
 });
 
@@ -24136,20 +24558,20 @@ function layoutChips(cards, width, maxLines) {
   return { lines, hidden };
 }
 function Chips({ lines, hidden, current: current2, pick: pick3 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexDirection: "column", children: lines.map((row, i) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { height: 1, overflow: "hidden", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexDirection: "column", children: lines.map((row, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { height: 1, overflow: "hidden", children: [
     row.map(({ card: card2, label }) => {
       const [mark, color] = MARK[card2.quick ? "quick" : card2.status];
       const on = card2.id === current2;
-      return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexShrink: 0, onClick: () => pick3(card2.id), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color, children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, onClick: () => pick3(card2.id), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color, children: [
           mark,
           " "
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : card2.status === "new" ? void 0 : "gray", children: label }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : card2.status === "new" ? void 0 : "gray", children: label }),
         "  "
       ] }) }, card2.id);
     }),
-    i === lines.length - 1 && hidden ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
+    i === lines.length - 1 && hidden ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
       "+",
       hidden
     ] }) }) : null
@@ -24173,13 +24595,13 @@ function turnLine(g, st, lang, now, manyProjects) {
   return bits.join(" \xB7 ");
 }
 function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, demoKey, toast, setHint, focusTurn, clearFocus }) {
-  const groups = (0, import_react31.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
-  const flat = (0, import_react31.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
+  const groups = (0, import_react32.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
+  const flat = (0, import_react32.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState(null);
-  const [scroll, setScroll] = (0, import_react31.useState)(0);
+  const [scroll, setScroll] = (0, import_react32.useState)(0);
   const line = useLine();
-  const noteCard = (0, import_react31.useRef)(null);
-  (0, import_react31.useEffect)(() => {
+  const noteCard = (0, import_react32.useRef)(null);
+  (0, import_react32.useEffect)(() => {
     if (!focusTurn) return;
     const g = groups.find((x) => x.key === focusTurn);
     if (g?.pending[0]) {
@@ -24191,15 +24613,15 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
   const card2 = flat.find((c) => c.id === sel) ?? flat[0];
   const group = card2 ? groups.find((g) => g.key === turnKeyOf(card2)) : void 0;
   const ck = card2 ? contentKey(card2) : "";
-  (0, import_react31.useEffect)(() => {
+  (0, import_react32.useEffect)(() => {
     if (!ck) return;
     startDwell(ck);
     return () => stopDwell();
   }, [ck]);
-  const lines = (0, import_react31.useMemo)(() => card2 ? cardDiff(card2) : [], [ck]);
+  const lines = (0, import_react32.useMemo)(() => card2 ? cardDiff(card2) : [], [ck]);
   const stats = diffStats(lines);
   const textW = Math.max(10, width - 8);
-  const rows = (0, import_react31.useMemo)(() => diffRows(lines, textW), [lines, textW]);
+  const rows = (0, import_react32.useMemo)(() => diffRows(lines, textW), [lines, textW]);
   const manyProjects = new Set(flat.map((c) => normPath(c.cwd))).size > 1;
   const chips = group && group.cards.length > 1 ? layoutChips(group.cards, width - 1, height >= 18 ? 2 : 1) : null;
   const view = Math.max(3, height - (3 + (chips?.lines.length ?? 0) + 1));
@@ -24233,7 +24655,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     if (!cmd) return toast(t(lang, "rv_open_none"), "yellow");
     void editor.open(cmd).then((r) => toast(t(lang, r === "ok" ? "rv_open_ok" : "rv_open_fail", { name: cmd.name, line: at }), r === "ok" ? "cyan" : "yellow"));
   };
-  const skipAllAsked = (0, import_react31.useRef)(0);
+  const skipAllAsked = (0, import_react32.useRef)(0);
   const skipAll = () => {
     if (Date.now() - skipAllAsked.current > 4e3) {
       skipAllAsked.current = Date.now();
@@ -24344,32 +24766,34 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     const lastAt = last2 ? last2.end ?? Math.max(last2.start, ...st.review.filter((c) => c.turn === last2.key).map((c) => c.last ?? c.t)) : 0;
     const fresh = !!setup || !last2 && st.totals.cards === 0;
     const working = !last2 && busySessions(st).length > 0;
-    return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
-      setup === "wait" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rv_wait") }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_wait_d"), width: paraW, color: "gray" })
-      ] }) : setup ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "rv_setup") }),
-        setup === "hook" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: paraW }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_setup_home"), width: paraW }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, demoKey ? "rv_setup_then_d" : "rv_setup_then"), width: paraW, color: "gray" })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, color: last2 ? "green" : working ? "cyan" : void 0, children: t(lang, last2 ? "rv_empty" : working ? "rv_empty_working" : "rv_empty_first") }),
-        last2 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-          Para,
-          {
-            text: isRunning(last2, st) ? t(lang, "rv_last_running", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files }) : t(lang, "rv_last", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files, ago: fmtAgo(now - lastAt, lang) }),
-            width: paraW,
-            color: "gray"
-          }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, working ? "rv_empty_working_d" : "rv_empty_wait"), width: paraW, color: "gray" })
-      ] }),
-      fresh && demoKey && !working && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey("d"), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Para, { text: t(lang, "rv_demo"), width: paraW, color: "magenta" }) })
-      ] }),
-      !fresh && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Today, { st, lang, width: paraW, now })
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(WithPip, { width: paraW, motion: cfg.motion !== false, mood: last2 ? "smile" : "neutral", show: height >= PIP_H + (fresh ? 0 : 1 + TODAY_H), children: (w) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+        setup === "wait" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rv_wait") }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_wait_d"), width: w, color: "gray" })
+        ] }) : setup ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "rv_setup") }),
+          setup === "hook" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: w }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_setup_home"), width: w }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, demoKey ? "rv_setup_then_d" : "rv_setup_then"), width: w, color: "gray" })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: last2 ? "green" : working ? "cyan" : void 0, children: t(lang, last2 ? "rv_empty" : working ? "rv_empty_working" : "rv_empty_first") }),
+          last2 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+            Para,
+            {
+              text: isRunning(last2, st) ? t(lang, "rv_last_running", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files }) : t(lang, "rv_last", { title: short(last2.title ?? t(lang, "rv_untitled"), 16), n: last2.files, ago: fmtAgo(now - lastAt, lang) }),
+              width: w,
+              color: "gray"
+            }
+          ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, working ? "rv_empty_working_d" : "rv_empty_wait"), width: w, color: "gray" })
+        ] }),
+        fresh && demoKey && !working && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey("d"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_demo"), width: w, color: "magenta" }) })
+        ] })
+      ] }) }),
+      !fresh && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Today, { st, lang, width: paraW, now })
       ] })
     ] });
   }
@@ -24381,13 +24805,13 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
   const kind = n > 1 ? t(lang, "rv_parts", { n }) : card2.created ? t(lang, "rv_new_file") : t(lang, `kind_${card2.kind}`);
   const shownRows = rows.slice(sc, sc + view);
   const below = rows.length - sc - view;
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { width: paraW, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { bold: true, wrap: "truncate-end", children: title }) }),
-      pos ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => goTurn(gi + 1 < groups.length ? 1 : -(groups.length - 1)), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: pos }) }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { width: paraW, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, wrap: "truncate-end", children: title }) }),
+      pos ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => goTurn(gi + 1 < groups.length ? 1 : -(groups.length - 1)), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: pos }) }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", wrap: "truncate-end", children: turnLine(group, st, lang, now, manyProjects) }),
-    chips ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", wrap: "truncate-end", children: turnLine(group, st, lang, now, manyProjects) }),
+    chips ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
       Chips,
       {
         lines: chips.lines,
@@ -24399,57 +24823,57 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         }
       }
     ) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: openFile, children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { wrap: "truncate-start", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", bold: true, children: file }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: openFile, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-start", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", bold: true, children: file }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
         "  ",
         kind,
-        stats.add + stats.del === 0 && lines.some((l5) => l5.type === "notext") ? null : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
+        stats.add + stats.del === 0 && lines.some((l5) => l5.type === "notext") ? null : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
           " ",
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "green", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "green", children: [
             "+",
             stats.add
           ] }),
           " ",
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "red", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "red", children: [
             "-",
             stats.del
           ] })
         ] })
       ] })
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { flexDirection: "column", height: view, onScroll: (d) => setScroll(Math.max(0, Math.min(maxScroll, sc + d * 3))), children: shownRows.map((r, k) => {
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexDirection: "column", height: view, onScroll: (d) => setScroll(Math.max(0, Math.min(maxScroll, sc + d * 3))), children: shownRows.map((r, k) => {
       if (r.type === "hunk")
-        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
       if (r.type === "sep")
-        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_part", { n: r.no ?? 0 }) }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_part", { n: r.no ?? 0 }) }, k);
       if (r.type === "notext")
-        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, r.text === "binary" ? "rv_binary" : "rv_large") }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, r.text === "binary" ? "rv_binary" : "rv_large") }, k);
       if (r.type === "cut")
-        return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "yellow", wrap: "truncate-end", children: t(lang, "rv_cut", { n: r.no ?? 0 }) }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "yellow", wrap: "truncate-end", children: t(lang, "rv_cut", { n: r.no ?? 0 }) }, k);
       const color = r.type === "add" ? "green" : r.type === "del" ? "red" : void 0;
       const sign = r.cont ? " " : r.type === "add" ? "+" : r.type === "del" ? "-" : " ";
       const no = r.no !== void 0 ? String(r.no).padStart(4) : "    ";
-      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color: "gray", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
           no,
           " "
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Text, { color, dimColor: r.type === "ctx", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color, dimColor: r.type === "ctx", children: [
           sign,
           " ",
           r.text
         ] })
       ] }, k);
     }) }),
-    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(InputLine, { prompt: t(lang, cfg.feedback ? "rv_note" : "rv_note_local"), value: line.value }) : below > 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Click, { onClick: () => pressKey(KEY.space), children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "gray", children: t(lang, "rv_more", { n: below }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " })
+    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InputLine, { prompt: t(lang, cfg.feedback ? "rv_note" : "rv_note_local"), value: line.value }) : below > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey(KEY.space), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "rv_more", { n: below }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " })
   ] });
 }
-var import_react31, import_jsx_runtime4, dwell, showing, parts, contentKey, changedLines, turnKeyOf, short, baseName, MARK;
+var import_react32, import_jsx_runtime6, dwell, showing, parts, contentKey, changedLines, turnKeyOf, short, baseName, MARK;
 var init_Review = __esm({
   async "src/ui/Review.tsx"() {
     "use strict";
-    import_react31 = __toESM(require_react(), 1);
+    import_react32 = __toESM(require_react(), 1);
     await init_build2();
     init_string_width();
     init_state();
@@ -24463,7 +24887,8 @@ var init_Review = __esm({
     await init_common();
     await init_mouse();
     await init_Today();
-    import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
+    await init_Pip();
+    import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
     dwell = /* @__PURE__ */ new Map();
     showing = null;
     parts = (c) => 1 + (c.more?.length ?? 0) + (c.older ?? 0);
@@ -25076,11 +25501,11 @@ function setWriting(busy, msg) {
   for (const f2 of watchers) f2();
 }
 function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, setHint }) {
-  const [reload, setReload] = (0, import_react32.useState)(0);
-  const decks = (0, import_react32.useMemo)(() => allDecks(), [reload, st.learnDeck]);
+  const [reload, setReload] = (0, import_react33.useState)(0);
+  const decks = (0, import_react33.useMemo)(() => allDecks(), [reload, st.learnDeck]);
   const deckId = st.learnDeck === "all" || decks.some((d) => d.id === st.learnDeck) ? st.learnDeck : "all";
   const pool = deckId === "all" ? decks : decks.filter((d) => d.id === deckId);
-  const cards = (0, import_react32.useMemo)(() => {
+  const cards = (0, import_react33.useMemo)(() => {
     const m = /* @__PURE__ */ new Map();
     for (const d of pool) for (const c of d.cards) m.set(c.id, { card: c, deck: d });
     return m;
@@ -25088,10 +25513,10 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   const ids = [...cards.keys()];
   const [cur, setCur, curRef] = useRefState(null);
   const [flipped, setFlipped, flippedRef] = useRefState(false);
-  const [own, setOwn] = (0, import_react32.useState)(() => ({ text: "", seq: writing.seen && !writing.busy ? writing.seq : 0 }));
+  const [own, setOwn] = (0, import_react33.useState)(() => ({ text: "", seq: writing.seen && !writing.busy ? writing.seq : 0 }));
   const setMsg = (text) => setOwn({ text, seq: ++seq });
-  const [, redraw] = (0, import_react32.useState)(0);
-  (0, import_react32.useEffect)(() => {
+  const [, redraw] = (0, import_react33.useState)(0);
+  (0, import_react33.useEffect)(() => {
     const f2 = () => redraw((x) => x + 1);
     watchers.add(f2);
     return () => {
@@ -25100,18 +25525,18 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   }, []);
   const fromWriter = writing.seq > own.seq;
   const msg = fromWriter ? writing.msg : own.text;
-  (0, import_react32.useEffect)(() => {
+  (0, import_react33.useEffect)(() => {
     if (fromWriter && !writing.busy) writing.seen = true;
   });
   const topic = useLine();
-  const flippedAt = (0, import_react32.useRef)(0);
-  (0, import_react32.useEffect)(() => {
+  const flippedAt = (0, import_react33.useRef)(0);
+  (0, import_react33.useEffect)(() => {
     if (!cur || !cards.has(cur.id)) {
       setCur(nextCard(ids, st.srs, Date.now()));
       setFlipped(false);
     }
   }, [cur, deckId, cards]);
-  (0, import_react32.useEffect)(() => {
+  (0, import_react33.useEffect)(() => {
     if (cur) return;
     const n = nextCard(ids, st.srs, now);
     if (n) setCur(n);
@@ -25223,10 +25648,10 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   useHint(setHint, hint2, active);
   const boxW = Math.min(width - 2, 90);
   const inner = boxW - 4;
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { bold: true, children: t(lang, "ln_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, children: t(lang, "ln_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
         "  ",
         deckTitle,
         " \xB7 ",
@@ -25237,33 +25662,33 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
         unseen
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
     item ? (
       // A click on the card flips it, and once flipped rates it "good" (the same as Space).
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Click, { flexDirection: "column", borderStyle: "round", borderColor: flipped ? "green" : "cyan", paddingX: 1, width: boxW, onClick: () => pressKey(KEY.space), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Click, { flexDirection: "column", borderStyle: "round", borderColor: flipped ? "green" : "cyan", paddingX: 1, width: boxW, onClick: () => pressKey(KEY.space), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
           safeText(tx(item.deck.title, lang)),
           " \xB7 ",
           cur.isNew ? t(lang, "ln_new") : t(lang, "ln_review")
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.q, lang), true), width: inner, labelColor: "cyan", code: true }),
-        flipped ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.a, lang), true), width: inner, labelColor: "green", code: true })
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Labeled, { label: t(lang, "ln_q") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.q, lang), true), width: inner, labelColor: "cyan", code: true }),
+        flipped ? /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Labeled, { label: t(lang, "ln_a") + (lang === "zh" ? "\uFF1A" : ": "), text: safeText(tx(item.card.a, lang), true), width: inner, labelColor: "green", code: true })
         ] }) : null
       ] })
-    ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: "green", children: t(lang, "ln_done") }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: t(lang, "ln_done_hint"), width: width - 1, color: "gray" })
+    ) : /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "green", children: t(lang, "ln_done") }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "ln_done_hint"), width: width - 1, color: "gray" })
     ] }),
-    topic.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(InputLine, { prompt: t(lang, "ln_topic"), value: topic.value }) : msg ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { children: " " })
+    topic.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(InputLine, { prompt: t(lang, "ln_topic"), value: topic.value }) : msg ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " })
   ] });
 }
-var import_react32, import_jsx_runtime5, seq, writing, watchers;
+var import_react33, import_jsx_runtime7, seq, writing, watchers;
 var init_Learn = __esm({
   async "src/ui/Learn.tsx"() {
     "use strict";
-    import_react32 = __toESM(require_react(), 1);
+    import_react33 = __toESM(require_react(), 1);
     await init_build2();
     init_decks();
     init_srs();
@@ -25276,7 +25701,7 @@ var init_Learn = __esm({
     init_i18n();
     await init_common();
     await init_mouse();
-    import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
     seq = 0;
     writing = { busy: false, msg: "", seq: 0, seen: true };
     watchers = /* @__PURE__ */ new Set();
@@ -26912,8 +27337,8 @@ function intentText(it, lang) {
   }
 }
 function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHint, onExit }) {
-  const [screen, setScreen] = (0, import_react33.useState)("main");
-  const [msg, setMsg] = (0, import_react33.useState)("");
+  const [screen, setScreen] = (0, import_react34.useState)("main");
+  const [msg, setMsg] = (0, import_react34.useState)("");
   const run = st.game;
   const act = (fn) => update((s) => {
     const before = snapshot(s);
@@ -26983,46 +27408,46 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
   );
   const hint2 = screen === "shop" ? t(lang, "gm_back") : run?.phase === "battle" ? t(lang, "gm_keys") : run?.phase === "reward" ? t(lang, "gm_reward_keys") : t(lang, "gm_menu_keys");
   useHint(setHint, hint2, active);
-  const title = /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "gm_title") }),
-    run && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+  const title = /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "gm_title") }),
+    run && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
       " \xB7 ",
       t(lang, "gm_floor", { f: run.floor, n: FLOORS })
     ] }) : null,
-    run?.overtime && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "magenta", children: [
+    run?.overtime && (run.phase === "battle" || run.phase === "reward") ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "magenta", children: [
       " \xB7 ",
       t(lang, "gm_overtime_tag")
     ] }) : null
   ] });
-  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " });
+  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: msg, width: width - 1, color: "yellow" }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " });
   if (screen === "shop") {
     const nameW = lang === "zh" ? 14 : width >= 90 ? 30 : 22;
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_shop_title") }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, children: t(lang, "gm_shop_title") }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
           " \u{1F4B0}",
           st.coins
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
       RELICS.map((r, i) => {
         const owned2 = st.relics.includes(r.id);
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: i + 1 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: !owned2, dimColor: owned2, wrap: "truncate-end", children: r.name[lang] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 8, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: st.coins >= r.price ? "yellow" : "gray", children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: i + 1 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: !owned2, dimColor: owned2, wrap: "truncate-end", children: r.name[lang] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: 8, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: st.coins >= r.price ? "yellow" : "gray", children: [
             r.price,
             "\u{1F4B0}"
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { dimColor: owned2, wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { dimColor: owned2, wrap: "truncate-end", children: [
             r.desc[lang],
             owned2 ? `  [${t(lang, "gm_have")}]` : ""
           ] })
         ] }, r.id);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_shop_hint"), width: width - 1, color: "gray" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "gm_shop_hint"), width: width - 1, color: "gray" }),
       msgLine
     ] });
   }
@@ -27031,95 +27456,95 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     const e = b.enemy;
     const def = ENEMIES[e.id];
     const inc = incoming(run);
-    const warn = inc === null ? null : inc > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_incoming", { n: inc }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_safe") });
+    const warn = inc === null ? null : inc > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "red", children: t(lang, "gm_incoming", { n: inc }) }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "green", children: t(lang, "gm_safe") });
     const rowW = stringWidth(
       `${t(lang, "gm_you")} HP ${run.hp}/${run.maxHp} ${" ".repeat(12)} ${t(lang, "gm_block")} ${b.block} \u25C6\u25C6\u25C6${b.double ? " \xD72" : ""}${b.observed ? ` [${t(lang, "gm_observed")}]` : ""}  ` + (inc === null ? "" : inc > 0 ? t(lang, "gm_incoming", { n: inc }) : t(lang, "gm_safe"))
     );
     const warnBelow = warn !== null && rowW > width;
     const logRoom = Math.max(1, height - 13 - b.hand.length - (warnBelow ? 1 : 0));
     const boxW = Math.min(width - 2, 72);
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: def.boss ? "magenta" : "red", paddingX: 1, width: boxW, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: def.boss ? "magenta" : "red", children: def.name[lang] }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: def.boss ? "magenta" : "red", paddingX: 1, width: boxW, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: def.boss ? "magenta" : "red", children: def.name[lang] }),
           "  ",
           "HP ",
           e.hp,
           "/",
           e.maxHp,
           " ",
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Bar, { value: e.hp, max: e.maxHp, width: 12, color: "red" }),
-          e.block ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "blue", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Bar, { value: e.hp, max: e.maxHp, width: 12, color: "red" }),
+          e.block ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "blue", children: [
             " ",
             t(lang, "gm_block"),
             " ",
             e.block
           ] }) : null,
-          e.vuln ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "yellow", children: [
+          e.vuln ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "yellow", children: [
             " ",
             t(lang, "gm_vuln", { n: e.vuln })
           ] }) : null,
-          e.weak ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "yellow", children: [
+          e.weak ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "yellow", children: [
             " ",
             t(lang, "gm_weak", { n: e.weak })
           ] }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
             t(lang, "gm_intent"),
             ": "
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: intentText(e.intent, lang) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, children: intentText(e.intent, lang) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
             "   ",
             def.trait[lang]
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_you") }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, children: t(lang, "gm_you") }),
         " HP ",
         run.hp,
         "/",
         run.maxHp,
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Bar, { value: run.hp, max: run.maxHp, width: 12, color: "green" }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "blue", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Bar, { value: run.hp, max: run.maxHp, width: 12, color: "green" }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "blue", children: [
           " ",
           t(lang, "gm_block"),
           " ",
           b.block
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "cyan", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "cyan", children: [
           " ",
           "\u25C6".repeat(b.focus)
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: "\u25C7".repeat(Math.max(0, 3 - b.focus)) }),
-        b.double ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "yellow", children: " \xD72" }) : null,
-        b.observed ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: "\u25C7".repeat(Math.max(0, 3 - b.focus)) }),
+        b.double ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "yellow", children: " \xD72" }) : null,
+        b.observed ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
           " [",
           t(lang, "gm_observed"),
           "]"
         ] }) : null,
-        warnBelow ? null : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
+        warnBelow ? null : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { children: [
           "  ",
           warn
         ] })
       ] }),
       warnBelow ? warn : null,
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "gm_hand") }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, "gm_hand") }),
       b.hand.map((id, i) => {
         const c = CARDS[id];
         const can = !c.unplayable && c.cost <= b.focus;
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: can ? "cyan" : "gray", children: i + 1 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: can, dimColor: !can, children: c.name[lang] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: can ? "cyan" : "gray", children: c.unplayable ? "-" : `${c.cost}\u25C6` }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { dimColor: !can, wrap: "truncate-end", children: c.desc[lang] })
+        return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: can ? "cyan" : "gray", children: i + 1 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: can, dimColor: !can, children: c.name[lang] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: can ? "cyan" : "gray", children: c.unplayable ? "-" : `${c.cost}\u25C6` }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { dimColor: !can, wrap: "truncate-end", children: c.desc[lang] })
         ] }, i);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: run.log.slice(-logRoom).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: run.log.slice(-logRoom).map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
         "\xB7 ",
         m[lang]
       ] }, i)) }),
@@ -27127,26 +27552,26 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     ] });
   }
   if (run?.phase === "reward" && run.reward) {
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: run.log[run.log.length - 1]?.[lang] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, children: t(lang, "gm_reward") }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "green", children: run.log[run.log.length - 1]?.[lang] }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, children: t(lang, "gm_reward") }),
       run.reward.map((id, i) => {
         const c = CARDS[id];
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: i + 1 }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: c.rarity === "rare" ? "yellow" : void 0, children: c.name[lang] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "cyan", children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Click, { onClick: () => pressKey(String(i + 1)), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: 4, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: i + 1 }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: lang === "zh" ? 14 : 20, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: c.rarity === "rare" ? "yellow" : void 0, children: c.name[lang] }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Box_default, { width: 5, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "cyan", children: [
             c.cost,
             "\u25C6"
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { wrap: "truncate-end", children: c.desc[lang] })
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { wrap: "truncate-end", children: c.desc[lang] })
         ] }, id);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey(String(run.reward.length + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: t(lang, "gm_rest", { k: String(run.reward.length + 1).padEnd(3), n: REST_HEAL }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { onClick: () => pressKey(String(run.reward.length + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: t(lang, "gm_rest", { k: String(run.reward.length + 1).padEnd(3), n: REST_HEAL }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
           "   ",
           "\u2764 ",
           run.hp,
@@ -27158,33 +27583,33 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     ] });
   }
   const owned = st.relics.map((id) => RELICS.find((r) => r.id === id)?.name[lang]).filter(Boolean);
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
     title,
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-    run?.phase === "dead" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "red", children: t(lang, "gm_dead", { f: run.floor }) }) : null,
-    run?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy }) }) : null,
-    !run ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_intro"), width: width - 1 }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_intro2"), width: width - 1, color: "gray" })
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+    run?.phase === "dead" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "red", children: t(lang, "gm_dead", { f: run.floor }) }) : null,
+    run?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy }) }) : null,
+    !run ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "gm_intro"), width: width - 1 }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "gm_intro2"), width: width - 1, color: "gray" })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: owned.length ? t(lang, "gm_owned", { list: owned.join(lang === "zh" ? "\u3001" : ", ") }) : t(lang, "gm_owned_none"), width: width - 1, color: "gray" }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "gm_record", { w: st.totals.wins, f: st.totals.bestFloor, r: st.totals.runs }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: st.energy >= cfg.runCost ? "cyan" : "gray", bold: true, children: t(lang, "gm_new", { c: cfg.runCost }) }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: "   " }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, onClick: () => pressKey("s"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", children: t(lang, "gm_shop") }) })
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: owned.length ? t(lang, "gm_owned", { list: owned.join(lang === "zh" ? "\u3001" : ", ") }) : t(lang, "gm_owned_none"), width: width - 1, color: "gray" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, "gm_record", { w: st.totals.wins, f: st.totals.bestFloor, r: st.totals.runs }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: st.energy >= cfg.runCost ? "cyan" : "gray", bold: true, children: t(lang, "gm_new", { c: cfg.runCost }) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: "   " }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { flexShrink: 0, onClick: () => pressKey("s"), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: t(lang, "gm_shop") }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey("o"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "gm_overtime", { c: cfg.runCost }), width: width - 1, color: "magenta" }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { onClick: () => pressKey("o"), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "gm_overtime", { c: cfg.runCost }), width: width - 1, color: "magenta" }) }),
     msgLine
   ] });
 }
-var import_react33, import_jsx_runtime6;
+var import_react34, import_jsx_runtime8;
 var init_Dungeon = __esm({
   async "src/ui/Dungeon.tsx"() {
     "use strict";
-    import_react33 = __toESM(require_react(), 1);
+    import_react34 = __toESM(require_react(), 1);
     await init_build2();
     init_engine();
     init_meta();
@@ -27193,19 +27618,19 @@ var init_Dungeon = __esm({
     await init_common();
     await init_mouse();
     init_string_width();
-    import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
 // src/ui/Puzzle.tsx
 function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit }) {
-  const [msg, setMsg] = (0, import_react34.useState)(null);
+  const [msg, setMsg] = (0, import_react35.useState)(null);
   const today = localDay(now);
   const run = st.puzzle;
   const day = st.days[today];
   const dailyStars = day?.puzzle ?? 0;
-  const [resumed, setResumed] = (0, import_react34.useState)(null);
-  const onScreen = (0, import_react34.useRef)(null);
+  const [resumed, setResumed] = (0, import_react35.useState)(null);
+  const onScreen = (0, import_react35.useRef)(null);
   const leftover = run && run.mode === "daily" && !run.solved && run.day === dayBefore(today) ? run : null;
   const kept = (r) => !!r?.day && (r.day === today || r.day === dayBefore(today) && (resumed === r.day || onScreen.current === r.day));
   const live = run && !run.solved && (run.mode === "practice" || kept(run)) ? run : null;
@@ -27282,84 +27707,84 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
   const hintText = live ? t(lang, "pz_keys") : justSolved ? t(lang, "pz_done_keys") : `${t(lang, "pz_menu_daily")} \xB7 ${t(lang, "gm_back_hub")}`;
   useHint(setHint, hintText, active);
   const w = width - 1;
-  const title = (r) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { width: w, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "pz_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
+  const title = (r) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { width: w, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "pz_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
         r?.mode === "practice" ? t(lang, "pz_practice") : t(lang, "pz_daily", { n: puzzleNumber(r?.mode === "daily" && r.day ? r.day : today) })
       ] })
     ] }) }),
-    r ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, "pz_level", { n: r.puzzle.difficulty }) }) : null
+    r ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "pz_level", { n: r.puzzle.difficulty }) }) : null
   ] });
-  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: msg.text, width: w, color: msg.color }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " });
+  const msgLine = msg ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: msg.text, width: w, color: msg.color }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " });
   if (live) {
     const p = live.puzzle;
     const labelW = lang === "zh" ? 6 : 8;
-    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
       title(live),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_goal"), labelW) }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "green", children: stackText(p.target) })
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_goal"), labelW) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "green", children: stackText(p.target) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_stack"), labelW) }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "cyan", children: stackText(live.stack) }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: padTo(t(lang, "pz_stack"), labelW) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: stackText(live.stack) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
           " ",
           t(lang, "pz_top")
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
         padTo("", labelW),
         live.prog.map((i) => p.buttons[i]?.label).join("  ") || " "
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { color: "gray", children: [
         padTo("", labelW),
         t(lang, "pz_steps", { n: live.prog.length, p: p.par })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      p.buttons.map((b, i) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey(String(i + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: ` ${i + 1}  ` }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, children: padTo(b.label, 8) }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: b.desc[lang] })
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      p.buttons.map((b, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Click, { onClick: () => pressKey(String(i + 1)), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "cyan", children: ` ${i + 1}  ` }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, children: padTo(b.label, 8) }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: b.desc[lang] })
       ] }) }, b.id)),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      live.error ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: live.error[lang], width: w, color: "red" }) : msgLine
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      live.error ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: live.error[lang], width: w, color: "red" }) : msgLine
     ] });
   }
   if (justSolved) {
     const n = stars(justSolved.puzzle, justSolved.prog.length, justSolved.hints);
-    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
       title(justSolved),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "green", children: t(lang, "pz_solved", { stars: starText(n), n: justSolved.prog.length }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: stackText(justSolved.puzzle.start) + "  \u2192  " + stackText(justSolved.puzzle.target) }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_share", { s: shareText(justSolved, lang) }), width: w, color: "cyan" }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey("p"), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "gray", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "green", children: t(lang, "pz_solved", { stars: starText(n), n: justSolved.prog.length }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: stackText(justSolved.puzzle.start) + "  \u2192  " + stackText(justSolved.puzzle.target) }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: t(lang, "pz_share", { s: shareText(justSolved, lang) }), width: w, color: "cyan" }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Click, { onClick: () => pressKey("p"), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "gray", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }) }),
       msgLine
     ] });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(Box_default, { flexDirection: "column", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(Box_default, { flexDirection: "column", children: [
     title(null),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_intro"), width: w }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
-    dailyStars ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Para, { text: t(lang, "pz_daily_done", { stars: starText(dailyStars) }), width: w, color: "green" }) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "pz_menu_daily") }) }),
-    leftover ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey("y"), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_yesterday", { n: puzzleNumber(leftover.day) }) }) }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Click, { onClick: () => pressKey("p"), children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: t(lang, "pz_intro"), width: w }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
+    dailyStars ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Para, { text: t(lang, "pz_daily_done", { stars: starText(dailyStars) }), width: w, color: "green" }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "pz_menu_daily") }) }),
+    leftover ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Click, { onClick: () => pressKey("y"), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_yesterday", { n: puzzleNumber(leftover.day) }) }) }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Click, { onClick: () => pressKey("p"), children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: "cyan", children: t(lang, "pz_menu_practice", { c: `${ECON.practiceCost}\u26A1` }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: " " }),
     msgLine
   ] });
 }
-var import_react34, import_jsx_runtime7, starText, stackText, noonOf, dayBefore;
+var import_react35, import_jsx_runtime9, starText, stackText, noonOf, dayBefore;
 var init_Puzzle = __esm({
   async "src/ui/Puzzle.tsx"() {
     "use strict";
-    import_react34 = __toESM(require_react(), 1);
+    import_react35 = __toESM(require_react(), 1);
     await init_build2();
     init_economy();
     init_progress();
@@ -27368,7 +27793,7 @@ var init_Puzzle = __esm({
     init_i18n();
     await init_common();
     await init_mouse();
-    import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
     starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(3 - n);
     stackText = (xs) => xs.length ? `[ ${xs.join("  ")} ]` : "[ ]";
     noonOf = (day) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12).getTime();
@@ -27639,12 +28064,12 @@ function noRecord(lang, d) {
 }
 function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, onExit }) {
   const resume = st.sprint && !st.sprint.done ? st.sprint : null;
-  const ref = (0, import_react35.useRef)(resume);
-  const [, render2] = (0, import_react35.useState)(0);
-  const [done, setDone] = (0, import_react35.useState)(null);
-  const [msg, setMsg] = (0, import_react35.useState)("");
+  const ref = (0, import_react36.useRef)(resume);
+  const [, render2] = (0, import_react36.useState)(0);
+  const [done, setDone] = (0, import_react36.useState)(null);
+  const [msg, setMsg] = (0, import_react36.useState)("");
   const sp = ref.current;
-  (0, import_react35.useEffect)(() => {
+  (0, import_react36.useEffect)(() => {
     setTyping(!!sp && !sp.done);
   }, [!!sp && !sp.done]);
   const save = () => {
@@ -27653,7 +28078,7 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
       s.sprint = cur && !cur.done ? cur : null;
     });
   };
-  (0, import_react35.useEffect)(
+  (0, import_react36.useEffect)(
     () => () => {
       setTyping(false);
     },
@@ -27713,9 +28138,9 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
   const hint2 = sp && !sp.done ? t(lang, "sp_keys") : t(lang, "gm_back_hub");
   useHint(setHint, hint2, active);
   const w = width - 1;
-  const title = /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { wrap: "truncate-end", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "sp_title") }),
-    sp && !sp.done ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", children: [
+  const title = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "sp_title") }),
+    sp && !sp.done ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
       " \xB7 ",
       t(lang, "sp_line", { i: progress(sp).line, n: progress(sp).of })
     ] }) : null
@@ -27736,13 +28161,13 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
       (typedRows[Math.floor(i / rowW)] ??= []).push({ ch, ok: states[i] === "ok" });
     });
     const live = wpm(sp);
-    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
       title,
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, sp.source === "changes" ? "sp_from_changes" : "sp_from_builtin") }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
-      rows.map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, sp.source === "changes" ? "sp_from_changes" : "sp_from_builtin") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      rows.map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
         "  ",
-        row.map(({ ch, s, i }) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        row.map(({ ch, s, i }) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           Text,
           {
             color: s === "ok" ? "green" : s === "bad" ? "white" : void 0,
@@ -27754,42 +28179,42 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
           i
         ))
       ] }, r)),
-      (typedRows.length ? typedRows : [[]]).map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { children: [
+      (typedRows.length ? typedRows : [[]]).map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
         "  ",
-        row.map(({ ch, ok: ok2 }, i) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: ok2 ? "gray" : "red", children: ch }, i)),
-        r === typedRows.length - 1 || !typedRows.length ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: "\u258F" }) : null
+        row.map(({ ch, ok: ok2 }, i) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: ok2 ? "gray" : "red", children: ch }, i)),
+        r === typedRows.length - 1 || !typedRows.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", children: "\u258F" }) : null
       ] }, `t${r}`)),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
-      next ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Text, { color: "gray", dimColor: true, wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      next ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", dimColor: true, wrap: "truncate-end", children: [
         "  ",
         next
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: live ? t(lang, "sp_result", { wpm: live, acc: `${Math.round(accuracy(sp) * 100)}%` }) : t(lang, "sp_acc", { acc: `${Math.round(accuracy(sp) * 100)}%` }) })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: live ? t(lang, "sp_result", { wpm: live, acc: `${Math.round(accuracy(sp) * 100)}%` }) : t(lang, "sp_acc", { acc: `${Math.round(accuracy(sp) * 100)}%` }) })
     ] });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { flexDirection: "column", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
     title,
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
-    done ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: "green", children: t(lang, "sp_result", { wpm: done.wpm, acc: `${Math.round(done.acc * 100)}%` }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: done.best ? "yellow" : "gray", children: done.best ? t(lang, "sp_best") : noRecord(lang, done) }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, done.source === "changes" ? "sp_from_changes" : "sp_from_builtin") })
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "sp_intro"), width: w }),
-      st.best.wpm ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, "sp_best_was", { n: st.best.wpm }) }) : null
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+    done ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "green", children: t(lang, "sp_result", { wpm: done.wpm, acc: `${Math.round(done.acc * 100)}%` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: done.best ? "yellow" : "gray", children: done.best ? t(lang, "sp_best") : noRecord(lang, done) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, done.source === "changes" ? "sp_from_changes" : "sp_from_builtin") })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: t(lang, "sp_intro"), width: w }),
+      st.best.wpm ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "sp_best_was", { n: st.best.wpm }) }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { bold: true, color: st.energy >= ECON.sprintCost ? "cyan" : "gray", children: t(lang, done ? "sp_start_again" : "sp_start", { c: ECON.sprintCost }) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
-    msg ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: msg, width: w, color: "yellow" }) : null
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: st.energy >= ECON.sprintCost ? "cyan" : "gray", children: t(lang, done ? "sp_start_again" : "sp_start", { c: ECON.sprintCost }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+    msg ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: msg, width: w, color: "yellow" }) : null
   ] });
 }
-var import_react35, import_jsx_runtime8;
+var import_react36, import_jsx_runtime10;
 var init_Sprint = __esm({
   async "src/ui/Sprint.tsx"() {
     "use strict";
-    import_react35 = __toESM(require_react(), 1);
+    import_react36 = __toESM(require_react(), 1);
     await init_build2();
     init_economy();
     init_progress();
@@ -27797,366 +28222,7 @@ var init_Sprint = __esm({
     init_i18n();
     await init_common();
     await init_mouse();
-    import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
-  }
-});
-
-// src/game/fridayArt.ts
-var SPRITES;
-var init_fridayArt = __esm({
-  "src/game/fridayArt.ts"() {
-    "use strict";
-    SPRITES = {
-      pip: {
-        palette: { a: "#302a2a", b: "#fff9e8", c: "#f07c00", d: "#91817a", e: "#ede6d6", f: "#c5b9a5", g: "#14202b", h: "#384653", i: "#58d6c7", j: "#746b65" },
-        base: [
-          "............aaa.............",
-          "...........abcca............",
-          "..........accccca...........",
-          "..........accccca...........",
-          "...........accca............",
-          "............aaa.............",
-          "............ada.............",
-          "............ada.............",
-          "...........dddda............",
-          ".......aaaaaaaaaeeeeeaa.....",
-          ".....aeeeeeeeeeeeeeeeefa....",
-          "....aeeeeeeeeeeeeeeeeeefa...",
-          "....beeeedggggggggggggaffh..",
-          "...aeeeedggggggggggggggffh..",
-          "...aeeeeggggggggggggggggfh..",
-          "..aeeeeggggggbigggggbiggfh..",
-          "..aeeeeggggggbigggggiiggfaa.",
-          ".aaaeeeggggggiigggggiiggfdea",
-          "adeefeeggggggiigggggiiggfjfa",
-          "aeeedeegggggggggggggggggfja.",
-          "aeeeaeegggggggggggggggggfh..",
-          ".aaafeeegggggggiiiiggggffh..",
-          "..affeeeggggggggggggggffa...",
-          "...affeeebbbbbeeeeeeefffa...",
-          "....afffeeeeeeeeeffffffa....",
-          ".....affffffffffffffaah.....",
-          "......aaaaaaaaaaaaaaa.......",
-          ".....aaaaffaaaaaaeaaa......."
-        ],
-        smile: "15,20,i 18,20,i",
-        frown: "16,20,i 17,20,i 16,21,g 17,21,g",
-        talk: "15,19,i 16,19,i 17,19,i 18,19,i 15,20,i 18,20,i",
-        blink: "13,15,g 14,15,g 20,15,g 21,15,g 13,16,g 14,16,g 20,16,g 21,16,g 13,17,g 14,17,g 20,17,g 21,17,g 15,20,i 18,20,i"
-      },
-      lin: {
-        palette: { a: "#302a2a", b: "#50494d", c: "#5f433a", d: "#f4bc7f", e: "#e3a369", f: "#c78451", g: "#ffffff", h: "#a0a0a2", i: "#807074", j: "#243e30", k: "#3d6047", l: "#f3eee5" },
-        base: [
-          ".........aaaaabbbba.........",
-          ".......aaaaaaabbbbba........",
-          "......abbbbbbbbbbbabaa......",
-          ".....abbbbbbaaabbbbabba.....",
-          "....aabbbbbbbaaabbbbbbaa....",
-          "...cabbbabbbbaaaabbbbbaa....",
-          "...cabaabbbbaaddabbbbbaaa...",
-          "...aaaaababaaddddabbbbbaa...",
-          "..aaaaababaadddddaababbbaa..",
-          "..aaaaaaaaadcaaaddaeaaabba..",
-          "..aaabaaaaaedddddddafaaaba..",
-          "..aaaaaaaadedcddcdddceaaaa..",
-          ".aabaaaddaddcaaaafdcdaacab..",
-          ".aabaadffaeeadgcccaadcaaab..",
-          ".aaaaadddaeeaddddcdcddacaa..",
-          ".aaaaaadfdeddcddcddfcdaaaa..",
-          "..aaaaaaheeeddddddddddaaaa..",
-          "..aaaaaaaaeeddddddddddaaba..",
-          "...cabaaaaeeddddcccddaaba...",
-          "....iaaaaafdeddddddddaaba...",
-          ".....aaaaaffceddddddaaa.....",
-          "........a.dfffcdddda.a......",
-          "........aaddffffaaa.........",
-          ".......ajadddffeaa..........",
-          ".....aakjaddddddajaa........",
-          "..akkkkakkadddddakkaaaaa....",
-          ".kkkkkkkakkggfffgakkkkkkk...",
-          "akkaakkkajjalllglajjakkkka.."
-        ],
-        smile: "16,17,c 19,17,c 16,18,d",
-        frown: "15,8,a 15,9,d 18,9,d 16,18,d 16,19,c 19,19,c",
-        talk: "17,19,a 18,19,a",
-        blink: "14,13,d 15,13,d 14,14,c 15,14,c 19,14,d 19,15,c"
-      },
-      jay: {
-        palette: { a: "#302a2a", b: "#50494d", c: "#807074", d: "#5f433a", e: "#efa960", f: "#d58a44", g: "#be763c", h: "#ad4d0b", i: "#ffffff", j: "#f3eee5", k: "#6d4a36", l: "#f07c00" },
-        base: [
-          "..........aabbbaa..abb......",
-          ".......caabbbbaabaaabb......",
-          ".....a.cabbbaaaaababa.......",
-          ".....aabbbbbaaabbbbaabbba...",
-          ".....aaaaabaaaabaaaaabbbaa..",
-          "....daaaaaaaaabaaaaaabaa....",
-          "....abaaaaaaaaaaaeefaabaa...",
-          "...abbabbaaagaabaeeegaabba..",
-          "..bbbbbbbaafegabeeeeeaaaad..",
-          "..aaabaaaaaeaeeaaeeaaaaa....",
-          "...aaaaaaafeeedafeaheaaa....",
-          "..aaaaaaaaeeeaaeeeeaiaaa....",
-          "..aaaaaaaaeegjadeeejaa......",
-          "...aaageaaeejjaeeegjaa......",
-          "...aaaeghaeeeeeeeeegea......",
-          ".....aegeaaeeeeeeegeea......",
-          ".....aefheeeeeeeeeeeea......",
-          ".....aaaaaeeeeeegggee.......",
-          "......aaagkeeheeeeeeh.......",
-          ".....daaaggafekeeeee........",
-          "...aalahagggaageefha........",
-          "...dllhhageeggaaaaalaa......",
-          "..akllkaageefgggdalllla.....",
-          "..lllllllaeeeeggeahhhlla....",
-          ".allhhlllldaeeeeeahhllla....",
-          ".aalghhgllllaeeeefalllha....",
-          "alllllaaallllaeeellllallla..",
-          "lllhlllllhadhlaaalhallllllla"
-        ],
-        smile: "16,16,g 19,16,g 16,17,e",
-        frown: "15,10,e 19,10,e 16,17,e 16,18,g 19,18,g",
-        talk: "17,18,a 18,18,a",
-        blink: "13,11,e 14,11,e 19,11,e 20,11,e 12,12,e 13,12,e 14,12,e 19,12,e 20,12,e 12,13,a 13,13,a 19,13,a"
-      },
-      mia: {
-        palette: { a: "#302a2a", b: "#50494d", c: "#266765", d: "#f0b47a", e: "#d38d50", f: "#f3eee5", g: "#327b75", h: "#6b6c6b", i: "#36373c" },
-        base: [
-          "............................",
-          ".......aaaa.................",
-          ".....aaabbba................",
-          "....aaabbbbaaaaa............",
-          "...a.abbaaaaa..a............",
-          "...aaaaaaaaaaaabaaaa........",
-          "....aaaabbaabbbbaabbaa......",
-          "..ccaaaaaabbbbaaaaaaba......",
-          ".caaacaaaaaabbaaaaaabaa.....",
-          "..c.cabbbbabaaaddddaaba.....",
-          "...ccaabbabbaaadddddabab....",
-          "....abaaaabaaeddddddabaa....",
-          "..aaabbbaabaaaaaddeaaaaa....",
-          "..a.aaaaaabaddddddeeeaba....",
-          "..a.aaaddabadaadddaadaaa....",
-          ".....aeeeabedfadddfadaac....",
-          ".....ccdeaaddeeddddedabc....",
-          ".....cacdcaddddddddddac.....",
-          ".....caaacbddddddddddac.....",
-          "......ccagcdddddaaadacc.....",
-          ".....c.cag.eddddddda.g......",
-          ".........g.eeeedddb..c......",
-          "......babcaddeeeaaab........",
-          "......abaaadddeeaaaaa.......",
-          ".....aaaaaadddddaeaaaa......",
-          "....aaahhiibeddddbhiiii.....",
-          ".habbiahiiibaddddbbiiiaaa...",
-          ".bbbbbaiiiibabbbabaiiiabba.."
-        ],
-        smile: "16,18,a 19,18,a 16,19,d",
-        frown: "15,11,a 18,11,a 15,12,d 18,12,d 16,19,d 16,20,a",
-        talk: "17,20,a 18,20,a",
-        blink: "13,14,d 14,14,d 18,14,d 19,14,d 13,15,a 18,15,a"
-      },
-      zhou: {
-        palette: { a: "#302a2a", b: "#50494d", c: "#752d30", d: "#a0a0a2", e: "#d99461", f: "#f0b47a", g: "#737477", h: "#343b57", i: "#bb7a50", j: "#ae3734", k: "#252a3f", l: "#f3eee5" },
-        base: [
-          "............aaaa.aa.........",
-          ".........aaabbbbaaaca.......",
-          "......abbbbdddbbbaabaaa.....",
-          ".....aabbbbbbbbbabaabba.....",
-          "....aabbbabdbbbbbbbaabaa....",
-          "....bbaaabbbbabbabbaaaba....",
-          "...aababbbaefaafaafffaaa....",
-          "..aabbabdbbeffffafffffab....",
-          "..abbbbddddfffffffffffaa....",
-          "...abbbdbbeffffffffffffa....",
-          "...abddgdbegaahffffifhaj....",
-          "...addbdbeefffaaaafiaafc....",
-          "....daaaaaaaaffffafafffka...",
-          "....bafaahefafaaaaaaaaa.a...",
-          "....afijfbefaflafafaffa.a...",
-          "....affjfhefaffffaffffaaa...",
-          "....affjfheeffffffffffa.....",
-          ".....afifbbeffffffiiffa.....",
-          "......aaabdgfffbbbbbbfa.....",
-          ".......aebbdbfbbffffbf......",
-          ".......aeabgbfbfaaafbd......",
-          "......aaeeeadbdbffbfda......",
-          ".....aaaeeeiabdgbbddaa......",
-          ".....ajhaeeeaaagdbdba.......",
-          "....aajhjjaeeeeeaaaa........",
-          "...aajajhhjaeeefajkja.......",
-          "aajjhhjjhhjjaeefajkjjaaaa...",
-          "ajjjhhjajjaajahhakkajajjaa.."
-        ],
-        smile: "16,19,a 19,19,a 16,20,f",
-        frown: "16,10,a 20,10,a 16,11,f 20,11,f 16,20,f 16,21,a 19,21,a",
-        talk: "17,21,a 18,21,a",
-        blink: "14,14,f 15,14,f 19,14,f 14,15,a 15,15,a 19,15,a 20,15,a"
-      },
-      ho: {
-        palette: { a: "#302a2a", b: "#cb7b8f", c: "#9d4e65", d: "#674234", e: "#aa6438", f: "#d38d50", g: "#e2a567", h: "#f3e6d3", i: "#b6a394", j: "#303956", k: "#20273c" },
-        base: [
-          "..........aaaaaaaa..........",
-          "........abbbbbbbbbba........",
-          ".......abbbcbbbbbbbba.......",
-          "......abbbbbbbbbbbbbb.......",
-          "......bbbbbbbbbbaaaaab......",
-          ".....abbbcbbbbbabbbbbb......",
-          ".....bbbbbbbbbbbbbbbbbc.....",
-          "....abbbcbbbcbbbadeeebc.....",
-          "....abbbcbbcbbbffffffdb.....",
-          "....bbbbcbbabaaaafffgab.....",
-          "....bbbbcbbbafaaafffffa.....",
-          "....bbbccbacfehihfffhha.....",
-          "....cbbbcbaaffhiafffha......",
-          "....ccbbcbaffffefffegec.....",
-          "....ccbbcbaefffffffeffc.....",
-          "....ccbbbcaeffffffefff......",
-          "....accbbbdeeffffeeffj......",
-          ".....accbbbaefffffffg.......",
-          ".....cdcccbbaeffffffa.......",
-          ".....ccccccbbddefffga.......",
-          "....accdbcccbbbaaadba.......",
-          "....ccbbbbbbccccbbccbc......",
-          "...caadbbcbbbbbbccbbakc.....",
-          ".ajjjajabbcbbbbcccbcjjkjjc..",
-          "ajjjjajjjdbcbbccbbbcjjjjjjj.",
-          "jjjkjkkkkjbbccbbbbccjkkkjkj.",
-          "jjjjjjjkjjabbbcccccbjjkjjkj.",
-          "jjjjkjkjjjjkdbbbbbbkjjjkjjj."
-        ],
-        smile: "16,17,d 19,17,d 17,18,d 18,18,d",
-        frown: "21,8,a 21,9,f 16,10,f 17,18,d 18,18,d 16,19,d 19,19,d",
-        talk: "16,18,d 17,18,d 18,18,d 17,19,a 18,19,a",
-        blink: "14,11,f 15,11,f 16,11,f 20,11,f 21,11,f 14,12,a 15,12,a 20,12,a"
-      }
-    };
-  }
-});
-
-// src/ui/Pixel.tsx
-function pixelRows(rows, palette) {
-  const out = [];
-  for (let y = 0; y < rows.length; y += 2) {
-    const top = rows[y];
-    const bot = rows[y + 1] ?? "";
-    const spans = [];
-    for (let x = 0; x < top.length; x++) {
-      const t2 = palette[top[x]];
-      const b = palette[bot[x] ?? "."];
-      const cell = t2 ? { text: "\u2580", fg: t2, bg: b } : b ? { text: "\u2584", fg: b } : { text: " " };
-      const last2 = spans[spans.length - 1];
-      if (last2 && last2.fg === cell.fg && last2.bg === cell.bg && (last2.text[0] === cell.text || cell.text === " " && !last2.fg)) last2.text += cell.text;
-      else spans.push(cell);
-    }
-    out.push(spans);
-  }
-  return out;
-}
-function patched(base, patches) {
-  const rows = base.map((r) => r.split(""));
-  for (const p of patches) {
-    if (!p) continue;
-    for (const tok of p.split(" ")) {
-      const [x, y, k] = tok.split(",");
-      const row = rows[Number(y)];
-      if (row) row[Number(x)] = k;
-    }
-  }
-  return rows.map((r) => r.join(""));
-}
-function frameOf(s, mood, talk, blink) {
-  return patched(s.base, [mood === "neutral" ? void 0 : s[mood], talk ? s.talk : void 0, blink ? s.blink : void 0]);
-}
-function PixelArt({ rows, palette }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: pixelRows(rows, palette).map((spans, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { children: spans.map((s, j) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Text, { color: s.fg, backgroundColor: s.bg, children: s.text }, j)) }, i)) });
-}
-function useBlink(on) {
-  const [shut, setShut] = (0, import_react36.useState)(false);
-  (0, import_react36.useEffect)(() => {
-    if (!on) return;
-    let timer;
-    const loop = () => {
-      timer = setTimeout(
-        () => {
-          setShut(true);
-          timer = setTimeout(() => {
-            setShut(false);
-            loop();
-          }, 140);
-        },
-        3e3 + Math.random() * 2e3
-      );
-    };
-    loop();
-    return () => clearTimeout(timer);
-  }, [on]);
-  return on && shut;
-}
-function Portrait({ who, mood, talking, motion, mini = false, rows }) {
-  const s = who === "-" ? void 0 : SPRITES[who];
-  const blink = useBlink(motion && !!s);
-  const size = mini ? MINI_W : SPRITE_W;
-  const tall = rows ?? size / 2;
-  if (!s) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Box_default, { width: size, height: tall, flexShrink: 0 });
-  const frame = mini ? miniFrame(s, mood, talking, blink) : frameOf(s, mood, talking, blink);
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(PixelArt, { rows: frame.slice(0, tall * 2), palette: s.palette });
-}
-function shrinkRows(rows, freq, ox, oy) {
-  const out = [];
-  for (let y = oy; y < oy + SPRITE_H; y += 2) {
-    let line = "";
-    for (let x = ox; x < ox + SPRITE_W; x += 2) {
-      const weight = /* @__PURE__ */ new Map();
-      let solid = 0;
-      for (const [xx, yy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
-        const k = rows[yy]?.[xx] ?? ".";
-        if (k === ".") continue;
-        solid++;
-        weight.set(k, (weight.get(k) ?? 0) + 1 / Math.sqrt(freq.get(k) ?? 1));
-      }
-      let best = ".";
-      let most = 0;
-      for (const [k, v] of weight) {
-        if (v > most || v === most && (freq.get(k) ?? 0) < (freq.get(best) ?? 0)) [best, most] = [k, v];
-      }
-      line += solid > 1 ? best : ".";
-    }
-    out.push(line);
-  }
-  return out;
-}
-function miniPlan(s) {
-  let plan = minis.get(s);
-  if (plan) return plan;
-  const freq = /* @__PURE__ */ new Map();
-  for (const row of s.base) for (const k of row) if (k !== ".") freq.set(k, (freq.get(k) ?? 0) + 1);
-  let bestScore = -1;
-  for (const oy of [0, 1])
-    for (const ox of [0, 1]) {
-      const score = shrinkRows(s.base, freq, ox, oy).join("").split("").reduce((a, k) => k === "." ? a : a + 1 / Math.sqrt(freq.get(k)), 0);
-      if (score > bestScore) [bestScore, plan] = [score, { freq, ox, oy }];
-    }
-  minis.set(s, plan);
-  return plan;
-}
-function miniFrame(s, mood, talk, blink) {
-  const { freq, ox, oy } = miniPlan(s);
-  return shrinkRows(frameOf(s, mood, talk, blink), freq, ox, oy);
-}
-var import_react36, import_jsx_runtime9, canDrawPixels, SPRITE_W, SPRITE_H, MINI_W, minis;
-var init_Pixel = __esm({
-  async "src/ui/Pixel.tsx"() {
-    "use strict";
-    import_react36 = __toESM(require_react(), 1);
-    await init_build2();
-    init_fridayArt();
-    init_text();
-    import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
-    canDrawPixels = colorAllowed;
-    SPRITE_W = 28;
-    SPRITE_H = 28;
-    MINI_W = SPRITE_W / 2;
-    minis = /* @__PURE__ */ new Map();
+    import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
   }
 });
 
@@ -28184,22 +28250,22 @@ function meterRowWidth(lang, n, moved) {
 }
 function MeterRow({ meters, lang, moved, width }) {
   const n = meterRowWidth(lang, 5, moved) <= width ? 5 : 3;
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: METERS.map((m, i) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { wrap: "truncate-end", children: METERS.map((m, i) => {
     const v = meters[m];
     const low = v <= 2;
     const d = moved?.[m];
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { children: [
       i ? " " : "",
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: low ? "red" : "gray", bold: low, children: METER_NAME[m][lang] + " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: low ? "red" : METER_COLOR[m], children: cells(v, n) }),
-      d ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: d > 0 ? "green" : "red", children: d > 0 ? "\u25B2" : "\u25BC" }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: low ? "red" : "gray", bold: low, children: METER_NAME[m][lang] + " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: low ? "red" : METER_COLOR[m], children: cells(v, n) }),
+      d ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: d > 0 ? "green" : "red", children: d > 0 ? "\u25B2" : "\u25BC" }) : null
     ] }, m);
   }) });
 }
 function Deltas({ delta, lang }) {
   const ms = METERS.filter((m) => delta[m]);
   if (!ms.length) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: ms.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: delta[m] > 0 ? "green" : "red", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: ms.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: delta[m] > 0 ? "green" : "red", children: [
     i ? "  " : "",
     METER_NAME[m][lang],
     " ",
@@ -28208,11 +28274,11 @@ function Deltas({ delta, lang }) {
   ] }, m)) });
 }
 function WeekStrip({ day, lang }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: WEEKDAY.map((d, i) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { wrap: "truncate-end", children: WEEKDAY.map((d, i) => {
     const n = i + 1;
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
-      i ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: " \u2500 " }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: n < day ? "green" : n === day ? "magenta" : "gray", bold: n === day, children: (n < day ? "\u2713 " : n === day ? "\u25CF " : "\u25CB ") + d[lang] })
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { children: [
+      i ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: " \u2500 " }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: n < day ? "green" : n === day ? "magenta" : "gray", bold: n === day, children: (n < day ? "\u2713 " : n === day ? "\u25CF " : "\u25CB ") + d[lang] })
     ] }, i);
   }) });
 }
@@ -28221,11 +28287,11 @@ function Gallery({ found, current: current2, lang, width }) {
   const colW = Math.floor(width / cols);
   const rows = [];
   ENDINGS.forEach((id, i) => i % cols ? rows[rows.length - 1].push(id) : rows.push([id]));
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", children: rows.map((ids, r) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { children: ids.map((id) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexDirection: "column", children: rows.map((ids, r) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { children: ids.map((id) => {
     const e = endingById(id);
     const got = id in found;
     const now = id === current2;
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: colW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", color: now ? e.over ? "red" : "magenta" : got ? void 0 : "gray", bold: now, dimColor: !got, children: (got ? e.over ? " \u2717 " : " \u2713 " : "   ") + (got ? e.title[lang] : lang === "zh" ? "\uFF1F\uFF1F\uFF1F" : "???") }) }, id);
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { width: colW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { wrap: "truncate-end", color: now ? e.over ? "red" : "magenta" : got ? void 0 : "gray", bold: now, dimColor: !got, children: (got ? e.over ? " \u2717 " : " \u2713 " : "   ") + (got ? e.title[lang] : lang === "zh" ? "\uFF1F\uFF1F\uFF1F" : "???") }) }, id);
   }) }, r)) });
 }
 function speakerOf(line, lang) {
@@ -28396,118 +28462,118 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
       used += rows.length;
       past.unshift({ name, color: sp?.color ?? "gray", rows });
     }
-    const words2 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", width: textW, children: [
-      past.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: p.color, dimColor: true, children: p.rows[0].slice(0, p.name.length) }),
+    const words2 = /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", width: textW, children: [
+      past.map((p, i) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: p.color, dimColor: true, children: p.rows[0].slice(0, p.name.length) }),
         p.rows[0].slice(p.name.length),
         p.rows.length > 1 ? "\n" + p.rows.slice(1).join("\n") : ""
       ] }, i)),
-      past.length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }) : null,
-      who ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: who.color, children: who.name }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: "gray", children: [
+      past.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }) : null,
+      who ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: who.color, children: who.name }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", children: [
           " \xB7 ",
           who.role
         ] })
       ] }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: who ? void 0 : "gray", italic: !who, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: who ? void 0 : "gray", italic: !who, children: [
         wrapText(text || " ", textW).join("\n"),
-        !talking && line ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: " \u25BE" }) : null
+        !talking && line ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: " \u25BE" }) : null
       ] })
     ] });
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.space), children: !L.rows ? words2 : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: side ? "row" : "column", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, mini: L.size === "mini", rows: L.rows }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { marginLeft: side ? 2 : 0, marginTop: side ? 0 : TOP_GAP, children: words2 })
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Click, { onClick: () => pressKey(KEY.space), children: !L.rows ? words2 : /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: side ? "row" : "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Portrait, { who: line?.who ?? "-", mood: line?.mood ?? "neutral", talking: flap, motion, mini: L.size === "mini", rows: L.rows }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { marginLeft: side ? 2 : 0, marginTop: side ? 0 : TOP_GAP, children: words2 })
       ] }) }),
       below2
     ] });
   };
-  const header = (r, label2, moved2) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: label2 }) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2, width: w - 1 }) })
+  const header = (r, label2, moved2) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { width: w, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { wrap: "truncate-end", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: "magenta", children: label2 }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(MeterRow, { meters: r.meters, lang, moved: moved2, width: w - 1 }) })
   ] });
   if (!run) {
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "fr_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: "magenta", children: t(lang, "fr_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
       stage([{ who: "pip", mood: "smile", text: { zh: t("zh", "fr_pitch"), en: t("en", "fr_pitch") }, if: [] }], 0, Infinity, null, 3),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_start") }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_start") }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records })
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records })
     ] });
   }
   const dayName = WEEKDAY[run.day - 1][lang];
   if (run.phase === "intro") {
     const dayTitle = STORY.days[run.day][lang];
     const real = dayStat?.files ? t(lang, "fr_real", { f: dayStat.files, r: reads }) : "";
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
       header(run, t(lang, "fr_title")),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: dayTitle }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_day_of", { d: run.day, n: DAYS }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(WeekStrip, { day: run.day, lang }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      real ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: real, width: w, color: "gray" }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: insight ? t(lang, "fr_insight_on", { n: reads }) : t(lang, "fr_insight_off", { n: INSIGHT_READS - reads }), width: w, color: insight ? "green" : "yellow" }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_work_key") }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: dayTitle }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: t(lang, "fr_day_of", { d: run.day, n: DAYS }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(WeekStrip, { day: run.day, lang }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      real ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Para, { text: real, width: w, color: "gray" }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Para, { text: insight ? t(lang, "fr_insight_on", { n: reads }) : t(lang, "fr_insight_off", { n: INSIGHT_READS - reads }), width: w, color: insight ? "green" : "yellow" }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_work_key") }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: free ? "green" : st.energy >= ECON.shiftCost ? "gray" : "red", children: "  " + costLine })
       ] }) })
     ] });
   }
   if (run.phase === "report") {
     const nameW = Math.max(10, w - 22);
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
       header(run, t(lang, "fr_report", { d: dayName })),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, children: t(lang, "fr_report_picks") }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: t(lang, "fr_report_picks") }),
       run.today.map((p, i) => {
         const label2 = STORY.cards[p.card].options[p.choice].label[lang];
-        return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { width: w, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { wrap: "truncate-end", children: [
+        return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { width: nameW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
             "\xB7 ",
             label2
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: p.delta, lang })
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Deltas, { delta: p.delta, lang })
         ] }, i);
       }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_today") }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: Object.fromEntries(METERS.map((m) => [m, run.meters[m] - run.start[m]])), lang })
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: t(lang, "fr_today") }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Deltas, { delta: Object.fromEntries(METERS.map((m) => [m, run.meters[m] - run.start[m]])), lang })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_tomorrow", { d: STORY.days[run.day + 1]?.[lang] ?? "" }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_tomorrow_key") }) })
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: t(lang, "fr_tomorrow", { d: STORY.days[run.day + 1]?.[lang] ?? "" }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_tomorrow_key") }) })
     ] });
   }
   if (run.phase === "ending") {
     const e = endingById(run.ending);
     if (!titled)
-      return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
         header(run, t(lang, "fr_ending_label")),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
         stage(lines, pos.line, pos.chars, null, 0)
       ] });
     const seen = Object.keys(st.endings).length;
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
       header(run, t(lang, "fr_title")),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { borderStyle: "round", borderColor: e.over ? "red" : "magenta", paddingX: 1, width: Math.min(w, 56), flexDirection: "column", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, e.over ? "fr_week_over" : "fr_week_done", { d: dayName }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: e.over ? "red" : "magenta", children: t(lang, "fr_ending", { t: e.title[lang] }) })
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { borderStyle: "round", borderColor: e.over ? "red" : "magenta", paddingX: 1, width: Math.min(w, 56), flexDirection: "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: t(lang, e.over ? "fr_week_over" : "fr_week_done", { d: dayName }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: e.over ? "red" : "magenta", children: t(lang, "fr_ending", { t: e.title[lang] }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "fr_endings", { n: seen, m: ENDINGS.length }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Gallery, { found: st.endings, current: e.id, lang, width: w }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_done_key") }) })
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: t(lang, "fr_endings", { n: seen, m: ENDINGS.length }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Gallery, { found: st.endings, current: e.id, lang, width: w }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "fr_done_key") }) })
     ] });
   }
   const label = `${dayName} ${clockAt(run.pos, run.total)}`;
@@ -28519,31 +28585,31 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const hintFits = !without.rows || without.size === withHint.size && without.place === withHint.place && without.rows === withHint.rows;
   const hintInsight = run.phase === "card" && !insight && nOpts > 0 && hintFits;
   const belowRows = baseRows + (hintInsight ? 1 : 0);
-  const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
+  const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
     const ms = optionMeters(run, card2.id, i);
     const tags = METERS.filter((m) => ms[m]).map((m) => ({ m, s: METER_NAME[m][lang] + (insight ? ms[m] > 0 ? "\u25B2" : "\u25BC" : "") }));
     const tagW = tags.reduce((a, x) => a + stringWidth(x.s) + 1, 0);
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Click, { width: w, onClick: () => pressKey(String(i + 1)), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "cyan", bold: true, children: ` ${i + 1}` }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { wrap: "truncate-end", children: o.label[lang] }) }),
-      tagW < optW - 8 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: tags.map((x, j) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Text, { color: insight ? ms[x.m] > 0 ? "green" : "red" : METER_COLOR[x.m], dimColor: !insight, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Click, { width: w, onClick: () => pressKey(String(i + 1)), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { width: 4, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "cyan", bold: true, children: ` ${i + 1}` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { wrap: "truncate-end", children: o.label[lang] }) }),
+      tagW < optW - 8 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexShrink: 0, marginLeft: 1, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: tags.map((x, j) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: insight ? ms[x.m] > 0 ? "green" : "red" : METER_COLOR[x.m], dimColor: !insight, children: [
         j ? " " : "",
         x.s
       ] }, x.m)) }) }) : null
     ] }, i);
   }).concat(
-    hintInsight ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: "    " + t(lang, "fr_insight_hint", { n: INSIGHT_READS - reads }) }, "hint") : []
-  ) : Object.keys(run.shown).length ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: run.shown, lang }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit([t(lang, "fr_you_chose", { o: card2.options[run.choice].label[lang] }), card2.options[run.choice].label[lang]], w) }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Deltas, { delta: lastPick?.delta ?? {}, lang })
+    hintInsight ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: "    " + t(lang, "fr_insight_hint", { n: INSIGHT_READS - reads }) }, "hint") : []
+  ) : Object.keys(run.shown).length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Deltas, { delta: run.shown, lang }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit([t(lang, "fr_you_chose", { o: card2.options[run.choice].label[lang] }), card2.options[run.choice].label[lang]], w) }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Deltas, { delta: lastPick?.delta ?? {}, lang })
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(Box_default, { flexDirection: "column", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
     header(run, label, moved),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
     stage(lines, pos.line, pos.chars, below, belowRows)
   ] });
 }
-var import_react37, import_jsx_runtime10, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, MINI_ROWS, MIN_MINI_ROWS, SIDE_TEXT, MINI_SIDE_TEXT, TOP_GAP, CALM_MS;
+var import_react37, import_jsx_runtime11, METER_COLOR, INSIGHT_READS, PORTRAIT_ROWS, MIN_PORTRAIT_ROWS, MINI_ROWS, MIN_MINI_ROWS, SIDE_TEXT, MINI_SIDE_TEXT, TOP_GAP, CALM_MS;
 var init_Friday = __esm({
   async "src/ui/Friday.tsx"() {
     "use strict";
@@ -28559,7 +28625,7 @@ var init_Friday = __esm({
     await init_mouse();
     await init_Pixel();
     init_text();
-    import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
     METER_COLOR = { q: "green", p: "cyan", m: "yellow", t: "magenta" };
     INSIGHT_READS = 3;
     PORTRAIT_ROWS = SPRITE_H / 2;
@@ -28582,10 +28648,10 @@ function GameCrashed({ lang, active, blocked, width, setHint, onExit }) {
     { isActive: active }
   );
   useHint(setHint, t(lang, "gm_crashed_keys"), active);
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Para, { text: t(lang, "gm_crashed"), width: width - 1, color: "yellow" }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "cyan", children: t(lang, "gm_crashed_keys") }) })
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "gm_crashed"), width: width - 1, color: "yellow" }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: t(lang, "gm_crashed_keys") }) })
   ] });
 }
 function Game(props) {
@@ -28607,9 +28673,9 @@ function Game(props) {
   );
   useHint(setHint, t(lang, "gm_hub_keys"), active && !arcade);
   const exit = () => openGame(null);
-  const screen = arcade === "friday" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Friday, { ...props, onExit: exit }) : arcade === "dungeon" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Dungeon, { ...props, onExit: exit }) : arcade === "puzzle" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Puzzle, { ...props, onExit: exit }) : arcade === "sprint" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Sprint, { ...props, onExit: exit }) : null;
+  const screen = arcade === "friday" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Friday, { ...props, onExit: exit }) : arcade === "dungeon" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Dungeon, { ...props, onExit: exit }) : arcade === "puzzle" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Puzzle, { ...props, onExit: exit }) : arcade === "sprint" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Sprint, { ...props, onExit: exit }) : null;
   if (screen)
-    return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(GameGuard, { fallback: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(GameCrashed, { ...props, onExit: exit }), children: screen }, arcade);
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameGuard, { fallback: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameCrashed, { ...props, onExit: exit }), children: screen }, arcade);
   const today = localDay(now);
   const status = (id) => {
     if (id === "friday") {
@@ -28639,34 +28705,34 @@ function Game(props) {
     puzzleDays ? t(lang, "gm_rec_puzzle", { n: puzzleDays }) : "",
     st.best.wpm ? t(lang, "gm_rec_wpm", { n: st.best.wpm }) : ""
   ].filter(Boolean);
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, children: t(lang, "gm_hub") }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }),
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "gm_hub") }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
     GAMES.map((g, i) => {
       const on = i === cursor;
       const [right, color] = status(g.id);
-      return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Click, { flexDirection: "column", marginBottom: 1, onClick: () => pressKey(String(i + 1)), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Box_default, { width: w, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "cyan", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Click, { flexDirection: "column", marginBottom: 1, onClick: () => pressKey(String(i + 1)), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "cyan", children: [
               i + 1,
               " "
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: on, children: t(lang, g.name) })
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: on, children: t(lang, g.name) })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color, children: right })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color, children: right })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
           "    ",
           t(lang, g.desc)
         ] })
       ] }, g.id);
     }),
-    records.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
+    records.length ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
   ] });
 }
-var import_react38, import_jsx_runtime11, GAMES, GameGuard;
+var import_react38, import_jsx_runtime12, GAMES, GameGuard;
 var init_Game = __esm({
   async "src/ui/Game.tsx"() {
     "use strict";
@@ -28684,7 +28750,7 @@ var init_Game = __esm({
     await init_Sprint();
     await init_Friday();
     init_friday();
-    import_jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
     GAMES = [
       { id: "friday", name: "fr_name", desc: "fr_desc" },
       { id: "dungeon", name: "gd_name", desc: "gd_desc" },
@@ -28753,12 +28819,12 @@ function Me(props) {
   if (screen === "settings") {
     const valueW = Math.max(...toggles.map((x) => stringWidth(x.value(cfg))));
     const labelW = Math.max(8, Math.min(w - 2 - valueW, Math.max(...toggles.map((x) => stringWidth(t(lang, x.label)))) + 2));
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, children: t(lang, "set_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
       toggles.map((x, i) => {
         const on = i === cursor;
-        return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+        return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
           Click,
           {
             onClick: () => {
@@ -28766,9 +28832,9 @@ function Me(props) {
               setCfg(x.next(cfg));
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: 2, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { width: labelW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, x.label), width: labelW - 1, bold: on }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: on ? "cyan" : "gray", children: x.value(cfg) })
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { width: 2, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { width: labelW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, x.label), width: labelW - 1, bold: on }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: on ? "cyan" : "gray", children: x.value(cfg) })
             ]
           },
           x.key
@@ -28778,16 +28844,16 @@ function Me(props) {
   }
   if (screen === "achievements") {
     const shown = ACHIEVEMENTS.slice(scroll, scroll + Math.floor(achRows / 2));
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "ach_title", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, children: t(lang, "ach_title", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
       shown.map((a) => {
         const got = !!st.achievements[a.id];
-        return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: got ? "yellow" : "gray", children: got ? "\u{1F3C6} " : "\xB7  " }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: got, color: got ? void 0 : "gray", children: a.name[lang] })
+        return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { wrap: "truncate-end", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: got ? "yellow" : "gray", children: got ? "\u{1F3C6} " : "\xB7  " }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: got, color: got ? void 0 : "gray", children: a.name[lang] })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
             "   ",
             a.desc[lang],
             got ? `  ${localDay(st.achievements[a.id])}` : ""
@@ -28798,21 +28864,21 @@ function Me(props) {
   }
   const r = weekStats(st, weekKey(now));
   const latest = [...unlocked].sort((a, b) => st.achievements[b.id] - st.achievements[a.id])[0];
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Today, { st, lang, width: w, now }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files > 0 ? t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) : t(lang, "me_week_none") }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Click, { onClick: () => pressKey("c"), children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: t(lang, "me_ach", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
-      latest ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { color: "gray", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Today, { st, lang, width: w, now }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files > 0 ? t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) : t(lang, "me_week_none") }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("c"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { wrap: "truncate-end", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: t(lang, "me_ach", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
+      latest ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { color: "gray", children: [
         " \xB7 ",
         t(lang, "me_ach_recent", { name: latest.name[lang] })
       ] }) : null
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Para, { text: t(lang, "me_about", { v: appVersion(), repo: REPO }), width: w, color: "gray" })
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "me_about", { v: appVersion(), repo: REPO }), width: w, color: "gray" })
   ] });
 }
-var import_react39, import_jsx_runtime12, REPO;
+var import_react39, import_jsx_runtime13, REPO;
 var init_Me = __esm({
   async "src/ui/Me.tsx"() {
     "use strict";
@@ -28826,7 +28892,7 @@ var init_Me = __esm({
     await init_common();
     await init_mouse();
     await init_Today();
-    import_jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
     REPO = "github.com/JaspinXu/Cowait";
   }
 });
@@ -30459,107 +30525,107 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
   (0, import_react40.useEffect)(() => () => void phone.present(null), []);
   const hint2 = !kind ? t(lang, "ph_keys_pick") : line.value !== null ? t(lang, "ph_path_keys") : status === "on" ? t(lang, docked ? view.viewing ? "ph_keys_dock_view" : "ph_keys_dock_on" : "ph_keys_on") : status === "hidden" ? t(lang, docked ? "ph_keys_dock_hidden" : "ph_keys_hidden") : tool === "pane" ? t(lang, "ph_keys_pane") : t(lang, "ph_keys_off");
   useHint(setHint, hint2, active);
-  const follow = /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("f"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { wrap: "truncate-end", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: cfg.phoneFollow ? "green" : "gray", children: cfg.phoneFollow ? "[\u2713] " : "[ ] " }),
+  const follow = /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey("f"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { wrap: "truncate-end", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: cfg.phoneFollow ? "green" : "gray", children: cfg.phoneFollow ? "[\u2713] " : "[ ] " }),
     t(lang, docked ? "ph_follow_short" : "ph_follow")
   ] }) });
   if (!kind) {
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "ph_title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_intro"), width: w, color: "gray" }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, children: t(lang, "ph_pick") }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginTop: 1, children: ["iphone", "android"].map((k) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { marginRight: 2, onClick: () => choose2(k), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: pick3 === k, bold: pick3 === k, color: pick3 === k ? "cyan" : void 0, children: `  ${t(lang, k === "iphone" ? "ph_iphone" : "ph_android")}  ` }) }, k)) })
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "ph_title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "ph_intro"), width: w, color: "gray" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, children: t(lang, "ph_pick") }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { marginTop: 1, children: ["iphone", "android"].map((k) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { marginRight: 2, onClick: () => choose2(k), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: pick3 === k, bold: pick3 === k, color: pick3 === k ? "cyan" : void 0, children: `  ${t(lang, k === "iphone" ? "ph_iphone" : "ph_android")}  ` }) }, k)) })
     ] });
   }
-  const header = /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, wrap: "truncate-end", children: tool ? t(lang, `ph_via_${tool}`) : t(lang, "ph_iphone") }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("c"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_change") }) })
+  const header = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { width: w, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, wrap: "truncate-end", children: tool ? t(lang, `ph_via_${tool}`) : t(lang, "ph_iphone") }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("c"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "ph_change") }) })
   ] });
   if (!tool) {
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width: w, children: [
       header,
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_no_tool"), width: w, color: "yellow" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "ph_no_tool"), width: w, color: "yellow" })
     ] });
   }
   const name = toolName(tool, lang);
   if ((status === "on" || status === "hidden") && docked) {
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: topRef, flexDirection: "column", width: w, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { ref: topRef, flexDirection: "column", width: w, children: [
         header,
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, wrap: "truncate-end", color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_dock_on" : "ph_dock_hidden", { tool: name }) }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_dock_redo") }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, wrap: "truncate-end", color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_dock_on" : "ph_dock_hidden", { tool: name }) }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, children: t(lang, "ph_dock_redo") }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
         ] }),
         follow,
         status === "on" && view.viewing ? (
           // The phone's buttons, as keycaps: a row, or two in a narrow panel.
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { width: w, flexWrap: "wrap", children: PHONE_KEYS.map((k) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginRight: 1, onClick: () => phoneKey(k.id), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "gray", children: ` ${t(lang, k.label)} ` }) }, k.id)) })
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: w, flexWrap: "wrap", children: PHONE_KEYS.map((k) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginRight: 1, onClick: () => phoneKey(k.id), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, color: "gray", children: ` ${t(lang, k.label)} ` }) }, k.id)) })
         ) : null
       ] }),
-      status === "hidden" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { marginTop: 1, flexDirection: "column", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_dock_hint"), width: w, color: "gray" }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, tool === "pane" ? "ph_tip_pane_dock" : `ph_tip_${tool}`), width: w, color: "gray" })
+      status === "hidden" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { marginTop: 1, flexDirection: "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "ph_dock_hint"), width: w, color: "gray" }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, tool === "pane" ? "ph_tip_pane_dock" : `ph_tip_${tool}`), width: w, color: "gray" })
       ] }) : null
     ] });
   }
   if (status === "on" || status === "hidden") {
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
       header,
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { bold: true, color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_on" : "ph_hidden", { tool: name }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { marginTop: 1, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { marginRight: 2, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { marginRight: 2, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_redock") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: status === "on" ? "green" : "gray", children: t(lang, status === "on" ? "ph_on" : "ph_hidden", { tool: name }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { marginTop: 1, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { marginRight: 2, onClick: () => pressKey(status === "on" ? "h" : KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, color: "cyan", children: t(lang, status === "on" ? "ph_hide" : "ph_show") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { marginRight: 2, onClick: () => pressKey("r"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, children: t(lang, "ph_redock") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey("x"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, children: t(lang, "ph_close") }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
       follow,
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-      view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_pane_wait"), width: w, color: "yellow" }) : null,
-      view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }) : null,
-      view.paneOwn && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_pane_own"), width: w, color: "gray" }) : null,
-      view.paneOwn && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_tip_${tool}`), width: w, color: "gray" })
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+      view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "ph_pane_wait"), width: w, color: "yellow" }) : null,
+      view.waiting && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }) : null,
+      view.paneOwn && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "ph_pane_own"), width: w, color: "gray" }) : null,
+      view.paneOwn && status === "on" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, `ph_tip_${tool}`), width: w, color: "gray" })
     ] });
   }
   const actW = (s) => s.action && s.state !== "ok" ? stringWidth(t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url")) + 3 : 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { ref: rootRef, flexDirection: "column", width: w, children: [
     header,
-    !env2 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", children: t(lang, "ph_checking") }) : list.map((s, i) => {
+    !env2 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "ph_checking") }) : list.map((s, i) => {
       const how = HOW[s.id];
       const label = s.action ? t(lang, s.action.kind === "copy" ? "ph_act_copy" : "ph_act_url") : "";
-      return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", marginTop: i === 0 ? 1 : 0, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { width: w, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { width: 3, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: s.state === "ok" ? "green" : s.state === "todo" ? "yellow" : "gray", children: s.state === "ok" ? "\u2713" : s.state === "todo" ? "\u2717" : "\xB7" }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: `${i + 1}. ${t(lang, `ph_s_${s.id}`)}`, width: w - 3 - actW(s), color: s.state === "ok" ? "gray" : void 0 }) }),
-          actW(s) ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => runStep(s), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { color: "cyan", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", marginTop: i === 0 ? 1 : 0, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { width: w, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: 3, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: s.state === "ok" ? "green" : s.state === "todo" ? "yellow" : "gray", children: s.state === "ok" ? "\u2713" : s.state === "todo" ? "\u2717" : "\xB7" }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: `${i + 1}. ${t(lang, `ph_s_${s.id}`)}`, width: w - 3 - actW(s), color: s.state === "ok" ? "gray" : void 0 }) }),
+          actW(s) ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => runStep(s), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "cyan", children: [
             "[",
             label,
             "]"
           ] }) }) : null
         ] }),
-        how && s.state !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, how, { cmd: s.action?.kind === "copy" ? s.action.text : "", list: s.detail ?? "" }), width: w - 5, color: "gray" }) }) : null,
+        how && s.state !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, how, { cmd: s.action?.kind === "copy" ? s.action.text : "", list: s.detail ?? "" }), width: w - 5, color: "gray" }) }) : null,
         s.id === "pane" && s.state === "ok" && env2.pane ? (
           // Cowait starts this file: say which one, so a stray download is never run unseen.
-          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_runs", { path: tidyPath(env2.pane) }), width: w - 5, color: "gray" }) })
+          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "ph_runs", { path: tidyPath(env2.pane) }), width: w - 5, color: "gray" }) })
         ) : null,
-        s.id === "pane" && s.state === "todo" && cfg.panePath ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, "ph_gone", { path: tidyPath(cfg.panePath) }), width: w - 5, color: "yellow" }) }) : null
+        s.id === "pane" && s.state === "todo" && cfg.panePath ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { marginLeft: 5, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "ph_gone", { path: tidyPath(cfg.panePath) }), width: w - 5, color: "yellow" }) }) : null
       ] }, s.id);
     }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Box_default, { marginTop: 1, children: status === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "yellow", children: t(lang, "ph_opening") }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { inverse: true, bold: true, color: canOpen ? "green" : "gray", children: t(lang, "ph_open") }) }) }),
-    view.error && view.tool === tool && status === "off" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, `ph_err_${view.error}`, { tool: name, cmd: XDOTOOL_COMMAND }), width: w, color: "yellow" }) : null,
-    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(InputLine, { prompt: t(lang, "ph_path_prompt"), value: line.value }) : follow,
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, tool === "pane" ? "ph_third_pane" : "ph_third", { tool: name }), width: w, color: "gray" }),
-    triedWith(tool) !== "phone" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Para, { text: t(lang, triedWith(tool) === "emulator" ? "ph_emulator_only" : "ph_untested"), width: w, color: "gray" }) : null
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { marginTop: 1, children: status === "starting" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "yellow", children: t(lang, "ph_opening") }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: true, bold: true, color: canOpen ? "green" : "gray", children: t(lang, "ph_open") }) }) }),
+    view.error && view.tool === tool && status === "off" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, `ph_err_${view.error}`, { tool: name, cmd: XDOTOOL_COMMAND }), width: w, color: "yellow" }) : null,
+    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(InputLine, { prompt: t(lang, "ph_path_prompt"), value: line.value }) : follow,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, tool === "pane" ? "ph_third_pane" : "ph_third", { tool: name }), width: w, color: "gray" }),
+    triedWith(tool) !== "phone" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, triedWith(tool) === "emulator" ? "ph_emulator_only" : "ph_untested"), width: w, color: "gray" }) : null
   ] });
 }
-var import_react40, import_jsx_runtime13, tidyPath, DOCK_TOP, PHONE_KEYS, toolName, HOW;
+var import_react40, import_jsx_runtime14, tidyPath, DOCK_TOP, PHONE_KEYS, toolName, HOW;
 var init_Phone = __esm({
   async "src/ui/Phone.tsx"() {
     "use strict";
@@ -30570,7 +30636,7 @@ var init_Phone = __esm({
     init_phone();
     await init_common();
     await init_mouse();
-    import_jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
     tidyPath = (p) => {
       const home = os8.homedir();
       return p.toLowerCase().startsWith(home.toLowerCase()) ? "~" + p.slice(home.length) : p;
@@ -30672,58 +30738,65 @@ function noteTarget(s, here = process.cwd()) {
 function Help({ lang, width }) {
   const h = helpContent(lang);
   const keyW = lang === "zh" ? 9 : 11;
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: h.intro, width }),
-    h.sections.map((sec) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, children: sec.title }),
-      sec.rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "cyan", children: k }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: d, width: width - keyW })
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: h.intro, width }),
+    h.sections.map((sec) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", marginTop: 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, children: sec.title }),
+      sec.rows.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "cyan", children: k }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: d, width: width - keyW })
       ] }, k))
     ] }, sec.title))
   ] });
 }
-function Welcome({ lang, width, height, hooked, cwd: cwd2, inProject }) {
-  const stepsList = [
+function Welcome({ lang, width, height, hooked, cwd: cwd2, inProject, trial, motion }) {
+  const steps2 = [
     [t(lang, "wl_s1"), t(lang, "wl_s1_d")],
     [t(lang, "wl_s2"), t(lang, "wl_s2_d")],
     [t(lang, "wl_s3"), t(lang, "wl_s3_d")]
   ];
-  const labW = lang === "zh" ? 6 : 9;
-  const keyW = 7;
+  const labW = lang === "zh" ? 4 : 6;
+  const keyW = 8;
   const here = t(lang, "wl_here");
   const folder = shortPath(cwd2, width - keyW - stringWidth(here) - 2);
-  const opts = hooked ? [["Enter", KEY.enter, t(lang, "wl_start"), void 0, true]] : inProject ? [
-    ["Enter", KEY.enter, folder ? `${here}  ${folder}` : here, void 0, true],
-    ["g", "g", t(lang, "wl_global"), "gray", false]
+  const opts = trial ? [["Enter", KEY.enter, t(lang, "wl_demo")]] : hooked ? [["Enter", KEY.enter, t(lang, "wl_start")]] : inProject ? [
+    ["Enter", KEY.enter, here, folder, t(lang, "wl_here_d")],
+    ["g", "g", t(lang, "wl_global")]
   ] : (
     // The home folder is no project: there is no "this project" to offer.
-    [["g", "g", t(lang, "wl_global"), void 0, true]]
+    [["g", "g", t(lang, "wl_global")]]
   );
-  opts.push(["d", "d", t(lang, "wl_demo"), "gray", false]);
-  if (!hooked) opts.push(["Esc", KEY.esc, t(lang, "wl_later"), "gray", false]);
-  opts.push(["L", "L", t(lang, "wl_lang"), "gray", false]);
-  const status = t(lang, hooked ? "wl_ready" : inProject ? "wl_connect" : "wl_home");
+  if (!trial) opts.push(["d", "d", t(lang, "wl_demo")]);
+  if (!hooked && !trial) opts.push(["Esc", KEY.esc, t(lang, "wl_later")]);
+  opts.push(["L", "L", t(lang, "wl_lang")]);
+  const status = t(lang, trial ? "wl_trial" : hooked ? "wl_ready" : inProject ? "wl_connect" : "wl_home");
   const lines = (s, w) => wrapText(s, w).length;
-  const introH = lines(t(lang, "wl_lead"), width) + 2 + stepsList.reduce((n, [, d]) => n + lines(d, width - labW), 0) + 1;
-  const choicesH = lines(status, width) + lines(t(lang, "wl_mouse"), width) + opts.reduce((n, o) => n + lines(o[2], width - keyW), 0);
-  const intro = 1 + introH + choicesH <= height;
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "wl_title") }),
-    intro ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_lead"), width }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
-      stepsList.map(([k, d], i) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: labW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: `${i + 1} ${k}` }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: d, width: width - labW })
-      ] }, k)),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " })
-    ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: status, width, color: hooked ? "green" : "yellow", bold: !hooked }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "wl_mouse"), width, color: "gray" }),
-    opts.map(([k, press2, text, color, strong]) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Click, { onClick: () => pressKey(press2), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "cyan", bold: true, children: k }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text, width: width - keyW, color, bold: strong })
+  const textW = pipFits(width) ? width - PIP_H * 2 - 2 : width;
+  const introH = 1 + lines(t(lang, "wl_lead"), textW) + 1 + steps2.reduce((n, [, d]) => n + lines(d, textW - labW), 0);
+  const choicesH = lines(status, width) + (trial ? 1 : 0) + opts.reduce((n, o) => n + lines(o[2], width - keyW) + (o[4] ? lines(o[4], width - keyW) : 0), 0);
+  const intro = Math.max(introH, pipFits(width) ? PIP_H : 0) + 1 + choicesH <= height;
+  const title = /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "wl_title") });
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    intro ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { marginBottom: 1, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(WithPip, { width, motion, mood: "smile", children: (w) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+      title,
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "wl_lead"), width: w }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { children: " " }),
+      steps2.map(([k, d]) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { width: labW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: "cyan", children: k }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: d, width: w - labW })
+      ] }, k))
+    ] }) }) }) : title,
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: status, width, color: hooked && !trial ? "green" : "yellow", bold: !hooked }),
+    trial ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, children: "npm install -g cowait-cli" }) : null,
+    opts.map(([k, press2, text, after, more], i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Click, { onClick: () => pressKey(press2), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { width: keyW, flexShrink: 0, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { inverse: true, bold: i === 0, color: i === 0 ? "cyan" : "gray", children: ` ${k} ` }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text, width: width - keyW, color: i === 0 ? void 0 : "gray", bold: i === 0 }),
+          after ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", children: `  ${after}` }) : null
+        ] }),
+        more ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: more, width: width - keyW, color: "gray" }) : null
+      ] })
     ] }, k))
   ] });
 }
@@ -30732,18 +30805,18 @@ function RecapView({ r, lang, width }) {
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, "0")}/${String(end.getDate()).padStart(2, "0")}`;
   const verdict = r.files === 0 ? r.learned > 0 ? "rc_none" : "rc_quiet" : (r.coverage ?? 0) >= 0.8 ? "rc_hi" : (r.coverage ?? 0) >= 0.5 ? "rc_mid" : "rc_lo";
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_turns", { n: r.turns, f: r.files }), width }),
-    r.files > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "rc_days", { n: r.activeDays, xp: r.xp }), width }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_turns", { n: r.turns, f: r.files }), width }),
+    r.files > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_days", { n: r.activeDays, xp: r.xp }), width }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { children: " " }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
   ] });
 }
-function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, onClose, notice }) {
+function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, trial = false, onClose, notice }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
   const widthRef = (0, import_react41.useRef)(cols);
@@ -31035,6 +31108,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     showToast(t(lang, busySessions(s).length ? "note_sent_busy" : "note_sent_idle"), "cyan");
   };
   const hookUp = (scope) => {
+    if (trial) return showToast(t(lang, "trial_first"), "yellow");
     try {
       install({ scope, cwd: cwd2 });
       setHooked(true);
@@ -31100,6 +31174,10 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const alert2 = alertRef.current;
     if (overlay2 === "welcome") {
       if (input === "L") setCfg({ ...cfg, lang: lang === "zh" ? "en" : "zh" });
+      else if (trial && (key2.return || input === "d") && onDemo) {
+        onDemo();
+        exit();
+      } else if (trial && input === "g") hookUp("user");
       else if (key2.return) {
         if (!hooked && !inProject) return showToast(t(lang, "i_home"), "yellow");
         if (!hooked) hookUp("project");
@@ -31158,7 +31236,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const working = busy.filter(([, x]) => x.status === "busy").sort((a, b) => (b[1].turnStart ?? 0) - (a[1].turnStart ?? 0));
   let statusEl;
   if (attention) {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
       "\u26A0 ",
       t(lang, "st_attention")
     ] });
@@ -31167,29 +31245,29 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     const elapsed = now - (w.turnStart ?? now);
     const eta = predictWait(st.history, w.cwd, elapsed);
     const usual = eta ?? predictWait(st.history, w.cwd);
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "green", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "green", children: [
         "\u25CF ",
         t(lang, "st_busy")
       ] }),
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, children: fmtDur(elapsed) }),
-      eta ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, children: fmtDur(elapsed) }),
+      eta ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "gray", children: [
         " / ",
         t(lang, "eta", { t: fmtDur(eta) })
-      ] }) : usual ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
+      ] }) : usual ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "gray", children: [
         " / ",
         t(lang, "st_longer")
       ] }) : null,
-      working.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "st_more", { n: working.length }) }) : null
+      working.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", children: t(lang, "st_more", { n: working.length }) }) : null
     ] });
   } else if (Object.keys(st.sessions).length) {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "gray", children: [
       "\u25CB ",
       t(lang, "st_idle")
     ] });
   } else {
-    statusEl = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
+    statusEl = /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "gray", children: [
       "\u25CB ",
       t(lang, "st_none")
     ] });
@@ -31202,11 +31280,11 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   });
   const tabs = MODES.map((m, i) => {
     const on = m === mode && overlay !== "help";
-    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => goMode(m), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: tabText[i] }) }, m);
+    return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { flexShrink: 0, onClick: () => goMode(m), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: tabText[i] }) }, m);
   });
   if (cols < PANEL_MIN_COLS) {
     tipShown.current = null;
-    return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: t(lang, "too_narrow", { min: PANEL_MIN_COLS, n: cols }), width: cols, color: "yellow" });
+    return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "too_narrow", { min: PANEL_MIN_COLS, n: cols }), width: cols, color: "yellow" });
   }
   const width = cols;
   const autoTag = cfg.autoMode ? `${t(lang, "auto")} ` : "";
@@ -31249,57 +31327,57 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const target = noteOpen ? noteTarget(st) : {};
   const rule = "\u2500".repeat(Math.max(10, width - 1));
   const helpKey = t(lang, "help_key");
-  const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? "" : typing2 ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { flexDirection: "column", width, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { width: width - 1, children: [
+  const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? t(lang, "wl_mouse") : typing2 ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { width: width - 1, children: [
       demo ? (
         // Leaving the demo by mouse: the tag says how, and clicking it does it.
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginRight: 2, onClick: () => exit(), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "brand") }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "magenta", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { flexShrink: 0, marginRight: 2, onClick: () => exit(), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "brand") }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "magenta", children: [
             " ",
             t(lang, demo === "back" ? "demo_tag_back" : "demo_tag")
           ] })
         ] }) })
       ) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { wrap: "truncate-end", children: [
-        demo ? null : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { bold: true, color: "cyan", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { wrap: "truncate-end", children: [
+        demo ? null : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { bold: true, color: "cyan", children: [
           t(lang, "brand"),
           "  "
         ] }),
         statusEl
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => showToast(t(lang, "explain_wallet"), "yellow"), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { children: [
-        notesWaiting ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => showToast(t(lang, "explain_wallet"), "yellow"), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { children: [
+        notesWaiting ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
           "\u270E",
           notesWaiting,
           " "
         ] }) : null,
-        sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: sk.today ? "yellow" : "gray", children: [
+        sk.days > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: sk.today ? "yellow" : "gray", children: [
           "\u{1F525}",
           sk.days,
           " "
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
           "\u26A1",
           st.energy
         ] }),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "yellow", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
           "\u{1F4B0}",
           st.coins
         ] })
       ] }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { children: tabs }),
-      switchHint ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { flexShrink: 0, onClick: () => !note.isOpen() && !typingRef.current && pressKey(KEY.tab), children: switchHint === "\u21C4" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: cfg.autoMode ? "green" : "gray", children: "\u21C4" }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Text, { color: "gray", children: [
-        autoTag && switchHint !== "Tab \u21C4" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "green", children: autoTag }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { justifyContent: "space-between", width: width - 1, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { children: tabs }),
+      switchHint ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { flexShrink: 0, onClick: () => !note.isOpen() && !typingRef.current && pressKey(KEY.tab), children: switchHint === "\u21C4" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: cfg.autoMode ? "green" : "gray", children: "\u21C4" }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "gray", children: [
+        autoTag && switchHint !== "Tab \u21C4" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "green", children: autoTag }) : null,
         "Tab \u21C4"
       ] }) }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: rule }),
-    alert ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", children: rule }),
+    alert ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
       Click,
       {
         borderStyle: "round",
@@ -31309,8 +31387,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         flexDirection: "column",
         onClick: () => note.isOpen() || typingRef.current ? setAlert(null) : pressKey(KEY.enter),
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
-          /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(
             [
               [alert.sub, t(lang, alert.turn ? "alert_review" : "anykey")],
               [alert.sub, alert.turn ? t(lang, "alert_review_short") : ""],
@@ -31321,20 +31399,20 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         ]
       }
     ) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Welcome, { lang, width: width - 1, height: bodyH, hooked, cwd: cwd2, inProject }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-      tipText ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(Click, { width: width - 1, marginBottom: 1, onClick: () => seeTip(mode), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Para, { text: tipText, width: width - 1 - closeW, color: "yellow" }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Box_default, { flexShrink: 0, width: closeW, justifyContent: "flex-end", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: "gray", children: t(lang, "tip_close") }) })
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Welcome, { lang, width: width - 1, height: bodyH, hooked, cwd: cwd2, inProject, trial, motion: cfg.motion !== false }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+      tipText ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Click, { width: width - 1, marginBottom: 1, onClick: () => seeTip(mode), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: tipText, width: width - 1 - closeW, color: "yellow" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexShrink: 0, width: closeW, justifyContent: "flex-end", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", children: t(lang, "tip_close") }) })
       ] }) : null,
-      mode === "review" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Review, { ...modeProps }) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Game, { ...modeProps }) : mode === "learn" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Learn, { ...modeProps }) : mode === "phone" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Phone, { ...modeProps }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Me, { ...modeProps })
+      mode === "review" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Review, { ...modeProps }) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Game, { ...modeProps }) : mode === "learn" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Learn, { ...modeProps }) : mode === "phone" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Phone, { ...modeProps }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Me, { ...modeProps })
     ] }) }) }),
-    noteOpen ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(InputLine, { prompt: target.dir ? t(lang, "note_prompt_to", { dir: target.dir }) : t(lang, "note_prompt"), value: note.value ?? "" }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HintBar, { hint: t(lang, "note_hint"), width: width - 1 })
-    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Text, { color: toast.color, children: toastRows.join("\n") }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(HintBar, { hint: footer || " ", width: width - 1 })
+    noteOpen ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(InputLine, { prompt: target.dir ? t(lang, "note_prompt_to", { dir: target.dir }) : t(lang, "note_prompt"), value: note.value ?? "" }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(HintBar, { hint: t(lang, "note_hint"), width: width - 1 })
+    ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: toast.color, children: toastRows.join("\n") }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(HintBar, { hint: footer || " ", width: width - 1 })
   ] });
 }
-var import_react41, import_jsx_runtime14, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, TOAST_LINES, TIPS, inFight;
+var import_react41, import_jsx_runtime15, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, TOAST_LINES, TIPS, inFight;
 var init_App2 = __esm({
   async "src/ui/App.tsx"() {
     "use strict";
@@ -31351,6 +31429,7 @@ var init_App2 = __esm({
     init_install();
     init_paths();
     init_runtime();
+    await init_Pip();
     init_i18n();
     await init_Review();
     await init_Learn();
@@ -31361,7 +31440,7 @@ var init_App2 = __esm({
     await init_common();
     init_text();
     await init_mouse();
-    import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
+    import_jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
     SAVE_EVERY_MS = 3e3;
     FEEDBACK_MS = 2500;
     REWARD_MS = 3500;
@@ -32407,6 +32486,10 @@ ${t(lang, "not_tty_win")}` : ""));
     next = await panelOnce({});
   }
   await letGoOfPhone();
+  if (opts.demo && next === "quit") {
+    const lang = resolveLang(loadConfig());
+    console.log(["", t(lang, "demo_bye"), "", ...isTrial() ? ["  npm install -g cowait-cli"] : [], `  ${t(lang, "demo_bye_cd")}`, "  cowait split", ""].join("\n"));
+  }
   process.exit(0);
 }
 async function letGoOfPhone() {
@@ -32445,7 +32528,7 @@ async function panelOnce(opts) {
     saveState(state);
   } catch {
   }
-  const refreshed = opts.demo ? [] : ["user", "project"].map((sc) => refreshHooks(sc)).filter((r) => r !== null);
+  const refreshed = opts.demo || isTrial() ? [] : ["user", "project"].map((sc) => refreshHooks(sc)).filter((r) => r !== null);
   const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
   const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs17.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
@@ -32487,6 +32570,7 @@ async function panelOnce(opts) {
       cwd: process.cwd(),
       demo: opts.demo ? opts.back ? "back" : "quit" : void 0,
       onDemo: opts.demo ? void 0 : () => result2 = "demo",
+      trial: isTrial(),
       onClose: () => result2 = "closed",
       checkUpdate: opts.demo ? void 0 : () => checkUpdateCached(lang)
     }),

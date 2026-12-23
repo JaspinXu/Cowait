@@ -174,6 +174,16 @@ export function streak(s: State, now = Date.now()): { days: number; today: boole
   return { days: n, today: doneToday };
 }
 
+/** The last seven days, oldest first, today last: which of them counted towards a streak. */
+export function lastWeek(s: State, now = Date.now()): { day: string; weekday: number; on: boolean; today: boolean }[] {
+  const today = localDay(now);
+  return [6, 5, 4, 3, 2, 1, 0].map((back) => {
+    const day = shiftDay(today, -back);
+    const [y, m, d] = day.split('-').map(Number);
+    return { day, weekday: new Date(y, m - 1, d).getDay(), on: activeDay(s.days[day]), today: back === 0 };
+  });
+}
+
 // ---------------------------------------------------------------- quests
 
 export interface QuestDef {

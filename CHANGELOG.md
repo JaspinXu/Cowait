@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Pip shows you around**
+- **The welcome screen has a face and one question.** Pip, the robot from Friday Ship, says in a line what the panel does; the choices are key caps, and under Enter it says which file hooking up changes. In a pane under 56 columns or without colours the text has the whole width.
+- **Pip is there while you wait for Claude's first change, and smiles when everything is read.**
+- **The last seven days under your streak** (Me tab and the cleared Review tab): which of them counted, and whether today does yet.
+
+**Try it without installing**
+- **`npx cowait-cli demo`** is now the first line of the README and the website. When the demo ends it says how to go on: install, `cd` into a project, `cowait split`.
+- **Hooks are never written from an npx run** (or `pnpm dlx`, `bunx`). They would have pointed into a cache that gets cleaned, and failed on every tool call from then on. Such a run offers the demo and the install command instead.
+- **The website opens with a turn to review yourself**: press y and n in a terminal on the page, and a made-up Claude picks up your note.
+
 ## 1.4.0 · 2026-12-12
 
 **Open the change in your editor**

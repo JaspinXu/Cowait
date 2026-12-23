@@ -60,6 +60,14 @@ export function appVersion(): string {
   }
 }
 
+/**
+ * Run from a package runner's throwaway folder (npx, pnpm dlx, bunx): fine for a look round, but hooks
+ * written from here would point into a cache that gets cleaned, and then fail on every tool call.
+ */
+export function isTrial(root = packageRoot()): boolean {
+  return !isCompiled() && /[\\/](_npx|dlx(-[^\\/]*)?|bunx-[^\\/]*)[\\/]/.test(root);
+}
+
 /** argv that starts this Cowait again: the binary itself, or Node + dist/cli.js. */
 export function selfCommand(): string[] {
   if (isCompiled()) return [process.execPath];

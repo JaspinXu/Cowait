@@ -1,14 +1,19 @@
 import React from 'react';
 import { Box, Text } from 'ink';
-import { levelInfo, levelTitle, questProgress, streak, QUEST_ENERGY } from '../engine/progress.js';
+import { lastWeek, levelInfo, levelTitle, questProgress, streak, QUEST_ENERGY } from '../engine/progress.js';
 import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Meter, Para, padTo } from './common.js';
 
-/** Level, streak and today's quests: the "come back tomorrow" block (review empty state, Me tab). */
+/** Rows of Today with a streak going. */
+export const TODAY_H = 9;
+
+/** Level, streak, the last seven days and today's quests: the "come back tomorrow" block (review empty state, Me tab). */
 export function Today({ st, lang, width, now }: { st: State; lang: Lang; width: number; now: number }) {
   const lv = levelInfo(st.xp);
   const sk = streak(st, now);
+  const week = lastWeek(st, now);
+  const names = t(lang, 'me_weekdays').split(' ');
   const quests = questProgress(st, now);
   const head = t(lang, 'me_level', { l: lv.level, title: levelTitle(lv.level)[lang] });
   const nums = `${lv.into}/${lv.need}`;
@@ -27,6 +32,28 @@ export function Today({ st, lang, width, now }: { st: State; lang: Lang; width: 
           <Text color={sk.today ? 'green' : 'yellow'}> · {t(lang, sk.today ? 'me_streak_kept' : 'me_streak_todo')}</Text>
           {st.bestStreak > sk.days ? <Text color="gray"> · {t(lang, 'me_streak_best', { n: st.bestStreak })}</Text> : null}
         </Text>
+      ) : null}
+      {week.some((d) => d.on) ? (
+        // Two columns a day in both languages (一, Mo), the mark under the first of them.
+        <>
+          <Text>
+            {'   '}
+            {week.map((d) => (
+              <Text key={d.day} color={d.today ? undefined : 'gray'} bold={d.today}>
+                {names[d.weekday]}{'  '}
+              </Text>
+            ))}
+          </Text>
+          <Text>
+            {'   '}
+            {week.map((d) => (
+              <Text key={d.day} color={d.on ? 'yellow' : d.today ? 'cyan' : 'gray'}>
+                {d.on ? '●' : d.today ? '○' : '·'}
+                {'   '}
+              </Text>
+            ))}
+          </Text>
+        </>
       ) : (
         <Para text={t(lang, 'me_streak_zero')} width={width} color="gray" />
       )}

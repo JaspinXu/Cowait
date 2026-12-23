@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { appVersion, isBunfsPath, isCompiled, isWsl, manualSplit, packageRoot, panelEnv, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
+import { appVersion, isBunfsPath, isCompiled, isTrial, isWsl, manualSplit, packageRoot, panelEnv, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
 import { dataDir } from '../src/paths.js';
 import { hookExec, hookStatus, install, stableNode, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
 import { addNote } from '../src/feedback.js';
@@ -31,6 +31,22 @@ describe('standalone binary detection', () => {
 
   it('is false under Node', () => {
     expect(isCompiled()).toBe(false);
+  });
+});
+
+describe('a throwaway npx run', () => {
+  it('is told apart from an install and a clone', () => {
+    for (const p of ['/home/u/.npm/_npx/7b84b4/node_modules/cowait-cli', 'C:\\Users\\u\\AppData\\Local\\npm-cache\\_npx\\7b84\\node_modules\\cowait-cli', '/home/u/.cache/pnpm/dlx-4711/node_modules/cowait-cli', '/tmp/bunx-501-cowait-cli@latest/node_modules/cowait-cli'])
+      expect(isTrial(p), p).toBe(true);
+    for (const p of ['/usr/local/lib/node_modules/cowait-cli', 'G:\\Cowait', '/home/u/npx/Cowait', 'C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\cowait-cli'])
+      expect(isTrial(p), p).toBe(false);
+  });
+
+  it('writes no hooks: they would point into a cache that gets cleaned', () => {
+    tempHome();
+    const proj = tempDir('proj-');
+    expect(() => install({ scope: 'project', cwd: proj, trial: true })).toThrow(/npm install -g cowait-cli/);
+    expect(fs.existsSync(path.join(proj, '.claude'))).toBe(false);
   });
 });
 

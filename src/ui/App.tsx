@@ -14,6 +14,7 @@ import { addNote } from '../feedback.js';
 import { install, type Scope } from '../install.js';
 import { normPath, within } from '../paths.js';
 import { PANEL_MIN_COLS } from '../runtime.js';
+import { PIP_H, WithPip, pipFits } from './Pip.js';
 import { t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
 import { Review } from './Review.js';
 import { Learn } from './Learn.js';
@@ -109,6 +110,8 @@ export interface AppProps {
   demo?: 'quit' | 'back';
   /** The welcome screen asked to see the demo first: called just before the panel exits. */
   onDemo?: () => void;
+  /** Run from npx's throwaway folder: the demo is what this run is for, and hooking up needs an install first. */
+  trial?: boolean;
   /** `cowait close` asked it to quit: called just before the panel exits, so a demo does not hand back to the real panel. */
   onClose?: () => void;
   /** What the panel did on start that the user should hear about (hooks brought up to date, progress restored): one toast each. */
@@ -177,69 +180,88 @@ function Help({ lang, width }: { lang: Lang; width: number }) {
   );
 }
 
-function Welcome({ lang, width, height, hooked, cwd, inProject }: { lang: Lang; width: number; height: number; hooked: boolean; cwd: string; inProject: boolean }) {
-  const stepsList: [string, string][] = [
+function Welcome({ lang, width, height, hooked, cwd, inProject, trial, motion }: { lang: Lang; width: number; height: number; hooked: boolean; cwd: string; inProject: boolean; trial: boolean; motion: boolean }) {
+  const steps: [string, string][] = [
     [t(lang, 'wl_s1'), t(lang, 'wl_s1_d')],
     [t(lang, 'wl_s2'), t(lang, 'wl_s2_d')],
     [t(lang, 'wl_s3'), t(lang, 'wl_s3_d')],
   ];
-  // Kept compact: every choice must be on screen in a 60×26 split and an 80×24 terminal.
-  const labW = lang === 'zh' ? 6 : 9;
-  const keyW = 7;
+  const labW = lang === 'zh' ? 4 : 6;
+  const keyW = 8;
   const here = t(lang, 'wl_here');
   const folder = shortPath(cwd, width - keyW - stringWidth(here) - 2);
-  // [key shown, key pressed, text, colour, bold]
-  const opts: [string, string, string, string | undefined, boolean][] = hooked
-    ? [['Enter', KEY.enter, t(lang, 'wl_start'), undefined, true]]
-    : inProject
-      ? [
-          ['Enter', KEY.enter, folder ? `${here}  ${folder}` : here, undefined, true],
-          ['g', 'g', t(lang, 'wl_global'), 'gray', false],
-        ]
-      : // The home folder is no project: there is no "this project" to offer.
-        [['g', 'g', t(lang, 'wl_global'), undefined, true]];
-  opts.push(['d', 'd', t(lang, 'wl_demo'), 'gray', false]);
-  if (!hooked) opts.push(['Esc', KEY.esc, t(lang, 'wl_later'), 'gray', false]);
-  opts.push(['L', 'L', t(lang, 'wl_lang'), 'gray', false]);
-  const status = t(lang, hooked ? 'wl_ready' : inProject ? 'wl_connect' : 'wl_home');
-  // A pane too short for everything keeps the choices and drops the introduction.
+  // [key shown, key pressed, text, grey after it, a grey line under it]; the first one is the way on.
+  const opts: [string, string, string, string?, string?][] = trial
+    ? [['Enter', KEY.enter, t(lang, 'wl_demo')]]
+    : hooked
+      ? [['Enter', KEY.enter, t(lang, 'wl_start')]]
+      : inProject
+        ? [
+            ['Enter', KEY.enter, here, folder, t(lang, 'wl_here_d')],
+            ['g', 'g', t(lang, 'wl_global')],
+          ]
+        : // The home folder is no project: there is no "this project" to offer.
+          [['g', 'g', t(lang, 'wl_global')]];
+  if (!trial) opts.push(['d', 'd', t(lang, 'wl_demo')]);
+  if (!hooked && !trial) opts.push(['Esc', KEY.esc, t(lang, 'wl_later')]);
+  opts.push(['L', 'L', t(lang, 'wl_lang')]);
+  const status = t(lang, trial ? 'wl_trial' : hooked ? 'wl_ready' : inProject ? 'wl_connect' : 'wl_home');
+  // Every choice must be on screen in a 60×26 split and an 80×24 terminal: a pane too short for
+  // everything keeps the choices and drops the introduction.
   const lines = (s: string, w: number) => wrapText(s, w).length;
-  const introH = lines(t(lang, 'wl_lead'), width) + 2 + stepsList.reduce((n, [, d]) => n + lines(d, width - labW), 0) + 1;
-  const choicesH = lines(status, width) + lines(t(lang, 'wl_mouse'), width) + opts.reduce((n, o) => n + lines(o[2], width - keyW), 0);
-  const intro = 1 + introH + choicesH <= height;
+  const textW = pipFits(width) ? width - PIP_H * 2 - 2 : width;
+  const introH = 1 + lines(t(lang, 'wl_lead'), textW) + 1 + steps.reduce((n, [, d]) => n + lines(d, textW - labW), 0);
+  const choicesH = lines(status, width) + (trial ? 1 : 0) + opts.reduce((n, o) => n + lines(o[2], width - keyW) + (o[4] ? lines(o[4], width - keyW) : 0), 0);
+  const intro = Math.max(introH, pipFits(width) ? PIP_H : 0) + 1 + choicesH <= height;
+  const title = (
+    <Text bold color="cyan">
+      {t(lang, 'wl_title')}
+    </Text>
+  );
   return (
     <Box flexDirection="column" width={width}>
-      <Text bold color="cyan">
-        {t(lang, 'wl_title')}
-      </Text>
       {intro ? (
-        <>
-          <Para text={t(lang, 'wl_lead')} width={width} />
-          <Text> </Text>
-          {stepsList.map(([k, d], i) => (
-            <Box key={k}>
-              <Box width={labW} flexShrink={0}>
-                <Text bold color="cyan">
-                  {`${i + 1} ${k}`}
-                </Text>
-              </Box>
-              <Para text={d} width={width - labW} />
-            </Box>
-          ))}
-          <Text> </Text>
-        </>
-      ) : null}
-      <Para text={status} width={width} color={hooked ? 'green' : 'yellow'} bold={!hooked} />
-      <Para text={t(lang, 'wl_mouse')} width={width} color="gray" />
-      {/* Each choice is a whole clickable row; the key it stands for is shown on the left. */}
-      {opts.map(([k, press, text, color, strong]) => (
+        <Box marginBottom={1}>
+          <WithPip width={width} motion={motion} mood="smile">
+            {(w) => (
+              <>
+                {title}
+                <Para text={t(lang, 'wl_lead')} width={w} />
+                <Text> </Text>
+                {steps.map(([k, d]) => (
+                  <Box key={k}>
+                    <Box width={labW} flexShrink={0}>
+                      <Text bold color="cyan">
+                        {k}
+                      </Text>
+                    </Box>
+                    <Para text={d} width={w - labW} />
+                  </Box>
+                ))}
+              </>
+            )}
+          </WithPip>
+        </Box>
+      ) : (
+        title
+      )}
+      <Para text={status} width={width} color={hooked && !trial ? 'green' : 'yellow'} bold={!hooked} />
+      {trial ? <Text bold>{'npm install -g cowait-cli'}</Text> : null}
+      {/* Each choice is a whole clickable row, its key drawn as a key cap on the left. */}
+      {opts.map(([k, press, text, after, more], i) => (
         <Click key={k} onClick={() => pressKey(press)}>
           <Box width={keyW} flexShrink={0}>
-            <Text color="cyan" bold>
-              {k}
+            <Text inverse bold={i === 0} color={i === 0 ? 'cyan' : 'gray'}>
+              {` ${k} `}
             </Text>
           </Box>
-          <Para text={text} width={width - keyW} color={color} bold={strong} />
+          <Box flexDirection="column">
+            <Text>
+              <Para text={text} width={width - keyW} color={i === 0 ? undefined : 'gray'} bold={i === 0} />
+              {after ? <Text color="gray">{`  ${after}`}</Text> : null}
+            </Text>
+            {more ? <Para text={more} width={width - keyW} color="gray" /> : null}
+          </Box>
         </Click>
       ))}
     </Box>
@@ -267,7 +289,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   );
 }
 
-export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, onClose, notice }: AppProps) {
+export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, trial = false, onClose, notice }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
   const widthRef = useRef(cols);
@@ -614,6 +636,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   };
 
   const hookUp = (scope: Scope) => {
+    if (trial) return showToast(t(lang, 'trial_first'), 'yellow');
     try {
       install({ scope, cwd });
       setHooked(true);
@@ -691,6 +714,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const alert = alertRef.current;
     if (overlay === 'welcome') {
       if (input === 'L') setCfg({ ...cfg, lang: lang === 'zh' ? 'en' : 'zh' });
+      else if (trial && (key.return || input === 'd') && onDemo) {
+        onDemo();
+        exit();
+      } else if (trial && input === 'g') hookUp('user');
       else if (key.return) {
         // In the home folder there is no project to hook up: say where to run Cowait instead.
         if (!hooked && !inProject) return showToast(t(lang, 'i_home'), 'yellow');
@@ -852,7 +879,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       : overlay === 'recap'
         ? t(lang, 'anykey')
         : overlay === 'welcome'
-          ? ''
+          ? t(lang, 'wl_mouse')
           : typing
             ? hint
             : hint
@@ -934,7 +961,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         {/* flexShrink 0: content taller than the pane is clipped at the bottom, never squeezed line by line. */}
         <Box flexDirection="column" flexShrink={0}>
           {overlay === 'welcome' ? (
-            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} cwd={cwd} inProject={inProject} />
+            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} cwd={cwd} inProject={inProject} trial={trial} motion={cfg.motion !== false} />
           ) : overlay === 'recap' && recap ? (
             <Click onClick={() => pressKey(KEY.esc)}>
               <RecapView r={recap} lang={lang} width={width - 1} />

@@ -13,7 +13,8 @@ import { normPath } from '../paths.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
 import { InputLine, Para, fit, newNoteId, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
-import { Today } from './Today.js';
+import { TODAY_H, Today } from './Today.js';
+import { PIP_H, WithPip } from './Pip.js';
 
 // ---------------------------------------------------------------- honest reading time
 
@@ -395,55 +396,62 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     const working = !last && busySessions(st).length > 0;
     return (
       <Box flexDirection="column">
-        {setup === 'wait' ? (
-          <>
-            <Text bold color="cyan">
-              {t(lang, 'rv_wait')}
-            </Text>
-            <Para text={t(lang, 'rv_wait_d')} width={paraW} color="gray" />
-          </>
-        ) : setup ? (
-          <>
-            <Text bold color="yellow">
-              {t(lang, 'rv_setup')}
-            </Text>
-            {setup === 'hook' ? (
-              <Click onClick={() => pressKey('i')}>
-                <Para text={t(lang, 'rv_setup_cmd')} width={paraW} />
-              </Click>
-            ) : (
-              <Para text={t(lang, 'rv_setup_home')} width={paraW} />
-            )}
-            <Para text={t(lang, demoKey ? 'rv_setup_then_d' : 'rv_setup_then')} width={paraW} color="gray" />
-          </>
-        ) : (
-          <>
-            <Text bold color={last ? 'green' : working ? 'cyan' : undefined}>
-              {t(lang, last ? 'rv_empty' : working ? 'rv_empty_working' : 'rv_empty_first')}
-            </Text>
-            {last ? (
-              <Para
-                text={
-                  isRunning(last, st)
-                    ? t(lang, 'rv_last_running', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files })
-                    : t(lang, 'rv_last', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files, ago: fmtAgo(now - lastAt, lang) })
-                }
-                width={paraW}
-                color="gray"
-              />
-            ) : (
-              <Para text={t(lang, working ? 'rv_empty_working_d' : 'rv_empty_wait')} width={paraW} color="gray" />
-            )}
-          </>
-        )}
-        {fresh && demoKey && !working && (
-          <>
-            <Text> </Text>
-            <Click onClick={() => pressKey('d')}>
-              <Para text={t(lang, 'rv_demo')} width={paraW} color="magenta" />
-            </Click>
-          </>
-        )}
+        {/* Pip only where today's block still fits underneath. */}
+        <WithPip width={paraW} motion={cfg.motion !== false} mood={last ? 'smile' : 'neutral'} show={height >= PIP_H + (fresh ? 0 : 1 + TODAY_H)}>
+          {(w) => (
+            <>
+              {setup === 'wait' ? (
+                <>
+                  <Text bold color="cyan">
+                    {t(lang, 'rv_wait')}
+                  </Text>
+                  <Para text={t(lang, 'rv_wait_d')} width={w} color="gray" />
+                </>
+              ) : setup ? (
+                <>
+                  <Text bold color="yellow">
+                    {t(lang, 'rv_setup')}
+                  </Text>
+                  {setup === 'hook' ? (
+                    <Click onClick={() => pressKey('i')}>
+                      <Para text={t(lang, 'rv_setup_cmd')} width={w} />
+                    </Click>
+                  ) : (
+                    <Para text={t(lang, 'rv_setup_home')} width={w} />
+                  )}
+                  <Para text={t(lang, demoKey ? 'rv_setup_then_d' : 'rv_setup_then')} width={w} color="gray" />
+                </>
+              ) : (
+                <>
+                  <Text bold color={last ? 'green' : working ? 'cyan' : undefined}>
+                    {t(lang, last ? 'rv_empty' : working ? 'rv_empty_working' : 'rv_empty_first')}
+                  </Text>
+                  {last ? (
+                    <Para
+                      text={
+                        isRunning(last, st)
+                          ? t(lang, 'rv_last_running', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files })
+                          : t(lang, 'rv_last', { title: short(last.title ?? t(lang, 'rv_untitled'), 16), n: last.files, ago: fmtAgo(now - lastAt, lang) })
+                      }
+                      width={w}
+                      color="gray"
+                    />
+                  ) : (
+                    <Para text={t(lang, working ? 'rv_empty_working_d' : 'rv_empty_wait')} width={w} color="gray" />
+                  )}
+                </>
+              )}
+              {fresh && demoKey && !working && (
+                <>
+                  <Text> </Text>
+                  <Click onClick={() => pressKey('d')}>
+                    <Para text={t(lang, 'rv_demo')} width={w} color="magenta" />
+                  </Click>
+                </>
+              )}
+            </>
+          )}
+        </WithPip>
         {!fresh && (
           <>
             <Text> </Text>

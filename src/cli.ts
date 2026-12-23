@@ -36,7 +36,7 @@ import {
 import { statusLine } from './statusline.js';
 import { aiErrorText, apiHost, detectProvider, providerLabel } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
-import { appVersion, isCompiled, isWsl, manualSplit, panelEnv, selfCommand, splitPlan } from './runtime.js';
+import { appVersion, isCompiled, isTrial, isWsl, manualSplit, panelEnv, selfCommand, splitPlan } from './runtime.js';
 import { installKind, isNewer, latestVersion, packageManager, replacesInPlace, updateCommand } from './update.js';
 import { levelInfo, levelTitle, streak } from './engine/progress.js';
 
@@ -91,6 +91,11 @@ async function runPanel(opts: { demo?: boolean; fast?: boolean } = {}): Promise<
     next = await panelOnce({});
   }
   await letGoOfPhone();
+  // `cowait demo` on its own ends where a newcomer starts: say how to get from here to a real project.
+  if (opts.demo && next === 'quit') {
+    const lang = resolveLang(loadConfig());
+    console.log(['', t(lang, 'demo_bye'), '', ...(isTrial() ? ['  npm install -g cowait-cli'] : []), `  ${t(lang, 'demo_bye_cd')}`, '  cowait split', ''].join('\n'));
+  }
   process.exit(0);
 }
 
@@ -146,7 +151,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   // (Any past turn or card proves the hooks work somewhere, e.g. in another project folder.)
   // Hooks written by 1.1 or older are a shell command line that PowerShell cannot run: update them
   // in place (backup first), so an upgrade fixes Windows machines without a second install.
-  const refreshed = opts.demo ? [] : (['user', 'project'] as Scope[]).map((sc) => refreshHooks(sc)).filter((r) => r !== null);
+  const refreshed = opts.demo || isTrial() ? [] : (['user', 'project'] as Scope[]).map((sc) => refreshHooks(sc)).filter((r) => r !== null);
   const hooked = (['user', 'project'] as Scope[]).some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
   const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
@@ -194,6 +199,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
       cwd: process.cwd(),
       demo: opts.demo ? (opts.back ? 'back' : 'quit') : undefined,
       onDemo: opts.demo ? undefined : () => (result = 'demo'),
+      trial: isTrial(),
       onClose: () => (result = 'closed'),
       checkUpdate: opts.demo ? undefined : () => checkUpdateCached(lang),
     }),

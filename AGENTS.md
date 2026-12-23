@@ -25,13 +25,13 @@
 
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定、2026-12-10 复核）：不要加付费墙、许可证或 “Pro”，除非用户主动提。
 
-## 2. 当前状态（2026-12-12）
+## 2. 当前状态（2026-12-23）
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.4.0** 已发布（2026-12-12；npm `cowait-cli`、GitHub Release 五个平台、官网）。之后的改动写在 `CHANGELOG.md` 新开的 `## Unreleased`，**用户说发才发** |
+| 版本 | **1.4.0** 已发布（2026-12-12；npm `cowait-cli`、GitHub Release 五个平台、官网）。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`（现有：Pip 欢迎页、一周打卡、npx 护栏），**用户说发才发** |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
-| 官网 | https://jaspinxu.github.io/Cowait/ （`site/` 或 `docs/media/` 推到 main 就自动部署） |
+| 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务。README 用 CI 徽章，测试数不写死 |
 | 用户全局配置 | `~/.claude/settings.json` 没装 Cowait |
 | 在等别人的、本机装了什么 | 见 [docs/maintainer.md](docs/maintainer.md) |
@@ -125,6 +125,8 @@ promo/               宣传片的源（见 promo/README.md）
 - 按 60 列窄分屏设计，最少 40 列；大段文字用 `Para`/`Labeled`（Ink 只在空格处折行）。
 - **加一个新页面**：`App.tsx` 的页面列表、页签和 `TIPS`（第一次打开的提示），`i18n.ts` 的页签名、提示和帮助页一节，`useKeys` + `useHint`，`test/narrow.test.tsx` 的 60×26 溢出检查，两份 README。
 - 文字和终端：emoji 宽度不可靠（坑 4），显示外来文字前过 `safeText`。
+- **Pip 是 Cowait 的脸**：面板对用户说话的地方（欢迎、等第一处改动、全部看完）用 `ui/Pip.tsx` 的 `WithPip`，一屏最多一个，窄于 56 列或没有颜色时让位给文字；正在审代码的画面里不放。官网的 Pip 是 `fridayArt.ts` 同一份像素转成的 SVG。能按的东西画成键帽。
+- **先玩到再安装**：对外第一条命令是 `npx cowait-cli demo`。npx / dlx / bunx 里跑的（`runtime.ts` 的 `isTrial`）不写 hook，因为路径会指到会被清掉的缓存。
 - 测试：`renderSized` 测窄屏；换页面用 `press`、等状态用 `until`，等新画面才有的字，不用固定 `sleep`；按 `y` 之前要让卡片显示够时间（`isSkim`）。组件里按天判断用传下来的 `now`。
 - **完成标准**：`npm test` 全过 → `CHANGELOG.md` 的 Unreleased 写一条（用户看得到的变化）→ 用户看得到的就同步两份 README → 界面变了就 `npm run media` → `src/` 和 `dist/` 一起提交 → 推送 → 看 CI（`gh run watch`）。改了 hook 或审阅逻辑，再用真实 Claude Code 跑一轮。
 

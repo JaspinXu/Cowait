@@ -293,7 +293,7 @@ describe('first run', () => {
     await sleep(60);
     let f = app.lastFrame()!;
     expect(f).toContain('Welcome to Cowait');
-    expect(f).toContain('Hook up this project only');
+    expect(f).toContain('Hook up this project');
     // L switches the language right there.
     app.stdin.write('L');
     await sleep(60);
@@ -360,7 +360,7 @@ describe('first run', () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint={false} hooked={false} cwd={proj} />);
     await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
     const f = app.lastFrame()!;
-    expect(f).toContain('Hook up this project only');
+    expect(f).toContain('Hook up this project');
     expect(f).not.toContain('Hooked into Claude Code');
     app.unmount();
   });
@@ -373,10 +373,10 @@ describe('first run', () => {
     await until(() => loadState().onboarded);
     // Long after the "hooked up" toast is gone.
     await sleep(3000);
-    expect(app.lastFrame()).toContain('new Claude Code session');
+    expect(app.lastFrame()).toContain('Nothing after that?');
     emit({ t: Date.now(), k: 'prompt', sid: 's', cwd: proj });
-    await until(() => !(app.lastFrame() ?? '').includes('new Claude Code session'));
-    expect(app.lastFrame()).not.toContain('new Claude Code session');
+    await until(() => !(app.lastFrame() ?? '').includes('Nothing after that?'));
+    expect(app.lastFrame()).not.toContain('Nothing after that?');
     app.unmount();
   });
 
@@ -407,12 +407,44 @@ describe('first run', () => {
           const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={newState()} daily={0} pollMs={30} setupHint={!hooked} cwd={proj} />, cols, rows);
           await until(() => app.lastFrame().includes(t(lang, 'wl_title')));
           const f = app.lastFrame();
-          for (const k of hooked ? ['Enter', 'd', 'L'] : ['Enter', 'g', 'd', 'Esc', 'L']) expect(f, `${k} (hooked: ${hooked}):\n${f}`).toMatch(new RegExp(`^${k} `, 'm'));
+          for (const k of hooked ? ['Enter', 'd', 'L'] : ['Enter', 'g', 'd', 'Esc', 'L']) expect(f, `${k} (hooked: ${hooked}):\n${f}`).toMatch(new RegExp(`^ ${k} `, 'm'));
           expect(f).toContain(t(lang, 'wl_lang'));
           expect(widest(f)).toBeLessThanOrEqual(cols);
           app.unmount();
         }
       });
+
+  it('run through npx, the welcome screen offers the demo and an install, and hooks up nothing', async () => {
+    const proj = tempDir('proj-');
+    let demo = 0;
+    const app = renderSized(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint trial onDemo={() => demo++} cwd={proj} />, 60, 26);
+    await until(() => app.lastFrame().includes('Welcome to Cowait'));
+    expect(app.lastFrame()).toContain('npm install -g cowait-cli');
+    expect(app.lastFrame()).not.toContain('Hook up');
+    app.stdin.write('g');
+    await until(() => app.lastFrame().includes('install it to hook up'));
+    expect(app.lastFrame()).toContain('install it to hook up');
+    app.stdin.write('\r');
+    await until(() => demo > 0);
+    expect(demo).toBe(1);
+    expect(fs.existsSync(path.join(proj, '.claude'))).toBe(false);
+    app.unmount();
+  });
+
+  it('Pip greets you where there is room, and gives the space to the text where there is not', async () => {
+    const pixels = /[▀▄]{4}/;
+    for (const [cols, pip] of [
+      [60, true],
+      [44, false],
+    ] as const) {
+      const app = renderSized(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={tempDir('proj-')} />, cols, 30);
+      await until(() => app.lastFrame().includes('Hook up this project'));
+      if (pip) expect(app.lastFrame()).toMatch(pixels);
+      else expect(app.lastFrame()).not.toMatch(pixels);
+      expect(widest(app.lastFrame())).toBeLessThanOrEqual(cols);
+      app.unmount();
+    }
+  });
 
   /** Run with the home folder (and Claude Code's user settings) in a scratch folder. */
   const withHome = async (fn: (fake: string) => Promise<void>) => {
@@ -432,7 +464,7 @@ describe('first run', () => {
     withHome(async (fake) => {
       const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={fake} />);
       await until(() => (app.lastFrame() ?? '').includes('Welcome to Cowait'));
-      expect(app.lastFrame()).not.toContain('Hook up this project only');
+      expect(app.lastFrame()).not.toContain('Hook up this project');
       expect(app.lastFrame()).toContain('home folder');
       app.stdin.write('\r');
       await until(() => (app.lastFrame() ?? '').includes('project folder'));
@@ -458,8 +490,8 @@ describe('first run', () => {
           const app = renderSized(<App cfg={{ ...cfgEn, lang }} lang={lang} initial={newState()} daily={0} pollMs={30} setupHint cwd={fake} />, cols, rows);
           await until(() => app.lastFrame().includes(t(lang, 'wl_title')));
           const f = app.lastFrame();
-          for (const k of ['g', 'd', 'Esc', 'L']) expect(f, `${lang} ${cols}×${rows} ${k}:\n${f}`).toMatch(new RegExp(`^${k} `, 'm'));
-          expect(f).not.toMatch(/^Enter /m);
+          for (const k of ['g', 'd', 'Esc', 'L']) expect(f, `${lang} ${cols}×${rows} ${k}:\n${f}`).toMatch(new RegExp(`^ ${k} `, 'm'));
+          expect(f).not.toMatch(/^ Enter /m);
           expect(widest(f)).toBeLessThanOrEqual(cols);
           app.unmount();
         }

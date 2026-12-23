@@ -158,7 +158,7 @@ describe('cowait close', () => {
   it('closes a demo opened from the welcome screen, and the real panel does not come back', async () => {
     const p = startPanel();
     try {
-      expect(await p.waitFor(() => p.out().includes('Cowait gives you something to do')), p.out()).toBe(true);
+      expect(await p.waitFor(() => p.out().includes('I lay')), p.out()).toBe(true);
       await sleep(300);
       p.child.stdin.write('d');
       expect(await p.waitFor(() => fs.existsSync(path.join(p.home, 'demo', 'panel.lock'))), p.out()).toBe(true);
@@ -166,6 +166,22 @@ describe('cowait close', () => {
       expect(String(r.stdout) + String(r.stderr)).toMatch(/Closed the Cowait panel/);
       expect(await p.exited).toBe(0);
       expect(fs.existsSync(path.join(p.home, 'panel.lock'))).toBe(false);
+    } finally {
+      stop(p);
+    }
+  }, 30000);
+
+  it('a demo run on its own says how to go on once it is over, back on the ordinary screen', async () => {
+    const p = startPanel({ args: ['demo', '--fast'] });
+    try {
+      expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
+      await sleep(300);
+      p.child.stdin.write('q');
+      expect(await p.exited).toBe(0);
+      const after = p.out().slice(p.out().lastIndexOf('\x1b[?1049l'));
+      expect(after).toContain('cowait split');
+      // This copy is not a throwaway npx run: nothing to install first.
+      expect(after).not.toContain('npm install');
     } finally {
       stop(p);
     }
@@ -277,7 +293,7 @@ describe('panel in a shell that exports CI', () => {
     try {
       expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
       // The welcome screen, drawn while the panel runs (not only as it exits).
-      expect(await p.waitFor(() => p.out().includes('Cowait gives you something to do', p.out().indexOf('\x1b[?1049h')), 5000), JSON.stringify(p.out())).toBe(true);
+      expect(await p.waitFor(() => p.out().includes('I lay', p.out().indexOf('\x1b[?1049h')), 5000), JSON.stringify(p.out())).toBe(true);
       expect(p.child.exitCode).toBeNull();
     } finally {
       stop(p);

@@ -3,36 +3,37 @@
 # Cowait
 
 **See what each Claude Code turn changed, and steer Claude without stopping it.**
-Cowait is a small panel in the pane beside Claude Code. After every turn it lists the files Claude touched, under what you asked for. One key approves a file; one line of text reaches Claude on its very next step. While Claude works, the same panel has a pixel-art visual novel, quick games and flashcards, paid for by actually reading the changes.
+A small panel in the pane beside Claude Code. One key approves a file; one line of text reaches Claude on its very next step.
+Free, open source, everything stays on your machine.
 
 **English** · [简体中文](README.zh-CN.md)
 
 <img src="docs/media/demo-en.gif" alt="The Cowait panel while Claude works: a turn's files as they come in, two edits to one file folded together, a note Claude receives on its next step, Enter on the 'finished' alert jumps to that turn, approving the turn, the first scene of a Friday Ship week with pixel-art characters talking, the Me tab with level and streak" width="100%">
 
+<h3>
+<a href="https://jaspinxu.github.io/Cowait/?lang=en">Try a turn in your browser</a>&emsp;
+<a href="#quick-start">Install</a>&emsp;
+<a href="https://jaspinxu.github.io/Cowait/?lang=en#film">Watch the film</a>
+</h3>
+
 <p>
 <a href="https://www.npmjs.com/package/cowait-cli"><img src="https://img.shields.io/npm/v/cowait-cli?logo=npm&color=CB3837" alt="npm"></a>
 <a href="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml"><img src="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<img src="https://img.shields.io/badge/Claude%20Code-hooks-D97757?logo=anthropic&logoColor=white" alt="Claude Code hooks">
-<img src="https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-555" alt="Windows, macOS, Linux">
-<img src="https://img.shields.io/badge/UI-English%20%2F%20%E4%B8%AD%E6%96%87-6543ee" alt="English / Chinese">
-<img src="https://img.shields.io/badge/open%20source-free-2ea44f" alt="Open source and free">
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
 <a href="https://www.producthunt.com/products/cowait"><img src="https://img.shields.io/badge/Product%20Hunt-Cowait-DA552F?logo=producthunt&logoColor=white" alt="Cowait on Product Hunt"></a>
 </p>
-
-<h3>
-<a href="#quick-start">Quick start</a> ·
-<a href="#review">Review</a> ·
-<a href="#while-you-wait">While you wait</a> ·
-<a href="#privacy">Privacy</a> ·
-<a href="https://jaspinxu.github.io/Cowait/?lang=en#film">▶ The film</a>
-</h3>
 
 </div>
 
 ## Quick start
 
-You need Node.js 20 or newer and Claude Code 2.1.139 or newer (`claude update`).
+**Look first.** This plays a made-up Claude session you can click through. No install, no Claude Code needed, no setting changed:
+
+```bash
+npx cowait-cli demo
+```
+
+**Then use it on your own project.** You need Node.js 20 or newer and Claude Code 2.1.139 or newer (`claude update`).
 
 ```bash
 npm install -g cowait-cli     # the command is cowait
@@ -46,7 +47,6 @@ On the welcome screen press **Enter** to hook up this project, then give Claude 
 - **Undo:** `cowait uninstall`, then `npm rm -g cowait-cli`. Hooks of your own are never touched.
 - **Does it slow Claude down?** The hook takes about 50 ms per event (a little more after a shell command, when it asks git what changed), always exits 0 and has a hard 4-second limit.
 - **Does my code go anywhere?** No. Everything stays on your machine; the only network calls are a daily version check you can turn off and the AI flashcards when you ask for them. See [Privacy](#privacy).
-- **Just looking?** `cowait demo` runs a made-up Claude session you can click through (or press **d** in the panel until Claude's first change). No Claude Code needed, nothing changed.
 - **Terminal can't split by itself?** `cowait split` opens the pane in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2. Anywhere else (VS Code's terminal, a JetBrains IDE, macOS Terminal) it tells you how to split it, then run `cowait` in the new pane. The panel is laid out for 60 columns or more and needs at least 40.
 - **Other ways in:** a standalone binary without Node, a `/cowait` command inside Claude Code, or a git clone. See [More ways to install](#more-ways-to-install).
 
