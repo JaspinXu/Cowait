@@ -25,14 +25,14 @@
 
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定、2026-12-10 复核）：不要加付费墙、许可证或 “Pro”，除非用户主动提。
 
-## 2. 当前状态（2026-12-23）
+## 2. 当前状态（2026-12-24）
 
 | 项 | 状态 |
 |---|---|
 | 版本 | **1.5.0** 已发布（2026-12-23；npm `cowait-cli`、GitHub Release 五个平台、官网）：别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页、一周打卡、npx 护栏。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发** |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
-| 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
+| 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）；`agents.yml` 用真的 Gemini CLI、Qwen Code 加假模型跑一轮（改了相关代码跑，每周也跑）。README 用 CI 徽章，测试数不写死 |
 | 用户全局配置 | `~/.claude/settings.json` 没装 Cowait |
 | 在等别人的、本机装了什么 | 见 [docs/maintainer.md](docs/maintainer.md) |
 
@@ -117,7 +117,7 @@ promo/               宣传片的源（见 promo/README.md）
 | 一个设置 | `src/config.ts`（类型、默认值、`SETTING_RULES`），`ui/Me.tsx` 的 `toggles` | 两份 README 的配置表（`test/cli.test.ts` 会查） |
 | 奖励和数字 | `engine/economy.ts`、`engine/progress.ts`、`game/*.ts` | `docs/architecture.md` 的关键数字，README 的货币表 |
 | hook 记什么 | `src/events.ts`、`src/hook.ts` | 用真的 `claude -p` 验证（坑 22、25） |
-| 支持一个新的 AI 工具 | `src/agents.ts`、`src/tools.ts` 的表 | `test/agents.test.ts`、架构文档那一节；用真的会话验证（坑 37） |
+| 支持一个新的 AI 工具 | `src/agents.ts`、`src/tools.ts` 的表 | `test/agents.test.ts`、架构文档那一节；能换模型地址的加进 `test/agents.real.test.ts`（真的程序 + 假模型），不能的用真的会话验证（坑 37） |
 | 支持一个新的终端 | `runtime.ts` 的 `splitPlan` / `manualSplit` | `test/terminals.test.ts`（真终端，CI 里跑） |
 | 审阅怎么分组 | `engine/reducer.ts` | `test/turns.test.tsx`、`test/review.test.ts` |
 | 自动切到哪一页 | `engine/predict.ts` 的 `chooseMode` | `test/engine.test.ts` |

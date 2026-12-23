@@ -42,7 +42,7 @@
 | Shell | Windows PowerShell **5.1**；Claude Code CLI 跑在 Windows Terminal 里（`WT_SESSION` 有值） |
 | Node / npm | v24.22.1（`D:\nodejs`）/ npm 11.18.0，默认 registry 是 npmjs.org（`~/.npmrc`；以前是 npmmirror），缓存在 `D:\DevCache\npm` |
 | git | 2.55，`core.autocrlf=true`（仓库有 `.gitattributes` 强制 LF） |
-| 已装 | `gh`、`claude`、`codex`；ffmpeg（`D:\ffmpeg\bin`，在 PATH 里）；Python 3.13（Miniforge 的 `pytorch_env`，PATH 上的 `python` 就是它；2026-12-11 从 Anaconda 3.11 迁移，见 [docs/history/2026-12-11-python-migration.md](docs/history/2026-12-11-python-migration.md)）。**Bun 没装**，用 `npx --cache G:\Cowait\.npm-cache bun@1.4.4`（`compile.mjs` 会自己找）。WSL 的 Ubuntu 坏了（vhdx 丢了） |
+| 已装 | `gh`、`claude`、`codex`、`agy`（Antigravity CLI 1.6.3，2026-12-24 装的，两个账号都没有可用的订阅，没装 Cowait 的 hook）；ffmpeg（`D:\ffmpeg\bin`，在 PATH 里）；Python 3.13（Miniforge 的 `pytorch_env`，PATH 上的 `python` 就是它；2026-12-11 从 Anaconda 3.11 迁移，见 [docs/history/2026-12-11-python-migration.md](docs/history/2026-12-11-python-migration.md)）。**Bun 没装**，用 `npx --cache G:\Cowait\.npm-cache bun@1.4.4`（`compile.mjs` 会自己找）。WSL 的 Ubuntu 坏了（vhdx 丢了） |
 | 浏览器 | Chrome 在 `%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe`；也有 Edge |
 | 字体 | Consolas、微软雅黑、Segoe UI Emoji；没有 Cascadia |
 | 磁盘 | G: 约 43 GB 空闲；C: 约 64 GB 空闲（2026-12-23） |
