@@ -29,7 +29,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.4.0** 已发布（2026-12-12；npm `cowait-cli`、GitHub Release 五个平台、官网）。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`（现有：Pip 欢迎页、一周打卡、npx 护栏、别的 AI 工具、Ghostty 和不挑 shell 的分屏；下一版是 1.5.0，README 和官网已经写“1.5 起”），**用户说发才发** |
+| 版本 | **1.5.0** 已发布（2026-12-23；npm `cowait-cli`、GitHub Release 五个平台、官网）：别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页、一周打卡、npx 护栏。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发** |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
