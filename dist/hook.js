@@ -307,7 +307,7 @@ function fromGeminiTool(p) {
 function fromGemini(p) {
   switch (p.hook_event_name) {
     case "BeforeAgent":
-      return { ...p, hook_event_name: "UserPromptSubmit" };
+      return { ...p, hook_event_name: str(p.prompt).startsWith("[Cowait] ") ? "BetweenSteps" : "UserPromptSubmit" };
     case "AfterTool":
       return fromGeminiTool(p);
     case "AfterAgent":

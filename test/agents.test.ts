@@ -210,6 +210,18 @@ describe('Gemini CLI and Qwen Code', () => {
     expect(JSON.stringify(events)).not.toContain('SECRET');
   });
 
+  it('takes the note Gemini CLI was kept going with for part of the turn, not for a message of yours', () => {
+    send('gemini', { ...base, hook_event_name: 'BeforeAgent', prompt: 'fix it' });
+    note(base.cwd, base.session_id);
+    const { reason } = JSON.parse(send('gemini', { ...base, hook_event_name: 'AfterAgent', stop_hook_active: false })!);
+    // Gemini CLI 0.74 hands the reason to the model as a new message, hook included.
+    expect(send('gemini', { ...base, hook_event_name: 'BeforeAgent', prompt: reason })).toBeNull();
+    send('gemini', { ...base, hook_event_name: 'AfterAgent', stop_hook_active: true });
+    send('gemini', { ...base, hook_event_name: 'BeforeAgent', prompt: 'and the docs' });
+    const events = readEvents(home);
+    expect(events.map((e) => e.p ?? e.k)).toEqual(['fix it', 'delivered', 'stop', 'and the docs']);
+  });
+
   it('reads Qwen Code’s tools under Claude Code’s event names', () => {
     send('qwen', { ...base, hook_event_name: 'UserPromptSubmit', prompt: 'fix it' });
     send('qwen', { ...base, hook_event_name: 'PostToolUse', tool_name: 'write_file', tool_input: { file_path: '/proj/n.ts', content: 'hi' }, tool_response: { llmContent: 'ok', returnDisplay: { isNewFile: true } } });

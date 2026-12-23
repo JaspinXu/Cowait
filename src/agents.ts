@@ -206,7 +206,9 @@ function fromGeminiTool(p: any): Payload {
 function fromGemini(p: any): Payload | null {
   switch (p.hook_event_name) {
     case 'BeforeAgent':
-      return { ...p, hook_event_name: 'UserPromptSubmit' };
+      // A note that kept it going past its stop comes back as a message of its own (0.74): Cowait's
+      // words (formatNotes), not yours, and still the same turn.
+      return { ...p, hook_event_name: str(p.prompt).startsWith('[Cowait] ') ? 'BetweenSteps' : 'UserPromptSubmit' };
     case 'AfterTool':
       return fromGeminiTool(p);
     case 'AfterAgent':

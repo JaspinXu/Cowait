@@ -1,0 +1,42 @@
+name: Agents
+
+# The real Gemini CLI and Qwen Code with Cowait's hooks and a made-up model, so no account is needed.
+# Runs when that code changes, by hand, and once a week: these tools change their hooks without asking us.
+
+on:
+  push:
+    branches: [main, agents]
+    paths: [src/agents.ts, src/hook.ts, src/tools.ts, src/feedback.ts, test/agents.real.test.ts, .github/workflows/agents.yml]
+  pull_request:
+    paths: [src/agents.ts, src/hook.ts, src/tools.ts, src/feedback.ts, test/agents.real.test.ts, .github/workflows/agents.yml]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real:
+    name: Gemini CLI and Qwen Code (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      COWAIT_AGENTS: gemini,qwen
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - run: npm install -g --ignore-scripts @google/gemini-cli @qwen-code/qwen-code && gemini --version && qwen --version
+      - run: npx vitest run test/agents.real.test.ts
