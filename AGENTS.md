@@ -82,7 +82,7 @@ src/
   shelledits.ts      Bash/PowerShell 命令改了哪些文件（git status + mtime 窗口 + git diff）
   testdetect.ts      测试命令识别
   install.ts         settings.json 合并/还原、状态栏
-  runtime.ts         版本、独立可执行文件、splitPlan（各终端怎么分屏）、manualSplit（分不了时怎么手动分）
+  runtime.ts         版本、独立可执行文件、isTrial（npx 试玩不写 hook）、splitPlan（各终端怎么分屏）、manualSplit（分不了时怎么手动分）
   exepath.ts         安全地找程序（见第 4 节）；cli.ts、hook.ts 最先 import
   editor.ts          审阅页 `o`：找编辑器、算命令、Windows 上 .cmd 怎么安全启动
   update.ts / report.ts / statusline.ts / config.ts / paths.ts / fsutil.ts / text.ts
@@ -93,7 +93,7 @@ src/
                      engine（捉虫地牢）、meta（结算）、stack（栈机谜题）、sprint（代码速打）
   learn/             srs、decks、llm（Haiku）、generate
   phone.ts / phoneview.ts / winctl.ts   手机页：选工具、检测、摆窗口；Cowait 自己的 iPhone 窗口；各系统的窗口控制
-  ui/                App（外壳、轮询、浮层、提示）、Review、Game（列表）、Friday、Pixel、Dungeon、Puzzle、Sprint、
+  ui/                App（外壳、轮询、浮层、提示）、Pip（面板的脸）、Review、Game（列表）、Friday、Pixel、Dungeon、Puzzle、Sprint、
                      Learn、Phone、Me、Today（今日进度块）、common（useKeys、useHint、Para…）、mouse
   demo.ts            `cowait demo`；也给录图脚本提供数据
   cli.ts             所有子命令

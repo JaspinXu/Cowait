@@ -26,13 +26,18 @@ Claude 常用 Bash/PowerShell（`sed -i`、脚本、生成器）改文件，Edit
 `Review.tsx` 的模块级 `dwell` 累计每张卡当前内容（`id:处数`）**真正显示在屏幕上的时长**（切走、看帮助时暂停）。`y` 和 `Y` 都用 `isSkim(改动行数, 显示时长)` 判断：不够就算“没看就过”（通过但不加能量、不计覆盖率）。整轮每个文件都真看过 → `fullTurn`（每轮只奖励一次，`TurnMeta.full`）。放了 24 小时没人看的卡由 `sweep` 归档成跳过（`totals.expired`）。
 ## 进度（`engine/progress.ts`）
 
-调用方用 `track(s, 活动)` 记今天的 `DayStat`（`state.days`，留 120 天）和 XP；App 的 `update()` 之后调用 `settleProgress` 发放任务/成就/升级并返回事件（第一次 settle 时 `level === 0`，已经满足的成就静默发放，不刷屏）。连续天数只认“有用的一天”：审过 ≥1 个文件、刷 ≥5 张卡、或解出每日谜题。今日任务按日期哈希挑：审阅/学习/游戏各一个。周回顾：每周第一次打开时显示上周（`lastRecap` 记已显示的周）。
+调用方用 `track(s, 活动)` 记今天的 `DayStat`（`state.days`，留 120 天）和 XP；App 的 `update()` 之后调用 `settleProgress` 发放任务/成就/升级并返回事件（第一次 settle 时 `level === 0`，已经满足的成就静默发放，不刷屏）。「我」页和审阅页空着时的七天打卡行由 `lastWeek()` 从 `state.days` 算，没有另存数据。连续天数只认“有用的一天”：审过 ≥1 个文件、刷 ≥5 张卡、或解出每日谜题。今日任务按日期哈希挑：审阅/学习/游戏各一个。周回顾：每周第一次打开时显示上周（`lastRecap` 记已显示的周）。
 ## 留言
 
 每条带 `cwd` 和 `sid`；`claimNotes(cwd, sid)`：认领靠 `wx` 独占创建 `.claim` 文件（几个工具同时跑也只送一次，60 秒没删的认领算过期）；带 `sid` 的留言只给那个会话，除非它已结束（`SessionEnd` 记在 `<数据目录>/ended/`）或留言超过 30 分钟；不带 `sid` 的只拿当前目录等于或在留言项目之内的，**不拿父目录的**；子代理（payload 里有 `agent_id`）**不拿**留言。hook 的输出写成功之后才删留言。解析失败改名 `*.unreadable`，绝不静默删除。送达：`PostToolUse`/`UserPromptSubmit` 用 `additionalContext`；`Stop` 时 `stop_hook_active` 为假就 block 一次。
 ## 面板外壳（`ui/App.tsx`）
 
 五个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。每个页面第一次打开时顶上有一行黄色提示（`state.tips` 记看过的页面），第一次按键或点击就消失。欢迎页的 `d` 让 `cli.ts` 的 `runPanel` 先退出当前面板、在 `data/demo` 跑演示（`back` 模式），演示结束再打开真面板（`panelOnce` 循环）。
+
+欢迎页只问一件事：Pip 说一句面板是干什么的，下面是键帽样子的选项，Enter 那一项底下写明会改哪个文件（`.claude/settings.local.json`）。Pip（`ui/Pip.tsx` 的 `WithPip`）还出现在审阅页等第一处改动和全部看完的时候，和「周五上线」共用 `fridayArt.ts` 的像素；窄于 56 列（`MIN_W`）或终端没有颜色时不画，文字占满整行。
+## 试玩（npx / pnpm dlx / bunx）
+
+`runtime.ts` 的 `isTrial()` 看程序所在路径里有没有 `_npx`、`dlx`、`bunx-`。试玩时面板和 `cowait demo` 都能用，但**不写 hook**：hook 里记的是程序的绝对路径，这些目录是缓存，一清掉每次工具调用都会报错。三处一起守：`install()` 抛 `trial_first`，欢迎页的接入选项换成先安装的提示，`cli.ts` 不跑 `refreshHooks`。单独跑的 `cowait demo` 退出后在普通屏幕上打印下一步：试玩的先给安装命令，装过的直接给 `cowait split`。
 ## 鼠标（`ui/mouse.tsx`）
 
 `installMouse` 打开 SGR 鼠标上报、给 stdin 的 `read` 打补丁，把 `ESC [ < b ; x ; y M` 从按键流里拆出来；`Click` 组件记下自己在屏幕上的矩形（Yoga 布局算出来的），`dispatchMouse` 先命中测试再通知 `watchMouse`（先后顺序不能反：提示消失会让布局上移）。没点中任何东西时滚轮 = 上下键、右键 = Esc。底栏的按键提示也能点（`pressKey` 把按键注入 stdin）。`cfg.mouse=false` 关掉（拖动才能选中文字）。

@@ -15,7 +15,7 @@
 | 可被找到 | 统一叫 “Cowait for Claude Code”；`docs/compare.md`（+ zh-CN）和同类工具对比；仓库描述、话题、主页都设好了。awesome-claude-code：用户 2026-12-07 本人提交了 [#3923](https://github.com/hesreallyhim/awesome-claude-code/issues/3923)（分类 Session Monitors，机器人验证通过，等维护者审核；**规则要求真人提交**，Claude 只能预填表单）；Product Hunt、Google/Bing 收录由用户本人做过 |
 | 付费 | **没有**。1.0.0 开发中做过一版 Polar 许可证和 Pro/Team 方案，用户决定开源后整体删掉了（在 git 历史里，提交 `a99641e` 之后） |
 | 独立可执行文件 | Bun 编译。Windows x64 版在用户电脑上实测通过（面板、hook、doctor、install）；Linux x64 和 macOS arm64 在 v1.0.0 的 release workflow 冒烟测试里运行通过；linux-arm64、darwin-x64 只编译过、没运行过（本机 WSL 坏了） |
-| 用户电脑上的安装 | **2026-12-12 起 `G:\Cowait` 留着**（打磨那一轮重新 clone 的，`npm install` 过，可以直接 `npm test`、`node dist/cli.js demo`）；没有全局 `cowait` 链接，全局 settings 没装 hook，没有 `~/.cowait`，`data/scratch` 里的试验数据清掉了。之前几次（12-09、12-10、12-11）都是做完整体移进回收站。**接着开发**：`npm install -g G:\Cowait`（`cowait` 命令指向 clone）→ 在 `G:\Cowait` 里 `cowait install --project`。别同时 `npm i -g cowait-cli`：两个包都提供 `cowait` 命令会冲突 |
+| 用户电脑上的安装 | **2026-12-12 起 `G:\Cowait` 留着**（打磨那一轮重新 clone 的，`npm install` 过，可以直接 `npm test`、`node dist/cli.js demo`）；没有全局 `cowait` 链接，全局 settings 没装 hook，没有 `~/.cowait`，`data/scratch` 里的试验数据清掉了。2026-12-23 核对过：还是这样，`data/` 里只剩能重新生成的东西；这个 clone 的本地 git 身份设成了 `Zhaobin Xu`（全局是 `JaspinXu`）。之前几次（12-09、12-10、12-11）都是做完整体移进回收站。**接着开发**：`npm install -g G:\Cowait`（`cowait` 命令指向 clone）→ 在 `G:\Cowait` 里 `cowait install --project`。别同时 `npm i -g cowait-cli`：两个包都提供 `cowait` 命令会冲突 |
 | 数据目录 | `G:\Cowait\data`（clone 安装数据跟着程序走；npm 和独立可执行文件用 `~/.cowait`） |
 | **用户全局 Claude Code 配置** | **没装**。`C:\Users\19826\.claude\settings.json` 没动过；改全局之前必须再问用户 |
 | 项目级安装 | 重新 clone 后在 `G:\Cowait` 里 `cowait install --project`（写 `.claude/settings.local.json`，已 gitignore） |
@@ -33,7 +33,7 @@
 **发布清单**（仓库已经公开；下面每一步都要用户点头，用户没提之前不要做，也不要反复催）：
 1. 发新版本（例如 1.1.1）：改 `package.json`、`package-lock.json`、`site/index.html` 的 `softwareVersion` 和 CHANGELOG → `npm test` → 提交推送 → 推 `v1.1.1` 标签（`git -C G:/Cowait tag -a v1.1.1 -m "Cowait 1.1.1"`、`git -C G:/Cowait push origin v1.1.1`），release workflow 编译、签名、发 GitHub Release（`--generate-notes`，之后用 `gh release edit --notes-file` 换成 CHANGELOG 的内容）。npm 那步只在仓库 Secrets 有 `NPM_TOKEN`（granular token）时自动发；没有就按第 3 条手动发。
 2. 搜索收录：**已完成（2026-11-01）**。Google Search Console（网址前缀资源 `https://jaspinxu.github.io/Cowait/`，验证用的 meta 标签在 `site/index.html` 的 `<head>` 里，**别删**）和 Bing Webmaster Tools 都已验证，站点地图已提交，首页已请求收录。Bing 的 “AI Performance” 可以看 Copilot 等 AI 回答有没有引用官网。Product Hunt：用户已建好 https://www.producthunt.com/products/cowait ，预约 2026-11-02 太平洋时间 0:01（新加坡 16:01）上线，README、官网、llms.txt 都已链接。awesome-claude-code：已提交 #3923（见第 2 节）。被收录后可以在 README 加它的 "Mentioned in Awesome Claude Code" 徽章。
-3. 手动发 npm 新版本：命令里照样写 `--registry https://registry.npmjs.org`（这台电脑现在默认就是它，以前是 npmmirror，写上不会错）；在 Claude 的命令通道里没法完成两步验证，要用户在自己的 PowerShell 窗口里运行 `npm publish --registry https://registry.npmjs.org`（测试刚跑过可以加 `--ignore-scripts`），按 Enter 打开浏览器确认。登录会过期（1.1.0、1.4.0 时都过期了）：先 `npm login --registry https://registry.npmjs.org`，**登录后用 `npm whoami` 确认是 `jaspin` 再发**：令牌过期时 `npm publish` 报的是 404 不是 401，很容易看错（1.4.0 第一次就是用户睡着了、登录没完成，发布被拒）。从 PowerShell 开窗口用 `Start-Process wt.exe -ArgumentList '-w','<起个名字>','new-tab','--title','"带空格的标题要自己加引号"','powershell.exe','-NoExit','-File','"<脚本>"'`（`-w new` 在这里什么都不开；先去掉 `CLAUDE*` 环境变量），里面依次运行登录、确认、发布。用户不在电脑前时别开。**npm 从工作目录打包**：发完之前工作区要和标签一致，没提交的改动先 `git stash`。
+3. 手动发 npm 新版本：命令里照样写 `--registry https://registry.npmjs.org`（这台电脑现在默认就是它，以前是 npmmirror，写上不会错）；在 Claude 的命令通道里没法完成两步验证，要用户在自己的 PowerShell 窗口里运行 `npm publish --registry https://registry.npmjs.org`（测试刚跑过可以加 `--ignore-scripts`），按 Enter 打开浏览器确认。登录会过期（1.1.0、1.4.0 时都过期了）：先 `npm login --registry https://registry.npmjs.org`，**登录后用 `npm whoami` 确认是 `jaspin` 再发**：令牌过期时 `npm publish` 报的是 404 不是 401，很容易看错（1.4.0 第一次就是用户睡着了、登录没完成，发布被拒）。从 PowerShell 开窗口用 `Start-Process wt.exe -ArgumentList '-w','<起个名字>','new-tab','--title','"带空格的标题要自己加引号"','powershell.exe','-NoExit','-File','"<脚本>"'`（`-w new` 在这里什么都不开；先去掉 `CLAUDE*` 环境变量），里面依次运行登录、确认、发布。用户不在电脑前时别开。**npm 从工作目录打包**：发完之前工作区要和标签一致，没提交的改动先 `git stash`。发完在 `G:\Cowait` 以外的目录试 `npx cowait-cli demo`：在 clone 里跑会失败，npx 把 clone 当成了这个包。
 
 ## 用户电脑环境（Windows 11）
 
@@ -46,7 +46,7 @@
 | 已装 | `gh`、`claude`、`codex`；ffmpeg（`D:\ffmpeg\bin`，在 PATH 里）；Python 3.13（Miniforge 的 `pytorch_env`，PATH 上的 `python` 就是它；2026-12-11 从 Anaconda 3.11 迁移，见 [docs/history/2026-12-11-python-migration.md](docs/history/2026-12-11-python-migration.md)）。**Bun 没装**，用 `npx --cache G:\Cowait\.npm-cache bun@1.4.4`（`compile.mjs` 会自己找）。WSL 的 Ubuntu 坏了（vhdx 丢了） |
 | 浏览器 | Chrome 在 `%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe`；也有 Edge |
 | 字体 | Consolas、微软雅黑、Segoe UI Emoji；没有 Cascadia |
-| 磁盘 | G: 约 36 GB 空闲；C: 约 27 GB 空闲（2026-12-11） |
+| 磁盘 | G: 约 43 GB 空闲；C: 约 64 GB 空闲（2026-12-23） |
 
 PowerShell 5.1 的坑：`Set-Content -Encoding utf8` 写 BOM（JSON 读取已兼容）；不支持 `<` 重定向；管道捕获的中文会乱码（真实终端正常）；`ConvertFrom-Json` 解析大 `state.json` 会失败（用 Node）；调 Claude Code 用 `claude.cmd`。
 无头 Chrome 截图：要用 `Start-Process -Wait`（直接 `&` 调用会立刻返回）；窗口最小宽度约 500px，窄于这个的截图会被裁，不是页面的问题。
