@@ -101,7 +101,9 @@ describe.runIf(agents.length)('real agents with a made-up model', () => {
     }
 
     // Nothing of yours: its settings, sign-ins and sessions all live in the test's own home folder.
-    const base = { ...process.env, HOME: home, USERPROFILE: home, COWAIT_HOME: data, COWAIT_TOOLS: id, NO_COLOR: '1' };
+    // On GitHub's machines Gemini CLI hides most variables from hooks (COWAIT_HOME too): they are not a user's.
+    const mine = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GITHUB_')));
+    const base = { ...mine, HOME: home, USERPROFILE: home, COWAIT_HOME: data, COWAIT_TOOLS: id, NO_COLOR: '1' };
     const installed = spawnSync(process.execPath, [cli, 'install', id, '--project', '--yes'], { cwd: project, env: base, encoding: 'utf8' });
     expect(installed.status, installed.stdout + installed.stderr).toBe(0);
 

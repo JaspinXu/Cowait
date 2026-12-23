@@ -190,7 +190,7 @@ Removed Cowait first? Then Claude Code shows a hook error on every event, becaus
 | Gemini CLI | `cowait install gemini` | |
 | Qwen Code | `cowait install qwen` | for a single project it asks you to approve the hooks on its next start |
 
-`cowait install all` hooks up every one on your machine; add `--project` for this folder only. Antigravity, Gemini CLI and Qwen Code are built from their hook documentation and tested against its payloads, not yet against a live session: if something is off, [say so](https://github.com/JaspinXu/Cowait/issues).
+`cowait install all` hooks up every one on your machine; add `--project` for this folder only. Gemini CLI (0.74) and Qwen Code (0.31) are tested every week as the real programs, on Windows, macOS and Linux, with a stand-in for the model: edits, commands and notes all arrive. With Antigravity (`agy` 1.6.3), turns starting and ending are tried for real; its edits and notes only against its documentation so far. If something is off, [say so](https://github.com/JaspinXu/Cowait/issues).
 
 **Terminals.** The panel runs in any terminal with 40 columns to spare. What differs is who opens the pane:
 

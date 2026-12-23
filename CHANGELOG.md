@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Gemini CLI: a note that catches it as it stops no longer opens a turn of its own.** Gemini CLI hands such a note back as a new message, and the panel showed it as one of yours, titled "[Cowait] While you were working…". The real Gemini CLI and Qwen Code now run in Cowait's tests, with a stand-in for the model.
 - **The Phone tab says what happens with Pane 1.5.0**: press Start mirroring in Pane once, and the iPhone stays in Pane's own window beside the terminal. The texts still described the window Cowait showed with older versions.
 
 ## 1.5.0 · 2026-12-23

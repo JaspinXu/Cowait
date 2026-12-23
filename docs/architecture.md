@@ -22,6 +22,8 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 - **Codex 的补丁**：改文件只有 `apply_patch` 一个工具，一个补丁可以有很多文件，没有行号；`parsePatch` 按 `@@` 段变成前后对照，和 Edit / MultiEdit / Write 同一条路。
 - **`marks/<会话>`**（Claude Code 没有）：记这个会话的阶段和上一个 hook 的时间。Codex、Antigravity、Gemini 不报命令跑了多久，`shelledits` 的时间窗口就从上一个 hook 算起；Antigravity 没有“用户发了消息”的事件，`PreInvocation` 是每次调模型前都来一次，要靠阶段判断是不是新的一轮。
 - **留言**：Antigravity 的 `PostToolUse` 不收文字，留言等下一次 `PreInvocation`；停下时各家的词不同（`block` / `deny` / `continue`）。
+- **Gemini CLI 的多出来一条消息**：`AfterAgent` 用 `deny` 留住它以后，它把理由当成新消息再发一次 `BeforeAgent`。以 `[Cowait] ` 开头的就是我们自己的留言，算同一轮，不开新的一轮。
+- **真的程序 + 假模型**（`test/agents.real.test.ts`，`agents.yml`）：模型地址指到本机一个按剧本回答的小服务，CLI、hook、数据文件都是真的，不要账号。hook 文档没写的行为（上面那条）只有这样才看得到。每周跑一次，对方改了 hook 我们先知道。
 - **请求批准**：Codex 的 `PermissionRequest` 只记工具名（命令里可能有 token），什么都不输出，绝不替用户决定。
 - **命令行**（`shellLine`）：Codex、Antigravity、Gemini 的 hook 是一行命令，交给它们自己的 shell。Windows 上 cmd 和 PowerShell 都要能跑：程序名不加引号、反斜杠；路径里有空格就写 `node`。
 - **装到哪**：`tools.ts` 的表。Codex 的新 hook 要用户在 `/hooks` 里信任后才跑，`trustStep` 是给用户看的那句话。项目里的配置文件已经进 git 的，拒绝写（里面是这台电脑的路径）。

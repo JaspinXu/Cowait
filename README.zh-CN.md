@@ -190,7 +190,7 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 | Gemini CLI | `cowait install gemini` | |
 | Qwen Code | `cowait install qwen` | 只装到一个项目时，它下次启动会请你同意这几条 hook |
 
-`cowait install all` 接入这台电脑上有的全部工具；加 `--project` 只对当前文件夹生效。Antigravity、Gemini CLI、Qwen Code 是照它们的 hook 文档做的，用文档里的数据测过，还没有拿真实会话跑过；哪里不对，[告诉我们](https://github.com/JaspinXu/Cowait/issues)。
+`cowait install all` 接入这台电脑上有的全部工具；加 `--project` 只对当前文件夹生效。Gemini CLI（0.74）和 Qwen Code（0.31）每周在 Windows、macOS、Linux 上用真的程序测一遍，只有模型是假的：改文件、跑命令、留言都能送到。Antigravity（`agy` 1.6.3）实测过一轮的开始和结束，改文件和留言目前只按它的文档测过。哪里不对，[告诉我们](https://github.com/JaspinXu/Cowait/issues)。
 
 **终端。** 只要能腾出 40 列，面板在哪个终端里都能跑。区别只在由谁来分屏：
 
