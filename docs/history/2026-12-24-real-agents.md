@@ -15,3 +15,13 @@
 - Qwen Code 交互时会弹框请你同意项目里的 hook（和我们写的一致）；无人值守时要在它自己的设置里打开文件夹信任。
 - Gemini CLI 在 GitHub 的机器上（看 `GITHUB_SHA`）会藏起大部分环境变量，hook 拿不到 `COWAIT_HOME`：只影响测试，测试里去掉了 `GITHUB_*`。
 - `agents.yml` 在三个系统上跑，改了相关代码跑，每周也跑一次：这些工具更新快，hook 变了我们要先知道。
+
+## 手机页：真的安卓系统 + 真的 scrcpy，在 Linux 和 Mac 上
+
+- `phone.yml` 在 GitHub 的 Linux 机器上启动安卓模拟器（有 KVM），在 Xvfb + openbox 里用 Cowait 自己的代码把 scrcpy 打开、收起、弹出、关闭，并截图。两组：Ubuntu 自带的 scrcpy 3.3.4 + Android 13，最新 scrcpy + Android 15。
+- **抓到两个错**，之前的测试用的是假的 `xdotool`，都看不出：
+  - 用 Ubuntu 自带的 scrcpy 根本打不开手机：窗口刚建好、还没画面时就被我们改了大小，scrcpy 除以零退出（gdb 里看到 `SIGFPE`）。现在等它自己把窗口显示出来（有 `WM_STATE`）再动。
+  - Claude 开工、手机弹回来时抢走键盘，接着打的字进了手机。现在弹回来以后把键盘还给原来的窗口。
+- macOS：GitHub 的 Intel Mac 能跑模拟器，只是慢（Android 13 八分钟没起来，Android 11 六分钟）。又抓到三个：scrcpy 进程刚起来、还没有窗口时就去摆放，结果窗口停在它自己打开的地方；`quit` 对 scrcpy 不起作用，关不掉；收起手机以后 macOS 把键盘给了 Finder，不是终端，接着按 `y`/`n` 没反应。都先看到真的失败再修，最后一个是两个版本同时跑、一红一绿确认的。
+- `test/mac.test.ts` 用 TextEdit 代替手机，在新的 macOS 上半分钟测一遍窗口控制，改这块时先看它。
+- 没验到的：macOS 的 iPhone 镜像要一台 Mac 配一部 iPhone，没有条件测，界面上照旧说明还没在真机上试过；真的安卓手机（用的都是模拟器）。

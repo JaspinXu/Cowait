@@ -5058,6 +5058,8 @@ while ($true) {
         this.run = run;
       }
       run;
+      /** The app that had the keyboard before the phone took it: the terminal. */
+      had = "";
       osa(script, timeoutMs) {
         return this.run("osascript", ["-e", script], timeoutMs);
       }
@@ -5083,15 +5085,25 @@ while ($true) {
       }
       async state(t2) {
         if (!t2.app) return "none";
-        const r = await this.osa(`tell application "System Events"
-if not (exists process ${q(t2.app)}) then return "none"
-if visible of process ${q(t2.app)} then return "shown"
-return "min"
-end tell`);
+        const r = await this.osa(
+          [
+            'tell application "System Events"',
+            `  if not (exists process ${q(t2.app)}) then return "none"`,
+            `  if not (visible of process ${q(t2.app)}) then return "min"`,
+            `  if (count windows of process ${q(t2.app)}) is 0 then return "none"`,
+            '  return "shown"',
+            "end tell"
+          ].join("\n")
+        );
         return r.out === "shown" || r.out === "min" ? r.out : "none";
+      }
+      async rememberFront(app) {
+        const r = await this.osa('tell application "System Events" to get name of first application process whose frontmost is true');
+        if (r.ok && r.out && r.out !== app) this.had = r.out;
       }
       async place(t2, r, activate) {
         if (!t2.app) return false;
+        if (activate) await this.rememberFront(t2.app);
         const res = await this.osa(
           [
             'tell application "System Events"',
@@ -5110,6 +5122,7 @@ end tell`);
       }
       async show(t2, activate) {
         if (!t2.app) return false;
+        if (activate) await this.rememberFront(t2.app);
         const res = await this.osa(`tell application "System Events"
 set visible of process ${q(t2.app)} to true
 ${activate ? `set frontmost of process ${q(t2.app)} to true` : ""}
@@ -5118,10 +5131,30 @@ end tell`);
       }
       async hide(t2) {
         if (!t2.app) return false;
-        return (await this.osa(`tell application "System Events" to set visible of process ${q(t2.app)} to false`)).ok;
+        const back = this.had ? q(this.had) : "";
+        return (await this.osa(
+          [
+            'tell application "System Events"',
+            `  set wasFront to frontmost of process ${q(t2.app)}`,
+            `  set visible of process ${q(t2.app)} to false`,
+            // Left to itself macOS picks the next app, after scrcpy sometimes Finder, and your keys would go there.
+            back ? `  if wasFront and (exists process ${back}) then set frontmost of process ${back} to true` : "",
+            "end tell"
+          ].join("\n")
+        )).ok;
       }
       async close(t2) {
         if (!t2.app) return false;
+        const r = await this.osa(
+          [
+            'tell application "System Events"',
+            `  if (bundle identifier of process ${q(t2.app)}) is not missing value then return "app"`,
+            `  click (first button of window 1 of process ${q(t2.app)} whose subrole is "AXCloseButton")`,
+            '  return "closed"',
+            "end tell"
+          ].join("\n")
+        );
+        if (r.out !== "app") return r.ok;
         return (await this.osa(`tell application ${q(t2.app)} to quit`)).ok;
       }
       dispose() {
@@ -5155,21 +5188,28 @@ end tell`);
       async state(t2) {
         const id = await this.id(t2);
         if (!id) return "none";
-        const p = await this.run("xprop", ["-id", id, "_NET_WM_STATE"]);
+        const p = await this.run("xprop", ["-id", id, "WM_STATE", "_NET_WM_STATE"]);
+        if (p.ok && /^WM_STATE.*(not found|\n\s*window state: Withdrawn)/m.test(p.out)) return "none";
         if (p.ok) return /_NET_WM_STATE_HIDDEN/.test(p.out) ? "min" : "shown";
         return await this.id(t2, true) ? "shown" : "min";
+      }
+      /** Bring the window back. Window managers give one that appears the keyboard: unless asked to, hand it back to whoever had it. */
+      async appear(id, activate, then = []) {
+        const had = activate ? null : await this.run("xdotool", ["getactivewindow"]);
+        await this.run("xdotool", ["windowmap", id, ...then]);
+        if (activate) await this.run("xdotool", ["windowactivate", id]);
+        else if (had?.ok && had.out && had.out !== id) await this.run("xdotool", ["windowactivate", had.out]);
       }
       async place(t2, r, activate) {
         const id = await this.id(t2);
         if (!id) return false;
-        await this.run("xdotool", ["windowmap", id, "windowmove", id, String(r.x), String(r.y), "windowsize", id, String(r.w), String(r.h)]);
-        if (activate) await this.run("xdotool", ["windowactivate", id]);
+        await this.appear(id, activate, ["windowmove", id, String(r.x), String(r.y), "windowsize", id, String(r.w), String(r.h)]);
         return true;
       }
       async show(t2, activate) {
         const id = await this.id(t2);
         if (!id) return false;
-        await this.run("xdotool", activate ? ["windowactivate", id] : ["windowmap", id]);
+        await this.appear(id, activate);
         return true;
       }
       async hide(t2) {
@@ -30258,8 +30298,8 @@ function toolFor(kind, platform2 = process.platform) {
   return null;
 }
 function triedWith(tool, platform2 = process.platform) {
-  if (platform2 !== "win32") return "none";
-  return tool === "pane" ? "phone" : tool === "scrcpy" ? "emulator" : "none";
+  if (tool === "pane") return platform2 === "win32" ? "phone" : "none";
+  return tool === "scrcpy" ? "emulator" : "none";
 }
 function installCommand(platform2 = process.platform) {
   return platform2 === "win32" ? "winget install Genymobile.scrcpy" : platform2 === "darwin" ? "brew install scrcpy" : "sudo apt install scrcpy";

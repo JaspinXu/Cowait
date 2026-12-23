@@ -1,0 +1,110 @@
+name: Phone
+
+# The phone tab with a running Android (an emulator) and the real scrcpy on Linux and macOS, where the
+# unit tests only fake their answers. Runs when that code changes, and by hand.
+
+on:
+  push:
+    branches: [main]
+    paths: [src/phone.ts, src/winctl.ts, test/phone.real.test.ts, test/mac.test.ts, .github/workflows/phone.yml]
+  pull_request:
+    paths: [src/phone.ts, src/winctl.ts, test/phone.real.test.ts, test/mac.test.ts, .github/workflows/phone.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu's own scrcpy is old and does not know newer Androids; the project's download does.
+          - { name: 'Linux, scrcpy from apt, Android 13', os: ubuntu-latest, image: 'android-33;google_apis', scrcpy: apt }
+          - { name: 'Linux, latest scrcpy, Android 15', os: ubuntu-latest, image: 'android-35;google_apis', scrcpy: release }
+          # An Intel Mac: the emulator needs virtualization, which GitHub's Apple silicon machines don't pass on.
+          # It is slow there: a small Android, and six minutes to start it. scrcpy not from Homebrew, which
+          # would compile it and ffmpeg.
+          - { name: 'macOS, latest scrcpy, Android 11', os: macos-15-intel, image: 'android-30;default', scrcpy: release }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COWAIT_PHONE: 1
+      COWAIT_PICTURES: ${{ github.workspace }}/pictures
+      # No sound card here, and scrcpy quits when it cannot open one.
+      SDL_AUDIODRIVER: dummy
+      SDL_AUDIO_DRIVER: dummy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && mkdir -p pictures
+      - if: runner.os == 'Linux'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xterm xdotool x11-utils wmctrl imagemagick
+      - if: matrix.scrcpy == 'apt'
+        run: sudo apt-get install -y -qq scrcpy
+      - if: matrix.scrcpy == 'release'
+        run: |
+          os=$([ "$RUNNER_OS" = macOS ] && echo macos || echo linux)
+          gh release download -R Genymobile/scrcpy -p "scrcpy-$os-x86_64-*.tar.gz" -p SHA256SUMS.txt -D "$RUNNER_TEMP/dl"
+          cd "$RUNNER_TEMP/dl" && grep "scrcpy-$os-x86_64" SHA256SUMS.txt | shasum -a 256 -c && tar xzf scrcpy-$os-*.tar.gz
+          echo "$PWD/$(ls -d scrcpy-$os-*/)" >> "$GITHUB_PATH"
+      - name: Start Android
+        run: |
+          image="system-images;${{ matrix.image }};x86_64"
+          PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
+          yes 2>/dev/null | sdkmanager --install emulator platform-tools "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_5
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          for i in $(seq 420); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            kill -0 $! 2>/dev/null || { cat emulator.log; exit 1; }
+            sleep 2
+          done
+          adb devices; scrcpy --version | head -1
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -50 emulator.log; exit 1; }
+      # Cowait does not keep what scrcpy says; when something is wrong here, that is the first thing to read.
+      - name: Keep scrcpy's own words
+        run: |
+          mkdir -p "$RUNNER_TEMP/say"
+          printf '#!/bin/sh\nexec "%s" "$@" >> "%s/scrcpy.log" 2>&1\n' "$(command -v scrcpy)" "$COWAIT_PICTURES" > "$RUNNER_TEMP/say/scrcpy"
+          chmod +x "$RUNNER_TEMP/say/scrcpy" && echo "$RUNNER_TEMP/say" >> "$GITHUB_PATH"
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1600x1000x24 +extension GLX" sh -c 'openbox & sleep 2; npx vitest run test/phone.real.test.ts'
+      - if: runner.os == 'macOS'
+        run: npx vitest run test/phone.real.test.ts
+      - if: always()
+        run: cat pictures/scrcpy.log || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.os }}-${{ matrix.scrcpy }}
+          path: pictures
+          retention-days: 7
+
+  mac:
+    # The quick check, on a current Mac: TextEdit stands in for the phone's window.
+    name: macOS, window control
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: COWAIT_MAC=1 npx vitest run test/mac.test.ts

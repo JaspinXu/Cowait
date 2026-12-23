@@ -711,6 +711,8 @@ export const runCmd: Run = (bin, args, timeoutMs = 8000) =>
 const q = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
 
 export class MacCtl implements WinCtl {
+  /** The app that had the keyboard before the phone took it: the terminal. */
+  private had = '';
   constructor(private run: Run = runCmd) {}
   private osa(script: string, timeoutMs?: number) {
     return this.run('osascript', ['-e', script], timeoutMs);
@@ -740,11 +742,27 @@ export class MacCtl implements WinCtl {
   }
   async state(t: WinTarget): Promise<WinState> {
     if (!t.app) return 'none';
-    const r = await this.osa(`tell application "System Events"\nif not (exists process ${q(t.app)}) then return "none"\nif visible of process ${q(t.app)} then return "shown"\nreturn "min"\nend tell`);
+    // A program runs before it has a window (scrcpy: until the phone's first picture), and may stay
+    // when its window is closed (iPhone Mirroring). There is nothing to place then.
+    const r = await this.osa(
+      [
+        'tell application "System Events"',
+        `  if not (exists process ${q(t.app)}) then return "none"`,
+        `  if not (visible of process ${q(t.app)}) then return "min"`,
+        `  if (count windows of process ${q(t.app)}) is 0 then return "none"`,
+        '  return "shown"',
+        'end tell',
+      ].join('\n'),
+    );
     return r.out === 'shown' || r.out === 'min' ? r.out : 'none';
+  }
+  private async rememberFront(app: string): Promise<void> {
+    const r = await this.osa('tell application "System Events" to get name of first application process whose frontmost is true');
+    if (r.ok && r.out && r.out !== app) this.had = r.out;
   }
   async place(t: WinTarget, r: Rect, activate: boolean): Promise<boolean> {
     if (!t.app) return false;
+    if (activate) await this.rememberFront(t.app);
     const res = await this.osa(
       [
         'tell application "System Events"',
@@ -761,15 +779,39 @@ export class MacCtl implements WinCtl {
   }
   async show(t: WinTarget, activate: boolean): Promise<boolean> {
     if (!t.app) return false;
+    if (activate) await this.rememberFront(t.app);
     const res = await this.osa(`tell application "System Events"\nset visible of process ${q(t.app)} to true\n${activate ? `set frontmost of process ${q(t.app)} to true` : ''}\nend tell`);
     return res.ok;
   }
   async hide(t: WinTarget): Promise<boolean> {
     if (!t.app) return false;
-    return (await this.osa(`tell application "System Events" to set visible of process ${q(t.app)} to false`)).ok;
+    const back = this.had ? q(this.had) : '';
+    return (
+      await this.osa(
+        [
+          'tell application "System Events"',
+          `  set wasFront to frontmost of process ${q(t.app)}`,
+          `  set visible of process ${q(t.app)} to false`,
+          // Left to itself macOS picks the next app, after scrcpy sometimes Finder, and your keys would go there.
+          back ? `  if wasFront and (exists process ${back}) then set frontmost of process ${back} to true` : '',
+          'end tell',
+        ].join('\n'),
+      )
+    ).ok;
   }
   async close(t: WinTarget): Promise<boolean> {
     if (!t.app) return false;
+    // scrcpy is a program, not an app: asking it to quit does nothing. Its window's close button does.
+    const r = await this.osa(
+      [
+        'tell application "System Events"',
+        `  if (bundle identifier of process ${q(t.app)}) is not missing value then return "app"`,
+        `  click (first button of window 1 of process ${q(t.app)} whose subrole is "AXCloseButton")`,
+        '  return "closed"',
+        'end tell',
+      ].join('\n'),
+    );
+    if (r.out !== 'app') return r.ok;
     return (await this.osa(`tell application ${q(t.app)} to quit`)).ok;
   }
   dispose(): void {}
@@ -805,22 +847,32 @@ export class XdoCtl implements WinCtl {
     const id = await this.id(t);
     if (!id) return 'none';
     // xdotool finds a minimized window like any other; the window manager marks it hidden (EWMH).
-    const p = await this.run('xprop', ['-id', id, '_NET_WM_STATE']);
+    const p = await this.run('xprop', ['-id', id, 'WM_STATE', '_NET_WM_STATE']);
+    // No WM_STATE: the app has made the window and not shown it yet. Leave it alone until it does:
+    // scrcpy shows its own with the phone's first picture, and Ubuntu's (3.3.4) divides by zero and
+    // quits when it is resized before that.
+    if (p.ok && /^WM_STATE.*(not found|\n\s*window state: Withdrawn)/m.test(p.out)) return 'none';
     if (p.ok) return /_NET_WM_STATE_HIDDEN/.test(p.out) ? 'min' : 'shown';
     // No xprop: a minimized window is unmapped, and --onlyvisible leaves it out.
     return (await this.id(t, true)) ? 'shown' : 'min';
   }
+  /** Bring the window back. Window managers give one that appears the keyboard: unless asked to, hand it back to whoever had it. */
+  private async appear(id: string, activate: boolean, then: string[] = []): Promise<void> {
+    const had = activate ? null : await this.run('xdotool', ['getactivewindow']);
+    await this.run('xdotool', ['windowmap', id, ...then]);
+    if (activate) await this.run('xdotool', ['windowactivate', id]);
+    else if (had?.ok && had.out && had.out !== id) await this.run('xdotool', ['windowactivate', had.out]);
+  }
   async place(t: WinTarget, r: Rect, activate: boolean): Promise<boolean> {
     const id = await this.id(t);
     if (!id) return false;
-    await this.run('xdotool', ['windowmap', id, 'windowmove', id, String(r.x), String(r.y), 'windowsize', id, String(r.w), String(r.h)]);
-    if (activate) await this.run('xdotool', ['windowactivate', id]);
+    await this.appear(id, activate, ['windowmove', id, String(r.x), String(r.y), 'windowsize', id, String(r.w), String(r.h)]);
     return true;
   }
   async show(t: WinTarget, activate: boolean): Promise<boolean> {
     const id = await this.id(t);
     if (!id) return false;
-    await this.run('xdotool', activate ? ['windowactivate', id] : ['windowmap', id]);
+    await this.appear(id, activate);
     return true;
   }
   async hide(t: WinTarget): Promise<boolean> {

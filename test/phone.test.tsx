@@ -59,13 +59,14 @@ class FakeCtl implements WinCtl {
  * `search --name` but carries _NET_WM_STATE_HIDDEN.
  */
 function fakeX(tools: { xprop?: boolean; xdotool?: boolean } = {}) {
-  const win = { id: '62914562', open: true, hidden: false };
+  const win = { id: '62914562', open: true, hidden: false, mapped: true };
   const calls: string[] = [];
   const run: Run = async (bin, args) => {
     calls.push(`${bin} ${args.join(' ')}`);
     if ((bin === 'xprop' && tools.xprop === false) || (bin === 'xdotool' && tools.xdotool === false)) return { ok: false, out: '', missing: true };
     if (bin === 'xprop') {
       if (!win.open) return { ok: false, out: '' };
+      if (!win.mapped) return { ok: true, out: 'WM_STATE:  not found.\n_NET_WM_STATE:  not found.' };
       return { ok: true, out: win.hidden ? '_NET_WM_STATE(ATOM) = _NET_WM_STATE_HIDDEN, _NET_WM_STATE_ABOVE' : '_NET_WM_STATE(ATOM) = _NET_WM_STATE_ABOVE' };
     }
     const [cmd] = args;
@@ -73,10 +74,10 @@ function fakeX(tools: { xprop?: boolean; xdotool?: boolean } = {}) {
       const found = win.open && (!args.includes('--onlyvisible') || !win.hidden);
       return found ? { ok: true, out: win.id } : { ok: false, out: '' };
     }
-    if (cmd === 'getactivewindow') return { ok: true, out: 'WINDOW=1\nX=0\nY=0\nWIDTH=1600\nHEIGHT=1000\nSCREEN=0' };
+    if (cmd === 'getactivewindow') return { ok: true, out: args.length === 1 ? '1' : 'WINDOW=1\nX=0\nY=0\nWIDTH=1600\nHEIGHT=1000\nSCREEN=0' };
     if (cmd === 'getdisplaygeometry') return { ok: true, out: '1920 1080' };
     if (cmd === 'windowminimize') win.hidden = true;
-    if (cmd === 'windowactivate' || cmd === 'windowmap') win.hidden = false;
+    if ((cmd === 'windowactivate' || cmd === 'windowmap') && args[1] === win.id) win.hidden = false;
     return { ok: true, out: '' };
   };
   return { run, win, calls };
@@ -933,6 +934,25 @@ describe('when windows cannot be moved', () => {
     expect(said.join('\n')).toMatch(/System Events[\s\S]*Finder/);
   });
 
+  it('hands the keyboard back to the terminal when the phone is put away (macOS)', async () => {
+    const asked: string[] = [];
+    const ctl = new MacCtl(async (_cmd, args) => (asked.push(args[1]), { ok: true, out: args[1].includes('to get name of first') ? 'Terminal' : '' }));
+    await ctl.place({ app: 'scrcpy' }, { x: 1, y: 2, w: 3, h: 4 }, true);
+    await ctl.hide({ app: 'scrcpy' });
+    expect(asked.at(-1)).toContain('if wasFront and (exists process "Terminal") then set frontmost of process "Terminal" to true');
+  });
+
+  it('closes a program with its close button, and asks an app to quit (macOS)', async () => {
+    // `tell application "scrcpy" to quit` answers, and scrcpy stays (seen on a real Mac).
+    const asked: string[] = [];
+    const mac = (bundled: boolean) => new MacCtl(async (_cmd, args) => (asked.push(args[1]), { ok: true, out: args[1].includes('bundle identifier') ? (bundled ? 'app' : 'closed') : '' }));
+    expect(await mac(false).close({ app: 'scrcpy' })).toBe(true);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain('AXCloseButton');
+    expect(await mac(true).close({ app: 'iPhone Mirroring' })).toBe(true);
+    expect(asked.at(-1)).toBe('tell application "iPhone Mirroring" to quit');
+  });
+
   it.runIf(process.platform === 'win32')('Windows: the window helper compiles and answers', async () => {
     setWinCtl(undefined);
     try {
@@ -970,6 +990,25 @@ describe('Linux windows (xdotool)', () => {
     await s.claudeStarted();
     expect(s.view.status).toBe('on');
     expect(x.win.hidden).toBe(false);
+    // Whoever had the keyboard (the terminal) gets it back.
+    expect(x.calls.at(-1)).toBe('xdotool windowactivate 1');
+  });
+
+  it('leaves a window alone until its app shows it', async () => {
+    // scrcpy makes its window before the phone's first picture arrives. Ubuntu's (3.3.4) divides by
+    // zero when it is resized that early, and quits (seen in CI with an Android emulator).
+    const x = fakeX();
+    x.win.mapped = false;
+    const s = new PhoneSession(() => new XdoCtl(x.run, { DISPLAY: ':0' }));
+    s.start = () => ({ on() {} }) as never;
+    const opening = s.open('scrcpy', { platform: 'linux', scrcpy: '/x/scrcpy' });
+    await new Promise((r) => setTimeout(r, 900));
+    expect(s.view.status).toBe('starting');
+    expect(x.calls.filter((c) => /windowsize|windowmap/.test(c))).toEqual([]);
+    x.win.mapped = true;
+    await opening;
+    expect(s.view.status).toBe('on');
+    expect(x.calls.some((c) => c.includes('windowsize'))).toBe(true);
   });
 
   it('closes a window as its close button does when it can, and destroys it only as a last resort', async () => {

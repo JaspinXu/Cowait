@@ -29,6 +29,9 @@ describe.runIf(on)('phone window control on a real X11 desktop', () => {
     // A stand-in for scrcpy's window: same title, an ordinary X client. It runs sleep rather than a shell,
     // which would put its own title on the window.
     const app = spawn('xterm', ['-T', 'Cowait Phone', '-geometry', '40x20+10+10', '-e', 'sleep', '600'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    // The terminal you type in.
+    const term = spawn('xterm', ['-T', 'Terminal', '-geometry', '60x20+700+10', '-e', 'sleep', '600'], { stdio: 'ignore' });
+    const front = () => spawnSync('xdotool', ['getactivewindow', 'getwindowname'], { encoding: 'utf8' }).stdout.trim();
     let said = '';
     let gone = false;
     app.stderr.on('data', (d) => (said += d));
@@ -47,8 +50,15 @@ describe.runIf(on)('phone window control on a real X11 desktop', () => {
 
       expect(await ctl.hide(target)).toBe(true);
       await until(async () => (await ctl.state(target)) === 'min');
+      await until(async () => front() === 'Terminal');
+      // Claude got its next task: the phone comes back, and you can go on typing.
       expect(await ctl.show(target, false)).toBe(true);
       await until(async () => (await ctl.state(target)) === 'shown');
+      await new Promise((r) => setTimeout(r, 800));
+      expect(front()).toBe('Terminal');
+      // Asked for by you, it takes the keyboard.
+      expect(await ctl.show(target, true)).toBe(true);
+      await until(async () => front() === 'Cowait Phone');
 
       // As its close button: the app quits by itself, not of an X error (the job installs wmctrl).
       expect(await ctl.close(target)).toBe(true);
@@ -56,6 +66,7 @@ describe.runIf(on)('phone window control on a real X11 desktop', () => {
       expect(said).not.toContain('X Error');
       expect(await ctl.state(target)).toBe('none');
     } finally {
+      term.kill();
       if (!gone) {
         app.kill();
         // A retry starts by expecting no such window: wait for this one to go.

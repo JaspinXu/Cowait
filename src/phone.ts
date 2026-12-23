@@ -48,11 +48,12 @@ export function toolFor(kind: PhoneKind, platform: NodeJS.Platform = process.pla
 
 /**
  * Where Cowait's side (finding, placing, hiding the window) has been tried: with a real phone, with an
- * Android emulator only (scrcpy on Windows, 2026-12-09), or not yet (the tools' documentation only).
+ * Android emulator only (scrcpy: on Windows 2026-12-09, on Linux and macOS in CI, phone.yml), or not
+ * yet (iPhone Mirroring: its documentation only).
  */
 export function triedWith(tool: PhoneTool, platform: NodeJS.Platform = process.platform): 'phone' | 'emulator' | 'none' {
-  if (platform !== 'win32') return 'none';
-  return tool === 'pane' ? 'phone' : tool === 'scrcpy' ? 'emulator' : 'none';
+  if (tool === 'pane') return platform === 'win32' ? 'phone' : 'none';
+  return tool === 'scrcpy' ? 'emulator' : 'none';
 }
 
 export function installCommand(platform: NodeJS.Platform = process.platform): string {

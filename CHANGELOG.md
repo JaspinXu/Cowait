@@ -3,6 +3,10 @@
 ## Unreleased
 
 - **Gemini CLI: a note that catches it as it stops no longer opens a turn of its own.** Gemini CLI hands such a note back as a new message, and the panel showed it as one of yours, titled "[Cowait] While you were working…". The real Gemini CLI and Qwen Code now run in Cowait's tests, with a stand-in for the model.
+- **Linux: the phone opens with Ubuntu's own scrcpy.** scrcpy 3.3.4 crashed as it started, because Cowait resized its window before the phone's first picture was there. Cowait now waits until scrcpy shows it.
+- **Linux: the phone comes back without taking the keyboard.** When you gave Claude its next task and Follow Claude brought the phone back, what you typed next went to the phone.
+- **macOS: an Android phone lands beside the terminal, and closing it works.** Cowait placed the window before scrcpy had one, so it stayed wherever it opened; and scrcpy ignored the request to quit, so its window stayed. Cowait now waits for the window, and closes it with its own button. When the phone steps aside, the keyboard goes back to the terminal; it went to Finder.
+- **The Phone tab is tried on Linux and macOS**, with a running Android (an emulator) and the real scrcpy, each time its code changes: opening beside the terminal, stepping aside, coming back, closing.
 - **The Phone tab says what happens with Pane 1.5.0**: press Start mirroring in Pane once, and the iPhone stays in Pane's own window beside the terminal. The texts still described the window Cowait showed with older versions.
 
 ## 1.5.0 · 2026-12-23

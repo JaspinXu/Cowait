@@ -16,7 +16,7 @@ Cowait mirrors nothing itself: it starts the app, finds its window, and moves, h
 
 (With Pane 1.4 Cowait could show the iPhone in a bare window on the tab. Pane 1.5.0 keeps its picture to its own window, which is the safer choice, so the tab says so and uses that window.)
 
-What has been tried: on Windows, a real iPhone with Pane 1.5.0 (starting it from the tab, placing, hiding, showing and closing it, 2026-12-24), and Android with an Android emulator. macOS and Linux follow the tools' documentation and have not been tried on a device yet.
+What has been tried: on Windows, a real iPhone with Pane 1.5.0 (starting it from the tab, placing, hiding, showing and closing it, 2026-12-24), and Android with an Android emulator. On Linux (X11) and macOS, Android with an emulator: on Linux with Ubuntu's own scrcpy and the latest, on macOS with the latest. Those checks run on GitHub each time this code changes. iPhone Mirroring on macOS has not been tried yet.
 
 **Use Pane 1.5.0 or newer.** In older versions a web page you visited could control the mirrored iPhone; we reported it, and [1.5.0](https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/tag/v1.5.0) refuses such requests (checked on 2026-12-23).
 

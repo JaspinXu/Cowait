@@ -16,7 +16,7 @@ Cowait 自己不投屏：它只负责启动投屏软件、找到窗口、摆放�
 
 （用 Pane 1.4 时，Cowait 能把 iPhone 放进页面上一个只有屏幕的窗口。Pane 1.5.0 只让自己的窗口显示画面，这样更安全，所以这一页会说明，并用它的窗口。）
 
-实测情况：Windows 上，真 iPhone + Pane 1.5.0（从这一页启动、摆放、收起、弹出、关闭，2026-12-24）；安卓用 Android 模拟器试过。macOS 和 Linux 按工具文档实现，还没在真机上试过。
+实测情况：Windows 上，真 iPhone + Pane 1.5.0（从这一页启动、摆放、收起、弹出、关闭，2026-12-24）；安卓用 Android 模拟器试过。Linux（X11）和 macOS 上，安卓也用模拟器试过：Linux 用 Ubuntu 自带的和最新的 scrcpy，macOS 用最新的。每次改到这部分代码都会在 GitHub 上再跑一遍。macOS 的 iPhone 镜像还没试过。
 
 **请用 Pane 1.5.0 或更新的版本。** 旧版本里，你打开的网页有可能操作正在投屏的 iPhone；我们报告了这个问题，[1.5.0](https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/tag/v1.5.0) 起会拒绝这类请求（2026-12-23 实测）。
 
