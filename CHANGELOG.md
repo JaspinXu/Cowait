@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 · 2026-12-23
 
 **Not only Claude Code**
 - **Codex, Antigravity, Gemini CLI and Qwen Code can be hooked up too**: `cowait install codex` (or `antigravity`, `gemini`, `qwen`, `all`), or `a` on the welcome screen when more than one is on your machine. Turns, files, notes, coins and tests work as they do with Claude Code. The panel calls each agent by its name and says which one finished; totals over several of them say "AI". `uninstall` and `doctor` know them all, and doctor runs the hook through the same shell the tool uses.
