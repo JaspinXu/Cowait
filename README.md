@@ -47,7 +47,8 @@ On the welcome screen press **Enter** to hook up this project, then give Claude 
 - **Undo:** `cowait uninstall`, then `npm rm -g cowait-cli`. Hooks of your own are never touched.
 - **Does it slow Claude down?** The hook takes about 50 ms per event (a little more after a shell command, when it asks git what changed), always exits 0 and has a hard 4-second limit.
 - **Does my code go anywhere?** No. Everything stays on your machine; the only network calls are a daily version check you can turn off and the AI flashcards when you ask for them. See [Privacy](#privacy).
-- **Terminal can't split by itself?** `cowait split` opens the pane in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2. Anywhere else (VS Code's terminal, a JetBrains IDE, macOS Terminal) it tells you how to split it, then run `cowait` in the new pane. The panel is laid out for 60 columns or more and needs at least 40.
+- **Using Codex, Antigravity, Gemini CLI or Qwen Code?** Press **a** on the welcome screen to hook up that one instead, or run `cowait install codex` (from Cowait 1.5). See [Works with](#works-with).
+- **Terminal can't split by itself?** `cowait split` opens the pane in Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2 and, on macOS, Ghostty. Anywhere else (VS Code's terminal, a JetBrains IDE, macOS Terminal) it tells you how to split it, then run `cowait` in the new pane. The panel is laid out for 60 columns or more and needs at least 40.
 - **Other ways in:** a standalone binary without Node, a `/cowait` command inside Claude Code, or a git clone. See [More ways to install](#more-ways-to-install).
 
 ## Why
@@ -177,16 +178,40 @@ npm rm -g cowait-cli          # or delete the standalone binary (below)
 
 Removed Cowait first? Then Claude Code shows a hook error on every event, because the hooks point at a file that is gone. Install Cowait again and run `cowait uninstall`, or delete the hooks that mention `--cowait-hook` (and a `statusLine` with `--cowait-statusline`) from `~/.claude/settings.json` and the project's `.claude/settings.local.json`.
 
+## Works with
+
+**Coding agents.** Claude Code came first and gets everything. The others are new in Cowait 1.5: the same panel, the same keys, and the panel calls each one by its name. Several can run at once.
+
+| Agent | Hook it up | What to know |
+|---|---|---|
+| Claude Code ≥ 2.1.139 | `cowait install` | status line and the `/cowait` command, too |
+| Codex CLI | `cowait install codex` | Codex runs new hooks only once you trust them: type `/hooks` in it. Tried end to end with a real session (0.179) |
+| Antigravity (CLI, app) | `cowait install antigravity` | it has no hook for "needs your approval", so that alert never comes |
+| Gemini CLI | `cowait install gemini` | |
+| Qwen Code | `cowait install qwen` | for a single project it asks you to approve the hooks on its next start |
+
+`cowait install all` hooks up every one on your machine; add `--project` for this folder only. Antigravity, Gemini CLI and Qwen Code are built from their hook documentation and tested against its payloads, not yet against a live session: if something is off, [say so](https://github.com/JaspinXu/Cowait/issues).
+
+**Terminals.** The panel runs in any terminal with 40 columns to spare. What differs is who opens the pane:
+
+| | |
+|---|---|
+| `cowait split` opens it | Windows Terminal, tmux, zellij, WezTerm, kitty (with `allow_remote_control yes`), iTerm2, Ghostty 1.3+ on macOS |
+| It tells you the key, you split | Ghostty on Linux, Warp, Konsole, Terminator, Tilix, VS Code, Cursor and Windsurf, JetBrains IDEs |
+| No panes: a second window, or tmux | macOS Terminal, GNOME Terminal, Alacritty, the plain Windows console |
+
+**Shells and systems.** Windows, macOS and Linux (WSL too). bash, zsh, fish, Nushell, PowerShell and cmd all do: neither the hooks nor the split depends on your shell's grammar. A [CI job](.github/workflows/terminals.yml) opens the real thing (tmux, zellij and WezTerm on Linux and macOS, kitty on Linux, iTerm2 and Ghostty on macOS), runs `cowait split` in it and checks that the panel is there.
+
 ## Commands
 
 | Command | Does |
 |---|---|
 | `cowait` | open the panel |
-| `cowait split` | open the panel in a split (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2) |
+| `cowait split` | open the panel in a split (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2, Ghostty on macOS) |
 | `cowait close` | quit the running panel, as `q` in it does (from any terminal; `/cowait close` in Claude Code) |
-| `cowait install [--project] [--statusline] [--yes]` | shows exactly what will change and asks first. Installs into `~/.claude/settings.json`, or only the current project with `--project`; `--statusline` also enables a status line (model · folder · 🔥⚡💰 · waiting files) |
-| `cowait uninstall [--global \| --project]` | remove Cowait's hooks from your user settings and this project's (or only one of them), nothing else |
-| `cowait doctor` | check the setup, including a real run of the hook |
+| `cowait install [tool…] [--project] [--statusline] [--yes]` | shows exactly what will change and asks first. Installs into `~/.claude/settings.json`, or only the current project with `--project`; `tool`: `codex`, `antigravity`, `gemini`, `qwen` or `all` (see [Works with](#works-with)); `--statusline` also enables a status line (model · folder · 🔥⚡💰 · waiting files) |
+| `cowait uninstall [tool…] [--global \| --project]` | remove Cowait's hooks from every tool's user settings and this project's (or only the ones you name), nothing else |
+| `cowait doctor` | check the setup of each tool, including a real run of the hook |
 | `cowait demo [--fast]` | a simulated Claude session in a throwaway data folder |
 | `cowait stats` | level, streak, turns, review coverage, game records |
 | `cowait report [--days 7] [--md] [--out file]` | a review report: per day and per project, what Claude changed and what you read (the project table covers the latest 150 changes, and says so when the period had more) |
@@ -256,6 +281,7 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 
 - **It needs a second pane.** Claude Code owns its terminal, so Cowait lives next to it.
 - **A note left as a turn ends makes Claude run one more step.** That is how the Stop hook lets it act on your note. Turn note relay off in settings if you'd rather not.
+- **Other agents tell less.** Codex and Antigravity send no line numbers with an edit, so the card shows the change without them.
 - **Interrupted turns.** When you press Esc, Claude Code sends no Stop event; Cowait marks the session idle after 15 quiet minutes.
 - **"Read" is a heuristic.** It knows how long a change was on screen, not where your eyes were.
 - **Test detection is a heuristic.** Unknown test runners count as ordinary commands (no bonus, no penalty).
@@ -300,7 +326,8 @@ src/
   ui/                   Ink components: App, Review, Game (list), Friday, Pixel, Dungeon, Puzzle, Sprint, Learn, Phone, Me
   editor.ts             o on the Review tab: which editor, and how to start it
   report.ts             review report (HTML / Markdown)
-  install.ts / update.ts / runtime.ts   hooking into Claude Code, updates, standalone binaries
+  agents.ts / tools.ts  the other coding agents: their payloads, and where each keeps its hooks
+  install.ts / update.ts / runtime.ts   hooking into Claude Code, updates, standalone binaries and splits
 scripts/                build, compile, install scripts, media recording
 ```
 

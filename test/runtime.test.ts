@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { appVersion, isBunfsPath, isCompiled, isTrial, isWsl, manualSplit, packageRoot, panelEnv, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan } from '../src/runtime.js';
+import { appVersion, isBunfsPath, isCompiled, isTrial, isWsl, manualSplit, packageRoot, panelEnv, PANEL_MIN_COLS, selfCommand, setCompiledForTests, shQuote, splitPercent, splitPlan, typedLine } from '../src/runtime.js';
 import { dataDir } from '../src/paths.js';
 import { hookExec, hookStatus, install, stableNode, statuslineCommand, HOOK_MARK, STATUS_MARK } from '../src/install.js';
 import { addNote } from '../src/feedback.js';
@@ -192,6 +192,13 @@ describe('cowait split', () => {
     expect(shell.NO_COLOR).toBe('1'); // a copy: cowait's own process keeps its environment
   });
 
+  it('drops what Codex, Gemini CLI and Qwen Code set in the shells they open', () => {
+    // Recorded from codex-cli 0.179.0. A pager or locale of the user's own stays.
+    const codex = { PATH: '/bin', CODEX_CI: '1', CODEX_THREAD_ID: 'x', NO_COLOR: '1', TERM: 'dumb', COLORTERM: '', PAGER: 'cat', GIT_PAGER: 'delta', LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', TMUX: 't' };
+    expect(panelEnv(codex)).toEqual({ PATH: '/bin', GIT_PAGER: 'delta', TMUX: 't' });
+    expect(panelEnv({ PATH: '/bin', GEMINI_CLI: '1', NO_COLOR: '1', TERM: 'xterm-256color' })).toEqual({ PATH: '/bin', TERM: 'xterm-256color' });
+  });
+
   it("keeps NO_COLOR from the user's own shell", () => {
     const env = { PATH: '/bin', NO_COLOR: '1', WT_SESSION: 'w' };
     expect(panelEnv(env)).toEqual(env);
@@ -207,10 +214,13 @@ describe('cowait split', () => {
     expect(p).toEqual({ via: 'windows-terminal', bin: 'wt.exe', args: ['-w', '0', 'sp', '-V', '-s', '0.4', '-d', 'G:\\proj', 'C:\\node.exe', 'G:\\Co wait\\dist\\cli.js'], detached: true });
   });
 
-  it('quotes each argument for tmux, which takes a shell command', () => {
-    const p = splitPlan(['/usr/bin/node', "/it's here/dist/cli.js"], cwd, { TMUX: '/tmp/tmux-1/default,1,0' }, { tmuxVersion: 'tmux 3.4' })!;
+  it('gives tmux the command as separate arguments, so the user’s shell never reads it', () => {
+    const tmux = { TMUX: '/tmp/tmux-1/default,1,0' };
+    const p = splitPlan(['/usr/bin/node', "/it's here/dist/cli.js"], cwd, tmux, { tmuxVersion: 'tmux 3.4' })!;
     expect(p.bin).toBe('tmux');
-    expect(p.args).toEqual(['split-window', '-h', '-l', '40%', '-c', cwd, `/usr/bin/node '/it'\\''s here/dist/cli.js'`]);
+    expect(p.args).toEqual(['split-window', '-h', '-l', '40%', '-c', cwd, '/usr/bin/node', "/it's here/dist/cli.js"]);
+    // One argument alone goes through the default shell: env makes it two.
+    expect(splitPlan(['/opt/my tools/cowait'], cwd, tmux, { tmuxVersion: 'tmux 3.4' })!.args.slice(-2)).toEqual(['/usr/bin/env', '/opt/my tools/cowait']);
   });
 
   it('sizes the tmux split with -p on tmux before 3.1, which rejects a percentage in -l', () => {
@@ -252,14 +262,35 @@ describe('cowait split', () => {
   it('passes argv straight through for zellij, WezTerm and kitty', () => {
     expect(splitPlan(cmd, cwd, { ZELLIJ: '0' })).toMatchObject({ bin: 'zellij', args: ['run', '--direction', 'right', '--close-on-exit', '--name', 'cowait', '--cwd', cwd, '--', ...cmd] });
     expect(splitPlan(cmd, cwd, { WEZTERM_PANE: '3' })).toMatchObject({ bin: 'wezterm', args: ['cli', 'split-pane', '--right', '--percent', '40', '--cwd', cwd, '--', ...cmd] });
-    expect(splitPlan(cmd, cwd, { KITTY_WINDOW_ID: '1' })).toMatchObject({ bin: 'kitty', args: ['@', 'launch', '--location=vsplit', '--bias=40', '--cwd=current', ...cmd] });
+    expect(splitPlan(cmd, cwd, { KITTY_WINDOW_ID: '1' })).toMatchObject({ bin: 'kitty', args: ['@', 'launch', '--location=vsplit', '--bias=40', `--cwd=${cwd}`, ...cmd] });
   });
 
-  it('drives iTerm2 through osascript, with the folder and command as script arguments', () => {
+  it('types one line into iTerm2 that every shell reads the same way', () => {
     const p = splitPlan(cmd, cwd, { TERM_PROGRAM: 'iTerm.app' })!;
     expect(p.bin).toBe('osascript');
-    expect(p.args.slice(-2)).toEqual([cwd, ...cmd]);
-    expect(p.args.filter((a) => a !== '-e').slice(0, -2).join('\n')).toMatch(/^on run argv[\s\S]*quoted form of[\s\S]*split vertically[\s\S]*end run$/);
+    expect(p.args[p.args.length - 1]).toBe(typedLine(cwd, cmd));
+    expect(p.args.filter((a) => a !== '-e').slice(0, -1).join('\n')).toMatch(/^on run argv[\s\S]*split vertically[\s\S]*write text \(item 1 of argv\)[\s\S]*end run$/);
+    expect(typedLine('/Users/me/my project', ['/usr/local/bin/node', '/x/cli.js'])).toBe(`/bin/sh -c 'cd "/Users/me/my project" && exec /usr/local/bin/node /x/cli.js'; exit`);
+    // No quote or loose backslash inside the one single-quoted word: that is where shells differ.
+    expect(typedLine("/it's here", ['/x'])).toBe(`/bin/sh -c 'cd "$(printf %b "/it\\0047s here")" && exec /x'; exit`);
+  });
+
+  it('scripts Ghostty on macOS, where it can be, and says how to split it by hand elsewhere', () => {
+    const p = splitPlan(['/usr/bin/node', "/it's here/cli.js"], cwd, { TERM_PROGRAM: 'ghostty' }, {}, 'darwin')!;
+    expect(p).toMatchObject({ via: 'ghostty', bin: 'osascript' });
+    expect(p.args.slice(-2)).toEqual([cwd, `/usr/bin/node '/it'\\''s here/cli.js'`]);
+    expect(p.args.join('\n')).toContain('direction right with configuration cfg');
+    expect(splitPlan(cmd, cwd, { TERM_PROGRAM: 'ghostty' }, {}, 'linux')).toBeNull();
+    expect(manualSplit({ TERM_PROGRAM: 'ghostty' }, 'linux', false)).toContain('Ctrl+Shift+O');
+    expect(manualSplit({ KONSOLE_VERSION: '240800' }, 'linux', false)).toContain('Konsole');
+    expect(manualSplit({ ALACRITTY_WINDOW_ID: '1' }, 'linux', false)).toContain('tmux');
+  });
+
+  it.skipIf(process.platform === 'win32')('starts in the folder with the arguments intact, whatever is in them', () => {
+    const dir = path.join(tempDir('split-line-'), `it's "a" $HOME \`dir\` 项目`);
+    fs.mkdirSync(dir);
+    const r = spawnSync('/bin/sh', ['-c', typedLine(dir, [process.execPath, '-e', 'console.log(process.cwd())'])], { encoding: 'utf8' });
+    expect(r.stdout.trim()).toBe(fs.realpathSync(dir));
   });
 
   it('prefers a multiplexer over the terminal it runs in', () => {

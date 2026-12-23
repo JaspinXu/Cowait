@@ -47,7 +47,8 @@ cowait split                  # 在右边分屏打开面板
 - **怎么撤销：** `cowait uninstall`，再 `npm rm -g cowait-cli`。你自己的 hook 一个都不会动。
 - **会不会拖慢 Claude？** hook 每个事件约 50 毫秒（shell 命令之后要问 git 改了什么，会多一点），永远以 0 退出，有 4 秒硬超时。
 - **代码会不会传出去？** 不会。所有东西都在你的电脑上；唯一的联网是每天一次可以关掉的版本检查，以及你主动让 AI 出抽认卡的时候。见[隐私](#隐私)。
-- **终端不能自动分屏？** `cowait split` 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里直接分屏。别的地方（VS Code 的终端、JetBrains IDE、macOS 自带的“终端”）它会告诉你在那里怎么分屏，分好后在新窗格里运行 `cowait`。面板按 60 列以上设计，最少要 40 列。
+- **用的是 Codex、Antigravity、Gemini CLI 或 Qwen Code？** 在欢迎页按 **a** 改为接入它，或者运行 `cowait install codex`（Cowait 1.5 起）。见[支持哪些工具和终端](#支持哪些工具和终端)。
+- **终端不能自动分屏？** `cowait split` 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 和 macOS 上的 Ghostty 里直接分屏。别的地方（VS Code 的终端、JetBrains IDE、macOS 自带的“终端”）它会告诉你在那里怎么分屏，分好后在新窗格里运行 `cowait`。面板按 60 列以上设计，最少要 40 列。
 - **其他装法：** 不用 Node 的独立可执行文件、Claude Code 里的 `/cowait` 命令、从源码装。见[更多安装方式](#更多安装方式)。
 
 ## 为什么做它
@@ -177,16 +178,40 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 
 已经先删了 Cowait？那 Claude Code 每次触发 hook 都会报错，因为 hooks 指向的文件没了。重新装上 Cowait 再运行 `cowait uninstall`，或者从 `~/.claude/settings.json` 和项目的 `.claude/settings.local.json` 里删掉提到 `--cowait-hook` 的 hook（以及含 `--cowait-statusline` 的 `statusLine`）。
 
+## 支持哪些工具和终端
+
+**AI 编程工具。** Claude Code 支持得最全。其余几个从 Cowait 1.5 开始支持：同一个面板、同样的按键，面板里会用各自的名字称呼它们，几个可以同时用。
+
+| 工具 | 怎么接入 | 要知道的 |
+|---|---|---|
+| Claude Code ≥ 2.1.139 | `cowait install` | 另外还有状态栏和 `/cowait` 命令 |
+| Codex CLI | `cowait install codex` | 新加的 hook 要你信任后 Codex 才运行：在里面输入 `/hooks`。用真实会话完整跑通过（0.179） |
+| Antigravity（CLI、App） | `cowait install antigravity` | 它没有“等你批准”的 hook，所以不会有这条提醒 |
+| Gemini CLI | `cowait install gemini` | |
+| Qwen Code | `cowait install qwen` | 只装到一个项目时，它下次启动会请你同意这几条 hook |
+
+`cowait install all` 接入这台电脑上有的全部工具；加 `--project` 只对当前文件夹生效。Antigravity、Gemini CLI、Qwen Code 是照它们的 hook 文档做的，用文档里的数据测过，还没有拿真实会话跑过；哪里不对，[告诉我们](https://github.com/JaspinXu/Cowait/issues)。
+
+**终端。** 只要能腾出 40 列，面板在哪个终端里都能跑。区别只在由谁来分屏：
+
+| | |
+|---|---|
+| `cowait split` 直接分好 | Windows Terminal、tmux、zellij、WezTerm、kitty（要设 `allow_remote_control yes`）、iTerm2、macOS 上的 Ghostty 1.3+ |
+| 告诉你按哪个键，你来分 | Linux 上的 Ghostty、Warp、Konsole、Terminator、Tilix、VS Code、Cursor、Windsurf、JetBrains IDE |
+| 自己没有分屏：再开一个窗口，或者用 tmux | macOS 自带的“终端”、GNOME Terminal、Alacritty、Windows 老控制台 |
+
+**Shell 和系统。** Windows、macOS、Linux（包括 WSL）。bash、zsh、fish、Nushell、PowerShell、cmd 都行：hook 和分屏都不依赖你的 shell 语法。有一个 [CI 任务](.github/workflows/terminals.yml)会真的打开这些终端（Linux 和 macOS 上的 tmux、zellij、WezTerm，Linux 上的 kitty，macOS 上的 iTerm2、Ghostty），在里面运行 `cowait split`，检查面板确实起来了。
+
 ## 命令
 
 | 命令 | 作用 |
 |---|---|
 | `cowait` | 打开面板 |
-| `cowait split` | 在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2） |
+| `cowait split` | 在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2、macOS 上的 Ghostty） |
 | `cowait close` | 关掉正在运行的面板，和在面板里按 `q` 一样（在哪个终端里运行都行；Claude Code 里是 `/cowait close`） |
-| `cowait install [--project] [--statusline] [--yes]` | 先列出会改哪些东西，问你确认后才动手。默认装到 `~/.claude/settings.json`，`--project` 只装当前项目；`--statusline` 同时启用状态栏（模型 · 目录 · 🔥⚡💰 · 待审数） |
-| `cowait uninstall [--global \| --project]` | 从用户配置和当前项目移除 Cowait 的 hooks（或只处理其中一处），其他配置原样保留 |
-| `cowait doctor` | 自检：hook 程序、配置，并真的执行一次 hook |
+| `cowait install [工具…] [--project] [--statusline] [--yes]` | 先列出会改哪些东西，问你确认后才动手。默认装到 `~/.claude/settings.json`，`--project` 只装当前项目；工具可以是 `codex`、`antigravity`、`gemini`、`qwen` 或 `all`（见[支持哪些工具和终端](#支持哪些工具和终端)）；`--statusline` 同时启用状态栏（模型 · 目录 · 🔥⚡💰 · 待审数） |
+| `cowait uninstall [工具…] [--global \| --project]` | 从每个工具的用户配置和当前项目移除 Cowait 的 hooks（或只处理你写出来的），其他配置原样保留 |
+| `cowait doctor` | 自检：hook 程序、每个工具的配置，并真的执行一次 hook |
 | `cowait demo [--fast]` | 在临时数据目录里模拟一个 Claude 会话 |
 | `cowait stats` | 统计：等级、连续天数、轮次、审阅覆盖率、游戏战绩 |
 | `cowait report [--days 7] [--md] [--out 文件]` | 生成审阅报告：每天、每个项目，Claude 改了多少、你认真看了多少（项目表只含最近保留的 150 个改动，这段时间更多时会注明） |
@@ -256,6 +281,7 @@ flowchart LR
 
 - **需要第二个窗格。** Claude Code 占着自己的终端，Cowait 只能待在旁边。
 - **在一轮快结束时留的话，会让 Claude 多跑一轮。** Stop hook 就是这样让它处理你的意见的。不想要可以在设置里关掉留言转达。
+- **别的工具给的信息少一些。** Codex 和 Antigravity 的改动不带行号，卡片上就只有改动本身。
 - **被你中断的回合。** 按 Esc 打断时 Claude Code 不会发 Stop 事件，Cowait 会在静默 15 分钟后把会话标为空闲。
 - **“看过”是启发式判断。** 只看改动在屏幕上停留了多久，不知道你的眼睛在看哪。
 - **测试识别是启发式的。** 不认识的测试工具会被当成普通命令（不加奖励，也不扣）。

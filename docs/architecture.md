@@ -15,6 +15,18 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 ## hook 的铁律
 
 无第三方依赖、永远 exit 0、4 秒硬超时、只在有留言要转达时才输出。`COWAIT_INTERNAL=1` 时什么都不做。Windows 上退出前要等 `stdout.write` 回调。`hook.ts` 的入口判断靠 esbuild define `__COWAIT_HOOK_ENTRY__`（否则 cli 包里也带着 hook 代码，每条命令都会触发一次 hook）。延迟：Windows 独立可执行文件约 32 ms，`node dist/hook.js` 约 50 ms。
+## 别的 AI 编程工具（`agents.ts`、`tools.ts`）
+
+- **做法是适配器**：Claude Code 的 payload 形状是唯一的内部格式。`readPayload(agent, …)` 把 Codex、Antigravity、Gemini CLI、Qwen Code 的 payload 翻成它，`noteReply` / `quietReply` 把回答翻回去。`events.ts`、`feedback.ts`、reducer 都不知道有别的工具，只在事件上多一个 `a`（Claude Code 不写）。加一个工具：`agents.ts` 加一段翻译，`tools.ts` 的 `OTHERS` 加一行表，`ALIASES`，`test/agents.test.ts` 用它文档里的 payload。
+- **谁在说话**：hook 命令行里的 `--agent=<id>`，不猜 payload。
+- **Codex 的补丁**：改文件只有 `apply_patch` 一个工具，一个补丁可以有很多文件，没有行号；`parsePatch` 按 `@@` 段变成前后对照，和 Edit / MultiEdit / Write 同一条路。
+- **`marks/<会话>`**（Claude Code 没有）：记这个会话的阶段和上一个 hook 的时间。Codex、Antigravity、Gemini 不报命令跑了多久，`shelledits` 的时间窗口就从上一个 hook 算起；Antigravity 没有“用户发了消息”的事件，`PreInvocation` 是每次调模型前都来一次，要靠阶段判断是不是新的一轮。
+- **留言**：Antigravity 的 `PostToolUse` 不收文字，留言等下一次 `PreInvocation`；停下时各家的词不同（`block` / `deny` / `continue`）。
+- **请求批准**：Codex 的 `PermissionRequest` 只记工具名（命令里可能有 token），什么都不输出，绝不替用户决定。
+- **命令行**（`shellLine`）：Codex、Antigravity、Gemini 的 hook 是一行命令，交给它们自己的 shell。Windows 上 cmd 和 PowerShell 都要能跑：程序名不加引号、反斜杠；路径里有空格就写 `node`。
+- **装到哪**：`tools.ts` 的表。Codex 的新 hook 要用户在 `/hooks` 里信任后才跑，`trustStep` 是给用户看的那句话。项目里的配置文件已经进 git 的，拒绝写（里面是这台电脑的路径）。
+- **称呼**：文案都按 Claude 写。`t()` 在填变量**之前**把 Claude 换成对应的名字，所以用户自己的话不会被改。说眼前这个会话的键（`ABOUT_NOW`）用它的名字，累计的用唯一的那个名字或者 “AI”。
+
 ## 命令改的文件（`shelledits.ts`）
 
 Claude 常用 Bash/PowerShell（`sed -i`、脚本、生成器）改文件，Edit 工具的 payload 里没有这些。`PostToolUse` 的 Bash/PowerShell 事件之后，hook 用 `git status --porcelain -z` 找 mtime 落在 `[现在 - duration_ms - 1.5 s, 现在 + 1.5 s]` 的文件，`git diff HEAD` 拿差异（新文件整个读），记进事件的 `edits`，面板给每个文件一张 `kind: shell` 卡（标“命令改的 · 对比上次提交”）。只读命令（`ls`/`cat`/`grep`/`git status`/`Get-Content`…，有 `>` 重定向、反引号、`$(`、`{` 就不算只读；`env`、`sort -o`、`uniq 入 出`、`xxd 入 出`、`tree -o`、`git --output` 这类“看着只读其实会写”的在 `WRITES_WITH` 里）不查；`git diff HEAD` 失败时只有确认没有 HEAD（`rev-parse --verify` 返回 1）才把已跟踪文件当新文件，其他失败（超时、对象坏了）这些文件不出卡，绝不把改动显示成新建；git 单次超时 2.5 秒、整次检查最多 3.2 秒；一小时内 `git status` 超时两次的仓库，这一小时里不再查（`<数据目录>/slowgit/` 记超时的时间点）。项目里未跟踪的子仓库（`?? dir/` 且里面有 `.git`，不是 submodule）也会查，最多 3 个，但只查 `plainRepo` 的：`.git` 是普通目录、config 里没有 fsmonitor/filter/include（解压来的压缩包可能带恶意 `.git/config`，git status 会执行 fsmonitor 和 clean filter，2026-12-08 本机复现过），查的时候还加 `-c core.fsmonitor=false`。状态循环用 `lstat`，命令建的符号链接不跟进去读。二进制文件出一张不显示内容的卡（`noText: 'binary'`）：git 只认含 0 字节的文件为二进制，所以另外用 `looksBinary` 看前 8 KB（有 0 字节，或超过三成是乱码/控制字符；Latin-1、GBK 这类别的编码的文本文件仍算文本）判断新文件和改过的文件；超过 256 KB 的新文件是 `noText: 'large'`。命令卡带文件的 `mtime`：同一轮里这个文件的卡最近一次记录时间（`last ?? t`）不早于它，说明是前一个 Edit/Write 写的、命令没再动，reducer 直接跳过（往前多看的 1.5 秒会把它带进来）。代价：Windows 上可能写文件的命令 hook 从约 80 ms 变成约 250 ms（主要是启动 git）。已知限制：命令删掉/改名的文件不出卡；差异对比的是上次提交，之前几轮没提交的改动会一起出现。

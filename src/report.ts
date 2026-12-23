@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { emptyDay, localDay, type DayStat, type State } from './engine/state.js';
 import { levelInfo } from './engine/progress.js';
-import type { Lang } from './i18n.js';
+import { saidOf, type Lang } from './i18n.js';
 
 export interface ProjectRow {
   name: string;
@@ -150,8 +150,13 @@ const T = {
   },
 };
 
+/** The labels, about the agents the log is from (see setAgents). */
+function labels(lang: Lang): (typeof T)[Lang] {
+  return Object.fromEntries(Object.entries(T[lang]).map(([k, v]) => [k, typeof v === 'string' ? saidOf(v) : v])) as (typeof T)[Lang];
+}
+
 export function reportMarkdown(r: ReportData, lang: Lang, version: string, now = Date.now()): string {
-  const x = T[lang];
+  const x = labels(lang);
   const lines = [
     `# ${x.title}`,
     '',
@@ -217,7 +222,7 @@ function dailyChart(r: ReportData, x: (typeof T)['en']): string {
 }
 
 export function reportHtml(r: ReportData, lang: Lang, version: string, now = Date.now()): string {
-  const x = T[lang];
+  const x = labels(lang);
   const kpi = (label: string, value: string, strong = false) => `<div class="kpi${strong ? ' strong' : ''}"><div class="v">${esc(value)}</div><div class="l">${esc(label)}</div></div>`;
   const projects = r.projects.length
     ? `<table><thead><tr><th>${x.project}</th><th>${x.files}</th><th>${x.read}</th><th>${x.flagged}</th><th>${x.unread}</th><th>${x.pending}</th></tr></thead><tbody>${r.projects

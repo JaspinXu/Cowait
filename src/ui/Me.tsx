@@ -4,7 +4,7 @@ import { ACHIEVEMENTS, weekKey, weekStats } from '../engine/progress.js';
 import { localDay } from '../engine/state.js';
 import type { Config } from '../config.js';
 import { appVersion } from '../runtime.js';
-import { t, pct, type Key } from '../i18n.js';
+import { saidOf, t, pct, type Key } from '../i18n.js';
 import stringWidth from 'string-width';
 import { Para, useHint, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, pressKey } from './mouse.js';
@@ -122,7 +122,7 @@ export function Me(props: ModeProps) {
               </Text>
               <Text color="gray" wrap="truncate-end">
                 {'   '}
-                {a.desc[lang]}
+                {saidOf(a.desc[lang])}
                 {got ? `  ${localDay(st.achievements[a.id])}` : ''}
               </Text>
             </Box>

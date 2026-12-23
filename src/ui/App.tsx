@@ -11,17 +11,19 @@ import { readNewEvents, rotateIfLarge, saveState, takeDeckRequest, takeQuitReque
 import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js';
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
 import { addNote } from '../feedback.js';
-import { install, type Scope } from '../install.js';
+import type { Scope } from '../install.js';
 import { normPath, within } from '../paths.js';
 import { PANEL_MIN_COLS } from '../runtime.js';
 import { PIP_H, WithPip, pipFits } from './Pip.js';
-import { t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
+import { setAgents, t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
 import { Review } from './Review.js';
 import { Learn } from './Learn.js';
 import { Game } from './Game.js';
 import { Me } from './Me.js';
 import { Phone } from './Phone.js';
 import { phone } from '../phone.js';
+import type { AgentId } from '../agents.js';
+import { installTool, toolChoices, toolFiles, toolNames, trustStep } from '../tools.js';
 import { InputLine, Para, fit, newNoteId, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { splitByWidth, wrapText } from '../text.js';
 import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
@@ -98,6 +100,10 @@ export interface AppProps {
   daily: number;
   /** Poll interval for new hook events. */
   pollMs?: number;
+  /** The coding agents on this machine (default: Claude Code only). */
+  tools?: AgentId[];
+  /** Those with Cowait's hooks in the user's or this project's settings. */
+  hookedIn?: AgentId[];
   /** Nothing is hooked up yet: show how to connect Cowait to Claude Code. */
   setupHint?: boolean;
   /** Cowait's hooks are in the user's or this project's settings (default: the opposite of setupHint). */
@@ -180,7 +186,7 @@ function Help({ lang, width }: { lang: Lang; width: number }) {
   );
 }
 
-function Welcome({ lang, width, height, hooked, cwd, inProject, trial, motion }: { lang: Lang; width: number; height: number; hooked: boolean; cwd: string; inProject: boolean; trial: boolean; motion: boolean }) {
+function Welcome({ lang, width, height, hooked, tools, other, cwd, inProject, trial, motion }: { lang: Lang; width: number; height: number; hooked: boolean; tools: AgentId[]; other?: AgentId[]; cwd: string; inProject: boolean; trial: boolean; motion: boolean }) {
   const steps: [string, string][] = [
     [t(lang, 'wl_s1'), t(lang, 'wl_s1_d')],
     [t(lang, 'wl_s2'), t(lang, 'wl_s2_d')],
@@ -197,15 +203,17 @@ function Welcome({ lang, width, height, hooked, cwd, inProject, trial, motion }:
       ? [['Enter', KEY.enter, t(lang, 'wl_start')]]
       : inProject
         ? [
-            ['Enter', KEY.enter, here, folder, t(lang, 'wl_here_d')],
-            ['g', 'g', t(lang, 'wl_global')],
+            ['Enter', KEY.enter, here, folder, t(lang, 'wl_here_d', { files: toolFiles(tools, 'project', lang) })],
+            ['g', 'g', t(lang, 'wl_global', { files: toolFiles(tools, 'user', lang) })],
           ]
         : // The home folder is no project: there is no "this project" to offer.
-          [['g', 'g', t(lang, 'wl_global')]];
+          [['g', 'g', t(lang, 'wl_global', { files: toolFiles(tools, 'user', lang) })]];
+  // More than one coding agent here: `a` goes through them.
+  if (!hooked && !trial && other) opts.push(['a', 'a', t(lang, 'wl_tool', { tools: toolNames(other, lang) })]);
   if (!trial) opts.push(['d', 'd', t(lang, 'wl_demo')]);
   if (!hooked && !trial) opts.push(['Esc', KEY.esc, t(lang, 'wl_later')]);
   opts.push(['L', 'L', t(lang, 'wl_lang')]);
-  const status = t(lang, trial ? 'wl_trial' : hooked ? 'wl_ready' : inProject ? 'wl_connect' : 'wl_home');
+  const status = t(lang, trial ? 'wl_trial' : hooked ? 'wl_ready' : inProject ? 'wl_connect' : 'wl_home', { tools: toolNames(tools, lang) });
   // Every choice must be on screen in a 60×26 split and an 80×24 terminal: a pane too short for
   // everything keeps the choices and drops the introduction.
   const lines = (s: string, w: number) => wrapText(s, w).length;
@@ -289,7 +297,7 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
   );
 }
 
-export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, trial = false, onClose, notice }: AppProps) {
+export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, tools: found = ['claude'], hookedIn = [], setupHint = false, hooked: hookedAtStart, cwd = process.cwd(), checkUpdate, demo, onDemo, trial = false, onClose, notice }: AppProps) {
   const { exit } = useApp();
   const { cols, rows } = useSize();
   const widthRef = useRef(cols);
@@ -319,6 +327,15 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const [recap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
   const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
   const [hooked, setHooked] = useState(hookedAtStart ?? !setupHint);
+  // Which of the coding agents here the setup keys hook up: `a` on the welcome screen goes through them.
+  const [choices] = useState(() => (hookedIn.length ? [hookedIn] : toolChoices(found)));
+  const [choice, setChoice, choiceRef] = useRefState(0);
+  const tools = choices[choice % choices.length];
+  const [trustNotes, setTrustNotes] = useState<string[]>([]);
+  // Whose name the texts say: the session you would write to, else the last turn's, else the one being set up.
+  const talkingTo = noteTarget(st).sid;
+  const lastTurn = st.turns[st.turns.length - 1];
+  setAgents(talkingTo ? (st.sessions[talkingTo]?.agent ?? 'claude') : lastTurn ? (lastTurn.agent ?? 'claude') : tools[0], st.agents);
   const [inProject] = useState(() => projectFolder(cwd));
   const [typing, setTyping] = useState(false);
   const typingRef = useRef(false);
@@ -466,7 +483,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
           // Ended on an API error (a usage limit, an overloaded server): say why, nothing earned.
           setAlert({
             kind: 'attention',
-            text: t(lang, 'stopped', { msg: sig.why ?? sig.err.replace(/_/g, ' ') }),
+            text: t(lang, 'stopped', { msg: sig.why ?? sig.err.replace(/_/g, ' ') }, sig.agent ?? 'claude'),
             sub: waiting ? t(lang, 'done_pending', { n: waiting }) : undefined,
             turn: waiting ? sig.turn : undefined,
           });
@@ -475,17 +492,17 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         }
         setAlert({
           kind: 'done',
-          text: t(lang, 'done', { t: fmtDur(sig.ms) }) + (files ? t(lang, files === 1 ? 'done_edit1' : 'done_edits', { n: files }) : '') + (multi && dir ? t(lang, 'done_cwd', { dir }) : ''),
+          text: t(lang, 'done', { t: fmtDur(sig.ms) }, sig.agent ?? 'claude') + (files ? t(lang, files === 1 ? 'done_edit1' : 'done_edits', { n: files }) : '') + (multi && dir ? t(lang, 'done_cwd', { dir }) : ''),
           sub: sub.join(' · '),
           turn: waiting ? sig.turn : undefined,
         });
         ring();
       } else if (sig.type === 'attention') {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
-        setAlert({ kind: 'attention', text: t(lang, 'attention', { msg: sig.msg }) });
+        setAlert({ kind: 'attention', text: t(lang, 'attention', { msg: sig.msg }, sig.agent ?? 'claude') });
         ring();
       } else if (sig.type === 'delivered') {
-        showToast(sig.count > 1 ? t(lang, 'delivered_n', { n: sig.count }) : t(lang, 'delivered_one'), 'cyan');
+        showToast(t(lang, sig.count > 1 ? 'delivered_n' : 'delivered_one', { n: sig.count }, sig.agent ?? 'claude'), 'cyan');
       }
     }
   };
@@ -638,9 +655,13 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const hookUp = (scope: Scope) => {
     if (trial) return showToast(t(lang, 'trial_first'), 'yellow');
     try {
-      install({ scope, cwd });
+      const picked = choices[choiceRef.current % choices.length];
+      for (const id of picked) installTool(id, { scope, cwd });
       setHooked(true);
-      showToast(t(lang, 'installed_ok'), 'green');
+      // Codex, for one, skips hooks nobody has looked at yet: that step matters more than "done".
+      const steps = picked.map((id) => trustStep(id, scope)).filter((k) => k !== null).map((k) => t(lang, k));
+      setTrustNotes(steps);
+      showToast(steps[0] ?? t(lang, 'installed_ok'), steps.length ? 'yellow' : 'green');
     } catch (e: any) {
       showToast(t(lang, 'install_failed', { e: String(e?.message ?? e).slice(0, 120) }), 'red');
     }
@@ -726,7 +747,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       } else if (input === 'g' && !hooked) {
         hookUp('user');
         finishWelcome();
-      } else if (input === 'd' && onDemo) {
+      } else if (input === 'a' && !hooked && choices.length > 1) setChoice((choiceRef.current + 1) % choices.length);
+      else if (input === 'd' && onDemo) {
         // Not onboarded yet: after the demo the welcome screen comes back, to hook up for real.
         onDemo();
         exit();
@@ -785,7 +807,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const working = busy.filter(([, x]) => x.status === 'busy').sort((a, b) => (b[1].turnStart ?? 0) - (a[1].turnStart ?? 0));
   let statusEl: React.ReactNode;
   if (attention) {
-    statusEl = <Text color="yellow">⚠ {t(lang, 'st_attention')}</Text>;
+    statusEl = <Text color="yellow">⚠ {t(lang, 'st_attention', {}, attention[1].agent ?? 'claude')}</Text>;
   } else if (working.length) {
     const [, w] = working[0];
     const elapsed = now - (w.turnStart ?? now);
@@ -793,7 +815,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const usual = eta ?? predictWait(st.history, w.cwd);
     statusEl = (
       <Text>
-        <Text color="green">● {t(lang, 'st_busy')}</Text> <Text bold>{fmtDur(elapsed)}</Text>
+        <Text color="green">● {t(lang, 'st_busy', {}, w.agent ?? 'claude')}</Text> <Text bold>{fmtDur(elapsed)}</Text>
         {eta ? <Text color="gray"> / {t(lang, 'eta', { t: fmtDur(eta) })}</Text> : usual ? <Text color="gray"> / {t(lang, 'st_longer')}</Text> : null}
         {working.length > 1 ? <Text color="gray">{t(lang, 'st_more', { n: working.length })}</Text> : null}
       </Text>
@@ -862,6 +884,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
     setup,
+    setupCmd: ['cowait install', ...(choice % choices.length ? tools : [])].join(' '),
+    setupNotes: trustNotes,
     demoKey: !!onDemo && !demo && st.totals.cards === 0,
     toast: showToast,
     setHint,
@@ -961,7 +985,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         {/* flexShrink 0: content taller than the pane is clipped at the bottom, never squeezed line by line. */}
         <Box flexDirection="column" flexShrink={0}>
           {overlay === 'welcome' ? (
-            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} cwd={cwd} inProject={inProject} trial={trial} motion={cfg.motion !== false} />
+            <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} tools={tools} other={choices.length > 1 ? choices[(choice + 1) % choices.length] : undefined} cwd={cwd} inProject={inProject} trial={trial} motion={cfg.motion !== false} />
           ) : overlay === 'recap' && recap ? (
             <Click onClick={() => pressKey(KEY.esc)}>
               <RecapView r={recap} lang={lang} width={width - 1} />

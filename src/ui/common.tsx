@@ -29,6 +29,10 @@ export interface ModeProps {
    * Hooked up but nothing heard from Claude Code yet: say what to do until it arrives ('wait').
    */
   setup: 'hook' | 'home' | 'wait' | null;
+  /** The command that hooks up the tool chosen on the welcome screen. */
+  setupCmd?: string;
+  /** What a tool just hooked up still asks of you before it runs the hooks (Codex: trust them). */
+  setupNotes?: string[];
   /** `d` opens the demo from here (made-up data; quitting it comes back): offered until the first real change. */
   demoKey: boolean;
   /** One line at the bottom of the panel for a moment (rewards, confirmations). */

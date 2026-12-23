@@ -246,6 +246,68 @@ describe('cowait install', () => {
   });
 });
 
+describe('other coding agents', () => {
+  const codexFile = () => path.join(userHome, '.codex', 'hooks.json');
+  const env = () => ({ CODEX_HOME: path.join(userHome, '.codex') });
+
+  it('install codex says what it changes, what is left to do, and leaves Claude Code alone', () => {
+    const plan = cowait(['install', 'codex'], env());
+    expect(plan.out).toContain(codexFile());
+    expect(fs.existsSync(codexFile())).toBe(false);
+    const r = cowait(['install', 'codex', '--yes'], env());
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('hooked into Codex');
+    expect(r.out).toMatch(/1\. .*\/hooks/); // Codex runs new hooks only once they are trusted
+    expect(Object.keys(read(codexFile()).hooks)).toContain('PermissionRequest');
+    expect(fs.existsSync(userFile())).toBe(false);
+  });
+
+  it('doctor checks each one, runs the hook its way, and does not call a missing Claude Code hook a fault', () => {
+    cowait(['install', 'codex', '--yes'], env());
+    const r = cowait(['doctor'], { ...env(), COWAIT_TOOLS: 'codex,qwen' });
+    expect(r.out).toMatch(/✓ Codex hooks configured/);
+    expect(r.out).toMatch(/✓ hook smoke test passed \(the way Codex runs it\)/);
+    expect(r.out).toContain('cowait install qwen');
+    expect(r.out).toContain('Claude Code is not hooked up');
+    expect(r.out).not.toMatch(/✗.*cowait install$/m);
+  });
+
+  it('a plain install takes Claude Code when it is here and mentions the others; without it, those', () => {
+    expect(cowait(['install', '--yes'], { ...env(), COWAIT_TOOLS: 'claude,codex' }).out).toContain('cowait install codex');
+    expect(fs.existsSync(userFile())).toBe(true);
+    expect(fs.existsSync(codexFile())).toBe(false);
+    cowait(['install', '--yes'], { ...env(), COWAIT_TOOLS: 'codex' });
+    expect(fs.existsSync(codexFile())).toBe(true);
+  });
+
+  it('install all, then uninstall takes every one of them out again', () => {
+    const all = { ...env(), COWAIT_TOOLS: 'claude,codex,antigravity,gemini,qwen' };
+    expect(cowait(['install', 'all', '--project', '--yes'], all).status).toBe(0);
+    for (const f of ['.claude/settings.local.json', '.codex/hooks.json', '.agents/hooks.json', '.gemini/settings.json', '.qwen/settings.json'])
+      expect(fs.readFileSync(path.join(proj, f), 'utf8'), f).toContain(HOOK_MARK);
+    const r = cowait(['uninstall'], all);
+    expect(r.status).toBe(0);
+    for (const f of ['.claude/settings.local.json', '.gemini/settings.json', '.qwen/settings.json']) expect(fs.readFileSync(path.join(proj, f), 'utf8'), f).not.toContain(HOOK_MARK);
+    // Files that held nothing but our hooks are gone.
+    for (const f of ['.codex/hooks.json', '.agents/hooks.json']) expect(fs.existsSync(path.join(proj, f)), f).toBe(false);
+  });
+
+  it('one tool’s broken settings do not stop the rest', () => {
+    put(path.join(proj, '.gemini', 'settings.json'), {});
+    fs.writeFileSync(path.join(proj, '.gemini', 'settings.json'), '{ // comment\n}');
+    const r = cowait(['install', 'gemini', 'codex', '--project', '--yes'], env());
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/✗ Gemini CLI/);
+    expect(fs.existsSync(path.join(proj, '.codex', 'hooks.json'))).toBe(true);
+  });
+
+  it('refuses a tool it does not know', () => {
+    const r = cowait(['install', 'cursor', '--yes'], env());
+    expect(r.status).toBe(2);
+    expect(r.out).toContain('cursor');
+  });
+});
+
 describe('cowait learn', () => {
   it('says which model writes the cards', async () => {
     const text = JSON.stringify([

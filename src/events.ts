@@ -4,6 +4,7 @@
  * must start fast.
  */
 import { isTestCommand, testOutcome, type TestResult } from './testdetect.js';
+import type { AgentId, Payload } from './agents.js';
 
 export interface Hunk {
   old: string;
@@ -47,10 +48,11 @@ export interface BashInfo {
   result: TestResult;
 }
 
-export type IEvent =
+/** `a`: which coding agent it came from (left out for Claude Code, and in logs from 1.4 and older). */
+export type IEvent = { a?: AgentId } & (
   /** `p`: the first line of your message, shortened: the turn's title in the review tab. Stays local. */
   | { t: number; k: 'prompt'; sid: string; cwd: string; p?: string; sys?: boolean }
-  /** `edits`: the files a shell command changed (Bash, PowerShell). */
+  /** `edits`: the files one call changed: a shell command (Bash, PowerShell), or a patch over several files. */
   | { t: number; k: 'tool'; sid: string; cwd: string; tool: string; edit?: EditInfo; edits?: EditInfo[]; bash?: BashInfo }
   /**
    * `err`: the turn ended on an API error (StopFailure): its type, e.g. rate_limit. `why`: the error
@@ -60,7 +62,8 @@ export type IEvent =
   /** `nt`: Claude Code's notification_type (missing from older versions). */
   | { t: number; k: 'notify'; sid: string; cwd: string; msg: string; nt?: string }
   | { t: number; k: 'end'; sid: string }
-  | { t: number; k: 'delivered'; sid: string; ids: string[] };
+  | { t: number; k: 'delivered'; sid: string; ids: string[] }
+);
 
 const MAX_TEXT = 4000;
 const MAX_PATCH_LINES = 240;
@@ -230,8 +233,8 @@ export function asksForYou(type: string | undefined): boolean {
 /** Claude's shell tools: Bash, and PowerShell on Windows (the only one when Git Bash is missing). Same input and output fields. */
 export const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 
-/** Turn a Claude Code hook payload into a compact log event (or null to ignore it). */
-export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): IEvent | null {
+/** Turn a hook payload in Claude Code's shape (see agents.ts) into a compact log event, or null to ignore it. */
+export function toEvent(p: Payload | any, now: number, opts: { titles?: boolean } = {}): IEvent | null {
   if (!p || typeof p !== 'object') return null;
   const sid = str(p.session_id) || 'unknown';
   const cwd = safeText(str(p.cwd));
@@ -248,8 +251,13 @@ export function toEvent(p: any, now: number, opts: { titles?: boolean } = {}): I
     case 'PostToolUse': {
       const tool = safeText(str(p.tool_name)) || 'tool';
       const ev: IEvent = { t: now, k: 'tool', sid, cwd, tool };
-      const edit = editInfo(tool, p.tool_input, p.tool_response);
-      if (edit) ev.edit = edit;
+      // Another agent's call, already split into the files it changed.
+      const parts: EditInfo[] = Array.isArray(p.edits)
+        ? p.edits.map((e: any) => editInfo(str(e?.tool_name), e?.tool_input, e?.tool_response)).filter((e: EditInfo | undefined) => e !== undefined)
+        : [];
+      const edit = parts.length === 1 ? parts[0] : editInfo(tool, p.tool_input, p.tool_response);
+      if (parts.length > 1) ev.edits = parts;
+      else if (edit) ev.edit = edit;
       if (SHELL_TOOLS.has(tool)) {
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;

@@ -1,3 +1,4 @@
+import type { AgentId } from '../agents.js';
 import type { EditInfo } from '../events.js';
 import type { Run } from '../game/engine.js';
 import type { FridayRun } from '../game/friday.js';
@@ -6,6 +7,8 @@ export type SessionStatus = 'busy' | 'idle' | 'attention';
 
 export interface Session {
   cwd: string;
+  /** Which coding agent it is (left out for Claude Code). */
+  agent?: AgentId;
   status: SessionStatus;
   turnStart?: number;
   lastAt: number;
@@ -48,6 +51,8 @@ export interface TurnMeta {
   key: string;
   sid: string;
   cwd: string;
+  /** Which coding agent did it (left out for Claude Code). */
+  agent?: AgentId;
   start: number;
   end?: number;
   /** First line of your message, shortened. Stays on this machine. */
@@ -150,6 +155,8 @@ export interface State {
   lastDaily: string;
   totals: Totals;
   sessions: Record<string, Session>;
+  /** The coding agents heard from so far, in the order they came. */
+  agents: AgentId[];
   history: TurnRecord[];
   turns: TurnMeta[];
   review: ReviewCard[];
@@ -218,6 +225,7 @@ export function newState(): State {
       survived: 0,
     },
     sessions: {},
+    agents: [],
     history: [],
     turns: [],
     review: [],
@@ -278,6 +286,8 @@ export function normalizeState(raw: Partial<State> | null | undefined): State {
     ...raw,
     totals: { ...base.totals, ...(raw.totals ?? {}) },
     sessions: raw.sessions ?? {},
+    // Before other tools were read, everything came from Claude Code.
+    agents: raw.agents ?? (raw.offset || raw.totals?.turns || raw.totals?.cards ? ['claude'] : []),
     history: raw.history ?? [],
     turns: raw.turns ?? [],
     review: raw.review ?? [],

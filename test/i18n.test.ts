@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { helpContent, t, type Key, type Lang } from '../src/i18n.js';
+import { afterEach } from 'vitest';
+import { helpContent, saidOf, setAgents, t, type Key, type Lang } from '../src/i18n.js';
 import { wrapText } from '../src/text.js';
 
 const mouseRow = (lang: Lang, env: Record<string, string | undefined>) =>
@@ -16,6 +17,36 @@ describe('help: how to select text while the mouse is on', () => {
       expect(mouseRow(lang, {}), lang).toMatch(/Shift/);
       expect(mouseRow(lang, { TERM_PROGRAM: 'iTerm.app' }), lang).not.toMatch(/Shift/);
     }
+  });
+});
+
+describe('texts name the agent they are about', () => {
+  afterEach(() => setAgents('claude', ['claude']));
+
+  it('says Claude until another one is heard from', () => {
+    expect(t('en', 'st_busy')).toBe('Claude is working');
+  });
+
+  it('uses the only agent there is everywhere, with the right article', () => {
+    setAgents('antigravity', ['antigravity']);
+    expect(t('zh', 'st_busy')).toBe('Antigravity 工作中');
+    expect(t('en', 'rv_untitled')).toBe('An Antigravity turn');
+    expect(t('en', 'rc_turns', { n: 1, f: 1 })).toBe('Antigravity worked 1 turn and changed 1 file');
+    expect(JSON.stringify(helpContent('en'))).not.toMatch(/Claude/);
+  });
+
+  it('with several, names the one in front of you and says AI for the totals', () => {
+    setAgents('codex', ['claude', 'codex']);
+    expect(t('en', 'rv_note')).toContain('Codex');
+    expect(t('en', 'done', { t: '1m' }, 'gemini')).toContain('Gemini finished');
+    expect(t('zh', 'rc_turns', { n: 3, f: 2 })).toBe('AI 干活 3 轮，改了 2 个文件');
+  });
+
+  it('leaves your own words alone, and the claude command that writes flashcards', () => {
+    setAgents('codex', ['codex']);
+    expect(t('en', 'rv_last', { title: 'rename Claude', n: 1, ago: '3m' })).toContain('"rename Claude"');
+    expect(t('en', 'ai_try_cli')).toContain('Claude Code');
+    expect(saidOf('A Claude turn', 'codex')).toBe('A Codex turn');
   });
 });
 

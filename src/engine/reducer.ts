@@ -1,17 +1,21 @@
 /** Folds hook events into panel state. Pure: no I/O, so it is easy to test. */
+import type { AgentId } from '../agents.js';
 import { asksForYou, type EditInfo, type IEvent } from '../events.js';
 import { normPath } from '../paths.js';
 import { checkFullTurn, ECON, expireOld, reopenCard, turnCoins } from './economy.js';
 import { dayOf, MAX_TURNS, turnByKey, type ReviewCard, type Session, type State, type TurnMeta } from './state.js';
 
-/** What the UI may react to. `t` is when it happened, so a panel catching up on old events can stay quiet. */
+/**
+ * What the UI may react to. `t` is when it happened, so a panel catching up on old events can stay
+ * quiet; `agent`: whose session it was (left out for Claude Code).
+ */
 export type Signal =
   | { type: 'turn_start'; t: number; sid: string; cwd: string }
   /** `err`/`why`: the turn ended on an API error (see the stop event). */
-  | { type: 'turn_done'; t: number; sid: string; cwd: string; turn: string; ms: number; coins: number; pass: boolean; fail: boolean; edits: number; err?: string; why?: string }
-  | { type: 'attention'; t: number; sid: string; cwd: string; msg: string }
+  | { type: 'turn_done'; t: number; sid: string; cwd: string; turn: string; ms: number; coins: number; pass: boolean; fail: boolean; edits: number; err?: string; why?: string; agent?: AgentId }
+  | { type: 'attention'; t: number; sid: string; cwd: string; msg: string; agent?: AgentId }
   | { type: 'new_card'; t: number; count: number }
-  | { type: 'delivered'; t: number; count: number }
+  | { type: 'delivered'; t: number; count: number; agent?: AgentId }
   /** Unread changes pushed out of a full review queue (archived as skipped). */
   | { type: 'dropped'; t: number; count: number };
 
@@ -20,13 +24,15 @@ const FORGET_IDLE_MS = 24 * 60 * 60 * 1000;
 /** Edits one card shows: past this, a file's oldest edits in the turn are no longer shown (but counted). */
 const MAX_PARTS = 20;
 
-function session(s: State, sid: string, cwd: string, t: number): Session {
+function session(s: State, sid: string, cwd: string, t: number, agent?: AgentId): Session {
+  if (!s.agents.includes(agent ?? 'claude')) s.agents.push(agent ?? 'claude');
   let x = s.sessions[sid];
   if (!x) {
     x = { cwd, status: 'idle', lastAt: t, tools: 0, edits: 0, pass: false, fail: false };
     s.sessions[sid] = x;
   }
   if (cwd) x.cwd = cwd;
+  if (agent) x.agent = agent;
   return x;
 }
 
@@ -48,7 +54,7 @@ function turnOf(s: State, sid: string, x: Session, t: number): TurnMeta {
   const key = sid + '@' + start;
   let m = turnByKey(s, key);
   if (!m) {
-    m = { key, sid, cwd: x.cwd, start, files: 0 };
+    m = { key, sid, cwd: x.cwd, start, files: 0, ...(x.agent ? { agent: x.agent } : {}) };
     s.turns.push(m);
     trimTurns(s);
   }
@@ -124,7 +130,7 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
   for (const e of events) {
     switch (e.k) {
       case 'prompt': {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         // A message Claude Code delivers itself mid-turn (a subagent reporting back): the turn goes on.
         if (e.sys && x.status !== 'idle' && x.turnStart !== undefined) {
           x.lastAt = e.t;
@@ -139,7 +145,7 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
         break;
       }
       case 'tool': {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         if (x.status !== 'busy') {
           // Back from a permission prompt (the turn goes on), or a turn whose prompt we never saw.
           x.status = 'busy';
@@ -181,7 +187,7 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
         break;
       }
       case 'stop': {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         // A turn kept open across a long wait (permission prompt) ends here, even if an older
         // version already timed the session out.
         const m = x.turnStart !== undefined ? turnOf(s, e.sid, x, e.t) : openTurn(s, e.sid);
@@ -202,6 +208,7 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
           Object.assign(m, { end: e.t, pass: x.pass || undefined, fail: x.fail || undefined });
           checkFullTurn(s, m.key, e.t);
           const sig: Signal = { type: 'turn_done', t: e.t, sid: e.sid, cwd: x.cwd, turn: m.key, ms, coins, pass: x.pass, fail: x.fail, edits: x.edits };
+          if (x.agent) sig.agent = x.agent;
           if (e.err) Object.assign(sig, { err: e.err, why: e.why });
           out.push(sig);
         }
@@ -209,14 +216,14 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
         break;
       }
       case 'notify': {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         // Notifications also fire for "waiting for your input" after a finished turn; the
         // turn_done alert already covered that. Only a busy session needing approval matters,
         // and only a notification that asks for you (not "your answer was sent").
         if (x.status === 'busy' && asksForYou(e.nt)) {
           x.status = 'attention';
           x.lastAt = e.t;
-          out.push({ type: 'attention', t: e.t, sid: e.sid, cwd: x.cwd, msg: e.msg });
+          out.push({ type: 'attention', t: e.t, sid: e.sid, cwd: x.cwd, msg: e.msg, ...(x.agent ? { agent: x.agent } : {}) });
         }
         break;
       }
@@ -231,7 +238,7 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
         for (const c of s.review) if (c.noteId && ids.has(c.noteId)) c.delivered = true;
         for (const n of s.notes) if (ids.has(n.id)) n.delivered = true;
         s.totals.delivered += e.ids.length;
-        if (e.ids.length) out.push({ type: 'delivered', t: e.t, count: e.ids.length });
+        if (e.ids.length) out.push({ type: 'delivered', t: e.t, count: e.ids.length, ...(e.a ? { agent: e.a } : {}) });
         break;
       }
     }

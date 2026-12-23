@@ -133,6 +133,14 @@ function selfCommand() {
 function shQuote(s) {
   return /^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
+function typedLine(cwd2, cmd) {
+  const octal = (c) => [...Buffer.from(c)].map((b) => `\\0${b.toString(8).padStart(3, "0")}`).join("");
+  const q2 = (s) => {
+    if (/^[\w@%+=:,./-]+$/.test(s)) return s;
+    return /["$`\\!'\n]/.test(s) ? `"$(printf %b "${s.replace(/["$`\\!'\n]/g, octal)}")"` : `"${s}"`;
+  };
+  return `/bin/sh -c '${`cd ${q2(cwd2)} && exec ${cmd.map(q2).join(" ")}`}'; exit`;
+}
 function splitPercent(cols) {
   if (!cols || cols <= 0) return 40;
   const need = Math.ceil(100 * (PANEL_MIN_COLS + 1) / cols);
@@ -148,9 +156,13 @@ function isWsl(env2, platform2, procVersion) {
   return platform2 === "linux" && (!!env2.WSL_DISTRO_NAME || /microsoft/i.test(procVersion));
 }
 function panelEnv(env2) {
-  if (!env2.CLAUDECODE) return env2;
+  if (!env2.CLAUDECODE && !env2.CODEX_CI && !env2.GEMINI_CLI && !env2.QWEN_CODE) return env2;
   const out = {};
-  for (const [k, v] of Object.entries(env2)) if (k !== "NO_COLOR" && !CLAUDE_SHELL_MARKER.test(k)) out[k] = v;
+  for (const [k, v] of Object.entries(env2)) {
+    if (k === "NO_COLOR" || AGENT_SHELL_MARKER.test(k)) continue;
+    if (env2.CODEX_CI && CODEX_PLAIN[k] === v) continue;
+    out[k] = v;
+  }
   return out;
 }
 function manualSplit(env2, platform2, zh) {
@@ -164,31 +176,44 @@ function manualSplit(env2, platform2, zh) {
     return zh ? "\u5728 IDE \u7684\u7EC8\u7AEF\u91CC\uFF1A\u53F3\u952E\u7EC8\u7AEF\u6807\u7B7E\u9875 \u2192\u300CSplit Right\u300D\uFF0C\u5728\u65B0\u7684\u4E00\u534A\u91CC\u8FD0\u884C\uFF1Acowait" : "In the IDE's terminal: right-click the terminal tab \u2192 Split Right, then run this in the new half: cowait";
   if (env2.TERM_PROGRAM === "Apple_Terminal")
     return zh ? "macOS \u81EA\u5E26\u7684\u300C\u7EC8\u7AEF\u300D\u4E0D\u80FD\u5206\u5C4F\uFF1A\u6309 \u2318N \u5F00\u4E00\u4E2A\u65B0\u7A97\u53E3\uFF0C\u6446\u5728\u8FD9\u4E2A\u7A97\u53E3\u65C1\u8FB9\uFF0C\u5728\u91CC\u9762\u8FDB\u5165\u9879\u76EE\u76EE\u5F55\u8FD0\u884C\uFF1Acowait\uFF08iTerm2\u3001WezTerm\u3001kitty \u548C tmux \u91CC cowait split \u80FD\u76F4\u63A5\u5206\u5C4F\uFF09" : "macOS Terminal cannot split panes: press \u2318N for a new window, put it beside this one, and run this in your project folder there: cowait (in iTerm2, WezTerm, kitty or tmux, cowait split opens the pane for you)";
-  if (env2.TERM_PROGRAM === "ghostty" || env2.TERM_PROGRAM === "WarpTerminal") {
-    const name = env2.TERM_PROGRAM === "ghostty" ? "Ghostty" : "Warp";
-    return zh ? `\u5728 ${name} \u91CC\u5411\u53F3\u5206\u51FA\u4E00\u4E2A\u7A97\u683C\uFF0C\u5728\u91CC\u9762\u8FD0\u884C\uFF1Acowait` : `Split this ${name} window to the right, then run this in the new pane: cowait`;
+  const own = [
+    [env2.TERM_PROGRAM === "ghostty", "Ghostty", mac ? "\u2318D" : "Ctrl+Shift+O"],
+    [env2.TERM_PROGRAM === "WarpTerminal", "Warp", mac ? "\u2318D" : "Ctrl+Shift+D"],
+    [!!env2.KONSOLE_VERSION, "Konsole", "Ctrl+("],
+    [!!env2.TERMINATOR_UUID, "Terminator", "Ctrl+Shift+E"],
+    [!!env2.TILIX_ID, "Tilix", "Ctrl+Alt+R"]
+  ];
+  const split = own.find(([here]) => here);
+  if (split) {
+    const [, name, key2] = split;
+    return zh ? `\u5728 ${name} \u91CC\u6309 ${key2} \u5411\u53F3\u5206\u51FA\u4E00\u4E2A\u7A97\u683C\uFF0C\u5728\u91CC\u9762\u8FD0\u884C\uFF1Acowait` : `Press ${key2} to split this ${name} window to the right, then run this in the new pane: cowait`;
   }
+  const single = env2.GNOME_TERMINAL_SCREEN ? "GNOME Terminal" : env2.ALACRITTY_WINDOW_ID ? "Alacritty" : "";
+  if (single)
+    return zh ? `${single} \u81EA\u5DF1\u4E0D\u80FD\u5206\u5C4F\uFF1A\u518D\u5F00\u4E00\u4E2A\u7A97\u53E3\u6446\u5728\u65C1\u8FB9\uFF0C\u5728\u9879\u76EE\u76EE\u5F55\u91CC\u8FD0\u884C\uFF1Acowait\uFF08\u5728 tmux \u6216 zellij \u91CC\uFF0Ccowait split \u80FD\u76F4\u63A5\u5206\u5C4F\uFF09` : `${single} has no split panes: open a second window beside this one and run this in your project folder: cowait (inside tmux or zellij, cowait split opens the pane for you)`;
   if (platform2 === "win32" && !env2.WT_SESSION)
     return zh ? "\u8FD9\u4E2A\u63A7\u5236\u53F0\u7A97\u53E3\u4E0D\u80FD\u5206\u5C4F\u3002\u5728 Windows Terminal \u91CC\u8FD0\u884C cowait split \u5C31\u80FD\u76F4\u63A5\u5206\u5C4F\uFF1B\u6216\u8005\u518D\u5F00\u4E00\u4E2A\u7A97\u53E3\uFF0C\u5728\u9879\u76EE\u76EE\u5F55\u91CC\u8FD0\u884C\uFF1Acowait" : "This console window cannot split. In Windows Terminal, cowait split opens the pane for you; or open a second window and run this in your project folder: cowait";
-  return zh ? "\u6CA1\u68C0\u6D4B\u5230\u80FD\u81EA\u52A8\u5206\u5C4F\u7684\u7EC8\u7AEF\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\uFF09\u3002\u8BF7\u81EA\u5DF1\u5F00\u4E00\u4E2A\u65B0\u7EC8\u7AEF\u7A97\u53E3\u6216\u5206\u5C4F\uFF0C\u8FD0\u884C\uFF1Acowait" : "No terminal that Cowait can split was detected (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2). Open another pane and run: cowait";
+  return zh ? "\u6CA1\u68C0\u6D4B\u5230\u80FD\u81EA\u52A8\u5206\u5C4F\u7684\u7EC8\u7AEF\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\u3001macOS \u4E0A\u7684 Ghostty\uFF09\u3002\u8BF7\u81EA\u5DF1\u5F00\u4E00\u4E2A\u65B0\u7EC8\u7AEF\u7A97\u53E3\u6216\u5206\u5C4F\uFF0C\u8FD0\u884C\uFF1Acowait" : "No terminal that Cowait can split was detected (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2, Ghostty on macOS). Open another pane and run: cowait";
 }
-function splitPlan(cmd, cwd2, env2 = process.env, ctx = {}) {
+function splitPlan(cmd, cwd2, env2 = process.env, ctx = {}, platform2 = process.platform) {
   const pct3 = splitPercent(ctx.cols);
   if (env2.TMUX) {
     const size = tmuxTakesPercentL(ctx.tmuxVersion) ? ["-l", `${pct3}%`] : ["-p", String(pct3)];
-    return { via: "tmux", bin: "tmux", args: ["split-window", "-h", ...size, "-c", cwd2, cmd.map(shQuote).join(" ")] };
+    return { via: "tmux", bin: "tmux", args: ["split-window", "-h", ...size, "-c", cwd2, ...cmd.length > 1 ? cmd : ["/usr/bin/env", ...cmd]] };
   }
   if (env2.ZELLIJ)
     return { via: "zellij", bin: "zellij", args: ["run", "--direction", "right", "--close-on-exit", "--name", "cowait", "--cwd", cwd2, "--", ...cmd] };
   if (env2.WEZTERM_PANE)
     return { via: "wezterm", bin: "wezterm", args: ["cli", "split-pane", "--right", "--percent", String(pct3), "--cwd", cwd2, "--", ...cmd] };
-  if (env2.KITTY_WINDOW_ID) return { via: "kitty", bin: "kitty", args: ["@", "launch", "--location=vsplit", `--bias=${pct3}`, "--cwd=current", ...cmd] };
-  if (env2.TERM_PROGRAM === "iTerm.app") return { via: "iterm2", bin: "osascript", args: [...ITERM_SCRIPT.flatMap((l5) => ["-e", l5]), cwd2, ...cmd] };
+  if (env2.KITTY_WINDOW_ID) return { via: "kitty", bin: "kitty", args: ["@", "launch", "--location=vsplit", `--bias=${pct3}`, `--cwd=${cwd2}`, ...cmd] };
+  if (env2.TERM_PROGRAM === "iTerm.app") return { via: "iterm2", bin: "osascript", args: [...ITERM_SCRIPT.flatMap((l5) => ["-e", l5]), typedLine(cwd2, cmd)] };
+  if (env2.TERM_PROGRAM === "ghostty" && platform2 === "darwin")
+    return { via: "ghostty", bin: "osascript", args: [...GHOSTTY_SCRIPT.flatMap((l5) => ["-e", l5]), cwd2, cmd.map(shQuote).join(" ")] };
   if (env2.WT_SESSION && !ctx.wsl && !ideTerminal(env2))
     return { via: "windows-terminal", bin: "wt.exe", args: ["-w", "0", "sp", "-V", "-s", String(pct3 / 100), "-d", cwd2, ...cmd], detached: true };
   return null;
 }
-var BUNFS, compiledOverride, ITERM_SCRIPT, PANEL_MIN_COLS, ideTerminal, CLAUDE_SHELL_MARKER;
+var BUNFS, compiledOverride, ITERM_SCRIPT, GHOSTTY_SCRIPT, PANEL_MIN_COLS, ideTerminal, AGENT_SHELL_MARKER, CODEX_PLAIN;
 var init_runtime = __esm({
   "src/runtime.ts"() {
     "use strict";
@@ -196,21 +221,28 @@ var init_runtime = __esm({
     compiledOverride = null;
     ITERM_SCRIPT = [
       "on run argv",
-      '  set cmdLine to "cd " & quoted form of (item 1 of argv) & " && exec"',
-      "  repeat with i from 2 to count of argv",
-      '    set cmdLine to cmdLine & " " & quoted form of (item i of argv)',
-      "  end repeat",
       '  tell application "iTerm2"',
       "    tell current session of current window",
       "      set newSession to (split vertically with same profile)",
       "    end tell",
-      "    tell newSession to write text cmdLine",
+      "    tell newSession to write text (item 1 of argv)",
+      "  end tell",
+      "end run"
+    ];
+    GHOSTTY_SCRIPT = [
+      "on run argv",
+      '  tell application "Ghostty"',
+      "    set cfg to new surface configuration",
+      "    set initial working directory of cfg to (item 1 of argv)",
+      "    set command of cfg to (item 2 of argv)",
+      "    split (focused terminal of selected tab of front window) direction right with configuration cfg",
       "  end tell",
       "end run"
     ];
     PANEL_MIN_COLS = 40;
     ideTerminal = (env2) => env2.TERM_PROGRAM === "vscode" || /^JetBrains/i.test(env2.TERMINAL_EMULATOR ?? "");
-    CLAUDE_SHELL_MARKER = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_SESSION_.*|CLAUDE_CODE_CHILD_.*)$/;
+    AGENT_SHELL_MARKER = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_SESSION_.*|CLAUDE_CODE_CHILD_.*|CODEX_CI|CODEX_THREAD_ID|CODEX_SANDBOX.*|GEMINI_CLI|QWEN_CODE)$/;
+    CODEX_PLAIN = { TERM: "dumb", COLORTERM: "", PAGER: "cat", GIT_PAGER: "cat", GH_PAGER: "cat", LANG: "C.UTF-8", LC_CTYPE: "C.UTF-8", LC_ALL: "C.UTF-8" };
   }
 });
 
@@ -444,6 +476,215 @@ var init_config = __esm({
   }
 });
 
+// src/agents.ts
+import path5 from "node:path";
+function agentFromArgs(args) {
+  const id = args.find((a) => a.startsWith(AGENT_FLAG))?.slice(AGENT_FLAG.length);
+  return AGENT_IDS.find((a) => a === id) ?? "claude";
+}
+function absolute(file, cwd2) {
+  if (!file || path5.isAbsolute(file) || /^[a-z]:[\\/]/i.test(file) || !cwd2) return file;
+  return path5.join(cwd2, file);
+}
+function parsePatch(patch, cwd2 = "") {
+  const out = [];
+  let file = "";
+  let added = null;
+  let edits = null;
+  const flush = () => {
+    if (file && added) out.push({ tool_name: "Write", tool_input: { file_path: file, content: added.join("\n") }, tool_response: { type: "create" } });
+    else if (file && edits) {
+      const changed = edits.map((e) => ({ old_string: e.old.join("\n"), new_string: e.new.join("\n") })).filter((e) => e.old_string !== e.new_string);
+      if (changed.length === 1) out.push({ tool_name: "Edit", tool_input: { file_path: file, ...changed[0] } });
+      else if (changed.length) out.push({ tool_name: "MultiEdit", tool_input: { file_path: file, edits: changed } });
+    }
+    file = "";
+    added = null;
+    edits = null;
+  };
+  for (const raw of patch.split("\n")) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const head = /^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$/.exec(line);
+    if (head) {
+      const name = absolute(head[2].trim(), cwd2);
+      if (head[1] === "Move to") {
+        if (file) file = name;
+        continue;
+      }
+      flush();
+      if (head[1] === "Add File") [file, added] = [name, []];
+      else if (head[1] === "Update File") [file, edits] = [name, []];
+      continue;
+    }
+    if (/^\*\*\* (Begin|End) Patch/.test(line)) {
+      flush();
+      continue;
+    }
+    if (added) {
+      if (line.startsWith("+")) added.push(line.slice(1));
+      continue;
+    }
+    if (!edits) continue;
+    const list = edits;
+    if (line.startsWith("@@")) {
+      list.push({ old: [], new: [] });
+      continue;
+    }
+    if (line.startsWith("*** End of File")) continue;
+    if (!list.length) list.push({ old: [], new: [] });
+    const cur = list[list.length - 1];
+    if (line.startsWith("-")) cur.old.push(line.slice(1));
+    else if (line.startsWith("+")) cur.new.push(line.slice(1));
+    else if (line.startsWith(" ") || line === "") {
+      cur.old.push(line.slice(1));
+      cur.new.push(line.slice(1));
+    }
+  }
+  flush();
+  return out.slice(0, MAX_PATCH_FILES);
+}
+function fromCodex(p) {
+  if (p.hook_event_name === "PermissionRequest") return asksPermission(p, "codex", str(p.tool_name));
+  if (p.hook_event_name === "PostToolUse" && p.tool_name === "apply_patch")
+    return { ...p, tool_response: void 0, edits: failedText(p.tool_response) ? [] : parsePatch(str(p.tool_input?.command), str(p.cwd)) };
+  return p;
+}
+function asksPermission(p, agent, tool) {
+  return { ...p, hook_event_name: "Notification", notification_type: "permission_prompt", message: `${AGENTS[agent].name} needs your permission to use ${tool || "a tool"}` };
+}
+function readUnified(diff2) {
+  const out = [];
+  for (const line of diff2.split("\n")) {
+    const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (h) out.push({ oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] });
+    else if (out.length && /^[ +-]/.test(line)) out[out.length - 1].lines.push(line.endsWith("\r") ? line.slice(0, -1) : line);
+  }
+  return out.filter((h) => h.lines.length);
+}
+function contentText(c) {
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) return c.map((x) => typeof x === "string" ? x : str(x?.text)).join("\n");
+  return str(obj(c).text);
+}
+function fromGeminiTool(p) {
+  const input = obj(p.tool_input);
+  const resp = obj(p.tool_response);
+  const base = { ...p, hook_event_name: "PostToolUse", edits: void 0 };
+  switch (p.tool_name) {
+    case "run_shell_command":
+      return { ...base, tool_name: "Bash", tool_response: { output: contentText(resp.llmContent) } };
+    case "write_file":
+    case "replace":
+    case "edit": {
+      if (resp.error) return { ...base, tool_response: void 0, edits: [] };
+      const shown = obj(resp.returnDisplay);
+      const file = absolute(str(input.file_path) || str(shown.filePath), str(p.cwd));
+      const created = shown.isNewFile === true || p.tool_name !== "write_file" && !str(input.old_string) && !!str(input.new_string) && !str(shown.originalContent);
+      const patch = typeof shown.fileDiff === "string" ? readUnified(shown.fileDiff) : [];
+      const tool_response = { type: created ? "create" : "update", structuredPatch: patch };
+      if (p.tool_name === "write_file" || created)
+        return { ...base, tool_response: void 0, edits: [{ tool_name: "Write", tool_input: { file_path: file, content: str(input.content) || str(input.new_string) }, tool_response }] };
+      return { ...base, tool_response: void 0, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: str(input.old_string), new_string: str(input.new_string) }, tool_response }] };
+    }
+    default:
+      return base;
+  }
+}
+function fromGemini(p) {
+  switch (p.hook_event_name) {
+    case "BeforeAgent":
+      return { ...p, hook_event_name: "UserPromptSubmit" };
+    case "AfterTool":
+      return fromGeminiTool(p);
+    case "AfterAgent":
+      return { ...p, hook_event_name: "Stop" };
+    case "Notification":
+      return p.notification_type === "ToolPermission" ? asksPermission(p, "gemini", str(obj(p.details).tool_name) || str(obj(p.details).title)) : null;
+    default:
+      return p;
+  }
+}
+function fromQwen(p) {
+  return p.hook_event_name === "PostToolUse" ? fromGeminiTool(p) : p;
+}
+function fromAntigravity(p, phase) {
+  const id = str(p.conversationId);
+  const root = str(p.rootConversationId) || id;
+  const cwd2 = str(p.cwd) || (Array.isArray(p.workspacePaths) ? str(p.workspacePaths[0]) : "");
+  const inSubagent = root !== id;
+  const base = { hook_event_name: "", session_id: root || void 0, cwd: cwd2, ...inSubagent ? { agent_id: id } : {} };
+  switch (p.hookEventName) {
+    case "PreInvocation": {
+      if (inSubagent) return null;
+      const fresh = phase === void 0 || phase === "idle" || phase === "busy" && p.invocationNum === 0;
+      return fresh ? { ...base, hook_event_name: "UserPromptSubmit", prompt: str(p.lastUserInput) } : { ...base, hook_event_name: "BetweenSteps" };
+    }
+    case "PostToolUse": {
+      const args = obj(obj(p.toolCall).args);
+      const name = str(obj(p.toolCall).name);
+      const done = { ...base, hook_event_name: "PostToolUse", tool_name: name };
+      const file = absolute(str(args.Path), cwd2);
+      if (name === "run_command") return { ...done, tool_name: "Bash", tool_input: { command: str(args.CommandLine) }, tool_response: { output: str(p.result) || str(p.error) } };
+      if (name !== "write_file" && name !== "edit_file") return done;
+      if (str(p.error)) return { ...done, edits: [] };
+      if (name === "edit_file") return { ...done, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: str(args.Target), new_string: str(args.Replacement) } }] };
+      if (args.Append === true) return { ...done, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: "", new_string: str(args.Content) } }] };
+      return { ...done, edits: [{ tool_name: "Write", tool_input: { file_path: file, content: str(args.Content) } }] };
+    }
+    case "Stop":
+      if (inSubagent) return null;
+      if (p.terminationReason === "ERROR") return { ...base, hook_event_name: "StopFailure", error: "unknown", last_assistant_message: str(p.error) };
+      return { ...base, hook_event_name: "Stop", stop_hook_active: p.continuationActive === true };
+    default:
+      return null;
+  }
+}
+function readPayload(agent, p, phase) {
+  if (!p || typeof p !== "object") return null;
+  if (agent === "codex") return fromCodex(p);
+  if (agent === "gemini") return fromGemini(p);
+  if (agent === "qwen") return fromQwen(p);
+  if (agent === "antigravity") return fromAntigravity(p, phase);
+  return p;
+}
+function takesNotes(agent, event) {
+  if (event === "UserPromptSubmit") return true;
+  return agent === "antigravity" ? event === "BetweenSteps" : event === "PostToolUse";
+}
+function noteReply(agent, event, text) {
+  if (event === "Stop") {
+    if (agent === "antigravity") return JSON.stringify({ decision: "continue", reason: text });
+    return JSON.stringify({ decision: agent === "gemini" ? "deny" : "block", reason: text });
+  }
+  if (agent === "antigravity") return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
+  const own = agent === "gemini" ? event === "UserPromptSubmit" ? "BeforeAgent" : "AfterTool" : event;
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: own, additionalContext: text } });
+}
+function quietReply(agent, event) {
+  if (agent !== "antigravity") return null;
+  return event === "Stop" ? '{"decision":"stop"}' : "{}";
+}
+var AGENT_IDS, AGENTS, AGENT_FLAG, str, obj, MAX_PATCH_FILES, failedText, conversationOf;
+var init_agents = __esm({
+  "src/agents.ts"() {
+    "use strict";
+    AGENT_IDS = ["claude", "codex", "antigravity", "gemini", "qwen"];
+    AGENTS = {
+      claude: { name: "Claude", product: "Claude Code" },
+      codex: { name: "Codex", product: "Codex" },
+      antigravity: { name: "Antigravity", product: "Antigravity" },
+      gemini: { name: "Gemini", product: "Gemini CLI" },
+      qwen: { name: "Qwen", product: "Qwen Code" }
+    };
+    AGENT_FLAG = "--agent=";
+    str = (v) => typeof v === "string" ? v : "";
+    obj = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    MAX_PATCH_FILES = 40;
+    failedText = (r) => typeof r === "string" && /^\s*(?:Exit code: (?!0\b)-?\d+|apply_patch verification failed|error[:\s])/i.test(r);
+    conversationOf = (p) => str(p?.session_id) || str(p?.rootConversationId) || str(p?.conversationId);
+  }
+});
+
 // src/i18n.ts
 function resolveLang(cfg) {
   if (cfg.lang === "zh" || cfg.lang === "en") return cfg.lang;
@@ -455,8 +696,17 @@ function resolveLang(cfg) {
     return "en";
   }
 }
-function t(lang, key2, vars = {}) {
-  let s = S[lang][key2] ?? S.en[key2];
+function setAgents(now, all) {
+  who = { now, all: all.length ? all : [now] };
+}
+function saidOf(text, agent = who.all.length > 1 ? null : who.all[0]) {
+  if (agent === "claude") return text;
+  const { name, product } = agent ? AGENTS[agent] : { name: "AI", product: "AI" };
+  return text.replace(/\b([Aa]) Claude(?= )/g, (_m, a) => `${a}${/^[AEIOU]/.test(name) ? "n" : ""} ${name}`).replace(/Claude Code/g, product).replace(/Claude/g, name);
+}
+function t(lang, key2, vars = {}, agent) {
+  const text = S[lang][key2] ?? S.en[key2];
+  let s = ABOUT_CLI.test(key2) ? text : agent || ABOUT_NOW.test(key2) ? saidOf(text, agent ?? who.now) : saidOf(text);
   for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   return s.replace(/\{(\w+):([^{}|]*)\|([^{}]*)\}/g, (_m, k, one, many) => Number(vars[k]) === 1 ? one : many);
 }
@@ -466,6 +716,10 @@ function selectKey(env2 = process.env) {
   return "Shift";
 }
 function helpContent(lang, env2 = process.env) {
+  const h = helpText(lang, env2);
+  return { intro: saidOf(h.intro), sections: h.sections.map((x) => ({ title: x.title, rows: x.rows.map(([k, d]) => [k, saidOf(d)]) })) };
+}
+function helpText(lang, env2) {
   const sel = selectKey(env2);
   if (lang === "zh")
     return {
@@ -547,10 +801,11 @@ function fmtAgo(ms, lang) {
 function pct(x) {
   return x === null ? "\u2014" : `${Math.round(x * 100)}%`;
 }
-var S;
+var S, who, ABOUT_NOW, ABOUT_CLI;
 var init_i18n = __esm({
   "src/i18n.ts"() {
     "use strict";
+    init_agents();
     S = {
       zh: {
         brand: "Cowait",
@@ -607,11 +862,11 @@ var init_i18n = __esm({
         another: "\u53E6\u4E00\u4E2A Cowait \u9762\u677F\u5DF2\u7ECF\u5728\u8FD0\u884C\uFF08PID {pid}\uFF09\u3002\u540C\u4E00\u65F6\u95F4\u53EA\u80FD\u5F00\u4E00\u4E2A\uFF0C\u4E0D\u7136\u5956\u52B1\u4F1A\u88AB\u7B97\u4E24\u6B21\u3002",
         // welcome
         wl_title: "\u6B22\u8FCE\u4F7F\u7528 Cowait",
-        wl_connect: "\u53EA\u5DEE\u4E00\u6B65\uFF1A\u63A5\u5165 Claude Code\u3002",
+        wl_connect: "\u53EA\u5DEE\u4E00\u6B65\uFF1A\u63A5\u5165 {tools}\u3002",
         wl_here: "\u63A5\u5165\u8FD9\u4E2A\u9879\u76EE",
-        wl_global: "\u63A5\u5165\u6240\u6709\u9879\u76EE\uFF08\u5148\u5907\u4EFD ~/.claude/settings.json\uFF09",
+        wl_global: "\u63A5\u5165\u6240\u6709\u9879\u76EE\uFF08\u5148\u5907\u4EFD{files}\uFF09",
         wl_later: "\u4EE5\u540E\u518D\u8BF4\uFF08\u968F\u65F6\u53EF\u4EE5\u8FD0\u884C cowait install\uFF09",
-        wl_ready: "\u5DF2\u7ECF\u63A5\u5165 Claude Code \u2713  \u53BB Claude Code \u91CC\u7ED9\u5B83\u6D3E\u4E2A\u6D3B\u5427\u3002",
+        wl_ready: "\u5DF2\u7ECF\u63A5\u5165 {tools} \u2713  \u53BB\u7ED9\u5B83\u6D3E\u4E2A\u6D3B\u5427\u3002",
         wl_start: "\u5F00\u59CB",
         wl_lang: "Switch to English",
         // weekly recap
@@ -671,7 +926,7 @@ var init_i18n = __esm({
         rv_empty_wait: "Claude \u4E0B\u6B21\u6539\u4EE3\u7801\uFF0C\u8FD9\u91CC\u4F1A\u6309\u8F6E\u5217\u51FA\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002",
         rv_empty_keys: "Tab \u53BB\u73A9\u6216\u5B66 \xB7 m \u7ED9 Claude \u7559\u8A00",
         rv_setup: "Cowait \u8FD8\u6CA1\u63A5\u5165 Claude Code\u3002",
-        rv_setup_cmd: "\u6309 i \u4E3A\u5F53\u524D\u9879\u76EE\u63A5\u5165\uFF0C\u6216\u8005\u8FD0\u884C cowait install --project",
+        rv_setup_cmd: "\u6309 i \u4E3A\u5F53\u524D\u9879\u76EE\u63A5\u5165\uFF0C\u6216\u8005\u8FD0\u884C {cmd} --project",
         rv_setup_then: "\u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4F1A\u81EA\u5DF1\u52A0\u8F7D\u3002\u53EA\u60F3\u5148\u770B\u770B\u6548\u679C\uFF1Acowait demo",
         rv_setup_then_d: "\u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4F1A\u81EA\u5DF1\u52A0\u8F7D\u3002",
         rv_demo: "\u53EA\u60F3\u5148\u770B\u770B\uFF1F\u6309 d \u770B\u6F14\u793A\uFF1A\u4E00\u4E2A\u5047\u7684 Claude \u5728\u5E72\u6D3B\uFF0C\u6BCF\u4E2A\u9875\u9762\u90FD\u80FD\u8BD5\uFF0C\u6309 q \u56DE\u5230\u8FD9\u91CC\u3002",
@@ -945,7 +1200,13 @@ var init_i18n = __esm({
         wl_s3_d: "Claude \u4E00\u5E72\u5B8C\uFF0C\u6211\u5C31\u54CD\u94C3\u53EB\u4F60",
         wl_mouse: "\u6309\u952E\u6216\u8005\u7528\u9F20\u6807\u70B9\uFF0C\u90FD\u884C",
         wl_demo: "\u5148\u770B\u6F14\u793A\uFF08\u5047\u6570\u636E\uFF0C\u6309 q \u56DE\u5230\u8FD9\u91CC\uFF09",
-        wl_here_d: "\u53EA\u6539 .claude/settings.local.json\uFF0C\u968F\u65F6\u80FD\u64A4\u9500",
+        wl_here_d: "\u53EA\u6539{files}\uFF0C\u968F\u65F6\u80FD\u64A4\u9500",
+        wl_tool: "\u6539\u4E3A\u63A5\u5165 {tools}",
+        wl_files: "\u5B83\u4EEC\u5404\u81EA\u7684\u914D\u7F6E\u6587\u4EF6",
+        trust_codex: "Codex \u8981\u4F60\u5148\u8FC7\u76EE\u624D\u4F1A\u8FD0\u884C\uFF1A\u6253\u5F00 codex\uFF0C\u8F93\u5165 /hooks\uFF0C\u4FE1\u4EFB Cowait \u7684\u51E0\u6761\u3002",
+        trust_qwen: "Qwen Code \u4E0B\u6B21\u542F\u52A8\u4F1A\u5148\u5217\u51FA\u8FD9\u51E0\u6761 hook\uFF0C\u9009\u540C\u610F\u5C31\u884C\u3002",
+        trust_antigravity: "Antigravity \u8981\u5148\u4FE1\u4EFB\u8FD9\u4E2A\u6587\u4EF6\u5939\uFF0C\u624D\u4F1A\u8FD0\u884C\u9879\u76EE\u91CC\u7684 hook\u3002",
+        i_shared: "{file} \u5DF2\u7ECF\u63D0\u4EA4\u5230 git\uFF0C\u56E2\u961F\u5171\u7528\uFF0CCowait \u4E0D\u5F80\u91CC\u5199\u8FD9\u53F0\u7535\u8111\u7684\u8DEF\u5F84\u3002\u6539\u4E3A\u5BF9\u6240\u6709\u9879\u76EE\u751F\u6548\uFF1A{cmd}",
         wl_trial: "npx \u53EA\u80FD\u8BD5\u73A9\u3002\u8981\u7528\u5728\u81EA\u5DF1\u7684\u9879\u76EE\u4E0A\uFF0C\u5148\u88C5\u597D\uFF1A",
         trial_first: "\u73B0\u5728\u662F\u7528 npx \u4E34\u65F6\u8DD1\u7684\uFF0C\u88C5\u597D\u624D\u80FD\u63A5\u5165\uFF1Anpm install -g cowait-cli",
         demo_bye: "\u8BD5\u73A9\u7ED3\u675F\uFF0C\u4F60\u7684\u8BBE\u7F6E\u4E00\u70B9\u6CA1\u52A8\u3002\u7528\u5728\u81EA\u5DF1\u7684\u9879\u76EE\u4E0A\uFF1A",
@@ -977,7 +1238,7 @@ var init_i18n = __esm({
         rv_note_local: "\u270E \u5907\u6CE8\uFF08\u8F6C\u8FBE\u5DF2\u5173\uFF0C\u53EA\u7559\u5728\u8FD9\u91CC\uFF09\uFF1A",
         wl_home: "\u8FD9\u91CC\u662F\u7528\u6237\u4E3B\u76EE\u5F55\uFF0C\u4E0D\u662F\u9879\u76EE\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait\uFF0C\u6216\u8005\u6309 g \u4E3A\u6240\u6709\u9879\u76EE\u63A5\u5165\u3002",
         i_home: "\u7528\u6237\u4E3B\u76EE\u5F55\u4E0D\u662F\u9879\u76EE\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait",
-        rv_setup_home: "\u8FD9\u91CC\u662F\u7528\u6237\u4E3B\u76EE\u5F55\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait\uFF0C\u6216\u8005\u8FD0\u884C cowait install \u4E3A\u6240\u6709\u9879\u76EE\u63A5\u5165\u3002",
+        rv_setup_home: "\u8FD9\u91CC\u662F\u7528\u6237\u4E3B\u76EE\u5F55\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait\uFF0C\u6216\u8005\u8FD0\u884C {cmd} \u4E3A\u6240\u6709\u9879\u76EE\u63A5\u5165\u3002",
         rv_wait: "\u5DF2\u63A5\u5165\uFF0C\u7B49 Claude Code \u7684\u7B2C\u4E00\u4E2A\u4E8B\u4EF6",
         rv_wait_d: "\u7ED9 Claude \u53D1\u6761\u6D88\u606F\uFF0C\u8FD9\u91CC\u5C31\u4F1A\u6709\u53CD\u5E94\u3002\u8FD8\u662F\u6CA1\u52A8\u9759\u7684\u8BDD\uFF0C\u65B0\u5F00\u4E00\u4E2A Claude Code \u4F1A\u8BDD\u3002",
         ai_try_cli: "Claude Code \u80FD\u7528\u7684\u8BDD\uFF0C\u6539\u8D70 claude \u547D\u4EE4\uFF1Acowait config llm claude-cli",
@@ -1061,11 +1322,11 @@ var init_i18n = __esm({
         install_failed: "Could not hook up: {e}",
         another: "Another Cowait panel is already running (PID {pid}). Only one at a time, or rewards would count twice.",
         wl_title: "Welcome to Cowait",
-        wl_connect: "One step left: hook into Claude Code.",
+        wl_connect: "One step left: hook into {tools}.",
         wl_here: "Hook up this project",
-        wl_global: "Hook up every project (backs up settings.json)",
+        wl_global: "Hook up every project (backs up {files})",
         wl_later: "Later (run cowait install any time)",
-        wl_ready: "Hooked into Claude Code \u2713  Give Claude a task.",
+        wl_ready: "Hooked into {tools} \u2713  Give it a task.",
         wl_start: "Start",
         wl_lang: "\u5207\u6362\u5230\u4E2D\u6587",
         rc_title: "Last week \xB7 {from} \u2013 {to}",
@@ -1123,7 +1384,7 @@ var init_i18n = __esm({
         rv_empty_wait: "When Claude changes code, each turn's files show up here.",
         rv_empty_keys: "Tab play or learn \xB7 m note to Claude",
         rv_setup: "Cowait is not hooked into Claude Code yet.",
-        rv_setup_cmd: "Press i to hook up this project, or run cowait install --project",
+        rv_setup_cmd: "Press i to hook up this project, or run {cmd} --project",
         rv_setup_then: "Running Claude Code sessions pick it up by themselves. Just looking? Try: cowait demo",
         rv_setup_then_d: "Running Claude Code sessions pick it up by themselves.",
         rv_demo: "Just looking? d shows the demo: a made-up Claude at work, every tab to try; q comes back here.",
@@ -1390,7 +1651,13 @@ var init_i18n = __esm({
         wl_s3_d: "I ring when Claude is done",
         wl_mouse: "Press a key or click a line",
         wl_demo: "See a demo first (made-up data, q comes back here)",
-        wl_here_d: "Only .claude/settings.local.json, easy to undo",
+        wl_here_d: "Only {files}, easy to undo",
+        wl_tool: "Hook up {tools} instead",
+        wl_files: "the settings of each",
+        trust_codex: "Codex runs new hooks only once you trust them: open codex, type /hooks and trust Cowait\u2019s.",
+        trust_qwen: "Qwen Code lists these hooks the next time it starts: approve them there.",
+        trust_antigravity: "Antigravity runs a project\u2019s hooks only in a folder you trust.",
+        i_shared: "{file} is committed to git and shared with your team, so Cowait keeps this machine\u2019s paths out of it. For all your projects instead: {cmd}",
         wl_trial: "npx is for a look round. For your own projects, install it:",
         trial_first: "This is a throwaway npx run; install it to hook up: npm install -g cowait-cli",
         demo_bye: "That was the demo; none of your settings changed. For your own project:",
@@ -1422,7 +1689,7 @@ var init_i18n = __esm({
         rv_note_local: "\u270E Note (relay is off, it stays here): ",
         wl_home: "This is your home folder, not a project: run cowait in your project folder, or press g to hook up every project.",
         i_home: "Home folder, not a project: run cowait in your project folder",
-        rv_setup_home: "This is your home folder: run cowait in your project folder, or cowait install to hook up every project.",
+        rv_setup_home: "This is your home folder: run cowait in your project folder, or {cmd} to hook up every project.",
         rv_wait: "Hooked up: waiting for Claude Code\u2019s first event",
         rv_wait_d: "Send Claude a message and it shows up here. Nothing after that? Open a new Claude Code session.",
         ai_try_cli: "if Claude Code works here, try: cowait config llm claude-cli",
@@ -1453,6 +1720,9 @@ var init_i18n = __esm({
         ph_path_notexe: "That is not an .exe file: choose Pane.exe itself"
       }
     };
+    who = { now: "claude", all: ["claude"] };
+    ABOUT_NOW = /^(?:st_|done|attention|note_|delivered|installed_ok|wl_|rv_|stopped|hooks_)/;
+    ABOUT_CLI = /^ai_/;
   }
 });
 
@@ -1853,6 +2123,7 @@ function newState() {
       survived: 0
     },
     sessions: {},
+    agents: [],
     history: [],
     turns: [],
     review: [],
@@ -1906,6 +2177,8 @@ function normalizeState(raw) {
     ...raw,
     totals: { ...base.totals, ...raw.totals ?? {} },
     sessions: raw.sessions ?? {},
+    // Before other tools were read, everything came from Claude Code.
+    agents: raw.agents ?? (raw.offset || raw.totals?.turns || raw.totals?.cards ? ["claude"] : []),
     history: raw.history ?? [],
     turns: raw.turns ?? [],
     review: raw.review ?? [],
@@ -2123,24 +2396,24 @@ function safeText(s, multiline = false) {
   return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "").replace(BIDI, "\u2047");
 }
 function clip(s, max = MAX_TEXT) {
-  const str2 = typeof s === "string" ? s : "";
-  return str2.length > max ? str2.slice(0, max) + "\n\u2026" : str2;
+  const str3 = typeof s === "string" ? s : "";
+  return str3.length > max ? str3.slice(0, max) + "\n\u2026" : str3;
 }
 function body(s, max = MAX_TEXT) {
-  const full = str(s);
+  const full = str2(s);
   if (full.length <= max) return { text: safeText(full, true), cut: 0 };
   const end = full.lastIndexOf("\n", max);
   const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
   return { text: safeText(kept, true), cut: lineCount(full) - lineCount(kept) };
 }
-function str(v) {
+function str2(v) {
   return typeof v === "string" ? v : "";
 }
 function machinePrompt(prompt) {
-  return MACHINE.test(str(prompt));
+  return MACHINE.test(str2(prompt));
 }
 function promptTitle(prompt) {
-  const line = str(prompt).split(/\r?\n/).map((x) => safeText(x).replace(/\s+/g, " ").trim()).find(Boolean);
+  const line = str2(prompt).split(/\r?\n/).map((x) => safeText(x).replace(/\s+/g, " ").trim()).find(Boolean);
   if (!line) return void 0;
   const chars = Array.from(line);
   return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join("") + "\u2026" : line;
@@ -2171,7 +2444,7 @@ function hunk(old, next, cut, max = MAX_TEXT) {
   return { old: o.text, new: n.text };
 }
 function editInfo(tool, input, resp) {
-  const file = safeText(str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath));
+  const file = safeText(str2(input?.file_path) || str2(input?.notebook_path) || str2(resp?.filePath));
   if (!file) return void 0;
   const cut = { add: 0, del: 0 };
   const patch = readPatch(resp, cut);
@@ -2184,8 +2457,8 @@ function editInfo(tool, input, resp) {
       const edits = Array.isArray(input?.edits) ? input.edits : [];
       if (!patch)
         for (const e of edits.slice(12)) {
-          cut.del += lineCount(str(e?.old_string));
-          cut.add += lineCount(str(e?.new_string));
+          cut.del += lineCount(str2(e?.old_string));
+          cut.add += lineCount(str2(e?.new_string));
         }
       info2 = { file, kind: "multiedit", patch, hunks: patch ? void 0 : edits.slice(0, 12).map((e) => hunk(e?.old_string, e?.new_string, cut, 1500)) };
       break;
@@ -2210,14 +2483,14 @@ function editInfo(tool, input, resp) {
   return info2;
 }
 function bashInfo(input, resp) {
-  const cmd = str(input?.command);
+  const cmd = str2(input?.command);
   if (!cmd) return void 0;
   const test = isTestCommand(cmd);
   let result2 = "unknown";
   if (test && !resp?.interrupted) {
-    const out = typeof resp === "string" ? resp : `${str(resp?.stdout)}
-${str(resp?.stderr)}
-${str(resp?.output)}`;
+    const out = typeof resp === "string" ? resp : `${str2(resp?.stdout)}
+${str2(resp?.stderr)}
+${str2(resp?.output)}`;
     result2 = testOutcome(out);
   }
   return { test, result: result2 };
@@ -2227,8 +2500,8 @@ function asksForYou(type) {
 }
 function toEvent(p, now, opts = {}) {
   if (!p || typeof p !== "object") return null;
-  const sid = str(p.session_id) || "unknown";
-  const cwd2 = safeText(str(p.cwd));
+  const sid = str2(p.session_id) || "unknown";
+  const cwd2 = safeText(str2(p.cwd));
   switch (p.hook_event_name) {
     case "UserPromptSubmit": {
       if (machinePrompt(p.prompt)) return { t: now, k: "prompt", sid, cwd: cwd2, sys: true };
@@ -2238,10 +2511,12 @@ function toEvent(p, now, opts = {}) {
       return ev;
     }
     case "PostToolUse": {
-      const tool = safeText(str(p.tool_name)) || "tool";
+      const tool = safeText(str2(p.tool_name)) || "tool";
       const ev = { t: now, k: "tool", sid, cwd: cwd2, tool };
-      const edit = editInfo(tool, p.tool_input, p.tool_response);
-      if (edit) ev.edit = edit;
+      const parts2 = Array.isArray(p.edits) ? p.edits.map((e) => editInfo(str2(e?.tool_name), e?.tool_input, e?.tool_response)).filter((e) => e !== void 0) : [];
+      const edit = parts2.length === 1 ? parts2[0] : editInfo(tool, p.tool_input, p.tool_response);
+      if (parts2.length > 1) ev.edits = parts2;
+      else if (edit) ev.edit = edit;
       if (SHELL_TOOLS.has(tool)) {
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;
@@ -2251,15 +2526,15 @@ function toEvent(p, now, opts = {}) {
     case "Stop":
       return { t: now, k: "stop", sid, cwd: cwd2 };
     case "StopFailure": {
-      const err = str(p.error);
+      const err = str2(p.error);
       const ev = { t: now, k: "stop", sid, cwd: cwd2, err: /^[a-z_]{1,40}$/.test(err) ? err : "unknown" };
-      const why = str(p.last_assistant_message).split(/\r?\n/).map((x) => safeText(x).trim()).find(Boolean);
+      const why = str2(p.last_assistant_message).split(/\r?\n/).map((x) => safeText(x).trim()).find(Boolean);
       if (why) ev.why = Array.from(why).slice(0, 120).join("");
       return ev;
     }
     case "Notification": {
       const ev = { t: now, k: "notify", sid, cwd: cwd2, msg: safeText(clip(p.message, 200)) };
-      const nt = str(p.notification_type);
+      const nt = str2(p.notification_type);
       if (nt) ev.nt = nt.slice(0, 40);
       return ev;
     }
@@ -2392,9 +2667,9 @@ function lastWeek(s, now = Date.now()) {
     return { day, weekday: new Date(y, m - 1, d).getDay(), on: activeDay(s.days[day]), today: back === 0 };
   });
 }
-function hash(str2) {
+function hash(str3) {
   let h = 2166136261;
-  for (let i = 0; i < str2.length; i++) h = Math.imul(h ^ str2.charCodeAt(i), 16777619);
+  for (let i = 0; i < str3.length; i++) h = Math.imul(h ^ str3.charCodeAt(i), 16777619);
   return h >>> 0;
 }
 function questsFor(day) {
@@ -2693,13 +2968,15 @@ var init_economy = __esm({
 });
 
 // src/engine/reducer.ts
-function session(s, sid, cwd2, t2) {
+function session(s, sid, cwd2, t2, agent) {
+  if (!s.agents.includes(agent ?? "claude")) s.agents.push(agent ?? "claude");
   let x = s.sessions[sid];
   if (!x) {
     x = { cwd: cwd2, status: "idle", lastAt: t2, tools: 0, edits: 0, pass: false, fail: false };
     s.sessions[sid] = x;
   }
   if (cwd2) x.cwd = cwd2;
+  if (agent) x.agent = agent;
   return x;
 }
 function trimTurns(s) {
@@ -2714,7 +2991,7 @@ function turnOf(s, sid, x, t2) {
   const key2 = sid + "@" + start;
   let m = turnByKey(s, key2);
   if (!m) {
-    m = { key: key2, sid, cwd: x.cwd, start, files: 0 };
+    m = { key: key2, sid, cwd: x.cwd, start, files: 0, ...x.agent ? { agent: x.agent } : {} };
     s.turns.push(m);
     trimTurns(s);
   }
@@ -2772,7 +3049,7 @@ function applyEvents(s, events) {
   for (const e of events) {
     switch (e.k) {
       case "prompt": {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         if (e.sys && x.status !== "idle" && x.turnStart !== void 0) {
           x.lastAt = e.t;
           break;
@@ -2785,7 +3062,7 @@ function applyEvents(s, events) {
         break;
       }
       case "tool": {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         if (x.status !== "busy") {
           x.status = "busy";
           x.turnStart ??= e.t;
@@ -2821,7 +3098,7 @@ function applyEvents(s, events) {
         break;
       }
       case "stop": {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         const m = x.turnStart !== void 0 ? turnOf(s, e.sid, x, e.t) : openTurn(s, e.sid);
         if (m) {
           const ms = Math.max(0, e.t - m.start);
@@ -2839,6 +3116,7 @@ function applyEvents(s, events) {
           Object.assign(m, { end: e.t, pass: x.pass || void 0, fail: x.fail || void 0 });
           checkFullTurn(s, m.key, e.t);
           const sig = { type: "turn_done", t: e.t, sid: e.sid, cwd: x.cwd, turn: m.key, ms, coins, pass: x.pass, fail: x.fail, edits: x.edits };
+          if (x.agent) sig.agent = x.agent;
           if (e.err) Object.assign(sig, { err: e.err, why: e.why });
           out.push(sig);
         }
@@ -2846,11 +3124,11 @@ function applyEvents(s, events) {
         break;
       }
       case "notify": {
-        const x = session(s, e.sid, e.cwd, e.t);
+        const x = session(s, e.sid, e.cwd, e.t, e.a);
         if (x.status === "busy" && asksForYou(e.nt)) {
           x.status = "attention";
           x.lastAt = e.t;
-          out.push({ type: "attention", t: e.t, sid: e.sid, cwd: x.cwd, msg: e.msg });
+          out.push({ type: "attention", t: e.t, sid: e.sid, cwd: x.cwd, msg: e.msg, ...x.agent ? { agent: x.agent } : {} });
         }
         break;
       }
@@ -2865,7 +3143,7 @@ function applyEvents(s, events) {
         for (const c of s.review) if (c.noteId && ids.has(c.noteId)) c.delivered = true;
         for (const n of s.notes) if (ids.has(n.id)) n.delivered = true;
         s.totals.delivered += e.ids.length;
-        if (e.ids.length) out.push({ type: "delivered", t: e.t, count: e.ids.length });
+        if (e.ids.length) out.push({ type: "delivered", t: e.t, count: e.ids.length, ...e.a ? { agent: e.a } : {} });
         break;
       }
     }
@@ -2909,7 +3187,7 @@ var init_reducer = __esm({
 
 // src/engine/store.ts
 import fs4 from "node:fs";
-import path5 from "node:path";
+import path6 from "node:path";
 function readStateFile(file) {
   let text;
   try {
@@ -3169,7 +3447,7 @@ var init_store = __esm({
     init_paths();
     backupOf = (file) => file + ".bak";
     LOCK_WAIT_MS = 3e3;
-    deckRequest = () => path5.join(dataDir(), "deck-request.json");
+    deckRequest = () => path6.join(dataDir(), "deck-request.json");
     stamp = (now) => {
       const d = new Date(now);
       const p = (n) => String(n).padStart(2, "0");
@@ -3178,7 +3456,7 @@ var init_store = __esm({
     READ_MAX = 4 * 1024 * 1024;
     PREV_MAX = 8 * 1024 * 1024;
     ROTATE_BYTES = 2 * 1024 * 1024;
-    quitRequest = () => path5.join(dataDir(), "panel.quit");
+    quitRequest = () => path6.join(dataDir(), "panel.quit");
     LOCK_BEAT_MS = 1e4;
     LOCK_STALE_MS = 3e4;
   }
@@ -3187,22 +3465,22 @@ var init_store = __esm({
 // src/install.ts
 import fs5 from "node:fs";
 import os2 from "node:os";
-import path6 from "node:path";
+import path7 from "node:path";
 import { spawnSync } from "node:child_process";
 function claudeSettingsPath(scope, cwd2 = process.cwd()) {
-  if (scope === "project") return path6.join(cwd2, ".claude", "settings.local.json");
-  const dir = process.env.CLAUDE_CONFIG_DIR || path6.join(os2.homedir(), ".claude");
-  return path6.join(dir, "settings.json");
+  if (scope === "project") return path7.join(cwd2, ".claude", "settings.local.json");
+  const dir = process.env.CLAUDE_CONFIG_DIR || path7.join(os2.homedir(), ".claude");
+  return path7.join(dir, "settings.json");
 }
 function hookExec() {
   if (isCompiled()) return { command: process.execPath, args: ["hook", HOOK_MARK] };
-  return { command: stableNode(), args: [path6.join(packageRoot(), "dist", "hook.js"), HOOK_MARK] };
+  return { command: stableNode(), args: [path7.join(packageRoot(), "dist", "hook.js"), HOOK_MARK] };
 }
 function stableNode(execPath = process.execPath) {
   const name = process.platform === "win32" ? "node.exe" : "node";
-  for (const dir of (process.env.PATH ?? "").split(path6.delimiter)) {
-    if (!dir || !path6.isAbsolute(dir)) continue;
-    const entry = path6.join(dir, name);
+  for (const dir of (process.env.PATH ?? "").split(path7.delimiter)) {
+    if (!dir || !path7.isAbsolute(dir)) continue;
+    const entry = path7.join(dir, name);
     try {
       if (!fs5.statSync(entry).isFile()) continue;
     } catch {
@@ -3214,7 +3492,7 @@ function stableNode(execPath = process.execPath) {
   return execPath;
 }
 function missingFile(e) {
-  for (const p of [e.command, ...e.args.filter((a) => /\.[cm]?js$/i.test(a))]) if (path6.isAbsolute(p) && !fs5.existsSync(p)) return p;
+  for (const p of [e.command, ...e.args.filter((a) => /\.[cm]?js$/i.test(a))]) if (path7.isAbsolute(p) && !fs5.existsSync(p)) return p;
   return null;
 }
 function showExec(e) {
@@ -3228,7 +3506,7 @@ function portableCommand(program, args, byName, platform2 = process.platform) {
 }
 function statuslineCommand() {
   if (isCompiled()) return portableCommand(process.execPath, ["statusline", STATUS_MARK], "cowait");
-  return portableCommand(stableNode(), [path6.join(packageRoot(), "dist", "cli.js"), "statusline", STATUS_MARK], "node");
+  return portableCommand(stableNode(), [path7.join(packageRoot(), "dist", "cli.js"), "statusline", STATUS_MARK], "node");
 }
 function splitCommandLine(line) {
   const out = [];
@@ -3314,10 +3592,10 @@ function stamp2(d = /* @__PURE__ */ new Date()) {
   return `${d.getFullYear()}${n(d.getMonth() + 1)}${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}`;
 }
 function backupSettings(file, scope, cwd2) {
-  const dir = path6.join(dataDir(), "backups");
+  const dir = path7.join(dataDir(), "backups");
   ensureDir(dir);
-  const project = scope === "project" ? `${path6.basename(path6.resolve(cwd2 ?? process.cwd())).replace(/[^\w.-]+/g, "_")}-` : "";
-  const base = path6.join(dir, `${scope}-${project}${path6.basename(file)}-${stamp2()}`);
+  const project = scope === "project" ? `${path7.basename(path7.resolve(cwd2 ?? process.cwd())).replace(/[^\w.-]+/g, "_")}-` : "";
+  const base = path7.join(dir, `${scope}-${project}${path7.basename(file)}-${stamp2()}`);
   for (let i = 1; ; i++) {
     const target = i === 1 ? base : `${base}-${i}`;
     try {
@@ -3328,24 +3606,24 @@ function backupSettings(file, scope, cwd2) {
     }
   }
 }
-function keepOutOfGit(file) {
-  const dir = path6.dirname(file);
+function keepOutOfGit(file, rule = LOCAL_SETTINGS_RULE, product = "Claude Code") {
+  const dir = path7.dirname(file);
   const git = (...a) => spawnSync("git", a, { cwd: dir, encoding: "utf8", timeout: 5e3, windowsHide: true });
   try {
-    if (git("check-ignore", "-q", path6.basename(file)).status !== 1) return null;
+    if (git("check-ignore", "-q", path7.basename(file)).status !== 1) return null;
     const where = git("rev-parse", "--git-path", "info/exclude");
     if (where.status !== 0 || !where.stdout.trim()) return null;
-    const exclude = path6.resolve(dir, where.stdout.trim());
+    const exclude = path7.resolve(dir, where.stdout.trim());
     let text = "";
     try {
       text = fs5.readFileSync(exclude, "utf8");
     } catch {
     }
-    if (text.split(/\r?\n/).some((l5) => l5.trim() === LOCAL_SETTINGS_RULE)) return null;
-    ensureDir(path6.dirname(exclude));
+    if (text.split(/\r?\n/).some((l5) => l5.trim() === rule)) return null;
+    ensureDir(path7.dirname(exclude));
     const sep = text && !text.endsWith("\n") ? "\n" : "";
-    fs5.appendFileSync(exclude, `${sep}# Cowait: per-machine Claude Code settings (absolute paths)
-${LOCAL_SETTINGS_RULE}
+    fs5.appendFileSync(exclude, `${sep}# Cowait: per-machine ${product} settings (absolute paths)
+${rule}
 `);
     return exclude;
   } catch {
@@ -3459,12 +3737,12 @@ function readQuiet(file) {
 function hooksOff(cwd2 = process.cwd(), managedDir = managedSettingsDir()) {
   let dropIns = [];
   try {
-    dropIns = fs5.readdirSync(path6.join(managedDir, "managed-settings.d")).filter((f2) => f2.endsWith(".json") && !f2.startsWith(".")).sort().map((f2) => path6.join(managedDir, "managed-settings.d", f2));
+    dropIns = fs5.readdirSync(path7.join(managedDir, "managed-settings.d")).filter((f2) => f2.endsWith(".json") && !f2.startsWith(".")).sort().map((f2) => path7.join(managedDir, "managed-settings.d", f2));
   } catch {
   }
   const read2 = (file) => ({ file, s: readQuiet(file) });
-  const managed = [path6.join(managedDir, "managed-settings.json"), ...dropIns].reverse().map(read2);
-  const mine = [claudeSettingsPath("project", cwd2), path6.join(cwd2, ".claude", "settings.json"), claudeSettingsPath("user", cwd2)].map(read2);
+  const managed = [path7.join(managedDir, "managed-settings.json"), ...dropIns].reverse().map(read2);
+  const mine = [claudeSettingsPath("project", cwd2), path7.join(cwd2, ".claude", "settings.json"), claudeSettingsPath("user", cwd2)].map(read2);
   const only = managed.find((m) => typeof m.s?.allowManagedHooksOnly === "boolean");
   if (only?.s?.allowManagedHooksOnly === true) return { key: "allowManagedHooksOnly", file: only.file };
   const off = [...managed, ...mine].find((m) => typeof m.s?.disableAllHooks === "boolean");
@@ -3509,7 +3787,7 @@ var init_install = __esm({
     };
     ours = (h, mark) => !!h && (typeof h.command === "string" && h.command.includes(mark) || Array.isArray(h.args) && h.args.includes(mark));
     outdated = (h) => ours(h, HOOK_MARK) && !Array.isArray(h.args);
-    prevStatusFile = () => path6.join(dataDir(), "statusline.prev.json");
+    prevStatusFile = () => path7.join(dataDir(), "statusline.prev.json");
     LOCAL_SETTINGS_RULE = "**/.claude/settings.local.json";
     MIN_CLAUDE = [2, 1, 139];
     parseVersion = (s) => {
@@ -3519,31 +3797,309 @@ var init_install = __esm({
   }
 });
 
-// src/learn/llm.ts
-import { spawn } from "node:child_process";
+// src/tools.ts
 import fs6 from "node:fs";
 import os3 from "node:os";
 import path8 from "node:path";
+import { spawnSync as spawnSync2 } from "node:child_process";
+function foundTools(env2 = process.env) {
+  if (env2.COWAIT_TOOLS !== void 0) return AGENT_IDS.filter((id) => env2.COWAIT_TOOLS.split(",").includes(id));
+  return AGENT_IDS.filter((id) => {
+    const bins = id === "claude" ? ["claude"] : OTHERS[id].bins;
+    const traces = id === "claude" ? [env2.CLAUDE_CONFIG_DIR || path8.join(os3.homedir(), ".claude")] : OTHERS[id].traces(env2);
+    return bins.some((b) => onPath(b, env2)) || traces.some((d) => fs6.existsSync(d));
+  });
+}
+function defaultTools(found) {
+  return found.includes("claude") || !found.length ? ["claude"] : found;
+}
+function toolChoices(found) {
+  const first2 = defaultTools(found);
+  if (found.length < 2) return [first2];
+  const singles = found.map((id) => [id]);
+  return [first2, ...singles, found].filter((x, i, all) => all.findIndex((y) => y.join() === x.join()) === i);
+}
+function toolSettingsPath(id, scope, cwd2 = process.cwd(), env2 = process.env) {
+  if (id === "claude") return claudeSettingsPath(scope, cwd2);
+  return scope === "project" ? path8.join(cwd2, ...OTHERS[id].project) : OTHERS[id].user(env2);
+}
+function toolSettingsName(id, scope) {
+  if (scope === "project") return id === "claude" ? ".claude/settings.local.json" : OTHERS[id].project.join("/");
+  const file = toolSettingsPath(id, "user");
+  const rel2 = path8.relative(os3.homedir(), file);
+  return rel2.startsWith("..") || path8.isAbsolute(rel2) ? file : `~/${rel2.replace(/\\/g, "/")}`;
+}
+function toolNames(ids, lang) {
+  const names = ids.map((id) => AGENTS[id].product);
+  if (lang === "zh") return names.join("\u3001");
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
+}
+function toolFiles(ids, scope, lang) {
+  if (ids.length > 1) return t(lang, "wl_files");
+  return (lang === "zh" ? " " : "") + toolSettingsName(ids[0], scope);
+}
+function trustStep(id, scope) {
+  if (id === "codex") return "trust_codex";
+  if (id === "qwen" && scope === "project") return "trust_qwen";
+  if (id === "antigravity" && scope === "project") return "trust_antigravity";
+  return null;
+}
+function shellLine(e, platform2 = process.platform) {
+  if (platform2 !== "win32") return [e.command, ...e.args].map(shQuote).join(" ");
+  const plain = /^[\w.:\\/+=~-]+$/;
+  const back = (p) => /^[a-z]:[\\/]/i.test(p) ? p.replace(/\//g, "\\") : p;
+  const program = back(e.command);
+  return [plain.test(program) ? program : isCompiled() ? "cowait" : "node", ...e.args.map(back).map((a) => plain.test(a) ? a : `"${a}"`)].join(" ");
+}
+function toolExec(id) {
+  const e = hookExec();
+  return id === "claude" ? e : { command: e.command, args: [...e.args, AGENT_FLAG + id] };
+}
+function entryFor(id, seconds) {
+  const tool = OTHERS[id];
+  const exec3 = toolExec(id);
+  const timeout = seconds * tool.perSecond;
+  if (tool.form === "exec") return { type: "command", name: "cowait", command: exec3.command, args: exec3.args, timeout };
+  return { type: "command", ...id === "gemini" ? { name: "cowait" } : {}, command: shellLine(exec3), timeout };
+}
+function removeToolHooks(id, settings) {
+  if (id !== "antigravity") return removeHooks(settings);
+  const s = structuredClone(settings);
+  delete s[BLOCK];
+  return s;
+}
+function addToolHooks(id, settings) {
+  const s = removeToolHooks(id, settings);
+  if (id === "antigravity") {
+    s[BLOCK] = Object.fromEntries(OTHERS[id].events.map(([ev, matcher, sec]) => [ev, matcher ? [{ matcher: "*", hooks: [entryFor(id, sec)] }] : [entryFor(id, sec)]]));
+    return s;
+  }
+  s.hooks ??= {};
+  for (const [ev, matcher, sec] of OTHERS[id].events)
+    s.hooks[ev] = [...Array.isArray(s.hooks[ev]) ? s.hooks[ev] : [], { ...matcher ? { matcher: "*" } : {}, hooks: [entryFor(id, sec)] }];
+  return s;
+}
+function toolStatus(id, scope, cwd2 = process.cwd()) {
+  const file = toolSettingsPath(id, scope, cwd2);
+  if (id === "claude") {
+    const s2 = readClaudeSettings(scope, cwd2);
+    const st = hookStatus(s2);
+    const exec4 = ourHook(s2);
+    return { id, file, installed: st.installed, missing: st.missing, exec: exec4, gone: exec4 && missingFile(exec4) };
+  }
+  let s = {};
+  try {
+    s = readSettings(file).settings;
+  } catch {
+  }
+  const byEvent = id === "antigravity" ? s[BLOCK] : s.hooks;
+  let exec3 = null;
+  const installed = [];
+  const missing = [];
+  for (const [ev] of OTHERS[id].events) {
+    const entries = Array.isArray(byEvent?.[ev]) ? byEvent[ev] : [];
+    const mine = entries.flatMap((e) => Array.isArray(e?.hooks) ? e.hooks : [e]).find((h) => ours(h, HOOK_MARK));
+    (mine ? installed : missing).push(ev);
+    if (mine && !exec3) {
+      if (Array.isArray(mine.args)) exec3 = { command: String(mine.command), args: mine.args.map(String) };
+      else {
+        const [command, ...args] = splitCommandLine(String(mine.command));
+        exec3 = { command, args };
+      }
+    }
+  }
+  return { id, file, installed, missing, exec: exec3, gone: exec3 && missingFile(exec3) };
+}
+function hookedTools(cwd2 = process.cwd()) {
+  return AGENT_IDS.filter((id) => SCOPES.some((sc) => toolStatus(id, sc, cwd2).installed.length > 0));
+}
+function sharedInGit(file) {
+  if (!fs6.existsSync(file)) return false;
+  const r = spawnSync2("git", ["ls-files", "--error-unmatch", path8.basename(file)], { cwd: path8.dirname(file), stdio: "ignore", timeout: 5e3, windowsHide: true });
+  return r.status === 0;
+}
+function installTool(id, opts) {
+  if (id === "claude") {
+    const r = install(opts);
+    return { id, file: r.file, backup: r.backup, excluded: r.excluded, claude: r };
+  }
+  const lang = resolveLang(loadConfig());
+  if (opts.trial ?? isTrial()) throw new Error(t(lang, "trial_first"));
+  const file = toolSettingsPath(id, opts.scope, opts.cwd);
+  if (opts.scope === "project" && sharedInGit(file)) throw new Error(t(lang, "i_shared", { file: OTHERS[id].project.join("/"), cmd: `cowait install ${id}` }));
+  const { settings, existed } = readSettings(file);
+  const backup = existed ? backupSettings(file, opts.scope, opts.cwd) : void 0;
+  ensureDir(path8.dirname(file));
+  writeSettings(file, addToolHooks(id, settings));
+  const excluded = opts.scope === "project" ? keepOutOfGit(file, `**/${OTHERS[id].project.join("/")}`, AGENTS[id].product) ?? void 0 : void 0;
+  return { id, file, backup, excluded };
+}
+function uninstallTool(id, opts) {
+  if (id === "claude") return uninstall(opts);
+  const file = toolSettingsPath(id, opts.scope, opts.cwd);
+  const { settings, existed } = readSettings(file);
+  if (!existed) return { file, changed: false };
+  const next = removeToolHooks(id, settings);
+  if (JSON.stringify(next) === JSON.stringify(settings)) return { file, changed: false };
+  const backup = backupSettings(file, opts.scope, opts.cwd);
+  if (OTHERS[id].onlyHooks && Object.keys(next).length === 0) fs6.rmSync(file, { force: true });
+  else writeSettings(file, next);
+  return { file, changed: true, backup };
+}
+function refreshTools(cwd2 = process.cwd()) {
+  const done = [];
+  for (const id of AGENT_IDS)
+    for (const scope of SCOPES) {
+      try {
+        if (id === "claude") {
+          if (refreshHooks(scope, cwd2)) done.push(id);
+        } else {
+          const st = toolStatus(id, scope, cwd2);
+          if (!st.gone) continue;
+          backupSettings(st.file, scope, cwd2);
+          writeSettings(st.file, addToolHooks(id, readSettings(st.file).settings));
+          done.push(id);
+        }
+      } catch {
+      }
+    }
+  return [...new Set(done)];
+}
+function runToolHook(id, payload, env2, timeout = 15e3) {
+  const exec3 = toolExec(id);
+  const opts = { input: payload, env: env2, encoding: "utf8", timeout, windowsHide: true };
+  if (id === "claude" || OTHERS[id].form === "exec") return spawnSync2(exec3.command, exec3.args, opts);
+  const line = shellLine(exec3);
+  if (process.platform !== "win32") return spawnSync2("/bin/sh", ["-c", line], opts);
+  if (id === "gemini") return spawnSync2(systemExe("powershell"), ["-NoProfile", "-Command", line], opts);
+  return spawnSync2(systemExe("cmd"), ["/d", "/s", "/c", `"${line}"`], { ...opts, windowsVerbatimArguments: true });
+}
+function samplePrompt(id, cwd2, text) {
+  if (id === "antigravity") return JSON.stringify({ hookEventName: "PreInvocation", conversationId: text, rootConversationId: text, cwd: cwd2, lastUserInput: text, invocationNum: 0 });
+  return JSON.stringify({ hook_event_name: id === "gemini" ? "BeforeAgent" : "UserPromptSubmit", session_id: text, cwd: cwd2, prompt: text });
+}
+var home, OTHERS, ALIASES, toolNamed, BLOCK, SCOPES;
+var init_tools = __esm({
+  "src/tools.ts"() {
+    "use strict";
+    init_agents();
+    init_fsutil();
+    init_exepath();
+    init_runtime();
+    init_install();
+    init_config();
+    init_i18n();
+    home = (env2, name, fallback) => env2[name] || path8.join(os3.homedir(), fallback);
+    OTHERS = {
+      codex: {
+        bins: ["codex"],
+        traces: (env2) => [home(env2, "CODEX_HOME", ".codex")],
+        user: (env2) => path8.join(home(env2, "CODEX_HOME", ".codex"), "hooks.json"),
+        project: [".codex", "hooks.json"],
+        // SessionEnd may take three seconds at most: a longer timeout is refused.
+        events: [
+          ["UserPromptSubmit", false, 10],
+          ["PostToolUse", true, 10],
+          ["PermissionRequest", true, 10],
+          ["Stop", false, 10],
+          ["SessionEnd", false, 3]
+        ],
+        form: "line",
+        perSecond: 1,
+        onlyHooks: true
+      },
+      antigravity: {
+        bins: ["agy", "antigravity"],
+        traces: () => ["antigravity-cli", "antigravity", "antigravity-ide"].map((d) => path8.join(os3.homedir(), ".gemini", d)),
+        user: () => path8.join(os3.homedir(), ".gemini", "config", "hooks.json"),
+        project: [".agents", "hooks.json"],
+        events: [
+          ["PreInvocation", false, 10],
+          ["PostToolUse", true, 10],
+          ["Stop", false, 10]
+        ],
+        form: "line",
+        perSecond: 1,
+        onlyHooks: true
+      },
+      gemini: {
+        bins: ["gemini"],
+        traces: () => [],
+        // ~/.gemini is Antigravity's too
+        user: () => path8.join(os3.homedir(), ".gemini", "settings.json"),
+        project: [".gemini", "settings.json"],
+        events: [
+          ["BeforeAgent", false, 10],
+          ["AfterTool", true, 10],
+          ["AfterAgent", false, 10],
+          ["Notification", false, 10],
+          ["SessionEnd", false, 10]
+        ],
+        form: "line",
+        perSecond: 1e3,
+        onlyHooks: false
+      },
+      qwen: {
+        bins: ["qwen"],
+        traces: () => [path8.join(os3.homedir(), ".qwen")],
+        user: () => path8.join(os3.homedir(), ".qwen", "settings.json"),
+        project: [".qwen", "settings.json"],
+        events: [
+          ["UserPromptSubmit", false, 10],
+          ["PostToolUse", true, 10],
+          ["Stop", false, 10],
+          ["StopFailure", false, 10],
+          ["Notification", false, 10],
+          ["SessionEnd", false, 10]
+        ],
+        form: "exec",
+        perSecond: 1,
+        onlyHooks: false
+      }
+    };
+    ALIASES = {
+      claude: "claude",
+      "claude-code": "claude",
+      codex: "codex",
+      "codex-cli": "codex",
+      antigravity: "antigravity",
+      agy: "antigravity",
+      gemini: "gemini",
+      "gemini-cli": "gemini",
+      qwen: "qwen",
+      "qwen-code": "qwen"
+    };
+    toolNamed = (word) => ALIASES[word.toLowerCase()];
+    BLOCK = "cowait";
+    SCOPES = ["user", "project"];
+  }
+});
+
+// src/learn/llm.ts
+import { spawn } from "node:child_process";
+import fs7 from "node:fs";
+import os4 from "node:os";
+import path10 from "node:path";
 function shimTarget(text, dir) {
   const m = /"%~?dp0%?\\((?:[^"%]*\\)?claude\.exe)"/i.exec(text);
-  return m ? path8.join(dir, m[1]) : null;
+  return m ? path10.join(dir, m[1]) : null;
 }
 function claudeCommand(platform2 = process.platform, env2 = process.env) {
   if (platform2 !== "win32") return { file: "claude", shell: false };
-  const dirs = (env2.PATH ?? env2.Path ?? "").split(";").map((d) => d.trim().replace(/^"(.*)"$/, "$1")).filter((d) => d && path8.win32.isAbsolute(d));
+  const dirs = (env2.PATH ?? env2.Path ?? "").split(";").map((d) => d.trim().replace(/^"(.*)"$/, "$1")).filter((d) => d && path10.win32.isAbsolute(d));
   const exts = (env2.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean);
   for (const dir of dirs) {
     for (const ext of exts) {
-      const file = path8.join(dir, "claude" + ext.toLowerCase());
-      if (!fs6.existsSync(file)) continue;
+      const file = path10.join(dir, "claude" + ext.toLowerCase());
+      if (!fs7.existsSync(file)) continue;
       if (/\.(exe|com)$/i.test(file)) return { file, shell: false };
       if (!/\.(cmd|bat)$/i.test(file)) continue;
       let target = null;
       try {
-        target = shimTarget(fs6.readFileSync(file, "utf8"), dir);
+        target = shimTarget(fs7.readFileSync(file, "utf8"), dir);
       } catch {
       }
-      return target && fs6.existsSync(target) ? { file: target, shell: false } : { file, shell: true };
+      return target && fs7.existsSync(target) ? { file: target, shell: false } : { file, shell: true };
     }
   }
   return null;
@@ -3554,7 +4110,7 @@ function spawnClaude(cmd, args, opts) {
 }
 function stopTree(child) {
   if (process.platform === "win32" && child.pid) {
-    const taskkill = path8.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
+    const taskkill = path10.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
     spawn(taskkill, ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("error", () => child.kill());
   } else child.kill();
 }
@@ -3675,14 +4231,14 @@ function cliFailure(stderr, stdout, code) {
 function viaCli(prompt, cfg, timeoutMs) {
   const cmd = claudeCommand();
   if (!cmd) return Promise.reject(new AiError("cli", "claude is not on PATH"));
-  const dir = fs6.mkdtempSync(path8.join(os3.tmpdir(), "cowait-cards-"));
-  const settings = path8.join(dir, "cowait-settings.json");
-  fs6.writeFileSync(settings, CLI_SETTINGS);
+  const dir = fs7.mkdtempSync(path10.join(os4.tmpdir(), "cowait-cards-"));
+  const settings = path10.join(dir, "cowait-settings.json");
+  fs7.writeFileSync(settings, CLI_SETTINGS);
   const model = /^[\w.-]+$/.test(cfg.cliModel) ? cfg.cliModel : "haiku";
-  const args = ["-p", "--model", model, "--output-format", "text", "--tools", "", "--strict-mcp-config", "--setting-sources", "user", "--settings", cmd.shell && settings.includes("%") ? path8.basename(settings) : settings, "--no-session-persistence"];
+  const args = ["-p", "--model", model, "--output-format", "text", "--tools", "", "--strict-mcp-config", "--setting-sources", "user", "--settings", cmd.shell && settings.includes("%") ? path10.basename(settings) : settings, "--no-session-persistence"];
   const cleanup = () => {
     try {
-      fs6.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      fs7.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     } catch {
     }
   };
@@ -3752,26 +4308,26 @@ var init_llm = __esm({
 });
 
 // src/feedback.ts
-import fs8 from "node:fs";
-import path10 from "node:path";
+import fs9 from "node:fs";
+import path12 from "node:path";
 function sessionEnded(sid, now = Date.now()) {
   ensureDir(endedDir());
-  fs8.writeFileSync(endedFile(sid), "");
-  for (const f2 of fs8.readdirSync(endedDir())) {
+  fs9.writeFileSync(endedFile(sid), "");
+  for (const f2 of fs9.readdirSync(endedDir())) {
     try {
-      const file = path10.join(endedDir(), f2);
-      if (now - fs8.statSync(file).mtimeMs > ENDED_KEEP_MS) fs8.unlinkSync(file);
+      const file = path12.join(endedDir(), f2);
+      if (now - fs9.statSync(file).mtimeMs > ENDED_KEEP_MS) fs9.unlinkSync(file);
     } catch {
     }
   }
 }
 function sessionActive(sid) {
-  fs8.rmSync(endedFile(sid), { force: true });
+  fs9.rmSync(endedFile(sid), { force: true });
 }
 function isFor(note, cwd2, sid, now) {
   if (note.sid && sid) {
     if (note.sid === sid) return true;
-    if (now - note.t < NOTE_WAIT_MS && !fs8.existsSync(endedFile(note.sid))) return false;
+    if (now - note.t < NOTE_WAIT_MS && !fs9.existsSync(endedFile(note.sid))) return false;
   }
   if (!note.cwd || !cwd2) return true;
   return within(cwd2, note.cwd);
@@ -3779,14 +4335,14 @@ function isFor(note, cwd2, sid, now) {
 function addNote(note) {
   const dir = paths.feedback();
   ensureDir(dir);
-  const file = path10.join(dir, `${note.t}-${note.id}.json`);
+  const file = path12.join(dir, `${note.t}-${note.id}.json`);
   const tmp = file + ".tmp";
-  fs8.writeFileSync(tmp, JSON.stringify(note), { mode: privateMode(tmp, "file") });
-  fs8.renameSync(tmp, file);
+  fs9.writeFileSync(tmp, JSON.stringify(note), { mode: privateMode(tmp, "file") });
+  fs9.renameSync(tmp, file);
 }
 function noteFiles() {
   try {
-    return fs8.readdirSync(paths.feedback()).filter((f2) => f2.endsWith(".json")).sort();
+    return fs9.readdirSync(paths.feedback()).filter((f2) => f2.endsWith(".json")).sort();
   } catch {
     return [];
   }
@@ -3795,44 +4351,44 @@ function takeClaim(src) {
   const claim = `${src}.claim`;
   const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   try {
-    fs8.writeFileSync(claim, token, { flag: "wx" });
+    fs9.writeFileSync(claim, token, { flag: "wx" });
     return true;
   } catch (e) {
     if (e?.code !== "EEXIST") return false;
   }
   try {
-    const old = fs8.readFileSync(claim, "utf8").replace(/[^\w-]/g, "").slice(0, 40);
-    if (Date.now() - fs8.statSync(claim).mtimeMs < STALE_CLAIM_MS) return false;
-    fs8.writeFileSync(`${claim}.${old || "empty"}`, "", { flag: "wx" });
-    fs8.writeFileSync(claim, token);
+    const old = fs9.readFileSync(claim, "utf8").replace(/[^\w-]/g, "").slice(0, 40);
+    if (Date.now() - fs9.statSync(claim).mtimeMs < STALE_CLAIM_MS) return false;
+    fs9.writeFileSync(`${claim}.${old || "empty"}`, "", { flag: "wx" });
+    fs9.writeFileSync(claim, token);
     return true;
   } catch {
     return false;
   }
 }
 function removeNote(dir, f2) {
-  fs8.rmSync(path10.join(dir, f2), { force: true });
-  for (const x of fs8.readdirSync(dir)) if (x.startsWith(`${f2}.claim`)) fs8.rmSync(path10.join(dir, x), { force: true });
+  fs9.rmSync(path12.join(dir, f2), { force: true });
+  for (const x of fs9.readdirSync(dir)) if (x.startsWith(`${f2}.claim`)) fs9.rmSync(path12.join(dir, x), { force: true });
 }
 function takeNotes(cwd2, sid, now = Date.now()) {
   const dir = paths.feedback();
   const notes = [];
   const files = [];
   for (const f2 of noteFiles()) {
-    const src = path10.join(dir, f2);
+    const src = path12.join(dir, f2);
     let note = null;
     try {
-      note = parseJson(fs8.readFileSync(src, "utf8"));
+      note = parseJson(fs9.readFileSync(src, "utf8"));
     } catch {
     }
     if (note && typeof note.text === "string" && !isFor(note, cwd2, sid, now)) continue;
     if (!takeClaim(src)) continue;
     let text;
     try {
-      text = fs8.readFileSync(src, "utf8");
+      text = fs9.readFileSync(src, "utf8");
     } catch (e) {
       if (e?.code === "ENOENT") removeNote(dir, f2);
-      else fs8.rmSync(`${src}.claim`, { force: true });
+      else fs9.rmSync(`${src}.claim`, { force: true });
       continue;
     }
     try {
@@ -3842,10 +4398,10 @@ function takeNotes(cwd2, sid, now = Date.now()) {
       files.push(f2);
     } catch {
       try {
-        fs8.renameSync(src, `${src}.unreadable`);
+        fs9.renameSync(src, `${src}.unreadable`);
       } catch {
       }
-      fs8.rmSync(`${src}.claim`, { force: true });
+      fs9.rmSync(`${src}.claim`, { force: true });
     }
   }
   let open = true;
@@ -3862,7 +4418,7 @@ function takeNotes(cwd2, sid, now = Date.now()) {
   return {
     notes,
     done: () => finish2((f2) => removeNote(dir, f2)),
-    release: () => finish2((f2) => fs8.rmSync(path10.join(dir, `${f2}.claim`), { force: true }))
+    release: () => finish2((f2) => fs9.rmSync(path12.join(dir, `${f2}.claim`), { force: true }))
   };
 }
 function claimNotes(cwd2, sid, now = Date.now()) {
@@ -3890,8 +4446,8 @@ var init_feedback = __esm({
     NOTE_WAIT_MS = 30 * 60 * 1e3;
     STALE_CLAIM_MS = 60 * 1e3;
     ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
-    endedDir = () => path10.join(dataDir(), "ended");
-    endedFile = (sid) => path10.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
+    endedDir = () => path12.join(dataDir(), "ended");
+    endedFile = (sid) => path12.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
   }
 });
 
@@ -5284,7 +5840,7 @@ __export(base_exports, {
   synchronizedOutput: () => synchronizedOutput
 });
 import process2 from "node:process";
-import os5 from "node:os";
+import os6 from "node:os";
 var ESC, OSC, BEL, SEP, isTerminalApp, isWindows2, isTmux, cwdFunction, wrapOsc, cursorTo, cursorMove, cursorUp, cursorDown, cursorForward, cursorBackward, cursorLeft, cursorSavePosition, cursorRestorePosition, cursorGetPosition, cursorNextLine, cursorPrevLine, cursorHide, cursorShow, eraseLines, eraseEndLine, eraseStartLine, eraseLine, eraseDown, eraseUp, eraseScreen, scrollUp, scrollDown, clearScreen, clearViewport, isOldWindows, clearTerminal, enterAlternativeScreen, exitAlternativeScreen, beginSynchronizedOutput, endSynchronizedOutput, synchronizedOutput, beep, link, image, iTerm, ConEmu, setCwd;
 var init_base = __esm({
   "node_modules/ansi-escapes/base.js"() {
@@ -5367,7 +5923,7 @@ var init_base = __esm({
       if (isBrowser || !isWindows2) {
         return false;
       }
-      const parts2 = os5.release().split(".");
+      const parts2 = os6.release().split(".");
       const major = Number(parts2[0]);
       const build = Number(parts2[2] ?? 0);
       if (major < 10) {
@@ -7742,7 +8298,7 @@ var init_wrap_ansi = __esm({
 // node_modules/terminal-size/index.js
 import process3 from "node:process";
 import { execFileSync } from "node:child_process";
-import fs11 from "node:fs";
+import fs12 from "node:fs";
 import tty from "node:tty";
 function terminalSize() {
   const { env: env2, stdout, stderr } = process3;
@@ -7798,7 +8354,7 @@ var init_terminal_size = __esm({
         return true;
       }
       try {
-        const statContents = fs11.readFileSync("/proc/self/stat", "utf8");
+        const statContents = fs12.readFileSync("/proc/self/stat", "utf8");
         const closingParenthesisIndex = statContents.lastIndexOf(") ");
         if (closingParenthesisIndex === -1) {
           return false;
@@ -7819,8 +8375,8 @@ var init_terminal_size = __esm({
     };
     devTty = () => {
       try {
-        const flags = process3.platform === "darwin" ? fs11.constants.O_EVTONLY | fs11.constants.O_NONBLOCK : fs11.constants.O_NONBLOCK;
-        const { columns, rows } = tty.WriteStream(fs11.openSync("/dev/tty", flags));
+        const flags = process3.platform === "darwin" ? fs12.constants.O_EVTONLY | fs12.constants.O_NONBLOCK : fs12.constants.O_NONBLOCK;
+        const { columns, rows } = tty.WriteStream(fs12.openSync("/dev/tty", flags));
         return { columns, rows };
       } catch {
       }
@@ -18117,8 +18673,8 @@ var init_ink_devtools = __esm({
 
 // node_modules/ink/build/reconciler.js
 async function loadPackageJson() {
-  const fs18 = await import("node:fs");
-  const content = fs18.readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const fs19 = await import("node:fs");
+  const content = fs19.readFileSync(new URL("../package.json", import.meta.url), "utf8");
   return JSON.parse(content);
 }
 var import_react_reconciler, import_constants, Scheduler, import_react, diff, cleanupYogaNode, currentUpdatePriority, currentRootNode, packageJson, reconciler_default;
@@ -18728,7 +19284,7 @@ var init_ansi_styles2 = __esm({
 
 // node_modules/chalk/source/vendor/supports-color/index.js
 import process5 from "node:process";
-import os6 from "node:os";
+import os7 from "node:os";
 import tty2 from "node:tty";
 function hasFlag(flag2, argv = globalThis.Deno ? globalThis.Deno.args : process5.argv) {
   const prefix = flag2.startsWith("-") ? "" : flag2.length === 1 ? "-" : "--";
@@ -18786,7 +19342,7 @@ function _supportsColor(haveStream, { streamIsTTY, sniffFlags = true } = {}) {
     return min;
   }
   if (process5.platform === "win32") {
-    const osRelease = os6.release().split(".");
+    const osRelease = os7.release().split(".");
     if (Number(osRelease[0]) >= 10 && Number(osRelease[2]) >= 10586) {
       return Number(osRelease[2]) >= 14931 ? 3 : 2;
     }
@@ -19061,39 +19617,39 @@ var init_colorize = __esm({
     isNamedColor = (color) => {
       return color in source_default;
     };
-    colorize = (str2, color, type) => {
+    colorize = (str3, color, type) => {
       if (!color) {
-        return str2;
+        return str3;
       }
       if (isNamedColor(color)) {
         if (type === "foreground") {
-          return source_default[color](str2);
+          return source_default[color](str3);
         }
         const methodName = `bg${color[0].toUpperCase() + color.slice(1)}`;
-        return source_default[methodName](str2);
+        return source_default[methodName](str3);
       }
       if (color.startsWith("#")) {
-        return type === "foreground" ? source_default.hex(color)(str2) : source_default.bgHex(color)(str2);
+        return type === "foreground" ? source_default.hex(color)(str3) : source_default.bgHex(color)(str3);
       }
       if (color.startsWith("ansi256")) {
         const matches = ansiRegex2.exec(color);
         if (!matches) {
-          return str2;
+          return str3;
         }
         const value = Number(matches[1]);
-        return type === "foreground" ? source_default.ansi256(value)(str2) : source_default.bgAnsi256(value)(str2);
+        return type === "foreground" ? source_default.ansi256(value)(str3) : source_default.bgAnsi256(value)(str3);
       }
       if (color.startsWith("rgb")) {
         const matches = rgbRegex.exec(color);
         if (!matches) {
-          return str2;
+          return str3;
         }
         const firstValue = Number(matches[1]);
         const secondValue = Number(matches[2]);
         const thirdValue = Number(matches[3]);
-        return type === "foreground" ? source_default.rgb(firstValue, secondValue, thirdValue)(str2) : source_default.bgRgb(firstValue, secondValue, thirdValue)(str2);
+        return type === "foreground" ? source_default.rgb(firstValue, secondValue, thirdValue)(str3) : source_default.bgRgb(firstValue, secondValue, thirdValue)(str3);
       }
-      return str2;
+      return str3;
     };
     colorize_default = colorize;
   }
@@ -19501,9 +20057,9 @@ function parseLinkCode(string, offset) {
     return void 0;
   return string.slice(0, endIndex + 1);
 }
-function findSGRSequenceEndIndex(str2) {
-  for (let index = 2; index < str2.length; index++) {
-    const charCode = str2.charCodeAt(index);
+function findSGRSequenceEndIndex(str3) {
+  for (let index = 2; index < str3.length; index++) {
+    const charCode = str3.charCodeAt(index);
     if (charCode === CC_M)
       return index;
     if (charCode === CC_SEMI)
@@ -19544,19 +20100,19 @@ function splitCompoundSGRSequences(code) {
   }
   return ret.map((part) => `\x1B[${part}m`);
 }
-function tokenize(str2, endChar = Number.POSITIVE_INFINITY) {
+function tokenize(str3, endChar = Number.POSITIVE_INFINITY) {
   const ret = [];
   let visible = 0;
   let codeEndIndex = 0;
-  for (const { segment, index } of segmenter3.segment(str2)) {
+  for (const { segment, index } of segmenter3.segment(str3)) {
     if (index < codeEndIndex)
       continue;
     const codePoint = segment.codePointAt(0);
     if (ESCAPES3.has(codePoint)) {
       let code;
-      const nextCodePoint = str2.codePointAt(index + 1);
+      const nextCodePoint = str3.codePointAt(index + 1);
       if (nextCodePoint === OSC2) {
-        code = parseLinkCode(str2, index);
+        code = parseLinkCode(str3, index);
         if (code) {
           ret.push({
             type: "ansi",
@@ -19565,7 +20121,7 @@ function tokenize(str2, endChar = Number.POSITIVE_INFINITY) {
           });
         }
       } else if (nextCodePoint === CSI) {
-        code = parseSGRSequence(str2, index);
+        code = parseSGRSequence(str3, index);
         if (code) {
           const codes = splitCompoundSGRSequences(code);
           for (const individualCode of codes) {
@@ -20013,7 +20569,7 @@ var init_log_update = __esm({
     init_ansi_escapes();
     init_cli_cursor();
     init_cursor_helpers();
-    visibleLineCount = (lines, str2) => str2.endsWith("\n") ? lines.length - 1 : lines.length;
+    visibleLineCount = (lines, str3) => str3.endsWith("\n") ? lines.length - 1 : lines.length;
     createStandard = (stream, { showCursor = false } = {}) => {
       let previousLineCount = 0;
       let previousOutput = "";
@@ -20023,11 +20579,11 @@ var init_log_update = __esm({
       let previousCursorPosition;
       let cursorWasShown = false;
       const getActiveCursor = () => cursorDirty ? cursorPosition : void 0;
-      const hasChanges = (str2, activeCursor) => {
+      const hasChanges = (str3, activeCursor) => {
         const cursorChanged = cursorPositionChanged(activeCursor, previousCursorPosition);
-        return str2 !== previousOutput || cursorChanged;
+        return str3 !== previousOutput || cursorChanged;
       };
-      const render2 = (str2) => {
+      const render2 = (str3) => {
         if (!showCursor && !hasHiddenCursor) {
           cli_cursor_default.hide(stream);
           hasHiddenCursor = true;
@@ -20035,13 +20591,13 @@ var init_log_update = __esm({
         const activeCursor = getActiveCursor();
         cursorDirty = false;
         const cursorChanged = cursorPositionChanged(activeCursor, previousCursorPosition);
-        if (!hasChanges(str2, activeCursor)) {
+        if (!hasChanges(str3, activeCursor)) {
           return false;
         }
-        const lines = str2.split("\n");
-        const visibleCount = visibleLineCount(lines, str2);
+        const lines = str3.split("\n");
+        const visibleCount = visibleLineCount(lines, str3);
         const cursorSuffix = buildCursorSuffix(visibleCount, activeCursor);
-        if (str2 === previousOutput && cursorChanged) {
+        if (str3 === previousOutput && cursorChanged) {
           stream.write(buildCursorOnlySequence({
             cursorWasShown,
             previousLineCount,
@@ -20050,9 +20606,9 @@ var init_log_update = __esm({
             cursorPosition: activeCursor
           }));
         } else {
-          previousOutput = str2;
+          previousOutput = str3;
           const returnPrefix = buildReturnToBottomPrefix(cursorWasShown, previousLineCount, previousCursorPosition);
-          stream.write(returnPrefix + base_exports.eraseLines(previousLineCount) + str2 + cursorSuffix);
+          stream.write(returnPrefix + base_exports.eraseLines(previousLineCount) + str3 + cursorSuffix);
           previousLineCount = lines.length;
         }
         previousCursorPosition = activeCursor ? { ...activeCursor } : void 0;
@@ -20077,17 +20633,17 @@ var init_log_update = __esm({
           hasHiddenCursor = false;
         }
       };
-      render2.sync = (str2) => {
+      render2.sync = (str3) => {
         const activeCursor = cursorDirty ? cursorPosition : void 0;
         cursorDirty = false;
-        const lines = str2.split("\n");
-        previousOutput = str2;
+        const lines = str3.split("\n");
+        previousOutput = str3;
         previousLineCount = lines.length;
         if (!activeCursor && cursorWasShown) {
           stream.write(hideCursorEscape);
         }
         if (activeCursor) {
-          stream.write(buildCursorSuffix(visibleLineCount(lines, str2), activeCursor));
+          stream.write(buildCursorSuffix(visibleLineCount(lines, str3), activeCursor));
         }
         previousCursorPosition = activeCursor ? { ...activeCursor } : void 0;
         cursorWasShown = activeCursor !== void 0;
@@ -20097,7 +20653,7 @@ var init_log_update = __esm({
         cursorDirty = true;
       };
       render2.isCursorDirty = () => cursorDirty;
-      render2.willRender = (str2) => hasChanges(str2, getActiveCursor());
+      render2.willRender = (str3) => hasChanges(str3, getActiveCursor());
       return render2;
     };
     createIncremental = (stream, { showCursor = false } = {}) => {
@@ -20109,11 +20665,11 @@ var init_log_update = __esm({
       let previousCursorPosition;
       let cursorWasShown = false;
       const getActiveCursor = () => cursorDirty ? cursorPosition : void 0;
-      const hasChanges = (str2, activeCursor) => {
+      const hasChanges = (str3, activeCursor) => {
         const cursorChanged = cursorPositionChanged(activeCursor, previousCursorPosition);
-        return str2 !== previousOutput || cursorChanged;
+        return str3 !== previousOutput || cursorChanged;
       };
-      const render2 = (str2) => {
+      const render2 = (str3) => {
         if (!showCursor && !hasHiddenCursor) {
           cli_cursor_default.hide(stream);
           hasHiddenCursor = true;
@@ -20121,13 +20677,13 @@ var init_log_update = __esm({
         const activeCursor = getActiveCursor();
         cursorDirty = false;
         const cursorChanged = cursorPositionChanged(activeCursor, previousCursorPosition);
-        if (!hasChanges(str2, activeCursor)) {
+        if (!hasChanges(str3, activeCursor)) {
           return false;
         }
-        const nextLines = str2.split("\n");
-        const visibleCount = visibleLineCount(nextLines, str2);
+        const nextLines = str3.split("\n");
+        const visibleCount = visibleLineCount(nextLines, str3);
         const previousVisible = visibleLineCount(previousLines, previousOutput);
-        if (str2 === previousOutput && cursorChanged) {
+        if (str3 === previousOutput && cursorChanged) {
           stream.write(buildCursorOnlySequence({
             cursorWasShown,
             previousLineCount: previousLines.length,
@@ -20140,16 +20696,16 @@ var init_log_update = __esm({
           return true;
         }
         const returnPrefix = buildReturnToBottomPrefix(cursorWasShown, previousLines.length, previousCursorPosition);
-        if (str2 === "\n" || previousOutput.length === 0) {
+        if (str3 === "\n" || previousOutput.length === 0) {
           const cursorSuffix2 = buildCursorSuffix(visibleCount, activeCursor);
-          stream.write(returnPrefix + base_exports.eraseLines(previousLines.length) + str2 + cursorSuffix2);
+          stream.write(returnPrefix + base_exports.eraseLines(previousLines.length) + str3 + cursorSuffix2);
           cursorWasShown = activeCursor !== void 0;
           previousCursorPosition = activeCursor ? { ...activeCursor } : void 0;
-          previousOutput = str2;
+          previousOutput = str3;
           previousLines = nextLines;
           return true;
         }
-        const hasTrailingNewline = str2.endsWith("\n");
+        const hasTrailingNewline = str3.endsWith("\n");
         const buffer = [];
         buffer.push(returnPrefix);
         if (visibleCount < previousVisible) {
@@ -20176,7 +20732,7 @@ var init_log_update = __esm({
         stream.write(buffer.join(""));
         cursorWasShown = activeCursor !== void 0;
         previousCursorPosition = activeCursor ? { ...activeCursor } : void 0;
-        previousOutput = str2;
+        previousOutput = str3;
         previousLines = nextLines;
         return true;
       };
@@ -20198,17 +20754,17 @@ var init_log_update = __esm({
           hasHiddenCursor = false;
         }
       };
-      render2.sync = (str2) => {
+      render2.sync = (str3) => {
         const activeCursor = cursorDirty ? cursorPosition : void 0;
         cursorDirty = false;
-        const lines = str2.split("\n");
-        previousOutput = str2;
+        const lines = str3.split("\n");
+        previousOutput = str3;
         previousLines = lines;
         if (!activeCursor && cursorWasShown) {
           stream.write(hideCursorEscape);
         }
         if (activeCursor) {
-          stream.write(buildCursorSuffix(visibleLineCount(lines, str2), activeCursor));
+          stream.write(buildCursorSuffix(visibleLineCount(lines, str3), activeCursor));
         }
         previousCursorPosition = activeCursor ? { ...activeCursor } : void 0;
         cursorWasShown = activeCursor !== void 0;
@@ -20218,7 +20774,7 @@ var init_log_update = __esm({
         cursorDirty = true;
       };
       render2.isCursorDirty = () => cursorDirty;
-      render2.willRender = (str2) => hasChanges(str2, getActiveCursor());
+      render2.willRender = (str3) => hasChanges(str3, getActiveCursor());
       return render2;
     };
     create2 = (stream, { showCursor = false, incremental = false } = {}) => {
@@ -20629,9 +21185,9 @@ var require_stack_utils = __commonJS({
         if (limit) {
           Error.stackTraceLimit = limit;
         }
-        const obj = {};
-        Error.captureStackTrace(obj, fn);
-        const { stack } = obj;
+        const obj2 = {};
+        Error.captureStackTrace(obj2, fn);
+        const { stack } = obj2;
         Error.stackTraceLimit = stackTraceLimit;
         return this.clean(stack);
       }
@@ -20641,7 +21197,7 @@ var require_stack_utils = __commonJS({
           limit = Infinity;
         }
         const { prepareStackTrace, stackTraceLimit } = Error;
-        Error.prepareStackTrace = (obj2, site) => {
+        Error.prepareStackTrace = (obj3, site) => {
           if (this._wrapCallSite) {
             return site.map(this._wrapCallSite);
           }
@@ -20650,9 +21206,9 @@ var require_stack_utils = __commonJS({
         if (limit) {
           Error.stackTraceLimit = limit;
         }
-        const obj = {};
-        Error.captureStackTrace(obj, fn);
-        const { stack } = obj;
+        const obj2 = {};
+        Error.captureStackTrace(obj2, fn);
+        const { stack } = obj2;
         Object.assign(Error, { prepareStackTrace, stackTraceLimit });
         return stack;
       }
@@ -20945,7 +21501,7 @@ var init_Text = __esm({
 });
 
 // node_modules/ink/build/components/ErrorOverview.js
-import * as fs12 from "node:fs";
+import * as fs13 from "node:fs";
 import { cwd } from "node:process";
 function ErrorOverview({ error }) {
   const stack = error.stack ? error.stack.split("\n").slice(1) : void 0;
@@ -20953,8 +21509,8 @@ function ErrorOverview({ error }) {
   const filePath = cleanupPath(origin?.file);
   let excerpt;
   let lineWidth = 0;
-  if (filePath && origin?.line && fs12.existsSync(filePath)) {
-    const sourceCode = fs12.readFileSync(filePath, "utf8");
+  if (filePath && origin?.line && fs13.existsSync(filePath)) {
+    const sourceCode = fs13.readFileSync(filePath, "utf8");
     excerpt = dist_default3(sourceCode, origin.line);
     if (excerpt) {
       for (const { line } of excerpt) {
@@ -21055,8 +21611,8 @@ var init_ErrorOverview = __esm({
     init_dist3();
     init_Box();
     init_Text();
-    cleanupPath = (path20) => {
-      return path20?.replace(`file://${cwd()}/`, "");
+    cleanupPath = (path23) => {
+      return path23?.replace(`file://${cwd()}/`, "");
     };
     stackUtils = new import_stack_utils.default({
       cwd: cwd(),
@@ -23334,8 +23890,8 @@ function useBlink(on) {
   }, [on]);
   return on && shut;
 }
-function Portrait({ who, mood, talking, motion, mini = false, rows }) {
-  const s = who === "-" ? void 0 : SPRITES[who];
+function Portrait({ who: who2, mood, talking, motion, mini = false, rows }) {
+  const s = who2 === "-" ? void 0 : SPRITES[who2];
   const blink = useBlink(motion && !!s);
   const size = mini ? MINI_W : SPRITE_W;
   const tall = rows ?? size / 2;
@@ -23528,16 +24084,16 @@ var init_base2 = __esm({
           }
         }
       }
-      addToPath(path20, added, removed, oldPosInc, options) {
-        const last2 = path20.lastComponent;
+      addToPath(path23, added, removed, oldPosInc, options) {
+        const last2 = path23.lastComponent;
         if (last2 && !options.oneChangePerToken && last2.added === added && last2.removed === removed) {
           return {
-            oldPos: path20.oldPos + oldPosInc,
+            oldPos: path23.oldPos + oldPosInc,
             lastComponent: { count: last2.count + 1, added, removed, previousComponent: last2.previousComponent }
           };
         } else {
           return {
-            oldPos: path20.oldPos + oldPosInc,
+            oldPos: path23.oldPos + oldPosInc,
             lastComponent: { count: 1, added, removed, previousComponent: last2 }
           };
         }
@@ -23936,14 +24492,14 @@ var init_diff2 = __esm({
 
 // src/editor.ts
 import { spawn as spawn3 } from "node:child_process";
-import path12 from "node:path";
+import path15 from "node:path";
 function styleArgs(style, file, line) {
   if (style === "goto") return ["-g", `${file}:${line}`];
   if (style === "colon") return [`${file}:${line}`];
   return ["--line", String(line), file];
 }
 function known(program) {
-  const base = path12.win32.basename(path12.posix.basename(program)).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
+  const base = path15.win32.basename(path15.posix.basename(program)).toLowerCase().replace(/\.(exe|cmd|bat)$/, "");
   return EDITORS.find((e) => e.bin === base);
 }
 function splitCommand(s) {
@@ -23972,7 +24528,7 @@ function editorCommand(file, line, setting, opts = {}) {
   const platform2 = opts.platform ?? process.platform;
   const which = opts.which ?? ((bin) => onPath(bin, env2, platform2));
   const ln = Math.max(1, Math.floor(line) || 1);
-  const find = (program) => path12.isAbsolute(program) || path12.win32.isAbsolute(program) ? program : which(program);
+  const find = (program) => path15.isAbsolute(program) || path15.win32.isAbsolute(program) ? program : which(program);
   const words2 = splitCommand(setting);
   if (words2.length) {
     const exe = find(words2[0]);
@@ -23980,7 +24536,7 @@ function editorCommand(file, line, setting, opts = {}) {
     const rest = words2.slice(1);
     const fill = (w) => w.replaceAll("{file}", file).replaceAll("{line}", String(ln));
     const args = rest.some((w) => w.includes("{file}")) ? rest.map(fill) : [...rest.map(fill), file];
-    return { exe, args, name: known(words2[0])?.name ?? path12.win32.basename(path12.posix.basename(words2[0])) };
+    return { exe, args, name: known(words2[0])?.name ?? path15.win32.basename(path15.posix.basename(words2[0])) };
   }
   for (const v of [env2.VISUAL, env2.EDITOR]) {
     const program = v ? splitCommand(v)[0] : void 0;
@@ -24499,8 +25055,8 @@ var init_Today = __esm({
 });
 
 // src/ui/Review.tsx
-import fs13 from "node:fs";
-import path13 from "node:path";
+import fs14 from "node:fs";
+import path16 from "node:path";
 function startDwell(key2) {
   stopDwell();
   showing = { key: key2, since: Date.now() };
@@ -24532,7 +25088,7 @@ function reviewGroups(s) {
 }
 function rel(file, cwd2) {
   if (cwd2 && normPath(file).startsWith(normPath(cwd2) + "/")) {
-    const r = path13.relative(cwd2, file);
+    const r = path16.relative(cwd2, file);
     if (r && !r.startsWith("..")) return r.replace(/\\/g, "/");
   }
   return file.replace(/\\/g, "/");
@@ -24586,15 +25142,16 @@ function turnLine(g, st, lang, now, manyProjects) {
   const start = m?.start ?? g.cards[0].t;
   const bits = [];
   const running = isRunning(m, st);
+  if (st.agents.length > 1) bits.push(AGENTS[m?.agent ?? "claude"].name);
   bits.push(running ? t(lang, "rv_running") : t(lang, "rv_ago", { t: fmtAgo(now - (m?.end ?? g.cards[g.cards.length - 1].last ?? start), lang) }));
   if (m?.end) bits.push(t(lang, "rv_took", { t: fmtDur(m.end - m.start) }));
   if (m?.pass) bits.push(t(lang, "rv_pass"));
   else if (m?.fail) bits.push(t(lang, "rv_fail"));
   bits.push(t(lang, "rv_files", { n: g.cards.length }));
-  if (manyProjects) bits.push(safeText(path13.basename(g.cards[0].cwd)));
+  if (manyProjects) bits.push(safeText(path16.basename(g.cards[0].cwd)));
   return bits.join(" \xB7 ");
 }
-function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, demoKey, toast, setHint, focusTurn, clearFocus }) {
+function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, setupCmd = "cowait install", setupNotes, demoKey, toast, setHint, focusTurn, clearFocus }) {
   const groups = (0, import_react32.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
   const flat = (0, import_react32.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState(null);
@@ -24648,8 +25205,8 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
   };
   const openFile = () => {
     if (!card2) return;
-    const file2 = path13.isAbsolute(card2.file) ? card2.file : path13.resolve(card2.cwd || ".", card2.file);
-    if (!fs13.existsSync(file2)) return toast(t(lang, "rv_open_gone"), "yellow");
+    const file2 = path16.isAbsolute(card2.file) ? card2.file : path16.resolve(card2.cwd || ".", card2.file);
+    if (!fs14.existsSync(file2)) return toast(t(lang, "rv_open_gone"), "yellow");
     const at = lineToOpen(rows, sc);
     const cmd = editor.command(file2, at, cfg.editor);
     if (!cmd) return toast(t(lang, "rv_open_none"), "yellow");
@@ -24723,9 +25280,10 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     if (selRef.current === target.id) setSel(next);
     const owner = target.sid ? st.sessions[target.sid] : void 0;
     const soon = owner ? owner.status !== "idle" : busy;
+    const whose = owner && (owner.agent ?? "claude");
     if (!relay) toast(t(lang, quick ? "rv_flag_local_quick" : "rv_flag_local", { n: gain }), "yellow");
-    else if (quick) toast(t(lang, "rv_queued_quick"), "yellow");
-    else toast(t(lang, soon ? "rv_queued_busy" : "rv_queued_idle", { n: gain }), "cyan");
+    else if (quick) toast(t(lang, "rv_queued_quick", {}, whose), "yellow");
+    else toast(t(lang, soon ? "rv_queued_busy" : "rv_queued_idle", { n: gain }, whose), "cyan");
     setScroll(0);
   };
   useKeys(
@@ -24770,10 +25328,11 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(WithPip, { width: paraW, motion: cfg.motion !== false, mood: last2 ? "smile" : "neutral", show: height >= PIP_H + (fresh ? 0 : 1 + TODAY_H), children: (w) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
         setup === "wait" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rv_wait") }),
+          (setupNotes ?? []).map((s) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: s, width: w, color: "yellow" }, s)),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_wait_d"), width: w, color: "gray" })
         ] }) : setup ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: "yellow", children: t(lang, "rv_setup") }),
-          setup === "hook" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_setup_cmd"), width: w }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_setup_home"), width: w }),
+          setup === "hook" ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey("i"), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_setup_cmd", { cmd: setupCmd }), width: w }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, "rv_setup_home", { cmd: setupCmd }), width: w }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Para, { text: t(lang, demoKey ? "rv_setup_then_d" : "rv_setup_then"), width: w, color: "gray" })
         ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, color: last2 ? "green" : working ? "cyan" : void 0, children: t(lang, last2 ? "rv_empty" : working ? "rv_empty_working" : "rv_empty_first") }),
@@ -24798,7 +25357,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     ] });
   }
   const gi = groups.findIndex((g) => g.key === group.key);
-  const title = safeText(group.meta?.title ?? t(lang, "rv_untitled"));
+  const title = safeText(group.meta?.title ?? t(lang, "rv_untitled", {}, group.meta?.agent ?? "claude"));
   const pos = groups.length > 1 ? t(lang, "rv_turn", { i: gi + 1, n: groups.length }) : "";
   const file = safeText(rel(card2.file, card2.cwd));
   const n = parts(card2);
@@ -24883,6 +25442,7 @@ var init_Review = __esm({
     init_editor();
     init_events();
     init_paths();
+    init_agents();
     init_i18n();
     await init_common();
     await init_mouse();
@@ -24919,8 +25479,8 @@ __export(decks_exports, {
   saveDeck: () => saveDeck,
   tx: () => tx
 });
-import fs14 from "node:fs";
-import path14 from "node:path";
+import fs15 from "node:fs";
+import path17 from "node:path";
 function tx(t2, lang) {
   return typeof t2 === "string" ? t2 : t2[lang];
 }
@@ -24935,14 +25495,14 @@ function loadUserDecks() {
   const dir = paths.decks();
   let files = [];
   try {
-    files = fs14.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
+    files = fs15.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
   } catch {
     return [];
   }
   const out = [];
   for (const f2 of files) {
     try {
-      const d = parseJson(fs14.readFileSync(path14.join(dir, f2), "utf8"));
+      const d = parseJson(fs15.readFileSync(path17.join(dir, f2), "utf8"));
       if (d && d.id && Array.isArray(d.cards) && d.cards.length) out.push(d);
     } catch {
     }
@@ -24954,7 +25514,7 @@ function allDecks() {
 }
 function saveDeck(d) {
   ensureDir(paths.decks());
-  writeJsonAtomic(path14.join(paths.decks(), `${d.id}.json`), d, true);
+  writeJsonAtomic(path17.join(paths.decks(), `${d.id}.json`), d, true);
 }
 var BUILTIN_DECKS;
 var init_decks = __esm({
@@ -26179,9 +26739,9 @@ function solve(start, target, buttons, maxDepth = HINT_DEPTH, budget = HINT_BUDG
         if (parent.has(k)) continue;
         parent.set(k, [sk, i]);
         if (k === goal) {
-          const path20 = [];
-          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path20.push(at[1]);
-          return path20.reverse();
+          const path23 = [];
+          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path23.push(at[1]);
+          return path23.reverse();
         }
         if (left > 0 && Math.abs(r.length - target.length) <= left) next.push([r, k]);
       }
@@ -26338,10 +26898,10 @@ function reset(run) {
 }
 function hint(run) {
   if (run.solved) return null;
-  const path20 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
-  if (!path20 || !path20.length) return null;
+  const path23 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
+  if (!path23 || !path23.length) return null;
   run.hints++;
-  return path20[0];
+  return path23[0];
 }
 function stars(puzzle, len, hints) {
   if (len <= puzzle.par && hints === 0) return 3;
@@ -26928,13 +27488,13 @@ function parseFx(tokens, at) {
 }
 function parseLine(rest, at) {
   const toks = rest.split(/\s+/);
-  const who = toks.shift();
-  if (who !== "-" && !CAST.includes(who)) throw new Error(`${at}: unknown speaker "${who}"`);
+  const who2 = toks.shift();
+  if (who2 !== "-" && !CAST.includes(who2)) throw new Error(`${at}: unknown speaker "${who2}"`);
   let mood = "neutral";
   if (MOODS.includes(toks[0])) mood = toks.shift();
   let cond = [];
   if (toks[0]?.startsWith("if=")) cond = parseConds(toks.shift().slice(3), at);
-  return { who, mood, if: cond, text: bilingual(toks.join(" "), at) };
+  return { who: who2, mood, if: cond, text: bilingual(toks.join(" "), at) };
 }
 function parseStory(src) {
   const story = { days: {}, cards: {}, order: [], endings: [] };
@@ -28445,12 +29005,12 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     const side = L.rows > 0 && L.place === "side";
     const textW = side ? w - (L.size === "full" ? SPRITE_W : MINI_W) - 2 : w;
     const room = !L.rows ? Math.max(3, avail) : L.place === "top" ? avail - L.rows - TOP_GAP : L.size === "full" ? L.rows : avail;
-    const who = speakerOf(line, lang);
+    const who2 = speakerOf(line, lang);
     const full = line ? line.text[lang] : "";
     const text = Array.from(full).slice(0, shownChars).join("");
     const talking = motion && !!line && shownChars < Array.from(full).length;
     const flap = talking && Math.floor(shownChars / (lang === "zh" ? 2 : 4)) % 2 === 0;
-    const curRows = (who ? 1 : 0) + wrapText(full || " ", textW).length;
+    const curRows = (who2 ? 1 : 0) + wrapText(full || " ", textW).length;
     const past = [];
     let used = curRows;
     for (let i = at - 1; i >= 0; i--) {
@@ -28469,14 +29029,14 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
         p.rows.length > 1 ? "\n" + p.rows.slice(1).join("\n") : ""
       ] }, i)),
       past.length ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { children: " " }) : null,
-      who ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: who.color, children: who.name }),
+      who2 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { wrap: "truncate-end", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { bold: true, color: who2.color, children: who2.name }),
         /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: "gray", children: [
           " \xB7 ",
-          who.role
+          who2.role
         ] })
       ] }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: who ? void 0 : "gray", italic: !who, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(Text, { color: who2 ? void 0 : "gray", italic: !who2, children: [
         wrapText(text || " ", textW).join("\n"),
         !talking && line ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Text, { color: "gray", children: " \u25BE" }) : null
       ] })
@@ -28855,7 +29415,7 @@ function Me(props) {
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { color: "gray", wrap: "truncate-end", children: [
             "   ",
-            a.desc[lang],
+            saidOf(a.desc[lang]),
             got ? `  ${localDay(st.achievements[a.id])}` : ""
           ] })
         ] }, a.id);
@@ -28899,8 +29459,8 @@ var init_Me = __esm({
 
 // src/phoneview.ts
 import http from "node:http";
-import fs15 from "node:fs";
-import path15 from "node:path";
+import fs16 from "node:fs";
+import path18 from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawn as spawn4 } from "node:child_process";
 function savePng(dir, png, now = /* @__PURE__ */ new Date()) {
@@ -28908,25 +29468,25 @@ function savePng(dir, png, now = /* @__PURE__ */ new Date()) {
   const two = (n) => String(n).padStart(2, "0");
   const stamp3 = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
   try {
-    fs15.mkdirSync(dir, { recursive: true });
-    let file = path15.join(dir, `iPhone-${stamp3}.png`);
-    for (let i = 2; fs15.existsSync(file); i++) file = path15.join(dir, `iPhone-${stamp3}-${i}.png`);
-    fs15.writeFileSync(file, png);
+    fs16.mkdirSync(dir, { recursive: true });
+    let file = path18.join(dir, `iPhone-${stamp3}.png`);
+    for (let i = 2; fs16.existsSync(file); i++) file = path18.join(dir, `iPhone-${stamp3}-${i}.png`);
+    fs16.writeFileSync(file, png);
     return file;
   } catch {
     return null;
   }
 }
-function findBrowser(env2 = process.env, exists2 = (p) => fs15.existsSync(p)) {
+function findBrowser(env2 = process.env, exists2 = (p) => fs16.existsSync(p)) {
   const pf = env2.ProgramFiles || "C:\\Program Files";
   const pf86 = env2["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
   const local = env2.LOCALAPPDATA || "";
   const list = [
-    path15.win32.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
-    path15.win32.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
-    local && path15.win32.join(local, "Google", "Chrome", "Application", "chrome.exe"),
-    path15.win32.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
-    path15.win32.join(pf, "Microsoft", "Edge", "Application", "msedge.exe")
+    path18.win32.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+    path18.win32.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+    local && path18.win32.join(local, "Google", "Chrome", "Application", "chrome.exe"),
+    path18.win32.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+    path18.win32.join(pf, "Microsoft", "Edge", "Application", "msedge.exe")
   ];
   return list.find((p) => p && exists2(p)) || void 0;
 }
@@ -29686,10 +30246,10 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
 });
 
 // src/phone.ts
-import fs16 from "node:fs";
+import fs17 from "node:fs";
 import net from "node:net";
-import os7 from "node:os";
-import path16 from "node:path";
+import os8 from "node:os";
+import path19 from "node:path";
 import { execFile as execFile2, spawn as spawn5 } from "node:child_process";
 function toolFor(kind, platform2 = process.platform) {
   if (kind === "android") return "scrcpy";
@@ -29704,20 +30264,20 @@ function triedWith(tool, platform2 = process.platform) {
 function installCommand(platform2 = process.platform) {
   return platform2 === "win32" ? "winget install Genymobile.scrcpy" : platform2 === "darwin" ? "brew install scrcpy" : "sudo apt install scrcpy";
 }
-function findPane(given, home = os7.homedir(), folders2 = []) {
+function findPane(given, home2 = os8.homedir(), folders2 = []) {
   if (given) return paneAt(given).path;
   return newestPane([
     ...folders2,
-    path16.join(home, "Downloads"),
-    path16.join(home, "Desktop"),
-    path16.join(process.env.LOCALAPPDATA ?? path16.join(home, "AppData", "Local"), "Programs", "Pane")
+    path19.join(home2, "Downloads"),
+    path19.join(home2, "Desktop"),
+    path19.join(process.env.LOCALAPPDATA ?? path19.join(home2, "AppData", "Local"), "Programs", "Pane")
   ]);
 }
 function shellFolders(run) {
   if (!run) return folders ??= shellFolders(runCmd);
   const encoded = Buffer.from(FOLDERS_PS, "utf16le").toString("base64");
   return run(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], 1e4).then(
-    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path16.win32.isAbsolute(l5)) : []
+    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path19.win32.isAbsolute(l5)) : []
   );
 }
 function newestPane(dirs) {
@@ -29725,15 +30285,15 @@ function newestPane(dirs) {
   for (const dir of dirs) {
     let names = [];
     try {
-      names = fs16.readdirSync(dir);
+      names = fs17.readdirSync(dir);
     } catch {
       continue;
     }
     for (const n of names) {
       if (!PANE_NAME.test(n)) continue;
-      const p = path16.join(dir, n);
+      const p = path19.join(dir, n);
       try {
-        const st = fs16.statSync(p);
+        const st = fs17.statSync(p);
         if (st.isFile() && (!best || st.mtimeMs > best.t)) best = { p, t: st.mtimeMs };
       } catch {
       }
@@ -29744,7 +30304,7 @@ function newestPane(dirs) {
 function paneAt(p) {
   let st;
   try {
-    st = fs16.statSync(p);
+    st = fs17.statSync(p);
   } catch {
     return { why: "none" };
   }
@@ -29757,26 +30317,26 @@ function paneAt(p) {
 function findBin(name) {
   const win = process.platform === "win32";
   const exe = win ? `${name}.exe` : name;
-  const dirs = (process.env.PATH ?? "").split(path16.delimiter).filter((d) => path16.isAbsolute(d));
-  if (win) dirs.push(path16.join(process.env.LOCALAPPDATA ?? path16.join(os7.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
+  const dirs = (process.env.PATH ?? "").split(path19.delimiter).filter((d) => path19.isAbsolute(d));
+  if (win) dirs.push(path19.join(process.env.LOCALAPPDATA ?? path19.join(os8.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links"));
   else dirs.push("/opt/homebrew/bin", "/usr/local/bin", "/snap/bin");
   for (const d of dirs) {
-    const p = path16.join(d, exe);
+    const p = path19.join(d, exe);
     if (exists(p)) return p;
   }
   return void 0;
 }
 function appleApp() {
-  const local = process.env.LOCALAPPDATA ?? path16.join(os7.homedir(), "AppData", "Local");
+  const local = process.env.LOCALAPPDATA ?? path19.join(os8.homedir(), "AppData", "Local");
   try {
-    const names = fs16.readdirSync(path16.join(local, "Packages"));
+    const names = fs17.readdirSync(path19.join(local, "Packages"));
     const devices = names.find((n) => /^AppleInc\.AppleDevices_[a-z0-9]+$/i.test(n));
     if (devices) return `shell:AppsFolder\\${devices}!App`;
     if (names.some((n) => /^AppleInc\.iTunes_/i.test(n))) return "";
   } catch {
   }
   const common = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
-  if (exists(path16.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
+  if (exists(path19.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
   return void 0;
 }
 function appleService() {
@@ -29803,14 +30363,14 @@ function readAdb(out) {
   if (cable.length === 1) return { devices: [cable[0].state], serial: cable[0].serial };
   return { devices: list.map((d) => d.state), many: list.map((d) => d.serial) };
 }
-function findAdb(scrcpy, platform2 = process.platform, home = os7.homedir()) {
+function findAdb(scrcpy, platform2 = process.platform, home2 = os8.homedir()) {
   const name = platform2 === "win32" ? "adb.exe" : "adb";
   try {
-    const sibling = scrcpy && path16.join(path16.dirname(fs16.realpathSync(scrcpy)), name);
+    const sibling = scrcpy && path19.join(path19.dirname(fs17.realpathSync(scrcpy)), name);
     if (sibling && exists(sibling)) return sibling;
   } catch {
   }
-  const sdk = path16.join(home, "Library", "Android", "sdk", "platform-tools", name);
+  const sdk = path19.join(home2, "Library", "Android", "sdk", "platform-tools", name);
   if (platform2 === "darwin" && exists(sdk)) return sdk;
   return findBin("adb");
 }
@@ -29839,7 +30399,7 @@ async function detect(kind, panePath) {
   const env2 = { platform: platform2 };
   if (kind === "iphone" && platform2 === "win32") {
     const [folders2, apple] = await Promise.all([panePath ? [] : shellFolders(), appleService()]);
-    env2.pane = findPane(panePath, os7.homedir(), folders2);
+    env2.pane = findPane(panePath, os8.homedir(), folders2);
     env2.apple = apple;
     if (!apple) env2.appleIdle = appleApp();
   } else if (kind === "iphone" && platform2 === "darwin") {
@@ -29983,7 +30543,7 @@ var init_phone = __esm({
     XDOTOOL_COMMAND = "sudo apt install xdotool";
     exists = (p) => {
       try {
-        return fs16.existsSync(p);
+        return fs17.existsSync(p);
       } catch {
         return false;
       }
@@ -30038,7 +30598,7 @@ var init_phone = __esm({
       /** The panel's language, for the viewer's few words. */
       lang = "en";
       /** Windows + Pane: the window that shows just the iPhone's screen on the tab, once Pane mirrors it. */
-      paneViewer = () => process.platform === "win32" && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path16.join(dataDir(), "phone-window") }) : null;
+      paneViewer = () => process.platform === "win32" && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path19.join(dataDir(), "phone-window") }) : null;
       /** Whether Cowait can show the iPhone in its own window here (Windows, with Chrome or Edge). */
       viewable = () => process.platform === "win32" && !!findBrowser();
       /** Whether Pane mirrors the phone, and asking it to start. */
@@ -30179,8 +30739,8 @@ var init_phone = __esm({
       }
       /** Where screenshots go: Pictures/Cowait, or the data folder where there is no Pictures folder. */
       shotDir = () => {
-        const pics = path16.join(os7.homedir(), "Pictures");
-        return fs16.existsSync(pics) ? path16.join(pics, "Cowait") : path16.join(dataDir(), "screenshots");
+        const pics = path19.join(os8.homedir(), "Pictures");
+        return fs17.existsSync(pics) ? path19.join(pics, "Cowait") : path19.join(dataDir(), "screenshots");
       };
       /** The iPhone's screen as it shows now, saved as a PNG: the file, or null. */
       async shot(dir = this.shotDir()) {
@@ -30410,7 +30970,7 @@ var init_phone = __esm({
 });
 
 // src/ui/Phone.tsx
-import os8 from "node:os";
+import os9 from "node:os";
 function usePhone() {
   const [v, setV] = (0, import_react40.useState)(phone.view);
   (0, import_react40.useEffect)(() => phone.subscribe(() => setV(phone.view)), []);
@@ -30638,8 +31198,8 @@ var init_Phone = __esm({
     await init_mouse();
     import_jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
     tidyPath = (p) => {
-      const home = os8.homedir();
-      return p.toLowerCase().startsWith(home.toLowerCase()) ? "~" + p.slice(home.length) : p;
+      const home2 = os9.homedir();
+      return p.toLowerCase().startsWith(home2.toLowerCase()) ? "~" + p.slice(home2.length) : p;
     };
     DOCK_TOP = 3;
     PHONE_KEYS = [
@@ -30677,15 +31237,15 @@ __export(App_exports, {
   projectFolder: () => projectFolder,
   toastLines: () => toastLines
 });
-import os9 from "node:os";
-import path17 from "node:path";
-function projectFolder(cwd2, home = os9.homedir()) {
-  const dir = path17.resolve(cwd2);
-  return path17.parse(dir).root !== dir && normPath(dir) !== normPath(path17.resolve(home));
+import os10 from "node:os";
+import path20 from "node:path";
+function projectFolder(cwd2, home2 = os10.homedir()) {
+  const dir = path20.resolve(cwd2);
+  return path20.parse(dir).root !== dir && normPath(dir) !== normPath(path20.resolve(home2));
 }
 function shortPath(p, room) {
-  const home = os9.homedir();
-  const s = home && within(p, home) ? "~" + p.slice(home.length) : p;
+  const home2 = os10.homedir();
+  const s = home2 && within(p, home2) ? "~" + p.slice(home2.length) : p;
   if (stringWidth(s) <= room) return s;
   if (room < 8) return "";
   const chars = Array.from(s);
@@ -30733,7 +31293,7 @@ function noteTarget(s, here = process.cwd()) {
   }
   const [sid, pick3] = [...all].sort(([, a], [, b]) => Number(b.status !== "idle") - Number(a.status !== "idle") || b.lastAt - a.lastAt)[0];
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
-  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path17.basename(pick3.cwd) : void 0 };
+  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path20.basename(pick3.cwd) : void 0 };
 }
 function Help({ lang, width }) {
   const h = helpContent(lang);
@@ -30749,7 +31309,7 @@ function Help({ lang, width }) {
     ] }, sec.title))
   ] });
 }
-function Welcome({ lang, width, height, hooked, cwd: cwd2, inProject, trial, motion }) {
+function Welcome({ lang, width, height, hooked, tools, other, cwd: cwd2, inProject, trial, motion }) {
   const steps2 = [
     [t(lang, "wl_s1"), t(lang, "wl_s1_d")],
     [t(lang, "wl_s2"), t(lang, "wl_s2_d")],
@@ -30760,16 +31320,17 @@ function Welcome({ lang, width, height, hooked, cwd: cwd2, inProject, trial, mot
   const here = t(lang, "wl_here");
   const folder = shortPath(cwd2, width - keyW - stringWidth(here) - 2);
   const opts = trial ? [["Enter", KEY.enter, t(lang, "wl_demo")]] : hooked ? [["Enter", KEY.enter, t(lang, "wl_start")]] : inProject ? [
-    ["Enter", KEY.enter, here, folder, t(lang, "wl_here_d")],
-    ["g", "g", t(lang, "wl_global")]
+    ["Enter", KEY.enter, here, folder, t(lang, "wl_here_d", { files: toolFiles(tools, "project", lang) })],
+    ["g", "g", t(lang, "wl_global", { files: toolFiles(tools, "user", lang) })]
   ] : (
     // The home folder is no project: there is no "this project" to offer.
-    [["g", "g", t(lang, "wl_global")]]
+    [["g", "g", t(lang, "wl_global", { files: toolFiles(tools, "user", lang) })]]
   );
+  if (!hooked && !trial && other) opts.push(["a", "a", t(lang, "wl_tool", { tools: toolNames(other, lang) })]);
   if (!trial) opts.push(["d", "d", t(lang, "wl_demo")]);
   if (!hooked && !trial) opts.push(["Esc", KEY.esc, t(lang, "wl_later")]);
   opts.push(["L", "L", t(lang, "wl_lang")]);
-  const status = t(lang, trial ? "wl_trial" : hooked ? "wl_ready" : inProject ? "wl_connect" : "wl_home");
+  const status = t(lang, trial ? "wl_trial" : hooked ? "wl_ready" : inProject ? "wl_connect" : "wl_home", { tools: toolNames(tools, lang) });
   const lines = (s, w) => wrapText(s, w).length;
   const textW = pipFits(width) ? width - PIP_H * 2 - 2 : width;
   const introH = 1 + lines(t(lang, "wl_lead"), textW) + 1 + steps2.reduce((n, [, d]) => n + lines(d, textW - labW), 0);
@@ -30816,7 +31377,7 @@ function RecapView({ r, lang, width }) {
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
   ] });
 }
-function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, trial = false, onClose, notice }) {
+function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, tools: found = ["claude"], hookedIn = [], setupHint = false, hooked: hookedAtStart, cwd: cwd2 = process.cwd(), checkUpdate, demo, onDemo, trial = false, onClose, notice }) {
   const { exit } = use_app_default();
   const { cols, rows } = useSize();
   const widthRef = (0, import_react41.useRef)(cols);
@@ -30843,6 +31404,13 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const [recap] = (0, import_react41.useState)(() => initial.onboarded ? recapDue(initial) : null);
   const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : recap ? "recap" : null);
   const [hooked, setHooked] = (0, import_react41.useState)(hookedAtStart ?? !setupHint);
+  const [choices] = (0, import_react41.useState)(() => hookedIn.length ? [hookedIn] : toolChoices(found));
+  const [choice, setChoice, choiceRef] = useRefState(0);
+  const tools = choices[choice % choices.length];
+  const [trustNotes, setTrustNotes] = (0, import_react41.useState)([]);
+  const talkingTo = noteTarget(st).sid;
+  const lastTurn = st.turns[st.turns.length - 1];
+  setAgents(talkingTo ? st.sessions[talkingTo]?.agent ?? "claude" : lastTurn ? lastTurn.agent ?? "claude" : tools[0], st.agents);
   const [inProject] = (0, import_react41.useState)(() => projectFolder(cwd2));
   const [typing2, setTyping] = (0, import_react41.useState)(false);
   const typingRef = (0, import_react41.useRef)(false);
@@ -30949,7 +31517,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
-        const dir = sig.cwd ? path17.basename(sig.cwd) : "";
+        const dir = sig.cwd ? path20.basename(sig.cwd) : "";
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
         const waiting = pendingCards(s).filter((c) => c.turn === sig.turn).length;
@@ -30960,7 +31528,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         if (sig.err) {
           setAlert({
             kind: "attention",
-            text: t(lang, "stopped", { msg: sig.why ?? sig.err.replace(/_/g, " ") }),
+            text: t(lang, "stopped", { msg: sig.why ?? sig.err.replace(/_/g, " ") }, sig.agent ?? "claude"),
             sub: waiting ? t(lang, "done_pending", { n: waiting }) : void 0,
             turn: waiting ? sig.turn : void 0
           });
@@ -30969,17 +31537,17 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         }
         setAlert({
           kind: "done",
-          text: t(lang, "done", { t: fmtDur(sig.ms) }) + (files ? t(lang, files === 1 ? "done_edit1" : "done_edits", { n: files }) : "") + (multi && dir ? t(lang, "done_cwd", { dir }) : ""),
+          text: t(lang, "done", { t: fmtDur(sig.ms) }, sig.agent ?? "claude") + (files ? t(lang, files === 1 ? "done_edit1" : "done_edits", { n: files }) : "") + (multi && dir ? t(lang, "done_cwd", { dir }) : ""),
           sub: sub.join(" \xB7 "),
           turn: waiting ? sig.turn : void 0
         });
         ring();
       } else if (sig.type === "attention") {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
-        setAlert({ kind: "attention", text: t(lang, "attention", { msg: sig.msg }) });
+        setAlert({ kind: "attention", text: t(lang, "attention", { msg: sig.msg }, sig.agent ?? "claude") });
         ring();
       } else if (sig.type === "delivered") {
-        showToast(sig.count > 1 ? t(lang, "delivered_n", { n: sig.count }) : t(lang, "delivered_one"), "cyan");
+        showToast(t(lang, sig.count > 1 ? "delivered_n" : "delivered_one", { n: sig.count }, sig.agent ?? "claude"), "cyan");
       }
     }
   };
@@ -31110,9 +31678,12 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   const hookUp = (scope) => {
     if (trial) return showToast(t(lang, "trial_first"), "yellow");
     try {
-      install({ scope, cwd: cwd2 });
+      const picked = choices[choiceRef.current % choices.length];
+      for (const id of picked) installTool(id, { scope, cwd: cwd2 });
       setHooked(true);
-      showToast(t(lang, "installed_ok"), "green");
+      const steps2 = picked.map((id) => trustStep(id, scope)).filter((k) => k !== null).map((k) => t(lang, k));
+      setTrustNotes(steps2);
+      showToast(steps2[0] ?? t(lang, "installed_ok"), steps2.length ? "yellow" : "green");
     } catch (e) {
       showToast(t(lang, "install_failed", { e: String(e?.message ?? e).slice(0, 120) }), "red");
     }
@@ -31185,7 +31756,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
       } else if (input === "g" && !hooked) {
         hookUp("user");
         finishWelcome();
-      } else if (input === "d" && onDemo) {
+      } else if (input === "a" && !hooked && choices.length > 1) setChoice((choiceRef.current + 1) % choices.length);
+      else if (input === "d" && onDemo) {
         onDemo();
         exit();
       } else if (key2.escape || input === "q") finishWelcome();
@@ -31238,7 +31810,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
   if (attention) {
     statusEl = /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
       "\u26A0 ",
-      t(lang, "st_attention")
+      t(lang, "st_attention", {}, attention[1].agent ?? "claude")
     ] });
   } else if (working.length) {
     const [, w] = working[0];
@@ -31248,7 +31820,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     statusEl = /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { children: [
       /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "green", children: [
         "\u25CF ",
-        t(lang, "st_busy")
+        t(lang, "st_busy", {}, w.agent ?? "claude")
       ] }),
       " ",
       /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, children: fmtDur(elapsed) }),
@@ -31317,6 +31889,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
     setup,
+    setupCmd: ["cowait install", ...choice % choices.length ? tools : []].join(" "),
+    setupNotes: trustNotes,
     demoKey: !!onDemo && !demo && st.totals.cards === 0,
     toast: showToast,
     setHint,
@@ -31399,7 +31973,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, s
         ]
       }
     ) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Welcome, { lang, width: width - 1, height: bodyH, hooked, cwd: cwd2, inProject, trial, motion: cfg.motion !== false }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Welcome, { lang, width: width - 1, height: bodyH, hooked, tools, other: choices.length > 1 ? choices[(choice + 1) % choices.length] : void 0, cwd: cwd2, inProject, trial, motion: cfg.motion !== false }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
       tipText ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Click, { width: width - 1, marginBottom: 1, onClick: () => seeTip(mode), children: [
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: tipText, width: width - 1 - closeW, color: "yellow" }) }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexShrink: 0, width: closeW, justifyContent: "flex-end", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", children: t(lang, "tip_close") }) })
@@ -31426,7 +32000,6 @@ var init_App2 = __esm({
     init_predict();
     init_progress();
     init_feedback();
-    init_install();
     init_paths();
     init_runtime();
     await init_Pip();
@@ -31437,6 +32010,7 @@ var init_App2 = __esm({
     await init_Me();
     await init_Phone();
     init_phone();
+    init_tools();
     await init_common();
     init_text();
     await init_mouse();
@@ -31610,7 +32184,7 @@ __export(report_exports, {
   reportHtml: () => reportHtml,
   reportMarkdown: () => reportMarkdown
 });
-import path18 from "node:path";
+import path21 from "node:path";
 function buildReport(s, days, now = Date.now()) {
   const list = [];
   const end = new Date(now);
@@ -31625,7 +32199,7 @@ function buildReport(s, days, now = Date.now()) {
   const row = (dir) => {
     let r = byDir.get(dir);
     if (!r) {
-      r = { name: path18.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
+      r = { name: path21.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
       byDir.set(dir, r);
     }
     return r;
@@ -31664,8 +32238,11 @@ function buildReport(s, days, now = Date.now()) {
     bestStreak: s.bestStreak
   };
 }
+function labels(lang) {
+  return Object.fromEntries(Object.entries(T[lang]).map(([k, v]) => [k, typeof v === "string" ? saidOf(v) : v]));
+}
 function reportMarkdown(r, lang, version2, now = Date.now()) {
-  const x = T[lang];
+  const x = labels(lang);
   const lines = [
     `# ${x.title}`,
     "",
@@ -31714,7 +32291,7 @@ function dailyChart(r, x) {
 <details><summary>${esc(x.table)}</summary><table><thead><tr><th>${x.day}</th><th>${x.turns}</th><th>${x.files}</th><th>${x.read}</th><th>${x.learned}</th></tr></thead><tbody>${r.days.map((d) => `<tr><td>${d.day}</td><td>${d.turns}</td><td>${d.files}</td><td>${Math.min(d.reviewed + d.flagged, d.files)}</td><td>${d.learned}</td></tr>`).join("")}</tbody></table></details>`;
 }
 function reportHtml(r, lang, version2, now = Date.now()) {
-  const x = T[lang];
+  const x = labels(lang);
   const kpi = (label, value, strong = false) => `<div class="kpi${strong ? " strong" : ""}"><div class="v">${esc(value)}</div><div class="l">${esc(label)}</div></div>`;
   const projects = r.projects.length ? `<table><thead><tr><th>${x.project}</th><th>${x.files}</th><th>${x.read}</th><th>${x.flagged}</th><th>${x.unread}</th><th>${x.pending}</th></tr></thead><tbody>${r.projects.map(
     (p) => `<tr><td title="${esc(p.dir)}">${esc(p.name)}</td><td>${p.files}</td><td>${p.read} <small>${pct2(p.files ? p.read / p.files : null)}</small></td><td>${p.flagged}</td><td>${p.unread}</td><td>${p.pending}</td></tr>`
@@ -31768,6 +32345,7 @@ var init_report = __esm({
     "use strict";
     init_state();
     init_progress();
+    init_i18n();
     pct2 = (x) => x === null ? "\u2014" : `${Math.round(x * 100)}%`;
     T = {
       zh: {
@@ -31838,22 +32416,24 @@ init_store();
 init_state();
 init_economy();
 init_install();
-import fs17 from "node:fs";
-import os10 from "node:os";
-import path19 from "node:path";
-import { spawn as spawn6, spawnSync as spawnSync3 } from "node:child_process";
+init_agents();
+init_tools();
+import fs18 from "node:fs";
+import os11 from "node:os";
+import path22 from "node:path";
+import { spawn as spawn6, spawnSync as spawnSync4 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 // src/statusline.ts
 init_state();
 init_progress();
-import path7 from "node:path";
+import path9 from "node:path";
 function statusLine(input, s, lang) {
   const parts2 = [];
   const model = input?.model?.display_name;
   const dir = input?.workspace?.current_dir || input?.cwd;
   if (model) parts2.push(String(model));
-  if (dir) parts2.push(path7.basename(String(dir)));
+  if (dir) parts2.push(path9.basename(String(dir)));
   const sk = streak(s).days;
   let mine = `${sk ? `\u{1F525}${sk} ` : ""}\u26A1${s.energy} \u{1F4B0}${s.coins}`;
   const pending = pendingCards(s).length;
@@ -31869,18 +32449,20 @@ init_llm();
 init_exepath();
 init_paths();
 init_fsutil();
+init_agents();
 init_events();
-import fs9 from "node:fs";
+import fs10 from "node:fs";
 import { pathToFileURL } from "node:url";
+import path13 from "node:path";
 
 // src/shelledits.ts
 init_exepath();
 init_events();
 init_paths();
 init_fsutil();
-import fs7 from "node:fs";
-import path9 from "node:path";
-import { spawnSync as spawnSync2 } from "node:child_process";
+import fs8 from "node:fs";
+import path11 from "node:path";
+import { spawnSync as spawnSync3 } from "node:child_process";
 import { createHash } from "node:crypto";
 var MAX_SHELL_FILES = 40;
 var SLACK_MS = 1500;
@@ -32025,10 +32607,10 @@ function readOnlyCommand(command) {
   return true;
 }
 function gitRoot(dir) {
-  let d = path9.resolve(dir);
+  let d = path11.resolve(dir);
   for (; ; ) {
-    if (fs7.existsSync(path9.join(d, ".git"))) return d;
-    const up = path9.dirname(d);
+    if (fs8.existsSync(path11.join(d, ".git"))) return d;
+    const up = path11.dirname(d);
     if (up === d) return null;
     d = up;
   }
@@ -32102,17 +32684,17 @@ function looksBinary(buf) {
 function headIsBinary(file) {
   let fd;
   try {
-    fd = fs7.openSync(file, "r");
+    fd = fs8.openSync(file, "r");
     const buf = Buffer.alloc(SNIFF_BYTES);
-    return looksBinary(buf.subarray(0, fs7.readSync(fd, buf, 0, buf.length, 0)));
+    return looksBinary(buf.subarray(0, fs8.readSync(fd, buf, 0, buf.length, 0)));
   } catch {
     return false;
   } finally {
-    if (fd !== void 0) fs7.closeSync(fd);
+    if (fd !== void 0) fs8.closeSync(fd);
   }
 }
 function slowMarker(root) {
-  return path9.join(dataDir(), "slowgit", createHash("sha1").update(path9.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+  return path11.join(dataDir(), "slowgit", createHash("sha1").update(path11.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
 }
 function recentTimeouts(root, now) {
   const times = readJson(slowMarker(root), []);
@@ -32137,16 +32719,16 @@ function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT
 }
 function plainRepo(dir) {
   try {
-    const gitDir = path9.join(dir, ".git");
-    if (!fs7.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include/i.test(fs7.readFileSync(path9.join(gitDir, "config"), "utf8"));
+    const gitDir = path11.join(dir, ".git");
+    if (!fs8.lstatSync(gitDir).isDirectory()) return false;
+    return !/fsmonitor|filter|include/i.test(fs8.readFileSync(path11.join(gitDir, "config"), "utf8"));
   } catch {
     return false;
   }
 }
 function editsIn(ctx, root, nestedMax, inner = false) {
   if (isSlow(root, ctx.now)) return null;
-  const run = (args) => spawnSync2(ctx.git, ["-c", "core.quotepath=off", ...inner ? ["-c", "core.fsmonitor=false"] : [], ...args], {
+  const run = (args) => spawnSync3(ctx.git, ["-c", "core.quotepath=off", ...inner ? ["-c", "core.fsmonitor=false"] : [], ...args], {
     cwd: root,
     encoding: "utf8",
     timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
@@ -32167,11 +32749,11 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
     if (Date.now() > ctx.end) break;
     if (s.untracked && s.rel.endsWith("/")) {
-      if (nested.length < nestedMax && plainRepo(path9.join(root, s.rel))) nested.push(path9.join(root, s.rel));
+      if (nested.length < nestedMax && plainRepo(path11.join(root, s.rel))) nested.push(path11.join(root, s.rel));
       continue;
     }
     try {
-      const m = fs7.lstatSync(path9.join(root, s.rel));
+      const m = fs8.lstatSync(path11.join(root, s.rel));
       if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
     }
@@ -32199,11 +32781,11 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   return edits;
 }
 function newFileEdit(root, c) {
-  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell", created: true, mtime: Math.floor(c.mtime) };
+  const base = { file: safeText(path11.join(root, c.rel)), kind: "shell", created: true, mtime: Math.floor(c.mtime) };
   if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
   let buf;
   try {
-    buf = fs7.readFileSync(path9.join(root, c.rel));
+    buf = fs8.readFileSync(path11.join(root, c.rel));
   } catch {
     return null;
   }
@@ -32213,8 +32795,8 @@ function newFileEdit(root, c) {
   return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }]);
 }
 function changedFileEdit(root, c, hunks) {
-  const base = { file: safeText(path9.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) };
-  if (hunks === "binary" || hunks?.length && headIsBinary(path9.join(root, c.rel))) return { ...base, noText: "binary" };
+  const base = { file: safeText(path11.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) };
+  if (hunks === "binary" || hunks?.length && headIsBinary(path11.join(root, c.rel))) return { ...base, noText: "binary" };
   return hunks?.length ? withPatch(base, hunks) : null;
 }
 function withPatch(base, hunks) {
@@ -32231,7 +32813,7 @@ function log(ev) {
   try {
     const file = paths.events();
     appendLine(file, JSON.stringify(ev));
-    if (fs9.statSync(file).size > LOG_CAP) fs9.renameSync(file, paths.eventsPrev());
+    if (fs10.statSync(file).size > LOG_CAP) fs10.renameSync(file, paths.eventsPrev());
   } catch {
   }
 }
@@ -32241,18 +32823,47 @@ function tryTo(fn) {
   } catch {
   }
 }
+var marksDir = () => path13.join(dataDir(), "marks");
+var markFile = (sid) => path13.join(marksDir(), sid.replace(/[^\w.-]/g, "_").slice(0, 120));
+var MARK_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
+function readMark(sid) {
+  try {
+    const [phase, at] = fs10.readFileSync(markFile(sid), "utf8").split(" ");
+    return { phase: ["idle", "busy", "kept"].find((x) => x === phase), at: Number(at) || void 0 };
+  } catch {
+    return { phase: void 0 };
+  }
+}
+function writeMark(sid, phase, now) {
+  tryTo(() => {
+    ensureDir(marksDir());
+    fs10.writeFileSync(markFile(sid), `${phase} ${now}`);
+  });
+}
+function forgetMarks(now) {
+  tryTo(() => {
+    for (const f2 of fs10.readdirSync(marksDir())) {
+      const file = path13.join(marksDir(), f2);
+      if (now - fs10.statSync(file).mtimeMs > MARK_KEEP_MS) fs10.unlinkSync(file);
+    }
+  });
+}
 function hookConfig() {
   const c = readJson(paths.config(), {});
   return { relay: c.feedback !== false, titles: c.promptTitles !== false };
 }
-var nothing = () => ({ out: null, delivered: () => void 0, failed: () => void 0 });
-function hookReply(raw, now = Date.now()) {
-  let p;
+var nothing = (out = null) => ({ out, delivered: () => void 0, failed: () => void 0 });
+function hookReply(raw, now = Date.now(), agent = "claude") {
+  let given;
   try {
-    p = JSON.parse(raw);
+    given = JSON.parse(raw);
   } catch {
     return nothing();
   }
+  const conversation = agent === "claude" ? "" : conversationOf(given);
+  const mark = conversation ? readMark(conversation) : { phase: void 0 };
+  const p = readPayload(agent, given, mark.phase);
+  if (!p) return nothing(quietReply(agent, given?.hookEventName));
   const name = p?.hook_event_name ?? "";
   const sid = typeof p?.session_id === "string" ? p.session_id : "unknown";
   const cwd2 = typeof p?.cwd === "string" && p.cwd ? p.cwd : void 0;
@@ -32260,9 +32871,12 @@ function hookReply(raw, now = Date.now()) {
   const inSubagent = typeof p?.agent_id === "string" && p.agent_id !== "";
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
+  if (ev && agent !== "claude") ev.a = agent;
+  const phase = (x) => conversation && !inSubagent && writeMark(conversation, x, now);
   if (ev?.k === "tool" && name === "PostToolUse" && SHELL_TOOLS.has(ev.tool) && cwd2) {
     tryTo(() => {
-      const edits = shellEdits(cwd2, p.duration_ms, now, typeof p.tool_input?.command === "string" ? p.tool_input.command : "");
+      const took = typeof p.duration_ms === "number" ? p.duration_ms : mark.at !== void 0 ? now - mark.at : void 0;
+      const edits = shellEdits(cwd2, took, now, typeof p.tool_input?.command === "string" ? p.tool_input.command : "");
       if (edits?.length) ev.edits = edits;
     });
   }
@@ -32270,11 +32884,14 @@ function hookReply(raw, now = Date.now()) {
     if (name === "SessionEnd") tryTo(() => sessionEnded(sid, now));
     else if (name === "UserPromptSubmit") tryTo(() => sessionActive(sid));
   }
+  if (name === "UserPromptSubmit" && conversation) forgetMarks(now);
+  if (name === "SessionEnd") tryTo(() => conversation && fs10.rmSync(markFile(conversation), { force: true }));
+  else if (name !== "Stop" && name !== "StopFailure") phase("busy");
   const carry = (claim, out, onFail) => ({
     out,
     delivered: () => {
       claim.done();
-      log({ t: now, k: "delivered", sid, ids: claim.notes.map((n) => n.id) });
+      log({ t: now, k: "delivered", sid, ids: claim.notes.map((n) => n.id), ...agent === "claude" ? {} : { a: agent } });
     },
     failed: () => {
       claim.release();
@@ -32284,19 +32901,27 @@ function hookReply(raw, now = Date.now()) {
   if (name === "Stop") {
     if (relay && !p.stop_hook_active) {
       const claim = takeNotes(cwd2, sid, now);
-      if (claim.notes.length) return carry(claim, JSON.stringify({ decision: "block", reason: formatNotes(claim.notes) }), () => ev && log(ev));
+      if (claim.notes.length) {
+        phase("kept");
+        return carry(claim, noteReply(agent, name, formatNotes(claim.notes)), () => {
+          phase("idle");
+          if (ev) log(ev);
+        });
+      }
       claim.release();
     }
+    phase("idle");
     if (ev) log(ev);
-    return nothing();
+    return nothing(quietReply(agent, name));
   }
+  if (name === "StopFailure") phase("idle");
   if (ev) log(ev);
-  if (relay && (name === "PostToolUse" || name === "UserPromptSubmit")) {
+  if (relay && takesNotes(agent, name)) {
     const claim = takeNotes(cwd2, sid, now);
-    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes, name === "UserPromptSubmit" ? "prompt" : "working") } }));
+    if (claim.notes.length) return carry(claim, noteReply(agent, name, formatNotes(claim.notes, name === "UserPromptSubmit" ? "prompt" : "working")));
     claim.release();
   }
-  return nothing();
+  return nothing(quietReply(agent, name === "StopFailure" ? "Stop" : name));
 }
 function readStdin(timeoutMs) {
   return new Promise((resolve) => {
@@ -32318,7 +32943,7 @@ function readStdin(timeoutMs) {
 async function main() {
   if (process.env.COWAIT_INTERNAL) return;
   const raw = await readStdin(2e3);
-  const reply = hookReply(raw);
+  const reply = hookReply(raw, Date.now(), agentFromArgs(process.argv));
   if (!reply.out) return;
   const written = await new Promise((resolve) => {
     process.stdout.on("error", () => resolve(false));
@@ -32347,9 +32972,9 @@ init_runtime();
 
 // src/update.ts
 init_runtime();
-import fs10 from "node:fs";
-import os4 from "node:os";
-import path11 from "node:path";
+import fs11 from "node:fs";
+import os5 from "node:os";
+import path14 from "node:path";
 var REGISTRY_LATEST = "https://registry.npmjs.org/cowait-cli/latest";
 var RELEASES = "https://github.com/JaspinXu/Cowait/releases/latest/download";
 function installKind(root = packageRoot(), compiled = isCompiled()) {
@@ -32421,18 +33046,18 @@ var GLOBAL_UPDATE = {
 };
 function binaryPlace(o) {
   const platform2 = o.platform ?? process.platform;
-  const p = platform2 === "win32" ? path11.win32 : path11.posix;
+  const p = platform2 === "win32" ? path14.win32 : path14.posix;
   let exe = o.execPath;
   if (exe === void 0) {
     try {
-      exe = fs10.realpathSync(process.execPath);
+      exe = fs11.realpathSync(process.execPath);
     } catch {
       exe = process.execPath;
     }
   }
   const env2 = o.env ?? process.env;
-  const home = o.home ?? os4.homedir();
-  const fallback = platform2 === "win32" ? p.join(env2.LOCALAPPDATA || p.join(home, "AppData", "Local"), "Programs", "cowait") : p.join(home, ".cowait", "bin");
+  const home2 = o.home ?? os5.homedir();
+  const fallback = platform2 === "win32" ? p.join(env2.LOCALAPPDATA || p.join(home2, "AppData", "Local"), "Programs", "cowait") : p.join(home2, ".cowait", "bin");
   const dir = p.dirname(exe);
   const same = platform2 === "win32" ? p.resolve(dir).toLowerCase() === p.resolve(fallback).toLowerCase() : p.resolve(dir) === p.resolve(fallback);
   return { platform: platform2, exe, dir, isDefault: same, name: p.basename(exe) };
@@ -32497,10 +33122,10 @@ async function letGoOfPhone() {
   await letGoOfWindows2();
 }
 async function panelOnce(opts) {
-  const home = process.env.COWAIT_HOME;
+  const home2 = process.env.COWAIT_HOME;
   if (opts.demo) {
-    const demoHome = path19.join(dataDir(), "demo");
-    fs17.rmSync(demoHome, { recursive: true, force: true });
+    const demoHome = path22.join(dataDir(), "demo");
+    fs18.rmSync(demoHome, { recursive: true, force: true });
     ensureDir(demoHome);
     process.env.COWAIT_HOME = demoHome;
   }
@@ -32528,9 +33153,10 @@ async function panelOnce(opts) {
     saveState(state);
   } catch {
   }
-  const refreshed = opts.demo || isTrial() ? [] : ["user", "project"].map((sc) => refreshHooks(sc)).filter((r) => r !== null);
-  const hooked = ["user", "project"].some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
-  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs17.existsSync(paths.events());
+  const refreshed = opts.demo || isTrial() ? [] : refreshTools();
+  const hookedIn = opts.demo ? [] : hookedTools();
+  const hooked = hookedIn.length > 0;
+  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs18.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
   const [{ render: render2 }, React24, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
   let stopDemo;
@@ -32566,7 +33192,10 @@ async function panelOnce(opts) {
       setupHint,
       // Not the same as !setupHint: an old event log hides the hint, yet the hooks may be gone.
       hooked: opts.demo || hooked,
-      notice: [restoredNote, refreshed.length ? t(lang, "hooks_refreshed") : ""].filter(Boolean),
+      tools: opts.demo ? void 0 : foundTools(),
+      hookedIn,
+      // Repaired hooks are new ones to Codex: it asks to trust them again.
+      notice: [restoredNote, ...refreshed.map((id) => t(lang, id === "codex" ? "trust_codex" : "hooks_refreshed", {}, id))].filter(Boolean),
       cwd: process.cwd(),
       demo: opts.demo ? opts.back ? "back" : "quit" : void 0,
       onDemo: opts.demo ? void 0 : () => result2 = "demo",
@@ -32584,7 +33213,7 @@ async function panelOnce(opts) {
     }
     stopDemo?.();
     restore();
-    void letGoOfPhone().finally(() => process.exit(128 + (os10.constants.signals[sig] ?? 1)));
+    void letGoOfPhone().finally(() => process.exit(128 + (os11.constants.signals[sig] ?? 1)));
   };
   for (const sig of signals) process.on(sig, onSignal);
   try {
@@ -32604,13 +33233,13 @@ ${t(lang, "crashed")}`);
   restore();
   process.removeListener("exit", restore);
   if (opts.demo) {
-    if (home === void 0) delete process.env.COWAIT_HOME;
-    else process.env.COWAIT_HOME = home;
+    if (home2 === void 0) delete process.env.COWAIT_HOME;
+    else process.env.COWAIT_HOME = home2;
   }
   return result2;
 }
 async function checkUpdateCached(lang) {
-  const file = path19.join(dataDir(), "update.json");
+  const file = path22.join(dataDir(), "update.json");
   const cache3 = readJson(file, {});
   let latest = cache3.latest ?? null;
   if (!cache3.at || Date.now() - cache3.at > 24 * 60 * 60 * 1e3) {
@@ -32627,18 +33256,21 @@ async function cmdReport(args, lang) {
   const days = Math.max(1, Math.min(120, Number(opt(args, "--days") ?? 7) || 7));
   const { buildReport: buildReport2, reportHtml: reportHtml2, reportMarkdown: reportMarkdown2 } = await Promise.resolve().then(() => (init_report(), report_exports));
   const s = currentState();
+  setAgents(s.agents[0] ?? "claude", s.agents);
   const r = buildReport2(s, days);
   const pctText = r.coverage === null ? "\u2014" : `${Math.round(r.coverage * 100)}%`;
   console.log(
-    zh ? `
+    saidOf(
+      zh ? `
 ${r.from} \u2013 ${r.to}\uFF1AClaude \u5E72\u6D3B ${r.turns} \u8F6E\uFF0C\u6539\u4E86 ${r.files} \u4E2A\u6587\u4EF6\uFF1B\u4F60\u8BA4\u771F\u770B\u8FC7 ${r.read} \u4E2A\uFF08${pctText}\uFF09\uFF0C\u6807\u51FA\u95EE\u9898 ${r.flagged} \u4E2A` : `
 ${r.from} \u2013 ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} files; you read ${r.read} (${pctText}) and flagged ${r.flagged}`
+    )
   );
   const md = flag(args, "--md");
   const body2 = md ? reportMarkdown2(r, lang, version()) : reportHtml2(r, lang, version());
-  const out = opt(args, "--out") ?? path19.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
-  ensureDir(path19.dirname(out));
-  fs17.writeFileSync(out, body2);
+  const out = opt(args, "--out") ?? path22.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
+  ensureDir(path22.dirname(out));
+  fs18.writeFileSync(out, body2);
   ok(zh ? `\u62A5\u544A\u5DF2\u4FDD\u5B58\uFF1A${out}` : `Report saved: ${out}`);
   console.log("");
 }
@@ -32651,19 +33283,34 @@ async function confirm(question) {
     rl.close();
   }
 }
+function toolsIn(args) {
+  if (args.includes("all")) return foundTools();
+  return AGENT_IDS.filter((id) => args.some((a) => toolNamed(a) === id));
+}
 async function cmdInstall(args, lang) {
   const scope = flag(args, "--project") ? "project" : "user";
   const zh = lang === "zh";
-  const file = claudeSettingsPath(scope);
   const statusline = flag(args, "--statusline");
+  const found = foundTools();
+  const named = toolsIn(args);
+  const ids = named.length ? named : defaultTools(found);
   console.log(zh ? "\ncowait install \u5C06\u4F1A\uFF1A" : "\ncowait install will:");
-  info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs17.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
-  info(
-    zh ? "\u6DFB\u52A0 6 \u6761 hooks\uFF08UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd\uFF09\uFF0C" + (scope === "user" ? "\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 Claude Code \u751F\u6548" : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : "add 6 hooks (UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd), " + (scope === "user" ? "for every project on this machine" : "for this project only")
-  );
+  for (const id of ids) {
+    const file = toolSettingsPath(id, scope);
+    const st = toolStatus(id, scope);
+    const events = [...st.installed, ...st.missing];
+    if (id === "claude" && !events.includes("StopFailure")) events.splice(3, 0, "StopFailure");
+    info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs18.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
+    info(
+      zh ? `\u6DFB\u52A0 ${events.length} \u6761 hooks\uFF08${events.join(" / ")}\uFF09\uFF0C` + (scope === "user" ? `\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 ${AGENTS[id].product} \u751F\u6548` : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : `add ${events.length} hooks (${events.join(" / ")}), ` + (scope === "user" ? `for ${AGENTS[id].product} in every project on this machine` : "for this project only")
+    );
+  }
   if (statusline) info(zh ? "\u542F\u7528 Cowait \u72B6\u6001\u680F\uFF08\u5DF2\u6709\u81EA\u5B9A\u4E49\u72B6\u6001\u680F\u65F6\u4E0D\u8986\u76D6\uFF0C\u9664\u975E --force\uFF09" : "enable the Cowait status line (an existing one is kept unless --force)");
   info(zh ? "\u5176\u4ED6\u914D\u7F6E\u4E00\u5F8B\u4E0D\u52A8\uFF1B\u6539\u4E4B\u524D\u5148\u5907\u4EFD\u539F\u6587\u4EF6\uFF1B\u968F\u65F6\u53EF\u4EE5 cowait uninstall \u64A4\u9500" : "leave everything else untouched, back the file up first, and can be undone with cowait uninstall");
   if (scope === "user") info(zh ? "\u53EA\u60F3\u5728\u4E00\u4E2A\u9879\u76EE\u91CC\u8BD5\uFF1F\u7528 cowait install --project" : "Just trying it in one project? Use cowait install --project");
+  const others = named.length ? [] : found.filter((id) => !ids.includes(id));
+  if (others.length)
+    info(zh ? `\u8FD9\u53F0\u7535\u8111\u4E0A\u8FD8\u6709 ${toolNames(others, lang)}\uFF0C\u4E5F\u80FD\u63A5\u5165\uFF1Acowait install ${others.join(" ")}` : `Also on this machine: ${toolNames(others, lang)}. To hook up: cowait install ${others.join(" ")}`);
   if (!flag(args, "--yes") && !flag(args, "-y")) {
     if (!process.stdin.isTTY) {
       console.log(zh ? "\n\u975E\u4EA4\u4E92\u73AF\u5883\uFF1A\u786E\u8BA4\u65E0\u8BEF\u540E\u52A0 --yes \u91CD\u65B0\u8FD0\u884C\u3002" : "\nNot interactive: re-run with --yes to confirm.");
@@ -32675,56 +33322,87 @@ async function cmdInstall(args, lang) {
       return;
     }
   }
-  const r = install({ scope, statusline, force: flag(args, "--force") });
-  const off = hooksOff();
-  if (off) {
-    console.log(zh ? "\nCowait \u7684 hooks \u5DF2\u5199\u597D\uFF0C\u4F46 Claude Code \u73B0\u5728\u4E0D\u4F1A\u8FD0\u884C\u5B83\u4EEC\uFF1A" : "\nCowait's hooks are written, but Claude Code will not run them yet:");
-    bad(hooksOffMessage(off, zh));
-  } else console.log(zh ? "\nCowait \u5DF2\u63A5\u5165 Claude Code \u2713" : "\nCowait is hooked into Claude Code \u2713");
-  ok(`${zh ? "\u914D\u7F6E\u6587\u4EF6" : "settings"}: ${r.file}`);
-  if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
-  if (r.excluded)
-    ok(
-      zh ? `\u5DF2\u8BA9 git \u5FFD\u7565 .claude/settings.local.json\uFF08\u89C4\u5219\u5199\u5728 ${r.excluded}\uFF0C\u53EA\u5728\u672C\u673A\uFF0C\u4E0D\u4F1A\u88AB\u63D0\u4EA4\uFF09` : `Kept .claude/settings.local.json out of git (a rule in ${r.excluded}, local to this clone, never committed)`
-    );
+  const off = ids.includes("claude") ? hooksOff() : null;
+  const steps2 = [];
+  for (const id of ids) {
+    const { product } = AGENTS[id];
+    let r;
+    try {
+      r = installTool(id, { scope, statusline, force: flag(args, "--force") });
+    } catch (e) {
+      if (ids.length === 1) throw e;
+      console.log("");
+      bad(`${product}: ${e?.message ?? e}`);
+      process.exitCode = 1;
+      continue;
+    }
+    if (id === "claude" && off) {
+      console.log(zh ? "\nCowait \u7684 hooks \u5DF2\u5199\u597D\uFF0C\u4F46 Claude Code \u73B0\u5728\u4E0D\u4F1A\u8FD0\u884C\u5B83\u4EEC\uFF1A" : "\nCowait's hooks are written, but Claude Code will not run them yet:");
+      bad(hooksOffMessage(off, zh));
+    } else console.log(zh ? `
+Cowait \u5DF2\u63A5\u5165 ${product} \u2713` : `
+Cowait is hooked into ${product} \u2713`);
+    ok(`${zh ? "\u914D\u7F6E\u6587\u4EF6" : "settings"}: ${r.file}`);
+    if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
+    const name = toolSettingsName(id, "project");
+    if (r.excluded)
+      ok(zh ? `\u5DF2\u8BA9 git \u5FFD\u7565 ${name}\uFF08\u89C4\u5219\u5199\u5728 ${r.excluded}\uFF0C\u53EA\u5728\u672C\u673A\uFF0C\u4E0D\u4F1A\u88AB\u63D0\u4EA4\uFF09` : `Kept ${name} out of git (a rule in ${r.excluded}, local to this clone, never committed)`);
+    if (r.claude?.statusline === "set") ok(zh ? "\u5DF2\u542F\u7528 Cowait \u72B6\u6001\u680F" : "Cowait status line enabled");
+    const cv = r.claude?.form === "line" ? claudeVersion() : null;
+    if (cv)
+      bad(
+        zh ? `\u4F60\u7684 Claude Code \u662F ${cv.join(".")}\uFF0C\u6BD4 ${MIN_CLAUDE.join(".")} \u65E7\uFF1Ahooks \u5148\u6309\u65E7\u5199\u6CD5\uFF08\u4E00\u884C\u547D\u4EE4\uFF09\u5199\u5165\uFF0C\u80FD\u7528\uFF1B\u8BF7\u8FD0\u884C claude update` : `Your Claude Code is ${cv.join(".")}, older than ${MIN_CLAUDE.join(".")}: the hooks were written as one command line, which it can run; please run claude update`
+      );
+    if (r.claude?.statusline === "kept-existing")
+      info(zh ? "\u4F60\u5DF2\u7ECF\u6709\u81EA\u5B9A\u4E49\u72B6\u6001\u680F\uFF0C\u6CA1\u6709\u8986\u76D6\uFF08\u52A0 --force \u53EF\u66FF\u6362\uFF0C\u5378\u8F7D\u65F6\u4F1A\u8FD8\u539F\uFF09" : "You already have a custom status line; kept it (use --force to replace; uninstall restores it)");
+    const trust = trustStep(id, scope);
+    if (trust) steps2.push(t(lang, trust));
+  }
   ok(`${zh ? "\u6570\u636E\u76EE\u5F55" : "data folder"}: ${dataDir()}`);
-  if (r.statusline === "set") ok(zh ? "\u5DF2\u542F\u7528 Cowait \u72B6\u6001\u680F" : "Cowait status line enabled");
-  const cv = claudeVersion();
-  if (r.form === "line" && cv)
-    bad(
-      zh ? `\u4F60\u7684 Claude Code \u662F ${cv.join(".")}\uFF0C\u6BD4 ${MIN_CLAUDE.join(".")} \u65E7\uFF1Ahooks \u5148\u6309\u65E7\u5199\u6CD5\uFF08\u4E00\u884C\u547D\u4EE4\uFF09\u5199\u5165\uFF0C\u80FD\u7528\uFF1B\u8BF7\u8FD0\u884C claude update` : `Your Claude Code is ${cv.join(".")}, older than ${MIN_CLAUDE.join(".")}: the hooks were written as one command line, which it can run; please run claude update`
-    );
-  if (r.statusline === "kept-existing")
-    info(zh ? "\u4F60\u5DF2\u7ECF\u6709\u81EA\u5B9A\u4E49\u72B6\u6001\u680F\uFF0C\u6CA1\u6709\u8986\u76D6\uFF08\u52A0 --force \u53EF\u66FF\u6362\uFF0C\u5378\u8F7D\u65F6\u4F1A\u8FD8\u539F\uFF09" : "You already have a custom status line; kept it (use --force to replace; uninstall restores it)");
-  console.log(
-    zh ? "\n\u4E0B\u4E00\u6B65\uFF1A\n  1. \u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4E00\u822C\u4F1A\u81EA\u52A8\u52A0\u8F7D\u65B0 hooks\uFF1B\u6CA1\u6709\u53CD\u5E94\u5C31\u91CD\u5F00\u4E00\u4E2A\u4F1A\u8BDD\n  2. \u5728\u65C1\u8FB9\u5F00\u4E00\u4E2A\u7EC8\u7AEF\u5206\u5C4F\u8FD0\u884C `cowait`\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2 \u91CC\u53EF\u4EE5\u76F4\u63A5 `cowait split`\uFF09\n  3. \u4E0D\u653E\u5FC3\u53EF\u4EE5\u5148\u8DD1 `cowait doctor` \u81EA\u68C0\uFF0C\u6216 `cowait demo` \u8BD5\u73A9\n" : "\nNext:\n  1. Running Claude Code sessions normally pick up new hooks by themselves; if one does not, open a new session\n  2. Run `cowait` in a pane next to Claude Code (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2)\n  3. `cowait doctor` checks the setup, `cowait demo` lets you try it\n"
+  const session2 = toolNames(ids, lang);
+  steps2.push(
+    ...zh ? [
+      `\u6B63\u5728\u8FD0\u884C\u7684 ${session2} \u4E00\u822C\u4F1A\u81EA\u52A8\u52A0\u8F7D\u65B0 hooks\uFF1B\u6CA1\u6709\u53CD\u5E94\u5C31\u91CD\u5F00\u4E00\u4E2A\u4F1A\u8BDD`,
+      "\u5728\u65C1\u8FB9\u5F00\u4E00\u4E2A\u7EC8\u7AEF\u5206\u5C4F\u8FD0\u884C `cowait`\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\u3001macOS \u4E0A\u7684 Ghostty \u91CC\u53EF\u4EE5\u76F4\u63A5 `cowait split`\uFF09",
+      "\u4E0D\u653E\u5FC3\u53EF\u4EE5\u5148\u8DD1 `cowait doctor` \u81EA\u68C0\uFF0C\u6216 `cowait demo` \u8BD5\u73A9"
+    ] : [
+      `Running ${session2} sessions normally pick up new hooks by themselves; if one does not, open a new session`,
+      "Run `cowait` in a pane next to it (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2 and, on macOS, Ghostty)",
+      "`cowait doctor` checks the setup, `cowait demo` lets you try it"
+    ]
   );
+  console.log(`
+${zh ? "\u4E0B\u4E00\u6B65\uFF1A" : "Next:"}
+${steps2.map((s, i) => `  ${i + 1}. ${s}`).join("\n")}
+`);
 }
 function cmdUninstall(args, lang) {
   const zh = lang === "zh";
   const only = flag(args, "--project") !== flag(args, "--global");
   const scopes = only ? [flag(args, "--project") ? "project" : "user"] : ["user", "project"];
-  for (const scope of scopes) {
-    const r = uninstall({ scope });
-    if (r.changed) ok(zh ? `\u5DF2\u4ECE ${r.file} \u79FB\u9664 Cowait \u7684 hooks\uFF08\u5176\u4ED6\u914D\u7F6E\u539F\u6837\u4FDD\u7559\uFF09` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
-    if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
-    if (!r.changed) info(zh ? `${r.file} \u91CC\u6CA1\u6709 Cowait \u7684\u914D\u7F6E` : `No Cowait entries in ${r.file}`);
-  }
+  const named = toolsIn(args);
+  for (const id of named.length ? named : AGENT_IDS)
+    for (const scope of scopes) {
+      if (id !== "claude" && !named.length && !toolStatus(id, scope).installed.length) continue;
+      const r = uninstallTool(id, { scope });
+      if (r.changed) ok(zh ? `\u5DF2\u4ECE ${r.file} \u79FB\u9664 Cowait \u7684 hooks\uFF08\u5176\u4ED6\u914D\u7F6E\u539F\u6837\u4FDD\u7559\uFF09` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
+      if (r.backup) ok(`${zh ? "\u539F\u6587\u4EF6\u5DF2\u5907\u4EFD\u5230" : "backup"}: ${r.backup}`);
+      if (!r.changed) info(zh ? `${r.file} \u91CC\u6CA1\u6709 Cowait \u7684\u914D\u7F6E` : `No Cowait entries in ${r.file}`);
+    }
   if (scopes.includes("project")) info(zh ? "\u5176\u4ED6\u9879\u76EE\u4E5F\u63A5\u5165\u8FC7\uFF1F\u5728\u6BCF\u4E2A\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C\u4E00\u6B21 cowait uninstall" : "Hooked up other project folders too? Run cowait uninstall in each of them");
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
-function smokeTest(exec3) {
-  const tmp = fs17.mkdtempSync(path19.join(os10.tmpdir(), "cowait-doctor-"));
-  const payload = JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "doctor", cwd: process.cwd(), prompt: "doctor" });
+function smokeTest(id) {
+  const tmp = fs18.mkdtempSync(path22.join(os11.tmpdir(), "cowait-doctor-"));
   const t0 = Date.now();
-  const r = spawnSync3(exec3.command, exec3.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: "utf8", timeout: 15e3, windowsHide: true });
+  const r = runToolHook(id, samplePrompt(id, process.cwd(), "doctor"), { ...process.env, COWAIT_HOME: tmp });
   const ms = Date.now() - t0;
   let logged = false;
   try {
-    logged = fs17.readFileSync(path19.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
+    logged = fs18.readFileSync(path22.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
   } catch {
   }
-  fs17.rmSync(tmp, { recursive: true, force: true });
+  fs18.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: "" };
   const detail = (r.stderr ?? "").toString().trim() || r.error?.message || (r.status === 0 ? "it ran but logged no event" : `exit ${r.status}`);
   return { ok: false, ms, detail: detail.slice(0, 300) };
@@ -32739,12 +33417,15 @@ async function cmdDoctor(lang) {
   } else {
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : bad)(`Node ${process.version} ${zh ? "\uFF08\u9700\u8981 \u2265 20\uFF09" : "(need \u2265 20)"}`);
-    const hookJs = path19.join(packageRoot(), "dist", "hook.js");
-    (fs17.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
+    const hookJs = path22.join(packageRoot(), "dist", "hook.js");
+    (fs18.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
   }
   let hook = null;
   let outdated2 = null;
   const inProject = hookStatus(readClaudeSettings("project")).installed.length > 0;
+  const found = foundTools();
+  const others = AGENT_IDS.filter((id) => id !== "claude");
+  const otherStatus = others.flatMap((id) => ["user", "project"].map((scope) => ({ scope, ...toolStatus(id, scope) }))).filter((x) => x.installed.length);
   for (const scope of ["user", "project"]) {
     const s = readClaudeSettings(scope);
     const st = hookStatus(s);
@@ -32752,6 +33433,7 @@ async function cmdDoctor(lang) {
     if (st.installed.length === 0) {
       if (scope !== "user") continue;
       if (inProject) info(zh ? "\u5168\u5C40\u6CA1\u88C5\uFF08\u53EA\u5728\u8FD9\u4E2A\u9879\u76EE\u91CC\u751F\u6548\uFF0C\u8FD9\u662F --project \u6A21\u5F0F\uFF09" : "Not installed globally (project-only, via --project)");
+      else if (otherStatus.length || !defaultTools(found).includes("claude")) info(zh ? "Claude Code \u6CA1\u63A5\u5165\uFF08\u8981\u63A5\u5165\uFF1Acowait install claude\uFF09" : "Claude Code is not hooked up (to do it: cowait install claude)");
       else bad(zh ? `${file} \u91CC\u8FD8\u6CA1\u6709 Cowait \u7684 hooks \u2014\u2014 \u8FD0\u884C cowait install\uFF08\u6216 cowait install --project \u53EA\u88C5\u5F53\u524D\u9879\u76EE\uFF09` : `No Cowait hooks in ${file} \u2014 run cowait install (or cowait install --project)`);
       continue;
     }
@@ -32778,6 +33460,17 @@ async function cmdDoctor(lang) {
     info(
       zh ? `\u5DF2\u914D\u7F6E\u7684 hook \u6307\u5411\u522B\u5904\uFF08\u81EA\u68C0\u4E0D\u8FD0\u884C\u5B83\uFF09\uFF1A${showExec(hook)}\uFF1Bcowait install \u4F1A\u6539\u6210\u6307\u5411\u8FD9\u4E00\u4EFD` : `Configured hook points elsewhere (doctor does not run it): ${showExec(hook)}; cowait install points it here`
     );
+  for (const st of otherStatus) {
+    const again = `cowait install ${st.id}${st.scope === "project" ? " --project" : ""}`;
+    const { product } = AGENTS[st.id];
+    if (st.missing.length) bad(`${product}: ${st.file}: ${zh ? "\u7F3A\u5C11" : "missing"} ${st.missing.join(", ")} \u2014 ${zh ? "\u8FD0\u884C" : "run"} ${again}`);
+    else ok(`${product} ${zh ? "hooks \u5DF2\u914D\u7F6E" : "hooks configured"} (${st.installed.length}/${st.installed.length}): ${st.file}`);
+    if (st.gone) bad(zh ? `\u8FD9\u4E9B hooks \u8981\u8FD0\u884C ${st.gone}\uFF0C\u5B83\u5DF2\u7ECF\u4E0D\u5728\u4E86 \u2014\u2014 \u8FD0\u884C ${again}` : `These hooks run ${st.gone}, which no longer exists \u2014 run ${again}`);
+    const trust = trustStep(st.id, st.scope);
+    if (trust) info(t(lang, trust));
+  }
+  const free = found.filter((id) => id !== "claude" && !otherStatus.some((x) => x.id === id));
+  if (free.length) info(zh ? `\u8FD8\u80FD\u63A5\u5165 ${toolNames(free, lang)}\uFF1Acowait install ${free.join(" ")}` : `Can also hook up ${toolNames(free, lang)}: cowait install ${free.join(" ")}`);
   const cv = claudeVersion();
   if (outdated2 && process.platform === "win32" && !(cv && olderThan(cv, MIN_CLAUDE)))
     bad(
@@ -32789,22 +33482,27 @@ async function cmdDoctor(lang) {
       zh ? `Claude Code ${cv.join(".")} \u592A\u65E7\uFF0CCowait \u7684 hooks \u9700\u8981 ${MIN_CLAUDE.join(".")} \u6216\u66F4\u65B0 \u2014\u2014 \u8FD0\u884C claude update` : `Claude Code ${cv.join(".")} is too old: Cowait's hooks need ${MIN_CLAUDE.join(".")} or newer \u2014 run claude update`
     );
   else ok(`Claude Code ${cv.join(".")}`);
-  const smoke = smokeTest(mine);
-  if (smoke.ok) ok(zh ? `hook \u5B9E\u6D4B\u901A\u8FC7\uFF08${smoke.ms}ms\uFF09` : `hook smoke test passed (${smoke.ms}ms)`);
-  else
-    bad(
-      zh ? `hook \u5B9E\u6D4B\u5931\u8D25\uFF1A${smoke.detail} \u2014\u2014 \u91CD\u65B0\u5B89\u88C5 Cowait\uFF0C\u518D\u8FD0\u884C cowait install` : `hook smoke test failed: ${smoke.detail} \u2014 reinstall Cowait, then run cowait install`
-    );
+  for (const id of ["claude", ...new Set(otherStatus.map((x) => x.id))]) {
+    const smoke = smokeTest(id);
+    const via = id === "claude" ? "" : zh ? `\uFF08\u6309 ${AGENTS[id].product} \u7684\u65B9\u5F0F\uFF09` : ` (the way ${AGENTS[id].product} runs it)`;
+    if (smoke.ok) ok(zh ? `hook \u5B9E\u6D4B\u901A\u8FC7${via}\uFF08${smoke.ms}ms\uFF09` : `hook smoke test passed${via} (${smoke.ms}ms)`);
+    else
+      bad(
+        zh ? `hook \u5B9E\u6D4B\u5931\u8D25${via}\uFF1A${smoke.detail} \u2014\u2014 \u91CD\u65B0\u5B89\u88C5 Cowait\uFF0C\u518D\u8FD0\u884C cowait install` : `hook smoke test failed${via}: ${smoke.detail} \u2014 reinstall Cowait, then run cowait install`
+      );
+  }
   try {
     ensureDir(dataDir());
-    fs17.accessSync(dataDir(), fs17.constants.W_OK);
+    fs18.accessSync(dataDir(), fs18.constants.W_OK);
     ok(`${zh ? "\u6570\u636E\u76EE\u5F55\u53EF\u5199" : "data folder writable"}: ${dataDir()}`);
   } catch {
     bad(`${zh ? "\u6570\u636E\u76EE\u5F55\u4E0D\u53EF\u5199" : "data folder not writable"}: ${dataDir()}`);
   }
   try {
-    const m = fs17.statSync(paths.events()).mtimeMs;
-    info(`${zh ? "\u6700\u8FD1\u4E00\u6B21\u6536\u5230 Claude Code \u7684\u4E8B\u4EF6" : "last event from Claude Code"}: ${t(zh ? "zh" : "en", "rv_ago", { t: fmtAgo(Date.now() - m, zh ? "zh" : "en") })}`);
+    const m = fs18.statSync(paths.events()).mtimeMs;
+    const hookedIn = hookedTools();
+    const names = toolNames(hookedIn.length ? hookedIn : ["claude"], lang);
+    info(`${zh ? `\u6700\u8FD1\u4E00\u6B21\u6536\u5230 ${names} \u7684\u4E8B\u4EF6` : `last event from ${names}`}: ${t(zh ? "zh" : "en", "rv_ago", { t: fmtAgo(Date.now() - m, zh ? "zh" : "en") })}`);
   } catch {
     info(
       zh ? "\u8FD8\u6CA1\u6536\u5230\u8FC7 Claude Code \u7684\u4E8B\u4EF6\uFF08\u7ED9 Claude Code \u53D1\u4E00\u6761\u6D88\u606F\u8BD5\u8BD5\uFF1B\u6CA1\u53CD\u5E94\u5C31\u91CD\u5F00\u4E00\u4E2A\u4F1A\u8BDD\uFF09" : "No events from Claude Code yet (send Claude Code a message; if nothing arrives, open a new session)"
@@ -32818,6 +33516,7 @@ async function cmdDoctor(lang) {
 }
 function cmdStats(lang) {
   const s = currentState();
+  setAgents(s.agents[0] ?? "claude", s.agents);
   const zh = lang === "zh";
   const cov = coverage(s);
   const T2 = s.totals;
@@ -32825,7 +33524,7 @@ function cmdStats(lang) {
   const lv = levelInfo(s.xp);
   const sk = streak(s);
   console.log(`  Lv.${lv.level} ${levelTitle(lv.level)[lang]} (${lv.into}/${lv.need} XP) \xB7 \u{1F525} ${sk.days} (${zh ? "\u6700\u957F" : "best"} ${s.bestStreak}) \xB7 \u26A1 ${s.energy} \xB7 \u{1F4B0} ${s.coins}`);
-  console.log(
+  console.log(saidOf(
     zh ? `  Claude \u5E72\u6D3B\u7684\u8F6E\u6B21 ${T2.turns} \xB7 \u6D4B\u8BD5\u901A\u8FC7\u7684\u8F6E\u6B21 ${T2.testsPassed}
   \u6539\u52A8\u5361\u7247 ${T2.cards} \xB7 \u4F60\u5BA1\u8FC7 ${T2.reviewed + T2.flagged}\uFF08\u5176\u4E2D\u6807\u51FA\u95EE\u9898 ${T2.flagged}\uFF09\xB7 \u626B\u4E00\u773C\u5C31\u8FC7 ${T2.skimmed} \xB7 \u8DF3\u8FC7 ${T2.skipped} \xB7 \u5F85\u5BA1 ${pendingCards(s).length}
   AI \u4EE3\u7801\u4EBA\u5DE5\u5BA1\u9605\u8986\u76D6\u7387 ${cov === null ? "\u2014" : Math.round(cov * 100) + "%"}\uFF08\u626B\u4E00\u773C\u5C31\u8FC7\u7684\u4E0D\u7B97\uFF09
@@ -32837,7 +33536,7 @@ function cmdStats(lang) {
   Notes relayed to Claude ${T2.delivered}
   Flashcards ${T2.learned} \xB7 Debug Dungeon runs ${T2.runs}, wins ${T2.wins}, deepest floor ${T2.bestFloor} \xB7 Stack Puzzles ${T2.puzzles} \xB7 Code Sprints ${T2.sprints}${s.best.wpm ? ` (best ${s.best.wpm} WPM)` : ""}
   Achievements ${Object.keys(s.achievements).length} \xB7 Full report: cowait report`
-  );
+  ));
   console.log("");
 }
 async function cmdLearn(args, lang) {
@@ -32869,7 +33568,7 @@ async function cmdLearn(args, lang) {
   chooseDeck(d.id);
   ok(zh ? `\u597D\u4E86\uFF0C\u5171 ${d.cards.length} \u5F20\uFF0C\u5DF2\u8BBE\u4E3A\u5F53\u524D\u5361\u7EC4` : `Done: ${d.cards.length} cards, set as the current deck`);
 }
-var SPLIT_NAMES = { tmux: "tmux", zellij: "zellij", wezterm: "WezTerm", kitty: "kitty", iterm2: "iTerm2", "windows-terminal": "Windows Terminal" };
+var SPLIT_NAMES = { tmux: "tmux", zellij: "zellij", wezterm: "WezTerm", kitty: "kitty", iterm2: "iTerm2", ghostty: "Ghostty", "windows-terminal": "Windows Terminal" };
 function spawnDetached(bin, args, env2) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), 3e3);
@@ -32891,12 +33590,12 @@ var CLOSE_WAIT_MS = 8e3;
 function runningPanel() {
   const holder = lockHolder();
   if (holder) return holder;
-  const home = process.env.COWAIT_HOME;
-  process.env.COWAIT_HOME = path19.join(dataDir(), "demo");
+  const home2 = process.env.COWAIT_HOME;
+  process.env.COWAIT_HOME = path22.join(dataDir(), "demo");
   const demo = lockHolder();
   if (!demo) {
-    if (home === void 0) delete process.env.COWAIT_HOME;
-    else process.env.COWAIT_HOME = home;
+    if (home2 === void 0) delete process.env.COWAIT_HOME;
+    else process.env.COWAIT_HOME = home2;
   }
   return demo;
 }
@@ -32932,14 +33631,14 @@ async function cmdSplit(lang) {
   const env2 = process.env;
   let procVersion = "";
   try {
-    if (process.platform === "linux") procVersion = fs17.readFileSync("/proc/version", "utf8");
+    if (process.platform === "linux") procVersion = fs18.readFileSync("/proc/version", "utf8");
   } catch {
   }
   const ctx = {
     wsl: isWsl(env2, process.platform, procVersion),
     cols: process.stdout.isTTY ? process.stdout.columns : void 0,
     // tmux before 3.1 rejects `-l 40%`.
-    tmuxVersion: env2.TMUX ? spawnSync3("tmux", ["-V"], { encoding: "utf8", timeout: 5e3 }).stdout?.trim() : void 0
+    tmuxVersion: env2.TMUX ? spawnSync4("tmux", ["-V"], { encoding: "utf8", timeout: 5e3 }).stdout?.trim() : void 0
   };
   const plan = splitPlan(selfCommand(), process.cwd(), env2, ctx);
   if (!plan && ctx.wsl && env2.WT_SESSION) {
@@ -32965,7 +33664,7 @@ async function cmdSplit(lang) {
     }
     failure = err.message;
   } else {
-    const r = spawnSync3(bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3, env: panelEnv(env2) });
+    const r = spawnSync4(bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3, env: panelEnv(env2) });
     if (r.status === 0) {
       opened();
       return;
@@ -32977,9 +33676,9 @@ async function cmdSplit(lang) {
     info(
       zh ? "kitty \u9700\u8981\u5F00\u542F\u8FDC\u7A0B\u63A7\u5236\uFF1A\u5728 kitty.conf \u91CC\u52A0 allow_remote_control yes\uFF08\u5DE6\u53F3\u5206\u5C4F\u8FD8\u8981 enabled_layouts splits\uFF09\uFF0C\u7136\u540E\u91CD\u542F kitty" : "kitty needs remote control: add `allow_remote_control yes` to kitty.conf (and `enabled_layouts splits` for a side-by-side split), then restart kitty"
     );
-  if (plan.via === "iterm2")
+  if (plan.via === "iterm2" || plan.via === "ghostty")
     info(
-      zh ? "macOS \u4F1A\u8BE2\u95EE\u662F\u5426\u5141\u8BB8\u63A7\u5236 iTerm2\uFF1A\u5728 \u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u81EA\u52A8\u5316 \u91CC\u5141\u8BB8\u4F60\u7684\u7EC8\u7AEF\u63A7\u5236 iTerm2" : "macOS must allow controlling iTerm2: System Settings \u2192 Privacy & Security \u2192 Automation"
+      zh ? `macOS \u4F1A\u8BE2\u95EE\u662F\u5426\u5141\u8BB8\u63A7\u5236 ${name}\uFF1A\u5728 \u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u81EA\u52A8\u5316 \u91CC\u5141\u8BB8${plan.via === "ghostty" ? "\uFF08Ghostty \u8981 1.3 \u6216\u66F4\u65B0\uFF09" : ""}` : `macOS must allow controlling ${name}: System Settings \u2192 Privacy & Security \u2192 Automation${plan.via === "ghostty" ? " (Ghostty 1.3 or newer)" : ""}`
     );
   info(zh ? "\u4E5F\u53EF\u4EE5\u81EA\u5DF1\u5F00\u4E00\u4E2A\u5206\u5C4F\uFF0C\u8FD0\u884C\uFF1Acowait" : "Or open a pane yourself and run: cowait");
   process.exitCode = 1;
@@ -33010,7 +33709,7 @@ Cowait v${current2} (${kindName})`);
     }
     console.log(`
 > ${cmd}`);
-    const r = spawnSync3("git", ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
+    const r = spawnSync4("git", ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
     if (r.status !== 0) {
       bad(zh ? "git pull \u6CA1\u6709\u6210\u529F\uFF0C\u89C1\u4E0A\u9762\u7684\u8F93\u51FA" : "git pull did not succeed, see above");
       process.exitCode = 1;
@@ -33087,41 +33786,47 @@ var COMMANDS = {
   },
   install: {
     options: ["--project", "--global", "--statusline", "--force", "--yes", "-y"],
-    zh: `\u7528\u6CD5\uFF1Acowait install [--project] [--statusline [--force]] [--yes]
+    tools: true,
+    zh: `\u7528\u6CD5\uFF1Acowait install [\u5DE5\u5177\u2026] [--project] [--statusline [--force]] [--yes]
 
-\u63A5\u5165 Claude Code\uFF1A\u5148\u5217\u51FA\u8981\u6539\u4EC0\u4E48\uFF0C\u95EE\u8FC7\u4F60\u518D\u6539\uFF0C\u6539\u4E4B\u524D\u5148\u5907\u4EFD\u3002
-  \uFF08\u4E0D\u52A0\u53C2\u6570\uFF09    \u5199\u5165 ~/.claude/settings.json\uFF0C\u5BF9\u6240\u6709\u9879\u76EE\u751F\u6548
-  --project      \u53EA\u88C5\u5230\u5F53\u524D\u9879\u76EE\uFF08.claude/settings.local.json\uFF0C\u4F1A\u8BA9 git \u5FFD\u7565\u5B83\uFF09
+\u63A5\u5165 AI \u7F16\u7A0B\u5DE5\u5177\uFF1A\u5148\u5217\u51FA\u8981\u6539\u4EC0\u4E48\uFF0C\u95EE\u8FC7\u4F60\u518D\u6539\uFF0C\u6539\u4E4B\u524D\u5148\u5907\u4EFD\u3002
+  \uFF08\u4E0D\u52A0\u53C2\u6570\uFF09    \u63A5\u5165 Claude Code\uFF08~/.claude/settings.json\uFF09\uFF0C\u5BF9\u6240\u6709\u9879\u76EE\u751F\u6548\uFF1B\u6CA1\u88C5 Claude Code \u5C31\u63A5\u5165\u627E\u5230\u7684\u90A3\u4E2A
+  \u5DE5\u5177           claude\u3001codex\u3001antigravity\u3001gemini\u3001qwen\uFF0C\u53EF\u4EE5\u5199\u51E0\u4E2A\uFF1Ball \u662F\u8FD9\u53F0\u7535\u8111\u4E0A\u6709\u7684\u5168\u90E8
+  --project      \u53EA\u88C5\u5230\u5F53\u524D\u9879\u76EE\uFF08Claude Code \u662F .claude/settings.local.json\uFF0C\u4F1A\u8BA9 git \u5FFD\u7565\u5B83\uFF09
   --statusline   \u540C\u65F6\u542F\u7528 Cowait \u72B6\u6001\u680F\uFF08\u5DF2\u6709\u7684\u4E0D\u8986\u76D6\uFF0C\u9664\u975E\u52A0 --force\uFF09
   --yes, -y      \u4E0D\u518D\u8BE2\u95EE\uFF08\u811A\u672C\u91CC\u7528\uFF09`,
-    en: `Usage: cowait install [--project] [--statusline [--force]] [--yes]
+    en: `Usage: cowait install [tool\u2026] [--project] [--statusline [--force]] [--yes]
 
-Hooks Cowait into Claude Code. Shows what will change and asks first; backs the file up.
-  (no option)    ~/.claude/settings.json, for every project
-  --project      only this project (.claude/settings.local.json, kept out of git)
+Hooks Cowait into your coding agent. Shows what will change and asks first; backs the file up.
+  (no option)    Claude Code (~/.claude/settings.json), for every project; without it, the tool that is here
+  tool           claude, codex, antigravity, gemini, qwen (several are fine); all: every one on this machine
+  --project      only this project (for Claude Code .claude/settings.local.json, kept out of git)
   --statusline   also enable the Cowait status line (yours is kept unless --force)
   --yes, -y      do not ask (for scripts)`
   },
   uninstall: {
     options: ["--project", "--global"],
-    zh: `\u7528\u6CD5\uFF1Acowait uninstall [--global | --project]
+    tools: true,
+    zh: `\u7528\u6CD5\uFF1Acowait uninstall [\u5DE5\u5177\u2026] [--global | --project]
 
-\u4ECE\u7528\u6237\u914D\u7F6E\uFF08~/.claude/settings.json\uFF09\u548C\u5F53\u524D\u9879\u76EE\uFF08.claude/settings.local.json\uFF09\u91CC
+\u4ECE\u7528\u6237\u914D\u7F6E\uFF08~/.claude/settings.json \u7B49\uFF09\u548C\u5F53\u524D\u9879\u76EE\uFF08.claude/settings.local.json \u7B49\uFF09\u91CC
 \u79FB\u9664 Cowait \u7684 hooks \u548C\u72B6\u6001\u680F\uFF0C\u5176\u4ED6\u914D\u7F6E\u4E0D\u52A8\u3002\u5378\u8F7D Cowait \u4E4B\u524D\u5148\u8FD0\u884C\u5B83\u3002
+  \u5DE5\u5177           \u53EA\u5904\u7406\u8FD9\u51E0\u4E2A\uFF08claude\u3001codex\u3001antigravity\u3001gemini\u3001qwen\uFF09\uFF0C\u4E0D\u5199\u5C31\u662F\u5168\u90E8
   --global       \u53EA\u5904\u7406\u7528\u6237\u914D\u7F6E
   --project      \u53EA\u5904\u7406\u5F53\u524D\u9879\u76EE`,
-    en: `Usage: cowait uninstall [--global | --project]
+    en: `Usage: cowait uninstall [tool\u2026] [--global | --project]
 
-Removes Cowait's hooks and status line from your user settings (~/.claude/settings.json)
-and this project's (.claude/settings.local.json); nothing else is touched.
+Removes Cowait's hooks and status line from your user settings (~/.claude/settings.json
+and the other tools') and this project's; nothing else is touched.
 Run it before removing Cowait.
+  tool           only these (claude, codex, antigravity, gemini, qwen); default: all of them
   --global       only the user settings
   --project      only this project`
   },
   doctor: {
     options: null,
-    zh: "\u7528\u6CD5\uFF1Acowait doctor\n\n\u81EA\u68C0\uFF1ANode\u3001hooks \u7684\u914D\u7F6E\u3001\u5B9E\u9645\u8FD0\u884C\u4E00\u6B21 Cowait \u81EA\u5DF1\u7684 hook\u3001\u6570\u636E\u76EE\u5F55\u3001Claude Code \u7684\u7248\u672C\u3002",
-    en: "Usage: cowait doctor\n\nChecks the setup: Node, the hooks in Claude Code's settings, a real run of Cowait's own hook, the data folder, Claude Code's version."
+    zh: "\u7528\u6CD5\uFF1Acowait doctor\n\n\u81EA\u68C0\uFF1ANode\u3001\u6BCF\u4E2A AI \u5DE5\u5177\u91CC hooks \u7684\u914D\u7F6E\u3001\u6309\u5B83\u4EEC\u7684\u65B9\u5F0F\u5B9E\u9645\u8FD0\u884C\u4E00\u6B21 hook\u3001\u6570\u636E\u76EE\u5F55\u3001Claude Code \u7684\u7248\u672C\u3002",
+    en: "Usage: cowait doctor\n\nChecks the setup: Node, the hooks in each tool's settings, a real run of the hook the way each tool does it, the data folder, Claude Code's version."
   },
   demo: {
     options: null,
@@ -33135,8 +33840,8 @@ Run it before removing Cowait.
   },
   split: {
     options: null,
-    zh: "\u7528\u6CD5\uFF1Acowait split\n\n\u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\uFF09\u3002",
-    en: "Usage: cowait split\n\nOpens the panel in a pane on the right (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2)."
+    zh: "\u7528\u6CD5\uFF1Acowait split\n\n\u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal\u3001tmux\u3001zellij\u3001WezTerm\u3001kitty\u3001iTerm2\u3001macOS \u4E0A\u7684 Ghostty\uFF09\u3002\n\u522B\u7684\u7EC8\u7AEF\u4F1A\u544A\u8BC9\u4F60\u600E\u4E48\u624B\u52A8\u5206\u3002",
+    en: "Usage: cowait split\n\nOpens the panel in a pane on the right (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2, Ghostty on macOS).\nElsewhere it says how to split by hand."
   },
   update: {
     options: null,
@@ -33187,7 +33892,7 @@ function stopBefore(cmd, args, lang) {
     console.log(c[lang]);
     return true;
   }
-  const unknown = c.options ? args.filter((a) => !c.options.includes(a)) : [];
+  const unknown = c.options ? args.filter((a) => !c.options.includes(a) && !(c.tools && (a === "all" || toolNamed(a)))) : [];
   if (!unknown.length) return false;
   console.log(lang === "zh" ? `\u4E0D\u8BA4\u8BC6\u7684\u53C2\u6570\uFF1A${unknown.join(" ")}\uFF08\u4EC0\u4E48\u90FD\u6CA1\u6539\uFF09
 ` : `Unknown option: ${unknown.join(" ")} (nothing was changed)
@@ -33199,11 +33904,12 @@ function stopBefore(cmd, args, lang) {
 function help(lang) {
   const zh = lang === "zh";
   console.log(
-    zh ? `Cowait v${version()} \u2014\u2014 \u628A\u7B49 Claude Code \u7684\u65F6\u95F4\u53D8\u6210\u6709\u7528\u7684\u65F6\u95F4
+    zh ? `Cowait v${version()} \u2014\u2014 \u628A\u7B49 AI \u5199\u4EE3\u7801\u7684\u65F6\u95F4\u53D8\u6210\u6709\u7528\u7684\u65F6\u95F4
 
 \u7528\u6CD5\uFF1A
   cowait                 \u6253\u5F00\u9762\u677F\uFF08\u653E\u5728 Claude Code \u65C1\u8FB9\u7684\u5206\u5C4F\u91CC\uFF09
   cowait install         \u63A5\u5165 Claude Code\uFF08\u5199\u5165 ~/.claude/settings.json\uFF0C\u4F1A\u5148\u5907\u4EFD\uFF09
+  cowait install codex   \u63A5\u5165\u522B\u7684 AI \u5DE5\u5177\uFF1Acodex\u3001antigravity\u3001gemini\u3001qwen\uFF0Call \u662F\u5168\u90E8
       --project          \u53EA\u88C5\u5230\u5F53\u524D\u9879\u76EE\uFF08.claude/settings.local.json\uFF09
       --yes              \u4E0D\u518D\u8BE2\u95EE\uFF0C\u76F4\u63A5\u5B89\u88C5\uFF08\u811A\u672C\u91CC\u7528\uFF09
       --statusline       \u540C\u65F6\u542F\u7528 Cowait \u72B6\u6001\u680F\uFF08\u4E0D\u4F1A\u8986\u76D6\u4F60\u5DF2\u6709\u7684\u72B6\u6001\u680F\uFF0C\u9664\u975E\u52A0 --force\uFF09
@@ -33211,7 +33917,7 @@ function help(lang) {
       --global / --project   \u53EA\u5904\u7406\u5176\u4E2D\u4E00\u5904
   cowait doctor          \u81EA\u68C0
   cowait demo [--fast]   \u7528\u6A21\u62DF\u7684 Claude \u4F1A\u8BDD\u8BD5\u73A9\uFF0C\u4E0D\u9700\u8981 Claude Code
-  cowait split           \u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2\uFF09
+  cowait split           \u5728\u53F3\u4FA7\u5206\u5C4F\u6253\u5F00\u9762\u677F\uFF08Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2 / Ghostty\uFF09
   cowait close           \u5173\u6389\u6B63\u5728\u8FD0\u884C\u7684\u9762\u677F
   cowait update [--yes]  \u68C0\u67E5\u65B0\u7248\u672C\u5E76\u7ED9\u51FA\u66F4\u65B0\u547D\u4EE4\uFF08git \u514B\u9686\u5B89\u88C5\u52A0 --yes \u76F4\u63A5 git pull\uFF09
   cowait learn "\u4E3B\u9898"    \u8BA9 AI \u51FA\u4E00\u7EC4\u5361\u7247 [-n 12]
@@ -33220,11 +33926,12 @@ function help(lang) {
   cowait config [\u952E \u503C]  \u67E5\u770B\u6216\u4FEE\u6539\u914D\u7F6E\uFF08\u53EA\u5199\u952E\uFF1A\u770B\u5B83\u73B0\u5728\u7684\u503C\uFF09
 
 \u6BCF\u4E2A\u547D\u4EE4\u7684\u8BE6\u7EC6\u8BF4\u660E\uFF1Acowait <\u547D\u4EE4> --help
-` : `Cowait v${version()} \u2014 turn time spent waiting on Claude Code into useful time
+` : `Cowait v${version()} \u2014 turn time spent waiting on your coding agent into useful time
 
 Usage:
   cowait                 open the panel (put it in a pane next to Claude Code)
   cowait install         hook into Claude Code (edits ~/.claude/settings.json, backs it up first)
+  cowait install codex   another AI tool: codex, antigravity, gemini, qwen, or all
       --project          install for the current project only (.claude/settings.local.json)
       --yes              skip the confirmation (for scripts)
       --statusline       also enable the Cowait status line (never replaces yours unless --force)
@@ -33232,7 +33939,7 @@ Usage:
       --global / --project   only one of them (nothing else is touched)
   cowait doctor          check the setup
   cowait demo [--fast]   try it with a simulated Claude session, no Claude Code needed
-  cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2)
+  cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2 / Ghostty)
   cowait close           quit the running panel
   cowait update [--yes]  check for a newer version and show how to update (--yes: git pull for clones)
   cowait learn "topic"   have AI write a flashcard deck [-n 12]

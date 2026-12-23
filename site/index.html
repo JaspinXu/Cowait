@@ -570,8 +570,13 @@ footer .grow { flex: 1; }
     </details>
     <details>
       <summary><span lang="zh-CN">支持哪些终端和系统？</span><span lang="en">Which terminals and systems?</span></summary>
-      <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏；在别的终端里（VS Code 和 JetBrains 的终端、macOS 自带的“终端”），它会告诉你那里怎么分屏，分好后在新窗格里运行 <code translate="no">cowait</code> 就行。</p>
-      <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2; elsewhere (VS Code's or a JetBrains terminal, macOS Terminal) it tells you how to split that one, then run <code translate="no">cowait</code> in the new pane.</p>
+      <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏（1.5 起还有 macOS 上的 Ghostty）；在别的终端里（VS Code 和 JetBrains 的终端、macOS 自带的“终端”），它会告诉你那里怎么分屏，分好后在新窗格里运行 <code translate="no">cowait</code> 就行。</p>
+      <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2 (from 1.5 also in Ghostty on macOS); elsewhere (VS Code's or a JetBrains terminal, macOS Terminal) it tells you how to split that one, then run <code translate="no">cowait</code> in the new pane.</p>
+    </details>
+    <details>
+      <summary><span lang="zh-CN">只能配 Claude Code 用吗？</span><span lang="en">Does it only work with Claude Code?</span></summary>
+      <p lang="zh-CN">1.5 起不是。Codex、Antigravity、Gemini CLI、Qwen Code 也能接入：<code translate="no">cowait install codex</code>，或者在欢迎页按 <code translate="no">a</code> 换。几个可以同时用，面板会说清是谁干完了。<a href="https://github.com/JaspinXu/Cowait/blob/main/README.zh-CN.md#支持哪些工具和终端">完整的对照表</a>里写了每一个的区别。</p>
+      <p lang="en">Not from 1.5 on. Codex, Antigravity, Gemini CLI and Qwen Code can be hooked up too: <code translate="no">cowait install codex</code>, or press <code translate="no">a</code> on the welcome screen. Several can run at once, and the panel says which one finished. What differs between them is in <a href="https://github.com/JaspinXu/Cowait#works-with">this table</a>.</p>
     </details>
     <details>
       <summary><span lang="zh-CN">能在 Claude Code 里用斜杠命令打开吗？</span><span lang="en">Can I open it with a slash command in Claude Code?</span></summary>

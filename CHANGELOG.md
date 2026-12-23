@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**Not only Claude Code**
+- **Codex, Antigravity, Gemini CLI and Qwen Code can be hooked up too**: `cowait install codex` (or `antigravity`, `gemini`, `qwen`, `all`), or `a` on the welcome screen when more than one is on your machine. Turns, files, notes, coins and tests work as they do with Claude Code. The panel calls each agent by its name and says which one finished; totals over several of them say "AI". `uninstall` and `doctor` know them all, and doctor runs the hook through the same shell the tool uses.
+- **Codex asks you to trust new hooks**: the panel and `cowait install` say so (`/hooks` in Codex). A project's settings file that is committed to git is never written to.
+- Tried end to end with a real Codex session on Windows: a patch over several files, files changed by a command, and a note Codex acted on mid-turn. The other three are built and tested from their documentation.
+
+**Splits that work whatever your shell**
+- **`cowait split` opens the pane in Ghostty on macOS** (1.3 or newer).
+- **tmux and iTerm2 no longer read the command with your shell**: fish, Nushell and PowerShell users could get an error instead of a panel, and so could anyone with a quote in the folder's name.
+- **More terminals say their own key**: Ghostty on Linux, Warp, Konsole, Terminator, Tilix; GNOME Terminal and Alacritty, which have no panes, point to a second window or tmux.
+- A panel opened from a shell that Codex, Gemini CLI or Qwen Code started no longer comes up without colours.
+
 **Pip shows you around**
 - **The welcome screen has a face and one question.** Pip, the robot from Friday Ship, says in a line what the panel does; the choices are key caps, and under Enter it says which file hooking up changes. In a pane under 56 columns or without colours the text has the whole width.
 - **Pip is there while you wait for Claude's first change, and smiles when everything is read.**

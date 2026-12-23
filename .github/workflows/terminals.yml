@@ -1,0 +1,74 @@
+name: Terminals
+
+# `cowait split` in the terminals themselves, not in a table of expected arguments: each one is opened
+# and has to end up with a running panel beside it. Runs when that code changes, and by hand.
+
+on:
+  push:
+    branches: [main, terminals]
+    paths: [src/runtime.ts, test/terminals.test.ts, .github/workflows/terminals.yml]
+  pull_request:
+    paths: [src/runtime.ts, test/terminals.test.ts, .github/workflows/terminals.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  split:
+    name: ${{ matrix.terminal }} (${{ startsWith(matrix.os, 'macos') && 'macOS' || 'Linux' }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # With tmux, every shell too: as the one panes open with, and reading the line typed into iTerm2.
+          - { os: ubuntu-latest, terminal: tmux, shells: 'bash,zsh,fish,nu,pwsh', apt: 'tmux zsh fish', brew: nushell }
+          - { os: ubuntu-latest, terminal: zellij, apt: tmux, brew: zellij }
+          - { os: ubuntu-latest, terminal: kitty, apt: 'kitty libgl1-mesa-dri' }
+          - { os: ubuntu-latest, terminal: wezterm, apt: './wezterm.deb libegl1 libgl1-mesa-dri' }
+          # No kitty here: it needs OpenGL, which GitHub's Macs don't have.
+          - { os: macos-latest, terminal: tmux, shells: 'bash,zsh,fish,nu,pwsh', brew: tmux fish nushell }
+          - { os: macos-latest, terminal: zellij, brew: tmux zellij }
+          - { os: macos-latest, terminal: wezterm, cask: wezterm }
+          - { os: macos-latest, terminal: iterm2, cask: iterm2 }
+          - { os: macos-latest, terminal: ghostty, cask: ghostty }
+    env:
+      COWAIT_TERMINALS: ${{ matrix.terminal }}
+      COWAIT_SHELLS: ${{ matrix.shells }}
+      LIBGL_ALWAYS_SOFTWARE: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - if: matrix.terminal == 'wezterm' && runner.os == 'Linux'
+        run: curl -fsSLo wezterm.deb https://github.com/wezterm/wezterm/releases/download/20240203-110809-5046fc22/wezterm-20240203-110809-5046fc22.Ubuntu22.04.deb
+      - if: matrix.apt
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox ${{ matrix.apt }}
+      - if: matrix.brew
+        run: |
+          [ "$RUNNER_OS" = macOS ] || { eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"; }
+          brew install -q ${{ matrix.brew }}
+      - if: matrix.cask
+        run: |
+          brew install -q --cask ${{ matrix.cask }}
+          # Nobody is here to answer "downloaded from the internet" and "wants to control": answer them now.
+          for app in WezTerm iTerm Ghostty; do [ ! -d "/Applications/$app.app" ] || xattr -dr com.apple.quarantine "/Applications/$app.app" || true; done
+          for app in iTerm Ghostty; do [ ! -d "/Applications/$app.app" ] || /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/$app.app"; done
+          db="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
+          # Whoever may already script Finder on this machine may script these two as well.
+          for app in com.googlecode.iterm2 com.mitchellh.ghostty; do
+            sqlite3 "$db" "create temp table t as select * from access where service='kTCCServiceAppleEvents' and indirect_object_identifier='com.apple.finder'; update t set indirect_object_identifier='$app', indirect_object_code_identity=null; insert or replace into access select * from t;"
+          done
+      - run: npm ci && npm run build
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1600x900x24 +extension GLX" sh -c 'openbox & sleep 2; npx vitest run test/terminals.test.ts'
+      - if: runner.os == 'macOS'
+        run: npx vitest run test/terminals.test.ts

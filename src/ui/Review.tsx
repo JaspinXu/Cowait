@@ -10,6 +10,7 @@ import { addNote } from '../feedback.js';
 import { editor } from '../editor.js';
 import { safeText } from '../events.js';
 import { normPath } from '../paths.js';
+import { AGENTS } from '../agents.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
 import { InputLine, Para, fit, newNoteId, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
@@ -174,6 +175,8 @@ function turnLine(g: TurnGroup, st: State, lang: Lang, now: number, manyProjects
   const start = m?.start ?? g.cards[0].t;
   const bits: string[] = [];
   const running = isRunning(m, st);
+  // Several coding agents in use: say whose turn it was.
+  if (st.agents.length > 1) bits.push(AGENTS[m?.agent ?? 'claude'].name);
   bits.push(running ? t(lang, 'rv_running') : t(lang, 'rv_ago', { t: fmtAgo(now - (m?.end ?? g.cards[g.cards.length - 1].last ?? start), lang) }));
   if (m?.end) bits.push(t(lang, 'rv_took', { t: fmtDur(m.end - m.start) }));
   if (m?.pass) bits.push(t(lang, 'rv_pass'));
@@ -185,7 +188,7 @@ function turnLine(g: TurnGroup, st: State, lang: Lang, now: number, manyProjects
 
 // ---------------------------------------------------------------- component
 
-export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, demoKey, toast, setHint, focusTurn, clearFocus }: ModeProps) {
+export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, setupCmd = 'cowait install', setupNotes, demoKey, toast, setHint, focusTurn, clearFocus }: ModeProps) {
   const groups = useMemo(() => reviewGroups(st), [st.review, st.turns]);
   const flat = useMemo(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState<string | null>(null);
@@ -339,9 +342,10 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     // The note waits for the session that made the change, so that session decides when Claude sees it.
     const owner = target.sid ? st.sessions[target.sid] : undefined;
     const soon = owner ? owner.status !== 'idle' : busy;
+    const whose = owner && (owner.agent ?? 'claude');
     if (!relay) toast(t(lang, quick ? 'rv_flag_local_quick' : 'rv_flag_local', { n: gain }), 'yellow');
-    else if (quick) toast(t(lang, 'rv_queued_quick'), 'yellow');
-    else toast(t(lang, soon ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }), 'cyan');
+    else if (quick) toast(t(lang, 'rv_queued_quick', {}, whose), 'yellow');
+    else toast(t(lang, soon ? 'rv_queued_busy' : 'rv_queued_idle', { n: gain }, whose), 'cyan');
     setScroll(0);
   };
 
@@ -405,6 +409,9 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
                   <Text bold color="cyan">
                     {t(lang, 'rv_wait')}
                   </Text>
+                  {(setupNotes ?? []).map((s) => (
+                    <Para key={s} text={s} width={w} color="yellow" />
+                  ))}
                   <Para text={t(lang, 'rv_wait_d')} width={w} color="gray" />
                 </>
               ) : setup ? (
@@ -414,10 +421,10 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
                   </Text>
                   {setup === 'hook' ? (
                     <Click onClick={() => pressKey('i')}>
-                      <Para text={t(lang, 'rv_setup_cmd')} width={w} />
+                      <Para text={t(lang, 'rv_setup_cmd', { cmd: setupCmd })} width={w} />
                     </Click>
                   ) : (
-                    <Para text={t(lang, 'rv_setup_home')} width={w} />
+                    <Para text={t(lang, 'rv_setup_home', { cmd: setupCmd })} width={w} />
                   )}
                   <Para text={t(lang, demoKey ? 'rv_setup_then_d' : 'rv_setup_then')} width={w} color="gray" />
                 </>
@@ -465,7 +472,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
   // ---------------------------------------------------------------- a file of a turn
   const gi = groups.findIndex((g) => g.key === group.key);
   // Titles and paths saved by older versions can still hold raw control sequences.
-  const title = safeText(group.meta?.title ?? t(lang, 'rv_untitled'));
+  const title = safeText(group.meta?.title ?? t(lang, 'rv_untitled', {}, group.meta?.agent ?? 'claude'));
   const pos = groups.length > 1 ? t(lang, 'rv_turn', { i: gi + 1, n: groups.length }) : '';
   const file = safeText(rel(card.file, card.cwd));
   const n = parts(card);

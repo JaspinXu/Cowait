@@ -510,6 +510,24 @@ describe('first run', () => {
       app.unmount();
     }));
 
+  it('with several coding agents here, a chooses which one Enter hooks up, and says what is left to do', () =>
+    withHome(async () => {
+      const proj = tempDir('proj-');
+      const app = renderSized(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint tools={['claude', 'codex']} cwd={proj} />, 60, 26);
+      await until(() => app.lastFrame().includes('hook into Claude Code'));
+      expect(app.lastFrame()).toMatch(/^ a +Hook up Codex instead/m);
+      expect(widest(app.lastFrame())).toBeLessThanOrEqual(60);
+      app.stdin.write('a');
+      await until(() => app.lastFrame().includes('hook into Codex'));
+      expect(app.lastFrame()).toContain('.codex/hooks.json');
+      expect(app.lastFrame()).toContain('Waiting for Codex');
+      app.stdin.write('\r');
+      await until(() => fs.existsSync(path.join(proj, '.codex', 'hooks.json')));
+      expect(fs.existsSync(path.join(proj, '.claude'))).toBe(false);
+      await until(() => app.lastFrame().includes('/hooks'));
+      app.unmount();
+    }));
+
   it('the home folder and a drive root are not project folders', () =>
     withHome(async (fake) => {
       expect(projectFolder(fake)).toBe(false);

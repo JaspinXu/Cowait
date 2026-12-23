@@ -11,7 +11,7 @@
 
 ## 1. Cowait 是什么
 
-放在 Claude Code 旁边分屏里的终端面板：Claude 每干完一轮，按文件列出这一轮改了什么；按一个键通过，写一句话 Claude 下一步就看到（不打断它）。等的时候同一个面板里有游戏和抽认卡。五个页面，键盘和鼠标都能用：
+放在 Claude Code（1.5 起也可以是 Codex、Antigravity、Gemini CLI、Qwen Code）旁边分屏里的终端面板：Claude 每干完一轮，按文件列出这一轮改了什么；按一个键通过，写一句话 Claude 下一步就看到（不打断它）。等的时候同一个面板里有游戏和抽认卡。五个页面，键盘和鼠标都能用：
 
 - **审阅**：按轮分组的改动卡片，`y`/`n`/`Y`/`s`/`o`；只有在屏幕上停够时间的才算“看过”
 - **游戏**：周五上线（像素视觉小说）、捉虫地牢、栈机谜题、代码速打
@@ -29,10 +29,10 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.4.0** 已发布（2026-12-12；npm `cowait-cli`、GitHub Release 五个平台、官网）。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`（现有：Pip 欢迎页、一周打卡、npx 护栏），**用户说发才发** |
+| 版本 | **1.4.0** 已发布（2026-12-12；npm `cowait-cli`、GitHub Release 五个平台、官网）。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`（现有：Pip 欢迎页、一周打卡、npx 护栏、别的 AI 工具、Ghostty 和不挑 shell 的分屏；下一版是 1.5.0，README 和官网已经写“1.5 起”），**用户说发才发** |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
-| 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务。README 用 CI 徽章，测试数不写死 |
+| 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
 | 用户全局配置 | `~/.claude/settings.json` 没装 Cowait |
 | 在等别人的、本机装了什么 | 见 [docs/maintainer.md](docs/maintainer.md) |
 
@@ -58,7 +58,7 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 ## 4. 必须遵守的约定
 
 - **产品名中英文都只叫 Cowait。**
-- **改 `~/.claude/settings.json`（全局）之前必须得到用户明确同意。** 默认用 `--project`。
+- **改 `~/.claude/settings.json`（全局）之前必须得到用户明确同意。** 默认用 `--project`。别的工具的全局配置（`~/.codex/hooks.json` 等）一样。
 - **对外发布的动作先问用户**：npm publish、打 release tag、改 GitHub Pages 设置。改 `site/` 或 `docs/media` 推到 main 是正常提交（会自动部署）。发版流程见 [docs/maintainer.md](docs/maintainer.md)。
 - **仓库是公开的**：提交前确认没有密钥和隐私信息。Pane 那个问题的细节不要写进仓库（只写“已私下报告”）。
 - **用户电脑上一切放 G 盘**（C 盘快满了）：npm 缓存 `G:\Cowait\.npm-cache`，录图临时文件 `data/.media`，草稿 `data/scratch`。
@@ -77,11 +77,13 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 ```
 src/
   hook.ts            hook 入口（runHookProcess）；dist/hook.js 和 `cowait hook` 共用。无依赖、永远 exit 0
+  agents.ts          别的 AI 工具的 payload ↔ Claude Code 的形状（`--agent=`）；Codex 补丁
   events.ts          payload → 紧凑事件（promptTitle：第一行，最多 60 字）；safeText 清掉终端转义
   feedback.ts        留言队列：按项目和会话原子认领
   shelledits.ts      Bash/PowerShell 命令改了哪些文件（git status + mtime 窗口 + git diff）
   testdetect.ts      测试命令识别
-  install.ts         settings.json 合并/还原、状态栏
+  install.ts         Claude Code 的 settings.json 合并/还原、状态栏
+  tools.ts           每个工具的配置文件、检测、安装/卸载/修复、给各种 shell 的命令行
   runtime.ts         版本、独立可执行文件、isTrial（npx 试玩不写 hook）、splitPlan（各终端怎么分屏）、manualSplit（分不了时怎么手动分）
   exepath.ts         安全地找程序（见第 4 节）；cli.ts、hook.ts 最先 import
   editor.ts          审阅页 `o`：找编辑器、算命令、Windows 上 .cmd 怎么安全启动
@@ -115,6 +117,8 @@ promo/               宣传片的源（见 promo/README.md）
 | 一个设置 | `src/config.ts`（类型、默认值、`SETTING_RULES`），`ui/Me.tsx` 的 `toggles` | 两份 README 的配置表（`test/cli.test.ts` 会查） |
 | 奖励和数字 | `engine/economy.ts`、`engine/progress.ts`、`game/*.ts` | `docs/architecture.md` 的关键数字，README 的货币表 |
 | hook 记什么 | `src/events.ts`、`src/hook.ts` | 用真的 `claude -p` 验证（坑 22、25） |
+| 支持一个新的 AI 工具 | `src/agents.ts`、`src/tools.ts` 的表 | `test/agents.test.ts`、架构文档那一节；用真的会话验证（坑 37） |
+| 支持一个新的终端 | `runtime.ts` 的 `splitPlan` / `manualSplit` | `test/terminals.test.ts`（真终端，CI 里跑） |
 | 审阅怎么分组 | `engine/reducer.ts` | `test/turns.test.tsx`、`test/review.test.ts` |
 | 自动切到哪一页 | `engine/predict.ts` 的 `chooseMode` | `test/engine.test.ts` |
 | 周五上线的剧情 | `game/fridayScript.ts` | 先跑 `test/friday.test.ts`（坑 18） |
@@ -153,6 +157,7 @@ Claude Code ──hooks──▶ hook ──append──▶ <数据目录>/event
 - **状态和文件**：`normalizeState` 新字段要显式给默认值（5）；JSON 读取走 `parseJson`（BOM，7）；`dist/cli.js` 强制 LF（8）。
 - **真实验证**：hook 能不能跑要用真的 `claude -p` 测（22）；Claude 也用 shell 命令改文件（25）；从 Claude Code 里开的面板带着它的环境变量（29）。
 - **在用户的 Windows 桌面上实测**（真终端、窗口、手机）：先读 19、20、29、30、32–34、36。
+- **别的 AI 工具**：Codex 的 hook 没被信任时不报错也不跑（37）；一行命令要同时过 cmd 和 PowerShell（38）。文案里照旧写 Claude，`t()` 会换名字；说单个会话的新文案，键名用 `i18n.ts` 里 `ABOUT_NOW` 的前缀。
 - **用脚本写文件**：Python 普通字符串里的 `\b`、`\a` 会变成看不见的控制字符（35）。
 
 ## 9. 会话结束前

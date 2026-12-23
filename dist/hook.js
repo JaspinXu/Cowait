@@ -29,6 +29,7 @@ function onPath(name, env = process.env, platform = process.platform) {
 // src/hook.ts
 import fs5 from "node:fs";
 import { pathToFileURL } from "node:url";
+import path8 from "node:path";
 
 // src/paths.ts
 import os from "node:os";
@@ -176,6 +177,209 @@ function appendLine(file, line) {
   fs2.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
 }
 
+// src/agents.ts
+import path5 from "node:path";
+var AGENT_IDS = ["claude", "codex", "antigravity", "gemini", "qwen"];
+var AGENTS = {
+  claude: { name: "Claude", product: "Claude Code" },
+  codex: { name: "Codex", product: "Codex" },
+  antigravity: { name: "Antigravity", product: "Antigravity" },
+  gemini: { name: "Gemini", product: "Gemini CLI" },
+  qwen: { name: "Qwen", product: "Qwen Code" }
+};
+var AGENT_FLAG = "--agent=";
+function agentFromArgs(args) {
+  const id = args.find((a) => a.startsWith(AGENT_FLAG))?.slice(AGENT_FLAG.length);
+  return AGENT_IDS.find((a) => a === id) ?? "claude";
+}
+var str = (v) => typeof v === "string" ? v : "";
+var obj = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+function absolute(file, cwd) {
+  if (!file || path5.isAbsolute(file) || /^[a-z]:[\\/]/i.test(file) || !cwd) return file;
+  return path5.join(cwd, file);
+}
+var MAX_PATCH_FILES = 40;
+function parsePatch(patch, cwd = "") {
+  const out = [];
+  let file = "";
+  let added = null;
+  let edits = null;
+  const flush = () => {
+    if (file && added) out.push({ tool_name: "Write", tool_input: { file_path: file, content: added.join("\n") }, tool_response: { type: "create" } });
+    else if (file && edits) {
+      const changed = edits.map((e) => ({ old_string: e.old.join("\n"), new_string: e.new.join("\n") })).filter((e) => e.old_string !== e.new_string);
+      if (changed.length === 1) out.push({ tool_name: "Edit", tool_input: { file_path: file, ...changed[0] } });
+      else if (changed.length) out.push({ tool_name: "MultiEdit", tool_input: { file_path: file, edits: changed } });
+    }
+    file = "";
+    added = null;
+    edits = null;
+  };
+  for (const raw of patch.split("\n")) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const head = /^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$/.exec(line);
+    if (head) {
+      const name = absolute(head[2].trim(), cwd);
+      if (head[1] === "Move to") {
+        if (file) file = name;
+        continue;
+      }
+      flush();
+      if (head[1] === "Add File") [file, added] = [name, []];
+      else if (head[1] === "Update File") [file, edits] = [name, []];
+      continue;
+    }
+    if (/^\*\*\* (Begin|End) Patch/.test(line)) {
+      flush();
+      continue;
+    }
+    if (added) {
+      if (line.startsWith("+")) added.push(line.slice(1));
+      continue;
+    }
+    if (!edits) continue;
+    const list = edits;
+    if (line.startsWith("@@")) {
+      list.push({ old: [], new: [] });
+      continue;
+    }
+    if (line.startsWith("*** End of File")) continue;
+    if (!list.length) list.push({ old: [], new: [] });
+    const cur = list[list.length - 1];
+    if (line.startsWith("-")) cur.old.push(line.slice(1));
+    else if (line.startsWith("+")) cur.new.push(line.slice(1));
+    else if (line.startsWith(" ") || line === "") {
+      cur.old.push(line.slice(1));
+      cur.new.push(line.slice(1));
+    }
+  }
+  flush();
+  return out.slice(0, MAX_PATCH_FILES);
+}
+var failedText = (r) => typeof r === "string" && /^\s*(?:Exit code: (?!0\b)-?\d+|apply_patch verification failed|error[:\s])/i.test(r);
+function fromCodex(p) {
+  if (p.hook_event_name === "PermissionRequest") return asksPermission(p, "codex", str(p.tool_name));
+  if (p.hook_event_name === "PostToolUse" && p.tool_name === "apply_patch")
+    return { ...p, tool_response: void 0, edits: failedText(p.tool_response) ? [] : parsePatch(str(p.tool_input?.command), str(p.cwd)) };
+  return p;
+}
+function asksPermission(p, agent, tool) {
+  return { ...p, hook_event_name: "Notification", notification_type: "permission_prompt", message: `${AGENTS[agent].name} needs your permission to use ${tool || "a tool"}` };
+}
+function readUnified(diff) {
+  const out = [];
+  for (const line of diff.split("\n")) {
+    const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (h) out.push({ oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] });
+    else if (out.length && /^[ +-]/.test(line)) out[out.length - 1].lines.push(line.endsWith("\r") ? line.slice(0, -1) : line);
+  }
+  return out.filter((h) => h.lines.length);
+}
+function contentText(c) {
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) return c.map((x) => typeof x === "string" ? x : str(x?.text)).join("\n");
+  return str(obj(c).text);
+}
+function fromGeminiTool(p) {
+  const input = obj(p.tool_input);
+  const resp = obj(p.tool_response);
+  const base = { ...p, hook_event_name: "PostToolUse", edits: void 0 };
+  switch (p.tool_name) {
+    case "run_shell_command":
+      return { ...base, tool_name: "Bash", tool_response: { output: contentText(resp.llmContent) } };
+    case "write_file":
+    case "replace":
+    case "edit": {
+      if (resp.error) return { ...base, tool_response: void 0, edits: [] };
+      const shown = obj(resp.returnDisplay);
+      const file = absolute(str(input.file_path) || str(shown.filePath), str(p.cwd));
+      const created = shown.isNewFile === true || p.tool_name !== "write_file" && !str(input.old_string) && !!str(input.new_string) && !str(shown.originalContent);
+      const patch = typeof shown.fileDiff === "string" ? readUnified(shown.fileDiff) : [];
+      const tool_response = { type: created ? "create" : "update", structuredPatch: patch };
+      if (p.tool_name === "write_file" || created)
+        return { ...base, tool_response: void 0, edits: [{ tool_name: "Write", tool_input: { file_path: file, content: str(input.content) || str(input.new_string) }, tool_response }] };
+      return { ...base, tool_response: void 0, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: str(input.old_string), new_string: str(input.new_string) }, tool_response }] };
+    }
+    default:
+      return base;
+  }
+}
+function fromGemini(p) {
+  switch (p.hook_event_name) {
+    case "BeforeAgent":
+      return { ...p, hook_event_name: "UserPromptSubmit" };
+    case "AfterTool":
+      return fromGeminiTool(p);
+    case "AfterAgent":
+      return { ...p, hook_event_name: "Stop" };
+    case "Notification":
+      return p.notification_type === "ToolPermission" ? asksPermission(p, "gemini", str(obj(p.details).tool_name) || str(obj(p.details).title)) : null;
+    default:
+      return p;
+  }
+}
+function fromQwen(p) {
+  return p.hook_event_name === "PostToolUse" ? fromGeminiTool(p) : p;
+}
+function fromAntigravity(p, phase) {
+  const id = str(p.conversationId);
+  const root = str(p.rootConversationId) || id;
+  const cwd = str(p.cwd) || (Array.isArray(p.workspacePaths) ? str(p.workspacePaths[0]) : "");
+  const inSubagent = root !== id;
+  const base = { hook_event_name: "", session_id: root || void 0, cwd, ...inSubagent ? { agent_id: id } : {} };
+  switch (p.hookEventName) {
+    case "PreInvocation": {
+      if (inSubagent) return null;
+      const fresh = phase === void 0 || phase === "idle" || phase === "busy" && p.invocationNum === 0;
+      return fresh ? { ...base, hook_event_name: "UserPromptSubmit", prompt: str(p.lastUserInput) } : { ...base, hook_event_name: "BetweenSteps" };
+    }
+    case "PostToolUse": {
+      const args = obj(obj(p.toolCall).args);
+      const name = str(obj(p.toolCall).name);
+      const done = { ...base, hook_event_name: "PostToolUse", tool_name: name };
+      const file = absolute(str(args.Path), cwd);
+      if (name === "run_command") return { ...done, tool_name: "Bash", tool_input: { command: str(args.CommandLine) }, tool_response: { output: str(p.result) || str(p.error) } };
+      if (name !== "write_file" && name !== "edit_file") return done;
+      if (str(p.error)) return { ...done, edits: [] };
+      if (name === "edit_file") return { ...done, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: str(args.Target), new_string: str(args.Replacement) } }] };
+      if (args.Append === true) return { ...done, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: "", new_string: str(args.Content) } }] };
+      return { ...done, edits: [{ tool_name: "Write", tool_input: { file_path: file, content: str(args.Content) } }] };
+    }
+    case "Stop":
+      if (inSubagent) return null;
+      if (p.terminationReason === "ERROR") return { ...base, hook_event_name: "StopFailure", error: "unknown", last_assistant_message: str(p.error) };
+      return { ...base, hook_event_name: "Stop", stop_hook_active: p.continuationActive === true };
+    default:
+      return null;
+  }
+}
+function readPayload(agent, p, phase) {
+  if (!p || typeof p !== "object") return null;
+  if (agent === "codex") return fromCodex(p);
+  if (agent === "gemini") return fromGemini(p);
+  if (agent === "qwen") return fromQwen(p);
+  if (agent === "antigravity") return fromAntigravity(p, phase);
+  return p;
+}
+var conversationOf = (p) => str(p?.session_id) || str(p?.rootConversationId) || str(p?.conversationId);
+function takesNotes(agent, event) {
+  if (event === "UserPromptSubmit") return true;
+  return agent === "antigravity" ? event === "BetweenSteps" : event === "PostToolUse";
+}
+function noteReply(agent, event, text) {
+  if (event === "Stop") {
+    if (agent === "antigravity") return JSON.stringify({ decision: "continue", reason: text });
+    return JSON.stringify({ decision: agent === "gemini" ? "deny" : "block", reason: text });
+  }
+  if (agent === "antigravity") return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
+  const own = agent === "gemini" ? event === "UserPromptSubmit" ? "BeforeAgent" : "AfterTool" : event;
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: own, additionalContext: text } });
+}
+function quietReply(agent, event) {
+  if (agent !== "antigravity") return null;
+  return event === "Stop" ? '{"decision":"stop"}' : "{}";
+}
+
 // src/testdetect.ts
 var RUNNERS = /* @__PURE__ */ new Set(["jest", "vitest", "mocha", "ava", "pytest", "py.test", "tox", "nox", "rspec", "phpunit", "ctest", "unittest"]);
 var WRAPPERS = /* @__PURE__ */ new Set(["npx", "bunx", "uvx", "time", "sudo", "exec", "env", "command"]);
@@ -295,27 +499,27 @@ function safeText(s, multiline = false) {
   return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "").replace(BIDI, "\u2047");
 }
 function clip(s, max = MAX_TEXT) {
-  const str2 = typeof s === "string" ? s : "";
-  return str2.length > max ? str2.slice(0, max) + "\n\u2026" : str2;
+  const str3 = typeof s === "string" ? s : "";
+  return str3.length > max ? str3.slice(0, max) + "\n\u2026" : str3;
 }
 var lineCount = (s) => s ? s.split("\n").length : 0;
 function body(s, max = MAX_TEXT) {
-  const full = str(s);
+  const full = str2(s);
   if (full.length <= max) return { text: safeText(full, true), cut: 0 };
   const end = full.lastIndexOf("\n", max);
   const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
   return { text: safeText(kept, true), cut: lineCount(full) - lineCount(kept) };
 }
-function str(v) {
+function str2(v) {
   return typeof v === "string" ? v : "";
 }
 var TITLE_MAX = 60;
 var MACHINE = /^\s*<(agent-message|task-notification|cross-session-message|teammate-message)[\s>]/;
 function machinePrompt(prompt) {
-  return MACHINE.test(str(prompt));
+  return MACHINE.test(str2(prompt));
 }
 function promptTitle(prompt) {
-  const line = str(prompt).split(/\r?\n/).map((x) => safeText(x).replace(/\s+/g, " ").trim()).find(Boolean);
+  const line = str2(prompt).split(/\r?\n/).map((x) => safeText(x).replace(/\s+/g, " ").trim()).find(Boolean);
   if (!line) return void 0;
   const chars = Array.from(line);
   return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join("") + "\u2026" : line;
@@ -346,7 +550,7 @@ function hunk(old, next, cut, max = MAX_TEXT) {
   return { old: o.text, new: n.text };
 }
 function editInfo(tool, input, resp) {
-  const file = safeText(str(input?.file_path) || str(input?.notebook_path) || str(resp?.filePath));
+  const file = safeText(str2(input?.file_path) || str2(input?.notebook_path) || str2(resp?.filePath));
   if (!file) return void 0;
   const cut = { add: 0, del: 0 };
   const patch = readPatch(resp, cut);
@@ -359,8 +563,8 @@ function editInfo(tool, input, resp) {
       const edits = Array.isArray(input?.edits) ? input.edits : [];
       if (!patch)
         for (const e of edits.slice(12)) {
-          cut.del += lineCount(str(e?.old_string));
-          cut.add += lineCount(str(e?.new_string));
+          cut.del += lineCount(str2(e?.old_string));
+          cut.add += lineCount(str2(e?.new_string));
         }
       info = { file, kind: "multiedit", patch, hunks: patch ? void 0 : edits.slice(0, 12).map((e) => hunk(e?.old_string, e?.new_string, cut, 1500)) };
       break;
@@ -385,14 +589,14 @@ function editInfo(tool, input, resp) {
   return info;
 }
 function bashInfo(input, resp) {
-  const cmd = str(input?.command);
+  const cmd = str2(input?.command);
   if (!cmd) return void 0;
   const test = isTestCommand(cmd);
   let result = "unknown";
   if (test && !resp?.interrupted) {
-    const out = typeof resp === "string" ? resp : `${str(resp?.stdout)}
-${str(resp?.stderr)}
-${str(resp?.output)}`;
+    const out = typeof resp === "string" ? resp : `${str2(resp?.stdout)}
+${str2(resp?.stderr)}
+${str2(resp?.output)}`;
     result = testOutcome(out);
   }
   return { test, result };
@@ -400,8 +604,8 @@ ${str(resp?.output)}`;
 var SHELL_TOOLS = /* @__PURE__ */ new Set(["Bash", "PowerShell"]);
 function toEvent(p, now, opts = {}) {
   if (!p || typeof p !== "object") return null;
-  const sid = str(p.session_id) || "unknown";
-  const cwd = safeText(str(p.cwd));
+  const sid = str2(p.session_id) || "unknown";
+  const cwd = safeText(str2(p.cwd));
   switch (p.hook_event_name) {
     case "UserPromptSubmit": {
       if (machinePrompt(p.prompt)) return { t: now, k: "prompt", sid, cwd, sys: true };
@@ -411,10 +615,12 @@ function toEvent(p, now, opts = {}) {
       return ev;
     }
     case "PostToolUse": {
-      const tool = safeText(str(p.tool_name)) || "tool";
+      const tool = safeText(str2(p.tool_name)) || "tool";
       const ev = { t: now, k: "tool", sid, cwd, tool };
-      const edit = editInfo(tool, p.tool_input, p.tool_response);
-      if (edit) ev.edit = edit;
+      const parts = Array.isArray(p.edits) ? p.edits.map((e) => editInfo(str2(e?.tool_name), e?.tool_input, e?.tool_response)).filter((e) => e !== void 0) : [];
+      const edit = parts.length === 1 ? parts[0] : editInfo(tool, p.tool_input, p.tool_response);
+      if (parts.length > 1) ev.edits = parts;
+      else if (edit) ev.edit = edit;
       if (SHELL_TOOLS.has(tool)) {
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;
@@ -424,15 +630,15 @@ function toEvent(p, now, opts = {}) {
     case "Stop":
       return { t: now, k: "stop", sid, cwd };
     case "StopFailure": {
-      const err = str(p.error);
+      const err = str2(p.error);
       const ev = { t: now, k: "stop", sid, cwd, err: /^[a-z_]{1,40}$/.test(err) ? err : "unknown" };
-      const why = str(p.last_assistant_message).split(/\r?\n/).map((x) => safeText(x).trim()).find(Boolean);
+      const why = str2(p.last_assistant_message).split(/\r?\n/).map((x) => safeText(x).trim()).find(Boolean);
       if (why) ev.why = Array.from(why).slice(0, 120).join("");
       return ev;
     }
     case "Notification": {
       const ev = { t: now, k: "notify", sid, cwd, msg: safeText(clip(p.message, 200)) };
-      const nt = str(p.notification_type);
+      const nt = str2(p.notification_type);
       if (nt) ev.nt = nt.slice(0, 40);
       return ev;
     }
@@ -445,7 +651,7 @@ function toEvent(p, now, opts = {}) {
 
 // src/shelledits.ts
 import fs3 from "node:fs";
-import path5 from "node:path";
+import path6 from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 var MAX_SHELL_FILES = 40;
@@ -591,10 +797,10 @@ function readOnlyCommand(command) {
   return true;
 }
 function gitRoot(dir) {
-  let d = path5.resolve(dir);
+  let d = path6.resolve(dir);
   for (; ; ) {
-    if (fs3.existsSync(path5.join(d, ".git"))) return d;
-    const up = path5.dirname(d);
+    if (fs3.existsSync(path6.join(d, ".git"))) return d;
+    const up = path6.dirname(d);
     if (up === d) return null;
     d = up;
   }
@@ -678,7 +884,7 @@ function headIsBinary(file) {
   }
 }
 function slowMarker(root) {
-  return path5.join(dataDir(), "slowgit", createHash("sha1").update(path5.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+  return path6.join(dataDir(), "slowgit", createHash("sha1").update(path6.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
 }
 function recentTimeouts(root, now) {
   const times = readJson(slowMarker(root), []);
@@ -703,9 +909,9 @@ function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_
 }
 function plainRepo(dir) {
   try {
-    const gitDir = path5.join(dir, ".git");
+    const gitDir = path6.join(dir, ".git");
     if (!fs3.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include/i.test(fs3.readFileSync(path5.join(gitDir, "config"), "utf8"));
+    return !/fsmonitor|filter|include/i.test(fs3.readFileSync(path6.join(gitDir, "config"), "utf8"));
   } catch {
     return false;
   }
@@ -733,11 +939,11 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
     if (Date.now() > ctx.end) break;
     if (s.untracked && s.rel.endsWith("/")) {
-      if (nested.length < nestedMax && plainRepo(path5.join(root, s.rel))) nested.push(path5.join(root, s.rel));
+      if (nested.length < nestedMax && plainRepo(path6.join(root, s.rel))) nested.push(path6.join(root, s.rel));
       continue;
     }
     try {
-      const m = fs3.lstatSync(path5.join(root, s.rel));
+      const m = fs3.lstatSync(path6.join(root, s.rel));
       if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
     } catch {
     }
@@ -765,11 +971,11 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   return edits;
 }
 function newFileEdit(root, c) {
-  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell", created: true, mtime: Math.floor(c.mtime) };
+  const base = { file: safeText(path6.join(root, c.rel)), kind: "shell", created: true, mtime: Math.floor(c.mtime) };
   if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
   let buf;
   try {
-    buf = fs3.readFileSync(path5.join(root, c.rel));
+    buf = fs3.readFileSync(path6.join(root, c.rel));
   } catch {
     return null;
   }
@@ -779,8 +985,8 @@ function newFileEdit(root, c) {
   return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }]);
 }
 function changedFileEdit(root, c, hunks) {
-  const base = { file: safeText(path5.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) };
-  if (hunks === "binary" || hunks?.length && headIsBinary(path5.join(root, c.rel))) return { ...base, noText: "binary" };
+  const base = { file: safeText(path6.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) };
+  if (hunks === "binary" || hunks?.length && headIsBinary(path6.join(root, c.rel))) return { ...base, noText: "binary" };
   return hunks?.length ? withPatch(base, hunks) : null;
 }
 function withPatch(base, hunks) {
@@ -792,18 +998,18 @@ function withPatch(base, hunks) {
 
 // src/feedback.ts
 import fs4 from "node:fs";
-import path6 from "node:path";
+import path7 from "node:path";
 var NOTE_WAIT_MS = 30 * 60 * 1e3;
 var STALE_CLAIM_MS = 60 * 1e3;
 var ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
-var endedDir = () => path6.join(dataDir(), "ended");
-var endedFile = (sid) => path6.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
+var endedDir = () => path7.join(dataDir(), "ended");
+var endedFile = (sid) => path7.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
 function sessionEnded(sid, now = Date.now()) {
   ensureDir(endedDir());
   fs4.writeFileSync(endedFile(sid), "");
   for (const f of fs4.readdirSync(endedDir())) {
     try {
-      const file = path6.join(endedDir(), f);
+      const file = path7.join(endedDir(), f);
       if (now - fs4.statSync(file).mtimeMs > ENDED_KEEP_MS) fs4.unlinkSync(file);
     } catch {
     }
@@ -847,15 +1053,15 @@ function takeClaim(src) {
   }
 }
 function removeNote(dir, f) {
-  fs4.rmSync(path6.join(dir, f), { force: true });
-  for (const x of fs4.readdirSync(dir)) if (x.startsWith(`${f}.claim`)) fs4.rmSync(path6.join(dir, x), { force: true });
+  fs4.rmSync(path7.join(dir, f), { force: true });
+  for (const x of fs4.readdirSync(dir)) if (x.startsWith(`${f}.claim`)) fs4.rmSync(path7.join(dir, x), { force: true });
 }
 function takeNotes(cwd, sid, now = Date.now()) {
   const dir = paths.feedback();
   const notes = [];
   const files = [];
   for (const f of noteFiles()) {
-    const src = path6.join(dir, f);
+    const src = path7.join(dir, f);
     let note = null;
     try {
       note = parseJson(fs4.readFileSync(src, "utf8"));
@@ -898,7 +1104,7 @@ function takeNotes(cwd, sid, now = Date.now()) {
   return {
     notes,
     done: () => finish((f) => removeNote(dir, f)),
-    release: () => finish((f) => fs4.rmSync(path6.join(dir, `${f}.claim`), { force: true }))
+    release: () => finish((f) => fs4.rmSync(path7.join(dir, `${f}.claim`), { force: true }))
   };
 }
 function formatNotes(notes, when = "working") {
@@ -929,23 +1135,52 @@ function tryTo(fn) {
   } catch {
   }
 }
+var marksDir = () => path8.join(dataDir(), "marks");
+var markFile = (sid) => path8.join(marksDir(), sid.replace(/[^\w.-]/g, "_").slice(0, 120));
+var MARK_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
+function readMark(sid) {
+  try {
+    const [phase, at] = fs5.readFileSync(markFile(sid), "utf8").split(" ");
+    return { phase: ["idle", "busy", "kept"].find((x) => x === phase), at: Number(at) || void 0 };
+  } catch {
+    return { phase: void 0 };
+  }
+}
+function writeMark(sid, phase, now) {
+  tryTo(() => {
+    ensureDir(marksDir());
+    fs5.writeFileSync(markFile(sid), `${phase} ${now}`);
+  });
+}
+function forgetMarks(now) {
+  tryTo(() => {
+    for (const f of fs5.readdirSync(marksDir())) {
+      const file = path8.join(marksDir(), f);
+      if (now - fs5.statSync(file).mtimeMs > MARK_KEEP_MS) fs5.unlinkSync(file);
+    }
+  });
+}
 function hookConfig() {
   const c = readJson(paths.config(), {});
   return { relay: c.feedback !== false, titles: c.promptTitles !== false };
 }
-var nothing = () => ({ out: null, delivered: () => void 0, failed: () => void 0 });
-function handleHook(raw, now = Date.now()) {
-  const r = hookReply(raw, now);
+var nothing = (out = null) => ({ out, delivered: () => void 0, failed: () => void 0 });
+function handleHook(raw, now = Date.now(), agent = "claude") {
+  const r = hookReply(raw, now, agent);
   r.delivered();
   return r.out;
 }
-function hookReply(raw, now = Date.now()) {
-  let p;
+function hookReply(raw, now = Date.now(), agent = "claude") {
+  let given;
   try {
-    p = JSON.parse(raw);
+    given = JSON.parse(raw);
   } catch {
     return nothing();
   }
+  const conversation = agent === "claude" ? "" : conversationOf(given);
+  const mark = conversation ? readMark(conversation) : { phase: void 0 };
+  const p = readPayload(agent, given, mark.phase);
+  if (!p) return nothing(quietReply(agent, given?.hookEventName));
   const name = p?.hook_event_name ?? "";
   const sid = typeof p?.session_id === "string" ? p.session_id : "unknown";
   const cwd = typeof p?.cwd === "string" && p.cwd ? p.cwd : void 0;
@@ -953,9 +1188,12 @@ function hookReply(raw, now = Date.now()) {
   const inSubagent = typeof p?.agent_id === "string" && p.agent_id !== "";
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
+  if (ev && agent !== "claude") ev.a = agent;
+  const phase = (x) => conversation && !inSubagent && writeMark(conversation, x, now);
   if (ev?.k === "tool" && name === "PostToolUse" && SHELL_TOOLS.has(ev.tool) && cwd) {
     tryTo(() => {
-      const edits = shellEdits(cwd, p.duration_ms, now, typeof p.tool_input?.command === "string" ? p.tool_input.command : "");
+      const took = typeof p.duration_ms === "number" ? p.duration_ms : mark.at !== void 0 ? now - mark.at : void 0;
+      const edits = shellEdits(cwd, took, now, typeof p.tool_input?.command === "string" ? p.tool_input.command : "");
       if (edits?.length) ev.edits = edits;
     });
   }
@@ -963,11 +1201,14 @@ function hookReply(raw, now = Date.now()) {
     if (name === "SessionEnd") tryTo(() => sessionEnded(sid, now));
     else if (name === "UserPromptSubmit") tryTo(() => sessionActive(sid));
   }
+  if (name === "UserPromptSubmit" && conversation) forgetMarks(now);
+  if (name === "SessionEnd") tryTo(() => conversation && fs5.rmSync(markFile(conversation), { force: true }));
+  else if (name !== "Stop" && name !== "StopFailure") phase("busy");
   const carry = (claim, out, onFail) => ({
     out,
     delivered: () => {
       claim.done();
-      log({ t: now, k: "delivered", sid, ids: claim.notes.map((n) => n.id) });
+      log({ t: now, k: "delivered", sid, ids: claim.notes.map((n) => n.id), ...agent === "claude" ? {} : { a: agent } });
     },
     failed: () => {
       claim.release();
@@ -977,19 +1218,27 @@ function hookReply(raw, now = Date.now()) {
   if (name === "Stop") {
     if (relay && !p.stop_hook_active) {
       const claim = takeNotes(cwd, sid, now);
-      if (claim.notes.length) return carry(claim, JSON.stringify({ decision: "block", reason: formatNotes(claim.notes) }), () => ev && log(ev));
+      if (claim.notes.length) {
+        phase("kept");
+        return carry(claim, noteReply(agent, name, formatNotes(claim.notes)), () => {
+          phase("idle");
+          if (ev) log(ev);
+        });
+      }
       claim.release();
     }
+    phase("idle");
     if (ev) log(ev);
-    return nothing();
+    return nothing(quietReply(agent, name));
   }
+  if (name === "StopFailure") phase("idle");
   if (ev) log(ev);
-  if (relay && (name === "PostToolUse" || name === "UserPromptSubmit")) {
+  if (relay && takesNotes(agent, name)) {
     const claim = takeNotes(cwd, sid, now);
-    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes, name === "UserPromptSubmit" ? "prompt" : "working") } }));
+    if (claim.notes.length) return carry(claim, noteReply(agent, name, formatNotes(claim.notes, name === "UserPromptSubmit" ? "prompt" : "working")));
     claim.release();
   }
-  return nothing();
+  return nothing(quietReply(agent, name === "StopFailure" ? "Stop" : name));
 }
 function readStdin(timeoutMs) {
   return new Promise((resolve) => {
@@ -1011,7 +1260,7 @@ function readStdin(timeoutMs) {
 async function main() {
   if (process.env.COWAIT_INTERNAL) return;
   const raw = await readStdin(2e3);
-  const reply = hookReply(raw);
+  const reply = hookReply(raw, Date.now(), agentFromArgs(process.argv));
   if (!reply.out) return;
   const written = await new Promise((resolve) => {
     process.stdout.on("error", () => resolve(false));

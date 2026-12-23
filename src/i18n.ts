@@ -1,3 +1,4 @@
+import { AGENTS, type AgentId } from './agents.js';
 import type { Config } from './config.js';
 
 export type Lang = 'zh' | 'en';
@@ -69,11 +70,11 @@ const S = {
     another: '另一个 Cowait 面板已经在运行（PID {pid}）。同一时间只能开一个，不然奖励会被算两次。',
     // welcome
     wl_title: '欢迎使用 Cowait',
-    wl_connect: '只差一步：接入 Claude Code。',
+    wl_connect: '只差一步：接入 {tools}。',
     wl_here: '接入这个项目',
-    wl_global: '接入所有项目（先备份 ~/.claude/settings.json）',
+    wl_global: '接入所有项目（先备份{files}）',
     wl_later: '以后再说（随时可以运行 cowait install）',
-    wl_ready: '已经接入 Claude Code ✓  去 Claude Code 里给它派个活吧。',
+    wl_ready: '已经接入 {tools} ✓  去给它派个活吧。',
     wl_start: '开始',
     wl_lang: 'Switch to English',
     // weekly recap
@@ -133,7 +134,7 @@ const S = {
     rv_empty_wait: 'Claude 下次改代码，这里会按轮列出改了哪些文件。',
     rv_empty_keys: 'Tab 去玩或学 · m 给 Claude 留言',
     rv_setup: 'Cowait 还没接入 Claude Code。',
-    rv_setup_cmd: '按 i 为当前项目接入，或者运行 cowait install --project',
+    rv_setup_cmd: '按 i 为当前项目接入，或者运行 {cmd} --project',
     rv_setup_then: '正在运行的 Claude Code 会自己加载。只想先看看效果：cowait demo',
     rv_setup_then_d: '正在运行的 Claude Code 会自己加载。',
     rv_demo: '只想先看看？按 d 看演示：一个假的 Claude 在干活，每个页面都能试，按 q 回到这里。',
@@ -408,7 +409,13 @@ const S = {
     wl_s3_d: 'Claude 一干完，我就响铃叫你',
     wl_mouse: '按键或者用鼠标点，都行',
     wl_demo: '先看演示（假数据，按 q 回到这里）',
-    wl_here_d: '只改 .claude/settings.local.json，随时能撤销',
+    wl_here_d: '只改{files}，随时能撤销',
+    wl_tool: '改为接入 {tools}',
+    wl_files: '它们各自的配置文件',
+    trust_codex: 'Codex 要你先过目才会运行：打开 codex，输入 /hooks，信任 Cowait 的几条。',
+    trust_qwen: 'Qwen Code 下次启动会先列出这几条 hook，选同意就行。',
+    trust_antigravity: 'Antigravity 要先信任这个文件夹，才会运行项目里的 hook。',
+    i_shared: '{file} 已经提交到 git，团队共用，Cowait 不往里写这台电脑的路径。改为对所有项目生效：{cmd}',
     wl_trial: 'npx 只能试玩。要用在自己的项目上，先装好：',
     trial_first: '现在是用 npx 临时跑的，装好才能接入：npm install -g cowait-cli',
     demo_bye: '试玩结束，你的设置一点没动。用在自己的项目上：',
@@ -440,7 +447,7 @@ const S = {
     rv_note_local: '✎ 备注（转达已关，只留在这里）：',
     wl_home: '这里是用户主目录，不是项目：到项目文件夹里运行 cowait，或者按 g 为所有项目接入。',
     i_home: '用户主目录不是项目：到项目文件夹里运行 cowait',
-    rv_setup_home: '这里是用户主目录：到项目文件夹里运行 cowait，或者运行 cowait install 为所有项目接入。',
+    rv_setup_home: '这里是用户主目录：到项目文件夹里运行 cowait，或者运行 {cmd} 为所有项目接入。',
     rv_wait: '已接入，等 Claude Code 的第一个事件',
     rv_wait_d: '给 Claude 发条消息，这里就会有反应。还是没动静的话，新开一个 Claude Code 会话。',
     ai_try_cli: 'Claude Code 能用的话，改走 claude 命令：cowait config llm claude-cli',
@@ -524,11 +531,11 @@ const S = {
     install_failed: 'Could not hook up: {e}',
     another: 'Another Cowait panel is already running (PID {pid}). Only one at a time, or rewards would count twice.',
     wl_title: 'Welcome to Cowait',
-    wl_connect: 'One step left: hook into Claude Code.',
+    wl_connect: 'One step left: hook into {tools}.',
     wl_here: 'Hook up this project',
-    wl_global: 'Hook up every project (backs up settings.json)',
+    wl_global: 'Hook up every project (backs up {files})',
     wl_later: 'Later (run cowait install any time)',
-    wl_ready: 'Hooked into Claude Code ✓  Give Claude a task.',
+    wl_ready: 'Hooked into {tools} ✓  Give it a task.',
     wl_start: 'Start',
     wl_lang: '切换到中文',
     rc_title: 'Last week · {from} – {to}',
@@ -586,7 +593,7 @@ const S = {
     rv_empty_wait: "When Claude changes code, each turn's files show up here.",
     rv_empty_keys: 'Tab play or learn · m note to Claude',
     rv_setup: 'Cowait is not hooked into Claude Code yet.',
-    rv_setup_cmd: 'Press i to hook up this project, or run cowait install --project',
+    rv_setup_cmd: 'Press i to hook up this project, or run {cmd} --project',
     rv_setup_then: 'Running Claude Code sessions pick it up by themselves. Just looking? Try: cowait demo',
     rv_setup_then_d: 'Running Claude Code sessions pick it up by themselves.',
     rv_demo: 'Just looking? d shows the demo: a made-up Claude at work, every tab to try; q comes back here.',
@@ -854,7 +861,13 @@ const S = {
     wl_s3_d: 'I ring when Claude is done',
     wl_mouse: 'Press a key or click a line',
     wl_demo: 'See a demo first (made-up data, q comes back here)',
-    wl_here_d: 'Only .claude/settings.local.json, easy to undo',
+    wl_here_d: 'Only {files}, easy to undo',
+    wl_tool: 'Hook up {tools} instead',
+    wl_files: 'the settings of each',
+    trust_codex: 'Codex runs new hooks only once you trust them: open codex, type /hooks and trust Cowait’s.',
+    trust_qwen: 'Qwen Code lists these hooks the next time it starts: approve them there.',
+    trust_antigravity: 'Antigravity runs a project’s hooks only in a folder you trust.',
+    i_shared: '{file} is committed to git and shared with your team, so Cowait keeps this machine’s paths out of it. For all your projects instead: {cmd}',
     wl_trial: 'npx is for a look round. For your own projects, install it:',
     trial_first: 'This is a throwaway npx run; install it to hook up: npm install -g cowait-cli',
     demo_bye: 'That was the demo; none of your settings changed. For your own project:',
@@ -886,7 +899,7 @@ const S = {
     rv_note_local: '✎ Note (relay is off, it stays here): ',
     wl_home: 'This is your home folder, not a project: run cowait in your project folder, or press g to hook up every project.',
     i_home: 'Home folder, not a project: run cowait in your project folder',
-    rv_setup_home: 'This is your home folder: run cowait in your project folder, or cowait install to hook up every project.',
+    rv_setup_home: 'This is your home folder: run cowait in your project folder, or {cmd} to hook up every project.',
     rv_wait: 'Hooked up: waiting for Claude Code’s first event',
     rv_wait_d: 'Send Claude a message and it shows up here. Nothing after that? Open a new Claude Code session.',
     ai_try_cli: 'if Claude Code works here, try: cowait config llm claude-cli',
@@ -920,8 +933,32 @@ const S = {
 
 export type Key = keyof (typeof S)['zh'];
 
-export function t(lang: Lang, key: Key, vars: Record<string, string | number> = {}): string {
-  let s: string = S[lang][key] ?? S.en[key];
+/**
+ * The texts below are written for Claude. `now`: the agent of the session in front of you; `all`:
+ * every agent heard from. Set by the panel and the commands that read the log.
+ */
+let who: { now: AgentId; all: AgentId[] } = { now: 'claude', all: ['claude'] };
+
+export function setAgents(now: AgentId, all: AgentId[]): void {
+  who = { now, all: all.length ? all : [now] };
+}
+
+/** A text about Claude, said about `agent` instead; with several agents (null) it is just "AI". */
+export function saidOf(text: string, agent: AgentId | null = who.all.length > 1 ? null : who.all[0]): string {
+  if (agent === 'claude') return text;
+  const { name, product } = agent ? AGENTS[agent] : { name: 'AI', product: 'AI' };
+  return text.replace(/\b([Aa]) Claude(?= )/g, (_m, a: string) => `${a}${/^[AEIOU]/.test(name) ? 'n' : ''} ${name}`).replace(/Claude Code/g, product).replace(/Claude/g, name);
+}
+
+/** Texts about the session in front of you; the rest (totals, settings, tips) are about every agent. */
+const ABOUT_NOW = /^(?:st_|done|attention|note_|delivered|installed_ok|wl_|rv_|stopped|hooks_)/;
+/** Texts about the `claude` command that writes AI flashcards, whatever agent you code with. */
+const ABOUT_CLI = /^ai_/;
+
+/** `agent`: whose session the text is about, when it is not the one in front of you. */
+export function t(lang: Lang, key: Key, vars: Record<string, string | number> = {}, agent?: AgentId): string {
+  const text: string = S[lang][key] ?? S.en[key];
+  let s = ABOUT_CLI.test(key) ? text : agent || ABOUT_NOW.test(key) ? saidOf(text, agent ?? who.now) : saidOf(text);
   for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   // English counts: "{n:file|files}" is the first form when n is 1, else the second.
   return s.replace(/\{(\w+):([^{}|]*)\|([^{}]*)\}/g, (_m, k: string, one: string, many: string) => (Number(vars[k]) === 1 ? one : many));
@@ -944,6 +981,11 @@ export function selectKey(env: Record<string, string | undefined> = process.env)
 
 /** The `?` overlay, as label/description rows so it can wrap neatly in a narrow pane. */
 export function helpContent(lang: Lang, env: Record<string, string | undefined> = process.env): HelpContent {
+  const h = helpText(lang, env);
+  return { intro: saidOf(h.intro), sections: h.sections.map((x) => ({ title: x.title, rows: x.rows.map(([k, d]): [string, string] => [k, saidOf(d)]) })) };
+}
+
+function helpText(lang: Lang, env: Record<string, string | undefined>): HelpContent {
   // Kept short on purpose: the whole page fits a 60×26 split pane.
   const sel = selectKey(env);
   if (lang === 'zh')

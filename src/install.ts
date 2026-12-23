@@ -1,5 +1,5 @@
 /**
- * Adds / removes Cowait's hooks in Claude Code's settings.json.
+ * Adds / removes Cowait's hooks in Claude Code's settings.json (the other tools: tools.ts).
  * Our entries are recognised by a marker argument, so install is idempotent and
  * uninstall never touches anything the user configured themselves.
  */
@@ -120,7 +120,7 @@ export function statuslineCommand(): string {
 }
 
 /** One of ours: the marker is in its arguments (exec form) or in its command line (1.1 and older). */
-const ours = (h: any, mark: string) =>
+export const ours = (h: any, mark: string) =>
   !!h && ((typeof h.command === 'string' && h.command.includes(mark)) || (Array.isArray(h.args) && h.args.includes(mark)));
 
 /** Written by Cowait 1.1 or older: a shell command line, which PowerShell cannot run. */
@@ -207,7 +207,7 @@ export function ourHook(settings: Settings): HookExec | null {
   return null;
 }
 
-function readSettings(file: string): { settings: Settings; existed: boolean } {
+export function readSettings(file: string): { settings: Settings; existed: boolean } {
   if (!fs.existsSync(file)) return { settings: {}, existed: false };
   const raw = fs.readFileSync(file, 'utf8');
   if (!raw.trim()) return { settings: {}, existed: true };
@@ -223,7 +223,7 @@ function readSettings(file: string): { settings: Settings; existed: boolean } {
  * half-written settings file. A settings.json that is a symlink (dotfiles) keeps its link: the
  * file it points to is the one replaced.
  */
-function writeSettings(file: string, s: Settings): void {
+export function writeSettings(file: string, s: Settings): void {
   let real = file;
   try {
     real = fs.realpathSync(file);
@@ -244,7 +244,7 @@ function stamp(d = new Date()): string {
  * so the user's local settings (an `env` block with keys, say) could end up committed. A backup
  * never replaces an earlier one (the first, pre-Cowait copy matters most).
  */
-function backupSettings(file: string, scope: Scope, cwd?: string): string {
+export function backupSettings(file: string, scope: Scope, cwd?: string): string {
   const dir = path.join(dataDir(), 'backups');
   ensureDir(dir);
   const project = scope === 'project' ? `${path.basename(path.resolve(cwd ?? process.cwd())).replace(/[^\w.-]+/g, '_')}-` : '';
@@ -271,9 +271,9 @@ export const LOCAL_SETTINGS_RULE = '**/.claude/settings.local.json';
  * machine's paths to teammates, whose Claude Code would then fail on every hook. The rule goes in
  * the repository's own .git/info/exclude: never committed, nothing shared changes. Returns that
  * file when a rule was added; null when git ignores the file already, there is no repository or
- * no git (never fails an install).
+ * no git (never fails an install). Other tools' project files get a rule of their own.
  */
-export function keepOutOfGit(file: string): string | null {
+export function keepOutOfGit(file: string, rule = LOCAL_SETTINGS_RULE, product = 'Claude Code'): string | null {
   const dir = path.dirname(file);
   const git = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 5000, windowsHide: true });
   try {
@@ -288,10 +288,10 @@ export function keepOutOfGit(file: string): string | null {
     } catch {
       /* not there yet */
     }
-    if (text.split(/\r?\n/).some((l) => l.trim() === LOCAL_SETTINGS_RULE)) return null;
+    if (text.split(/\r?\n/).some((l) => l.trim() === rule)) return null;
     ensureDir(path.dirname(exclude));
     const sep = text && !text.endsWith('\n') ? '\n' : '';
-    fs.appendFileSync(exclude, `${sep}# Cowait: per-machine Claude Code settings (absolute paths)\n${LOCAL_SETTINGS_RULE}\n`);
+    fs.appendFileSync(exclude, `${sep}# Cowait: per-machine ${product} settings (absolute paths)\n${rule}\n`);
     return exclude;
   } catch {
     return null;

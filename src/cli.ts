@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, type Config } from './config.js';
-import { resolveLang, t, fmtAgo, type Lang } from './i18n.js';
+import { resolveLang, saidOf, setAgents, t, fmtAgo, type Lang } from './i18n.js';
 import { colorAllowed } from './text.js';
 import { dataDir, packageRoot, paths } from './paths.js';
 import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
@@ -20,19 +20,34 @@ import {
   hookExec,
   hooksOff,
   hookStatus,
-  install,
   MIN_CLAUDE,
   missingFile,
   olderThan,
   ourHook,
   readClaudeSettings,
-  refreshHooks,
   showExec,
-  uninstall,
   type HookExec,
   type HooksOff,
   type Scope,
 } from './install.js';
+import { AGENT_IDS, AGENTS, type AgentId } from './agents.js';
+import {
+  defaultTools,
+  foundTools,
+  hookedTools,
+  installTool,
+  refreshTools,
+  runToolHook,
+  samplePrompt,
+  toolExec,
+  toolNamed,
+  toolNames,
+  toolSettingsName,
+  toolSettingsPath,
+  toolStatus,
+  trustStep,
+  uninstallTool,
+} from './tools.js';
 import { statusLine } from './statusline.js';
 import { aiErrorText, apiHost, detectProvider, providerLabel } from './learn/llm.js';
 import { runHookProcess } from './hook.js';
@@ -151,8 +166,9 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   // (Any past turn or card proves the hooks work somewhere, e.g. in another project folder.)
   // Hooks written by 1.1 or older are a shell command line that PowerShell cannot run: update them
   // in place (backup first), so an upgrade fixes Windows machines without a second install.
-  const refreshed = opts.demo || isTrial() ? [] : (['user', 'project'] as Scope[]).map((sc) => refreshHooks(sc)).filter((r) => r !== null);
-  const hooked = (['user', 'project'] as Scope[]).some((sc) => hookStatus(readClaudeSettings(sc)).installed.length > 0);
+  const refreshed = opts.demo || isTrial() ? [] : refreshTools();
+  const hookedIn = opts.demo ? [] : hookedTools();
+  const hooked = hookedIn.length > 0;
   const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
 
@@ -195,7 +211,10 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
       setupHint,
       // Not the same as !setupHint: an old event log hides the hint, yet the hooks may be gone.
       hooked: opts.demo || hooked,
-      notice: [restoredNote, refreshed.length ? t(lang, 'hooks_refreshed') : ''].filter(Boolean),
+      tools: opts.demo ? undefined : foundTools(),
+      hookedIn,
+      // Repaired hooks are new ones to Codex: it asks to trust them again.
+      notice: [restoredNote, ...refreshed.map((id) => t(lang, id === 'codex' ? 'trust_codex' : 'hooks_refreshed', {}, id))].filter(Boolean),
       cwd: process.cwd(),
       demo: opts.demo ? (opts.back ? 'back' : 'quit') : undefined,
       onDemo: opts.demo ? undefined : () => (result = 'demo'),
@@ -269,12 +288,15 @@ async function cmdReport(args: string[], lang: Lang): Promise<void> {
   const { buildReport, reportHtml, reportMarkdown } = await import('./report.js');
   // Up to date even if the panel has not run since Claude's last turns (nothing is saved).
   const s = currentState();
+  setAgents(s.agents[0] ?? 'claude', s.agents);
   const r = buildReport(s, days);
   const pctText = r.coverage === null ? '—' : `${Math.round(r.coverage * 100)}%`;
   console.log(
-    zh
-      ? `\n${r.from} – ${r.to}：Claude 干活 ${r.turns} 轮，改了 ${r.files} 个文件；你认真看过 ${r.read} 个（${pctText}），标出问题 ${r.flagged} 个`
-      : `\n${r.from} – ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} files; you read ${r.read} (${pctText}) and flagged ${r.flagged}`,
+    saidOf(
+      zh
+        ? `\n${r.from} – ${r.to}：Claude 干活 ${r.turns} 轮，改了 ${r.files} 个文件；你认真看过 ${r.read} 个（${pctText}），标出问题 ${r.flagged} 个`
+        : `\n${r.from} – ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} files; you read ${r.read} (${pctText}) and flagged ${r.flagged}`,
+    ),
   );
   const md = flag(args, '--md');
   const body = md ? reportMarkdown(r, lang, version()) : reportHtml(r, lang, version());
@@ -297,23 +319,40 @@ async function confirm(question: string): Promise<boolean> {
   }
 }
 
+/** `cowait install codex`, `cowait install all`: the tools named, or none when nothing was. */
+function toolsIn(args: string[]): AgentId[] {
+  if (args.includes('all')) return foundTools();
+  return AGENT_IDS.filter((id) => args.some((a) => toolNamed(a) === id));
+}
+
 async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   const scope: Scope = flag(args, '--project') ? 'project' : 'user';
   const zh = lang === 'zh';
-  const file = claudeSettingsPath(scope);
   const statusline = flag(args, '--statusline');
+  const found = foundTools();
+  const named = toolsIn(args);
+  const ids = named.length ? named : defaultTools(found);
 
   // Say exactly what will change before touching anything.
   console.log(zh ? '\ncowait install 将会：' : '\ncowait install will:');
-  info(`${zh ? '修改' : 'edit'} ${file}${fs.existsSync(file) ? '' : zh ? '（不存在，会新建）' : ' (does not exist yet, will be created)'}`);
-  info(
-    zh
-      ? '添加 6 条 hooks（UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd），' + (scope === 'user' ? '对这台电脑上所有项目的 Claude Code 生效' : '只对当前项目生效')
-      : 'add 6 hooks (UserPromptSubmit / PostToolUse / Stop / StopFailure / Notification / SessionEnd), ' + (scope === 'user' ? 'for every project on this machine' : 'for this project only'),
-  );
+  for (const id of ids) {
+    const file = toolSettingsPath(id, scope);
+    const st = toolStatus(id, scope);
+    const events = [...st.installed, ...st.missing];
+    if (id === 'claude' && !events.includes('StopFailure')) events.splice(3, 0, 'StopFailure');
+    info(`${zh ? '修改' : 'edit'} ${file}${fs.existsSync(file) ? '' : zh ? '（不存在，会新建）' : ' (does not exist yet, will be created)'}`);
+    info(
+      zh
+        ? `添加 ${events.length} 条 hooks（${events.join(' / ')}），` + (scope === 'user' ? `对这台电脑上所有项目的 ${AGENTS[id].product} 生效` : '只对当前项目生效')
+        : `add ${events.length} hooks (${events.join(' / ')}), ` + (scope === 'user' ? `for ${AGENTS[id].product} in every project on this machine` : 'for this project only'),
+    );
+  }
   if (statusline) info(zh ? '启用 Cowait 状态栏（已有自定义状态栏时不覆盖，除非 --force）' : 'enable the Cowait status line (an existing one is kept unless --force)');
   info(zh ? '其他配置一律不动；改之前先备份原文件；随时可以 cowait uninstall 撤销' : 'leave everything else untouched, back the file up first, and can be undone with cowait uninstall');
   if (scope === 'user') info(zh ? '只想在一个项目里试？用 cowait install --project' : 'Just trying it in one project? Use cowait install --project');
+  const others = named.length ? [] : found.filter((id) => !ids.includes(id));
+  if (others.length)
+    info(zh ? `这台电脑上还有 ${toolNames(others, lang)}，也能接入：cowait install ${others.join(' ')}` : `Also on this machine: ${toolNames(others, lang)}. To hook up: cowait install ${others.join(' ')}`);
 
   if (!flag(args, '--yes') && !flag(args, '-y')) {
     if (!process.stdin.isTTY) {
@@ -327,62 +366,89 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
     }
   }
 
-  const r = install({ scope, statusline, force: flag(args, '--force') });
-  const off = hooksOff();
-  if (off) {
-    console.log(zh ? '\nCowait 的 hooks 已写好，但 Claude Code 现在不会运行它们：' : "\nCowait's hooks are written, but Claude Code will not run them yet:");
-    bad(hooksOffMessage(off, zh));
-  } else console.log(zh ? '\nCowait 已接入 Claude Code ✓' : '\nCowait is hooked into Claude Code ✓');
-  ok(`${zh ? '配置文件' : 'settings'}: ${r.file}`);
-  if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
-  if (r.excluded)
-    ok(
-      zh
-        ? `已让 git 忽略 .claude/settings.local.json（规则写在 ${r.excluded}，只在本机，不会被提交）`
-        : `Kept .claude/settings.local.json out of git (a rule in ${r.excluded}, local to this clone, never committed)`,
-    );
+  const off = ids.includes('claude') ? hooksOff() : null;
+  const steps: string[] = [];
+  for (const id of ids) {
+    const { product } = AGENTS[id];
+    let r: ReturnType<typeof installTool>;
+    try {
+      r = installTool(id, { scope, statusline, force: flag(args, '--force') });
+    } catch (e: any) {
+      if (ids.length === 1) throw e;
+      // One tool's broken settings do not keep the others from being hooked up.
+      console.log('');
+      bad(`${product}: ${e?.message ?? e}`);
+      process.exitCode = 1;
+      continue;
+    }
+    if (id === 'claude' && off) {
+      console.log(zh ? '\nCowait 的 hooks 已写好，但 Claude Code 现在不会运行它们：' : "\nCowait's hooks are written, but Claude Code will not run them yet:");
+      bad(hooksOffMessage(off, zh));
+    } else console.log(zh ? `\nCowait 已接入 ${product} ✓` : `\nCowait is hooked into ${product} ✓`);
+    ok(`${zh ? '配置文件' : 'settings'}: ${r.file}`);
+    if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
+    const name = toolSettingsName(id, 'project');
+    if (r.excluded)
+      ok(zh ? `已让 git 忽略 ${name}（规则写在 ${r.excluded}，只在本机，不会被提交）` : `Kept ${name} out of git (a rule in ${r.excluded}, local to this clone, never committed)`);
+    if (r.claude?.statusline === 'set') ok(zh ? '已启用 Cowait 状态栏' : 'Cowait status line enabled');
+    const cv = r.claude?.form === 'line' ? claudeVersion() : null;
+    if (cv)
+      bad(
+        zh
+          ? `你的 Claude Code 是 ${cv.join('.')}，比 ${MIN_CLAUDE.join('.')} 旧：hooks 先按旧写法（一行命令）写入，能用；请运行 claude update`
+          : `Your Claude Code is ${cv.join('.')}, older than ${MIN_CLAUDE.join('.')}: the hooks were written as one command line, which it can run; please run claude update`,
+      );
+    if (r.claude?.statusline === 'kept-existing')
+      info(zh ? '你已经有自定义状态栏，没有覆盖（加 --force 可替换，卸载时会还原）' : 'You already have a custom status line; kept it (use --force to replace; uninstall restores it)');
+    const trust = trustStep(id, scope);
+    if (trust) steps.push(t(lang, trust));
+  }
   ok(`${zh ? '数据目录' : 'data folder'}: ${dataDir()}`);
-  if (r.statusline === 'set') ok(zh ? '已启用 Cowait 状态栏' : 'Cowait status line enabled');
-  const cv = claudeVersion();
-  if (r.form === 'line' && cv)
-    bad(
-      zh
-        ? `你的 Claude Code 是 ${cv.join('.')}，比 ${MIN_CLAUDE.join('.')} 旧：hooks 先按旧写法（一行命令）写入，能用；请运行 claude update`
-        : `Your Claude Code is ${cv.join('.')}, older than ${MIN_CLAUDE.join('.')}: the hooks were written as one command line, which it can run; please run claude update`,
-    );
-  if (r.statusline === 'kept-existing')
-    info(zh ? '你已经有自定义状态栏，没有覆盖（加 --force 可替换，卸载时会还原）' : 'You already have a custom status line; kept it (use --force to replace; uninstall restores it)');
-  console.log(
-    zh
-      ? '\n下一步：\n  1. 正在运行的 Claude Code 一般会自动加载新 hooks；没有反应就重开一个会话\n  2. 在旁边开一个终端分屏运行 `cowait`（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里可以直接 `cowait split`）\n  3. 不放心可以先跑 `cowait doctor` 自检，或 `cowait demo` 试玩\n'
-      : '\nNext:\n  1. Running Claude Code sessions normally pick up new hooks by themselves; if one does not, open a new session\n  2. Run `cowait` in a pane next to Claude Code (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2)\n  3. `cowait doctor` checks the setup, `cowait demo` lets you try it\n',
+  const session = toolNames(ids, lang);
+  steps.push(
+    ...(zh
+      ? [
+          `正在运行的 ${session} 一般会自动加载新 hooks；没有反应就重开一个会话`,
+          '在旁边开一个终端分屏运行 `cowait`（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2、macOS 上的 Ghostty 里可以直接 `cowait split`）',
+          '不放心可以先跑 `cowait doctor` 自检，或 `cowait demo` 试玩',
+        ]
+      : [
+          `Running ${session} sessions normally pick up new hooks by themselves; if one does not, open a new session`,
+          'Run `cowait` in a pane next to it (`cowait split` does it in Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2 and, on macOS, Ghostty)',
+          '`cowait doctor` checks the setup, `cowait demo` lets you try it',
+        ]),
   );
+  console.log(`\n${zh ? '下一步：' : 'Next:'}\n${steps.map((s, i) => `  ${i + 1}. ${s}`).join('\n')}\n`);
 }
 
 /**
- * Both places Cowait installs to: the user settings and this folder's project settings (the
- * welcome screen's default), so `cowait uninstall` before removing Cowait leaves no hook behind.
+ * Every place Cowait installs to: the user settings and this folder's project settings (the
+ * welcome screen's default) of every tool, so `cowait uninstall` before removing Cowait leaves no
+ * hook behind.
  */
 function cmdUninstall(args: string[], lang: Lang): void {
   const zh = lang === 'zh';
   const only = flag(args, '--project') !== flag(args, '--global');
   const scopes: Scope[] = only ? [flag(args, '--project') ? 'project' : 'user'] : ['user', 'project'];
-  for (const scope of scopes) {
-    const r = uninstall({ scope });
-    if (r.changed) ok(zh ? `已从 ${r.file} 移除 Cowait 的 hooks（其他配置原样保留）` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
-    if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
-    if (!r.changed) info(zh ? `${r.file} 里没有 Cowait 的配置` : `No Cowait entries in ${r.file}`);
-  }
+  const named = toolsIn(args);
+  for (const id of named.length ? named : AGENT_IDS)
+    for (const scope of scopes) {
+      // Settings of a tool nobody hooked up are not worth a line, except Claude Code's (or one asked for).
+      if (id !== 'claude' && !named.length && !toolStatus(id, scope).installed.length) continue;
+      const r = uninstallTool(id, { scope });
+      if (r.changed) ok(zh ? `已从 ${r.file} 移除 Cowait 的 hooks（其他配置原样保留）` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
+      if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
+      if (!r.changed) info(zh ? `${r.file} 里没有 Cowait 的配置` : `No Cowait entries in ${r.file}`);
+    }
   if (scopes.includes('project')) info(zh ? '其他项目也接入过？在每个项目文件夹里运行一次 cowait uninstall' : 'Hooked up other project folders too? Run cowait uninstall in each of them');
   info(zh ? `你的数据还在 ${dataDir()}，不需要可以直接删除` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 
-/** Run the installed hook the way Claude Code does (the program and its arguments, no shell). */
-function smokeTest(exec: HookExec): { ok: boolean; ms: number; detail: string } {
+/** Run the installed hook the way this tool does: Claude Code the program itself, others through their shell. */
+function smokeTest(id: AgentId): { ok: boolean; ms: number; detail: string } {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cowait-doctor-'));
-  const payload = JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'doctor', cwd: process.cwd(), prompt: 'doctor' });
   const t0 = Date.now();
-  const r = spawnSync(exec.command, exec.args, { input: payload, env: { ...process.env, COWAIT_HOME: tmp }, encoding: 'utf8', timeout: 15000, windowsHide: true });
+  const r = runToolHook(id, samplePrompt(id, process.cwd(), 'doctor'), { ...process.env, COWAIT_HOME: tmp });
   const ms = Date.now() - t0;
   let logged = false;
   try {
@@ -392,7 +458,6 @@ function smokeTest(exec: HookExec): { ok: boolean; ms: number; detail: string } 
   }
   fs.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: '' };
-  // No shell in between, so this is the hook's own (UTF-8) output or Node's error, never a console code page.
   const detail = (r.stderr ?? '').toString().trim() || r.error?.message || (r.status === 0 ? 'it ran but logged no event' : `exit ${r.status}`);
   return { ok: false, ms, detail: detail.slice(0, 300) };
 }
@@ -417,6 +482,9 @@ async function cmdDoctor(lang: Lang): Promise<void> {
   let hook: HookExec | null = null;
   let outdated: Scope | null = null;
   const inProject = hookStatus(readClaudeSettings('project')).installed.length > 0;
+  const found = foundTools();
+  const others = AGENT_IDS.filter((id) => id !== 'claude');
+  const otherStatus = others.flatMap((id) => (['user', 'project'] as Scope[]).map((scope) => ({ scope, ...toolStatus(id, scope) }))).filter((x) => x.installed.length);
   for (const scope of ['user', 'project'] as Scope[]) {
     const s = readClaudeSettings(scope);
     const st = hookStatus(s);
@@ -425,6 +493,8 @@ async function cmdDoctor(lang: Lang): Promise<void> {
       if (scope !== 'user') continue;
       // Project-only installs are a deliberate choice, not a problem.
       if (inProject) info(zh ? '全局没装（只在这个项目里生效，这是 --project 模式）' : 'Not installed globally (project-only, via --project)');
+      // Cowait next to another tool only: Claude Code without hooks is a choice too.
+      else if (otherStatus.length || !defaultTools(found).includes('claude')) info(zh ? 'Claude Code 没接入（要接入：cowait install claude）' : 'Claude Code is not hooked up (to do it: cowait install claude)');
       else bad(zh ? `${file} 里还没有 Cowait 的 hooks —— 运行 cowait install（或 cowait install --project 只装当前项目）` : `No Cowait hooks in ${file} — run cowait install (or cowait install --project)`);
       continue;
     }
@@ -459,6 +529,17 @@ async function cmdDoctor(lang: Lang): Promise<void> {
         ? `已配置的 hook 指向别处（自检不运行它）：${showExec(hook)}；cowait install 会改成指向这一份`
         : `Configured hook points elsewhere (doctor does not run it): ${showExec(hook)}; cowait install points it here`,
     );
+  for (const st of otherStatus) {
+    const again = `cowait install ${st.id}${st.scope === 'project' ? ' --project' : ''}`;
+    const { product } = AGENTS[st.id];
+    if (st.missing.length) bad(`${product}: ${st.file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')} — ${zh ? '运行' : 'run'} ${again}`);
+    else ok(`${product} ${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/${st.installed.length}): ${st.file}`);
+    if (st.gone) bad(zh ? `这些 hooks 要运行 ${st.gone}，它已经不在了 —— 运行 ${again}` : `These hooks run ${st.gone}, which no longer exists — run ${again}`);
+    const trust = trustStep(st.id, st.scope);
+    if (trust) info(t(lang, trust));
+  }
+  const free = found.filter((id) => id !== 'claude' && !otherStatus.some((x) => x.id === id));
+  if (free.length) info(zh ? `还能接入 ${toolNames(free, lang)}：cowait install ${free.join(' ')}` : `Can also hook up ${toolNames(free, lang)}: cowait install ${free.join(' ')}`);
   const cv = claudeVersion();
   // sh runs a one-line hook fine, and a Claude Code too old for exec form needs one (the version line says so).
   if (outdated && process.platform === 'win32' && !(cv && olderThan(cv, MIN_CLAUDE)))
@@ -475,14 +556,17 @@ async function cmdDoctor(lang: Lang): Promise<void> {
         : `Claude Code ${cv.join('.')} is too old: Cowait's hooks need ${MIN_CLAUDE.join('.')} or newer — run claude update`,
     );
   else ok(`Claude Code ${cv.join('.')}`);
-  const smoke = smokeTest(mine);
-  if (smoke.ok) ok(zh ? `hook 实测通过（${smoke.ms}ms）` : `hook smoke test passed (${smoke.ms}ms)`);
-  else
-    bad(
-      zh
-        ? `hook 实测失败：${smoke.detail} —— 重新安装 Cowait，再运行 cowait install`
-        : `hook smoke test failed: ${smoke.detail} — reinstall Cowait, then run cowait install`,
-    );
+  for (const id of ['claude' as AgentId, ...new Set(otherStatus.map((x) => x.id))]) {
+    const smoke = smokeTest(id);
+    const via = id === 'claude' ? '' : zh ? `（按 ${AGENTS[id].product} 的方式）` : ` (the way ${AGENTS[id].product} runs it)`;
+    if (smoke.ok) ok(zh ? `hook 实测通过${via}（${smoke.ms}ms）` : `hook smoke test passed${via} (${smoke.ms}ms)`);
+    else
+      bad(
+        zh
+          ? `hook 实测失败${via}：${smoke.detail} —— 重新安装 Cowait，再运行 cowait install`
+          : `hook smoke test failed${via}: ${smoke.detail} — reinstall Cowait, then run cowait install`,
+      );
+  }
 
   try {
     ensureDir(dataDir());
@@ -493,7 +577,9 @@ async function cmdDoctor(lang: Lang): Promise<void> {
   }
   try {
     const m = fs.statSync(paths.events()).mtimeMs;
-    info(`${zh ? '最近一次收到 Claude Code 的事件' : 'last event from Claude Code'}: ${t(zh ? 'zh' : 'en', 'rv_ago', { t: fmtAgo(Date.now() - m, zh ? 'zh' : 'en') })}`);
+    const hookedIn = hookedTools();
+    const names = toolNames(hookedIn.length ? hookedIn : ['claude'], lang);
+    info(`${zh ? `最近一次收到 ${names} 的事件` : `last event from ${names}`}: ${t(zh ? 'zh' : 'en', 'rv_ago', { t: fmtAgo(Date.now() - m, zh ? 'zh' : 'en') })}`);
   } catch {
     info(
       zh
@@ -515,6 +601,7 @@ async function cmdDoctor(lang: Lang): Promise<void> {
 function cmdStats(lang: Lang): void {
   // Up to date even if the panel has not run since Claude's last turns (nothing is saved).
   const s = currentState();
+  setAgents(s.agents[0] ?? 'claude', s.agents);
   const zh = lang === 'zh';
   const cov = coverage(s);
   const T = s.totals;
@@ -522,11 +609,11 @@ function cmdStats(lang: Lang): void {
   const lv = levelInfo(s.xp);
   const sk = streak(s);
   console.log(`  Lv.${lv.level} ${levelTitle(lv.level)[lang]} (${lv.into}/${lv.need} XP) · 🔥 ${sk.days} (${zh ? '最长' : 'best'} ${s.bestStreak}) · ⚡ ${s.energy} · 💰 ${s.coins}`);
-  console.log(
+  console.log(saidOf(
     zh
       ? `  Claude 干活的轮次 ${T.turns} · 测试通过的轮次 ${T.testsPassed}\n  改动卡片 ${T.cards} · 你审过 ${T.reviewed + T.flagged}（其中标出问题 ${T.flagged}）· 扫一眼就过 ${T.skimmed} · 跳过 ${T.skipped} · 待审 ${pendingCards(s).length}\n  AI 代码人工审阅覆盖率 ${cov === null ? '—' : Math.round(cov * 100) + '%'}（扫一眼就过的不算）\n  转达给 Claude 的留言 ${T.delivered} 条\n  刷卡 ${T.learned} 张 · 捉虫地牢 ${T.runs} 局，通关 ${T.wins} 次，最深第 ${T.bestFloor} 层 · 栈机谜题 ${T.puzzles} 道 · 代码速打 ${T.sprints} 轮${s.best.wpm ? `（最快 ${s.best.wpm} WPM）` : ''}\n  成就 ${Object.keys(s.achievements).length} 个 · 详细报告：cowait report`
       : `  Claude turns ${T.turns} · turns with passing tests ${T.testsPassed}\n  Change cards ${T.cards} · reviewed ${T.reviewed + T.flagged} (${T.flagged} flagged) · skimmed ${T.skimmed} · skipped ${T.skipped} · pending ${pendingCards(s).length}\n  Human review coverage of AI code ${cov === null ? '—' : Math.round(cov * 100) + '%'} (skims don't count)\n  Notes relayed to Claude ${T.delivered}\n  Flashcards ${T.learned} · Debug Dungeon runs ${T.runs}, wins ${T.wins}, deepest floor ${T.bestFloor} · Stack Puzzles ${T.puzzles} · Code Sprints ${T.sprints}${s.best.wpm ? ` (best ${s.best.wpm} WPM)` : ''}\n  Achievements ${Object.keys(s.achievements).length} · Full report: cowait report`,
-  );
+  ));
   console.log('');
 }
 
@@ -561,7 +648,7 @@ async function cmdLearn(args: string[], lang: Lang): Promise<void> {
   ok(zh ? `好了，共 ${d.cards.length} 张，已设为当前卡组` : `Done: ${d.cards.length} cards, set as the current deck`);
 }
 
-const SPLIT_NAMES = { tmux: 'tmux', zellij: 'zellij', wezterm: 'WezTerm', kitty: 'kitty', iterm2: 'iTerm2', 'windows-terminal': 'Windows Terminal' };
+const SPLIT_NAMES = { tmux: 'tmux', zellij: 'zellij', wezterm: 'WezTerm', kitty: 'kitty', iterm2: 'iTerm2', ghostty: 'Ghostty', 'windows-terminal': 'Windows Terminal' };
 
 /** Start a launcher that keeps running (wt.exe hands off and exits): resolves once it has started, or with its error. */
 function spawnDetached(bin: string, args: string[], env: NodeJS.ProcessEnv): Promise<Error | null> {
@@ -692,11 +779,11 @@ async function cmdSplit(lang: Lang): Promise<void> {
         ? 'kitty 需要开启远程控制：在 kitty.conf 里加 allow_remote_control yes（左右分屏还要 enabled_layouts splits），然后重启 kitty'
         : 'kitty needs remote control: add `allow_remote_control yes` to kitty.conf (and `enabled_layouts splits` for a side-by-side split), then restart kitty',
     );
-  if (plan.via === 'iterm2')
+  if (plan.via === 'iterm2' || plan.via === 'ghostty')
     info(
       zh
-        ? 'macOS 会询问是否允许控制 iTerm2：在 系统设置 → 隐私与安全性 → 自动化 里允许你的终端控制 iTerm2'
-        : 'macOS must allow controlling iTerm2: System Settings → Privacy & Security → Automation',
+        ? `macOS 会询问是否允许控制 ${name}：在 系统设置 → 隐私与安全性 → 自动化 里允许${plan.via === 'ghostty' ? '（Ghostty 要 1.3 或更新）' : ''}`
+        : `macOS must allow controlling ${name}: System Settings → Privacy & Security → Automation${plan.via === 'ghostty' ? ' (Ghostty 1.3 or newer)' : ''}`,
     );
   info(zh ? '也可以自己开一个分屏，运行：cowait' : 'Or open a pane yourself and run: cowait');
   process.exitCode = 1;
@@ -818,7 +905,7 @@ async function cmdStatusline(): Promise<void> {
 }
 
 /** `cowait <command> --help`: each command's usage, and the options it accepts (null: not checked). */
-const COMMANDS: Record<string, { options: string[] | null; zh: string; en: string }> = {
+const COMMANDS: Record<string, { options: string[] | null; tools?: boolean; zh: string; en: string }> = {
   panel: {
     options: null,
     zh: '用法：cowait\n\n打开面板（放在 Claude Code 旁边的分屏里）。也可以写 cowait panel 或 cowait start。',
@@ -826,41 +913,47 @@ const COMMANDS: Record<string, { options: string[] | null; zh: string; en: strin
   },
   install: {
     options: ['--project', '--global', '--statusline', '--force', '--yes', '-y'],
-    zh: `用法：cowait install [--project] [--statusline [--force]] [--yes]
+    tools: true,
+    zh: `用法：cowait install [工具…] [--project] [--statusline [--force]] [--yes]
 
-接入 Claude Code：先列出要改什么，问过你再改，改之前先备份。
-  （不加参数）    写入 ~/.claude/settings.json，对所有项目生效
-  --project      只装到当前项目（.claude/settings.local.json，会让 git 忽略它）
+接入 AI 编程工具：先列出要改什么，问过你再改，改之前先备份。
+  （不加参数）    接入 Claude Code（~/.claude/settings.json），对所有项目生效；没装 Claude Code 就接入找到的那个
+  工具           claude、codex、antigravity、gemini、qwen，可以写几个；all 是这台电脑上有的全部
+  --project      只装到当前项目（Claude Code 是 .claude/settings.local.json，会让 git 忽略它）
   --statusline   同时启用 Cowait 状态栏（已有的不覆盖，除非加 --force）
   --yes, -y      不再询问（脚本里用）`,
-    en: `Usage: cowait install [--project] [--statusline [--force]] [--yes]
+    en: `Usage: cowait install [tool…] [--project] [--statusline [--force]] [--yes]
 
-Hooks Cowait into Claude Code. Shows what will change and asks first; backs the file up.
-  (no option)    ~/.claude/settings.json, for every project
-  --project      only this project (.claude/settings.local.json, kept out of git)
+Hooks Cowait into your coding agent. Shows what will change and asks first; backs the file up.
+  (no option)    Claude Code (~/.claude/settings.json), for every project; without it, the tool that is here
+  tool           claude, codex, antigravity, gemini, qwen (several are fine); all: every one on this machine
+  --project      only this project (for Claude Code .claude/settings.local.json, kept out of git)
   --statusline   also enable the Cowait status line (yours is kept unless --force)
   --yes, -y      do not ask (for scripts)`,
   },
   uninstall: {
     options: ['--project', '--global'],
-    zh: `用法：cowait uninstall [--global | --project]
+    tools: true,
+    zh: `用法：cowait uninstall [工具…] [--global | --project]
 
-从用户配置（~/.claude/settings.json）和当前项目（.claude/settings.local.json）里
+从用户配置（~/.claude/settings.json 等）和当前项目（.claude/settings.local.json 等）里
 移除 Cowait 的 hooks 和状态栏，其他配置不动。卸载 Cowait 之前先运行它。
+  工具           只处理这几个（claude、codex、antigravity、gemini、qwen），不写就是全部
   --global       只处理用户配置
   --project      只处理当前项目`,
-    en: `Usage: cowait uninstall [--global | --project]
+    en: `Usage: cowait uninstall [tool…] [--global | --project]
 
-Removes Cowait's hooks and status line from your user settings (~/.claude/settings.json)
-and this project's (.claude/settings.local.json); nothing else is touched.
+Removes Cowait's hooks and status line from your user settings (~/.claude/settings.json
+and the other tools') and this project's; nothing else is touched.
 Run it before removing Cowait.
+  tool           only these (claude, codex, antigravity, gemini, qwen); default: all of them
   --global       only the user settings
   --project      only this project`,
   },
   doctor: {
     options: null,
-    zh: '用法：cowait doctor\n\n自检：Node、hooks 的配置、实际运行一次 Cowait 自己的 hook、数据目录、Claude Code 的版本。',
-    en: "Usage: cowait doctor\n\nChecks the setup: Node, the hooks in Claude Code's settings, a real run of Cowait's own hook, the data folder, Claude Code's version.",
+    zh: '用法：cowait doctor\n\n自检：Node、每个 AI 工具里 hooks 的配置、按它们的方式实际运行一次 hook、数据目录、Claude Code 的版本。',
+    en: "Usage: cowait doctor\n\nChecks the setup: Node, the hooks in each tool's settings, a real run of the hook the way each tool does it, the data folder, Claude Code's version.",
   },
   demo: {
     options: null,
@@ -874,8 +967,8 @@ Run it before removing Cowait.
   },
   split: {
     options: null,
-    zh: '用法：cowait split\n\n在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2）。',
-    en: 'Usage: cowait split\n\nOpens the panel in a pane on the right (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2).',
+    zh: '用法：cowait split\n\n在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2、macOS 上的 Ghostty）。\n别的终端会告诉你怎么手动分。',
+    en: 'Usage: cowait split\n\nOpens the panel in a pane on the right (Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2, Ghostty on macOS).\nElsewhere it says how to split by hand.',
   },
   update: {
     options: null,
@@ -932,7 +1025,7 @@ function stopBefore(cmd: string, args: string[], lang: Lang): boolean {
     console.log(c[lang]);
     return true;
   }
-  const unknown = c.options ? args.filter((a) => !c.options!.includes(a)) : [];
+  const unknown = c.options ? args.filter((a) => !c.options!.includes(a) && !(c.tools && (a === 'all' || toolNamed(a)))) : [];
   if (!unknown.length) return false;
   console.log(lang === 'zh' ? `不认识的参数：${unknown.join(' ')}（什么都没改）\n` : `Unknown option: ${unknown.join(' ')} (nothing was changed)\n`);
   console.log(c[lang]);
@@ -944,11 +1037,12 @@ function help(lang: Lang): void {
   const zh = lang === 'zh';
   console.log(
     zh
-      ? `Cowait v${version()} —— 把等 Claude Code 的时间变成有用的时间
+      ? `Cowait v${version()} —— 把等 AI 写代码的时间变成有用的时间
 
 用法：
   cowait                 打开面板（放在 Claude Code 旁边的分屏里）
   cowait install         接入 Claude Code（写入 ~/.claude/settings.json，会先备份）
+  cowait install codex   接入别的 AI 工具：codex、antigravity、gemini、qwen，all 是全部
       --project          只装到当前项目（.claude/settings.local.json）
       --yes              不再询问，直接安装（脚本里用）
       --statusline       同时启用 Cowait 状态栏（不会覆盖你已有的状态栏，除非加 --force）
@@ -956,7 +1050,7 @@ function help(lang: Lang): void {
       --global / --project   只处理其中一处
   cowait doctor          自检
   cowait demo [--fast]   用模拟的 Claude 会话试玩，不需要 Claude Code
-  cowait split           在右侧分屏打开面板（Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2）
+  cowait split           在右侧分屏打开面板（Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2 / Ghostty）
   cowait close           关掉正在运行的面板
   cowait update [--yes]  检查新版本并给出更新命令（git 克隆安装加 --yes 直接 git pull）
   cowait learn "主题"    让 AI 出一组卡片 [-n 12]
@@ -966,11 +1060,12 @@ function help(lang: Lang): void {
 
 每个命令的详细说明：cowait <命令> --help
 `
-      : `Cowait v${version()} — turn time spent waiting on Claude Code into useful time
+      : `Cowait v${version()} — turn time spent waiting on your coding agent into useful time
 
 Usage:
   cowait                 open the panel (put it in a pane next to Claude Code)
   cowait install         hook into Claude Code (edits ~/.claude/settings.json, backs it up first)
+  cowait install codex   another AI tool: codex, antigravity, gemini, qwen, or all
       --project          install for the current project only (.claude/settings.local.json)
       --yes              skip the confirmation (for scripts)
       --statusline       also enable the Cowait status line (never replaces yours unless --force)
@@ -978,7 +1073,7 @@ Usage:
       --global / --project   only one of them (nothing else is touched)
   cowait doctor          check the setup
   cowait demo [--fast]   try it with a simulated Claude session, no Claude Code needed
-  cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2)
+  cowait split           open the panel in a split (Windows Terminal / tmux / zellij / WezTerm / kitty / iTerm2 / Ghostty)
   cowait close           quit the running panel
   cowait update [--yes]  check for a newer version and show how to update (--yes: git pull for clones)
   cowait learn "topic"   have AI write a flashcard deck [-n 12]

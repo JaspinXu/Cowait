@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Claude Code hook entry point. Claude Code runs this on UserPromptSubmit,
- * PostToolUse, Stop, StopFailure, Notification and SessionEnd, passing the payload on stdin.
- * StopFailure (a turn ended on an API error) is logged like Stop; its output is ignored by
- * Claude Code, so no note is handed over there.
+ * Hook entry point. Claude Code runs this on UserPromptSubmit, PostToolUse, Stop, StopFailure,
+ * Notification and SessionEnd, passing the payload on stdin. StopFailure (a turn ended on an API
+ * error) is logged like Stop; its output is ignored by Claude Code, so no note is handed over there.
+ * Codex, Antigravity, Gemini CLI and Qwen Code run it with `--agent=<id>`: agents.ts turns their
+ * payloads into Claude Code's shape and the answers back, so everything below reads one kind.
  *
  * Rules: never block the agent, never fail loudly. Always exit 0, finish in
  * milliseconds, and only print when there is a review note to hand to Claude.
@@ -15,8 +16,10 @@
 import './exepath.js';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { paths } from './paths.js';
-import { appendLine, readJson } from './fsutil.js';
+import path from 'node:path';
+import { dataDir, paths } from './paths.js';
+import { appendLine, ensureDir, readJson } from './fsutil.js';
+import { agentFromArgs, conversationOf, noteReply, quietReply, readPayload, takesNotes, type AgentId, type Phase } from './agents.js';
 import { SHELL_TOOLS, toEvent, type IEvent } from './events.js';
 import { shellEdits } from './shelledits.js';
 import { formatNotes, sessionActive, sessionEnded, takeNotes, type Claim } from './feedback.js';
@@ -48,6 +51,43 @@ function tryTo(fn: () => void): void {
   }
 }
 
+// ------------------------------------------------------------------ what the last hook left
+
+/**
+ * Only Claude Code and Qwen Code say how long a command ran, and Antigravity does not say when a
+ * turn begins. For the others each conversation keeps one tiny file: its phase, and when its last
+ * hook ran. What a command changed was modified after that.
+ */
+const marksDir = () => path.join(dataDir(), 'marks');
+const markFile = (sid: string) => path.join(marksDir(), sid.replace(/[^\w.-]/g, '_').slice(0, 120));
+const MARK_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+function readMark(sid: string): { phase: Phase; at?: number } {
+  try {
+    const [phase, at] = fs.readFileSync(markFile(sid), 'utf8').split(' ');
+    return { phase: (['idle', 'busy', 'kept'] as const).find((x) => x === phase), at: Number(at) || undefined };
+  } catch {
+    return { phase: undefined };
+  }
+}
+
+function writeMark(sid: string, phase: Phase, now: number): void {
+  tryTo(() => {
+    ensureDir(marksDir());
+    fs.writeFileSync(markFile(sid), `${phase} ${now}`);
+  });
+}
+
+/** Conversations nobody came back to for a week. Looked at once a turn. */
+function forgetMarks(now: number): void {
+  tryTo(() => {
+    for (const f of fs.readdirSync(marksDir())) {
+      const file = path.join(marksDir(), f);
+      if (now - fs.statSync(file).mtimeMs > MARK_KEEP_MS) fs.unlinkSync(file);
+    }
+  });
+}
+
 /** The two settings the hook cares about, read once per call. */
 function hookConfig(): { relay: boolean; titles: boolean } {
   const c = readJson<{ feedback?: boolean; promptTitles?: boolean }>(paths.config(), {});
@@ -65,22 +105,27 @@ export interface HookReply {
   failed(): void;
 }
 
-const nothing = (): HookReply => ({ out: null, delivered: () => undefined, failed: () => undefined });
+const nothing = (out: string | null = null): HookReply => ({ out, delivered: () => undefined, failed: () => undefined });
 
 /** Process one payload and settle it at once. Returns what to print on stdout, or null. */
-export function handleHook(raw: string, now = Date.now()): string | null {
-  const r = hookReply(raw, now);
+export function handleHook(raw: string, now = Date.now(), agent: AgentId = 'claude'): string | null {
+  const r = hookReply(raw, now, agent);
   r.delivered();
   return r.out;
 }
 
-export function hookReply(raw: string, now = Date.now()): HookReply {
-  let p: any;
+export function hookReply(raw: string, now = Date.now(), agent: AgentId = 'claude'): HookReply {
+  let given: any;
   try {
-    p = JSON.parse(raw);
+    given = JSON.parse(raw);
   } catch {
     return nothing();
   }
+  const conversation = agent === 'claude' ? '' : conversationOf(given);
+  const mark = conversation ? readMark(conversation) : { phase: undefined as Phase };
+  const p: any = readPayload(agent, given, mark.phase);
+  // Not for Cowait (a subagent's own steps, say): some tools still want an answer.
+  if (!p) return nothing(quietReply(agent, given?.hookEventName));
   const name: string = p?.hook_event_name ?? '';
   const sid: string = typeof p?.session_id === 'string' ? p.session_id : 'unknown';
   const cwd: string | undefined = typeof p?.cwd === 'string' && p.cwd ? p.cwd : undefined;
@@ -93,10 +138,13 @@ export function hookReply(raw: string, now = Date.now()): HookReply {
   const inSubagent = typeof p?.agent_id === 'string' && p.agent_id !== '';
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
+  if (ev && agent !== 'claude') ev.a = agent;
+  const phase = (x: Phase) => conversation && !inSubagent && writeMark(conversation, x, now);
   // Files a shell command changed: Claude Code does not say which, so look (shelledits.ts).
   if (ev?.k === 'tool' && name === 'PostToolUse' && SHELL_TOOLS.has(ev.tool) && cwd) {
     tryTo(() => {
-      const edits = shellEdits(cwd, p.duration_ms, now, typeof p.tool_input?.command === 'string' ? p.tool_input.command : '');
+      const took = typeof p.duration_ms === 'number' ? p.duration_ms : mark.at !== undefined ? now - mark.at : undefined;
+      const edits = shellEdits(cwd, took, now, typeof p.tool_input?.command === 'string' ? p.tool_input.command : '');
       if (edits?.length) ev.edits = edits;
     });
   }
@@ -106,12 +154,16 @@ export function hookReply(raw: string, now = Date.now()): HookReply {
     else if (name === 'UserPromptSubmit') tryTo(() => sessionActive(sid));
   }
 
+  if (name === 'UserPromptSubmit' && conversation) forgetMarks(now);
+  if (name === 'SessionEnd') tryTo(() => conversation && fs.rmSync(markFile(conversation), { force: true }));
+  else if (name !== 'Stop' && name !== 'StopFailure') phase('busy');
+
   /** The reply carrying these notes; they are logged as delivered (and removed) once it is out. */
   const carry = (claim: Claim, out: string, onFail?: () => void): HookReply => ({
     out,
     delivered: () => {
       claim.done();
-      log({ t: now, k: 'delivered', sid, ids: claim.notes.map((n) => n.id) });
+      log({ t: now, k: 'delivered', sid, ids: claim.notes.map((n) => n.id), ...(agent === 'claude' ? {} : { a: agent }) });
     },
     failed: () => {
       claim.release();
@@ -124,22 +176,31 @@ export function hookReply(raw: string, now = Date.now()): HookReply {
     // stop_hook_active means we already did that once this turn; never loop.
     if (relay && !p.stop_hook_active) {
       const claim = takeNotes(cwd, sid, now);
-      // Not blocked after all (the reply never got out): the turn did end.
-      if (claim.notes.length) return carry(claim, JSON.stringify({ decision: 'block', reason: formatNotes(claim.notes) }), () => ev && log(ev));
+      if (claim.notes.length) {
+        phase('kept');
+        // Not blocked after all (the reply never got out): the turn did end.
+        return carry(claim, noteReply(agent, name, formatNotes(claim.notes)), () => {
+          phase('idle');
+          if (ev) log(ev);
+        });
+      }
       claim.release();
     }
+    phase('idle');
     if (ev) log(ev);
-    return nothing();
+    return nothing(quietReply(agent, name));
   }
+  if (name === 'StopFailure') phase('idle');
 
   if (ev) log(ev);
 
-  if (relay && (name === 'PostToolUse' || name === 'UserPromptSubmit')) {
+  if (relay && takesNotes(agent, name)) {
     const claim = takeNotes(cwd, sid, now);
-    if (claim.notes.length) return carry(claim, JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: formatNotes(claim.notes, name === 'UserPromptSubmit' ? 'prompt' : 'working') } }));
+    if (claim.notes.length) return carry(claim, noteReply(agent, name, formatNotes(claim.notes, name === 'UserPromptSubmit' ? 'prompt' : 'working')));
     claim.release();
   }
-  return nothing();
+  // StopFailure is one tool's Stop (see agents.ts): it is answered as that.
+  return nothing(quietReply(agent, name === 'StopFailure' ? 'Stop' : name));
 }
 
 function readStdin(timeoutMs: number): Promise<string> {
@@ -164,7 +225,7 @@ async function main(): Promise<void> {
   // Our own background `claude -p` calls (flashcard generation) must not feed back into the log.
   if (process.env.COWAIT_INTERNAL) return;
   const raw = await readStdin(2000);
-  const reply = hookReply(raw);
+  const reply = hookReply(raw, Date.now(), agentFromArgs(process.argv));
   if (!reply.out) return;
   // Pipes are asynchronous on Windows: wait for the write before exiting, and only then let the
   // notes go (a reply that never got out leaves them for the next hook).
