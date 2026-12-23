@@ -197,6 +197,9 @@ h2 { font: 700 clamp(28px, 3.4vw, 38px)/1.2 var(--sans); letter-spacing: -0.02em
 @keyframes wait { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .tick { position: relative; }
 .tick::before { content: ""; position: absolute; top: -30px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 3px solid var(--teal); }
+.scene { display: block; aspect-ratio: 1; margin-bottom: 14px; border: 1.5px solid var(--ink); border-radius: 10px;
+  /* media/wait.webp is five 464px cells on a 480px pitch, the same strip the README shows */
+  background: url("media/wait.webp") calc((var(--n) * 480 + 8) / 1936 * 100%) 50% / 517.24% 103.45% no-repeat; }
 .tick time { display: block; font: 600 15px var(--mono); color: var(--teal); margin-bottom: 6px; }
 .tick p { margin: 0; font-size: 15.5px; line-height: 1.6; }
 .tick p b { font-weight: 500; }
@@ -223,7 +226,8 @@ h2 { font: 700 clamp(28px, 3.4vw, 38px)/1.2 var(--sans); letter-spacing: -0.02em
 .daily ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 22px; }
 .daily li b { display: block; font-weight: 700; margin-bottom: 2px; }
 .daily li span { color: var(--muted); }
-.share { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+.share { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; overflow: hidden; }
+.share .day { display: block; width: calc(100% + 56px); max-width: none; height: auto; margin: -28px -28px 24px; border-bottom: 1px solid var(--line); }
 .share .who { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
 .share .line { font: 600 clamp(16px, 2vw, 20px)/1.5 var(--mono); }
 .share .stars { color: var(--amber); }
@@ -274,6 +278,7 @@ footer .grow { flex: 1; }
   .timeline::after { transform-origin: top; animation-name: waitv; }
   @keyframes waitv { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   .tick::before { top: 4px; left: -33px; }
+  .scene { max-width: 300px; }
   nav a.plain.hide-sm { display: none; }
   .open { grid-template-columns: minmax(0, 1fr); gap: 32px; }
 }
@@ -348,19 +353,19 @@ footer .grow { flex: 1; }
     <p class="intro" lang="zh-CN">这是 Claude Code 一天要来回几十次的那段时间。别的工具让你在这段时间里走开，Cowait 让你留在工作里。</p>
     <p class="intro" lang="en">The stretch of time you sit through dozens of times a day. Other tools pull you away from it; Cowait keeps you in the work.</p>
     <ol class="timeline">
-      <li class="tick"><time datetime="PT0S">0:00</time>
+      <li class="tick"><i class="scene" style="--n:0" aria-hidden="true"></i><time datetime="PT0S">0:00</time>
         <p lang="zh-CN">你给 Claude 派了个活。面板开了新的一轮，<b>标题就是你说的那句话</b>。</p>
         <p lang="en">You give Claude a task. The panel starts a new turn, <b>titled with what you asked</b>.</p></li>
-      <li class="tick"><time datetime="PT20S">0:20</time>
+      <li class="tick"><i class="scene" style="--n:1" aria-hidden="true"></i><time datetime="PT20S">0:20</time>
         <p lang="zh-CN">Claude 改了 <code translate="no">orders.ts</code>，它马上出现在面板里。<b>你开始看</b>。</p>
         <p lang="en">Claude edits <code translate="no">orders.ts</code> and it shows up at once. <b>You start reading.</b></p></li>
-      <li class="tick"><time datetime="PT45S">0:45</time>
+      <li class="tick"><i class="scene" style="--n:2" aria-hidden="true"></i><time datetime="PT45S">0:45</time>
         <p lang="zh-CN">你发现一个问题，<b>写了一句话</b>。Claude 下一步就看到，不用按 Esc。</p>
         <p lang="en">You spot a problem and <b>write one line</b>. Claude sees it on its next step; no Esc needed.</p></li>
-      <li class="tick"><time datetime="PT1M50S">1:50</time>
+      <li class="tick"><i class="scene" style="--n:3" aria-hidden="true"></i><time datetime="PT1M50S">1:50</time>
         <p lang="zh-CN">Claude 干完了，<b>面板响铃</b>：改了 3 个文件、测试通过。按 Enter 看剩下的。</p>
         <p lang="en">Claude is done and <b>the panel rings</b>: 3 files, tests passed. Enter shows the rest.</p></li>
-      <li class="tick"><time datetime="PT2M10S">2:10</time>
+      <li class="tick"><i class="scene" style="--n:4" aria-hidden="true"></i><time datetime="PT2M10S">2:10</time>
         <p lang="zh-CN">都看过了。<b>上一班「周五上线」</b>：AI 搭档 Pip 想自己合并 PR，你答应吗？顺便想想下一句话。</p>
         <p lang="en">All read. <b>Work a Friday Ship shift</b>: Pip, the AI coding agent, wants to merge its own pull requests. Do you let it? Meanwhile, think of your next message.</p></li>
     </ol>
@@ -446,6 +451,7 @@ footer .grow { flex: 1; }
       </ul>
     </div>
     <div class="share">
+      <img class="day" src="media/day.webp" width="928" height="580" alt="" loading="lazy">
       <div class="who" lang="zh-CN">今天的栈机谜题，解出来之后可以这样分享：</div>
       <div class="who" lang="en">Solved today's Stack Puzzle? Share it like this:</div>
       <div class="line" lang="zh-CN">Cowait 栈机谜题 #12 <span class="stars">★★★</span> 4 步（标准 4）</div>

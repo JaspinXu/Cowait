@@ -56,6 +56,8 @@ You type a prompt, Claude Code starts reading, editing and running tests, and yo
 
 The most useful thing to do in that time is **look at what Claude is doing**. AI-written code nobody reads is the hidden cost of agentic coding, and reading it as it lands, a turn at a time, is far easier than facing one big diff at the end. Cowait puts each turn's changes next to Claude Code as they happen, lets you answer them in one key or one line, and only then offers you something to play. It rewards reading and Claude's results, never waiting longer.
 
+<img src="docs/media/wait.webp" alt="A five-panel pixel comic, one two-minute wait: a developer presses Enter while Pip, a small robot, waves from beside the monitor; Pip lays three changed files on the desk and the developer leans in to read; the developer writes a note that flies into the terminal as a paper plane; a bell rings, all three files are ticked and both cheer; Pip sneaks a hand towards a big orange button on the wall while the developer looks on over a mug of coffee" width="100%">
+
 How it compares with Claude Code's own `/diff`, session monitors and spinner games, and when it is not the right tool: [docs/compare.md](docs/compare.md).
 
 ## Review
