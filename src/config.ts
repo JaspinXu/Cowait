@@ -118,11 +118,26 @@ export function parseSetting(key: keyof Config, raw: string): Config[keyof Confi
 export function loadConfig(): Config {
   const { value, broken } = readEdited<Record<string, unknown>>(paths.config());
   // Unreadable after a hand edit: the defaults, except that nothing you may have turned off for privacy is on.
-  const cfg: Record<string, unknown> = { ...DEFAULT_CONFIG, ...(broken ? { promptTitles: false } : value) };
-  // A value of the wrong type means the default (older versions of `cowait config runCost` saved null).
+  const cfg: Record<string, unknown> = {
+    ...DEFAULT_CONFIG,
+    ...(broken ? { promptTitles: false, updateCheck: false, feedback: false } : value),
+  };
+  // Validate every key against SETTING_RULES (type, enum membership, integer bounds, non-empty text).
   for (const [k, def] of Object.entries(DEFAULT_CONFIG)) {
     const v = cfg[k];
-    if (typeof v !== typeof def || (typeof v === 'number' && !Number.isFinite(v))) cfg[k] = def;
+    if (typeof v !== typeof def) {
+      cfg[k] = def;
+      continue;
+    }
+    const rule = SETTING_RULES[k as keyof Config];
+    if (rule.kind === 'enum') {
+      const ok = k === 'phone' ? v === '' || v === 'iphone' || v === 'android' : rule.values.includes(v as string);
+      if (!ok) cfg[k] = def;
+    } else if (rule.kind === 'int') {
+      if (!Number.isInteger(v) || (v as number) < rule.min || (v as number) > rule.max) cfg[k] = def;
+    } else if (rule.kind === 'text') {
+      if (!rule.empty && !(v as string).trim()) cfg[k] = def;
+    }
   }
   return cfg as unknown as Config;
 }

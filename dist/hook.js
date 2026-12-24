@@ -18,7 +18,14 @@ function onPath(name, env = process.env, platform = process.platform) {
     for (const ext of exts) {
       const file = p.join(dir, name + ext);
       try {
-        if (!fs.lstatSync(file).isDirectory()) return file;
+        if (win) {
+          if (!fs.lstatSync(file).isDirectory()) return file;
+        } else {
+          if (fs.statSync(file).isFile()) {
+            fs.accessSync(file, fs.constants.X_OK);
+            return file;
+          }
+        }
       } catch {
       }
     }
@@ -70,8 +77,14 @@ function dataDir() {
   return path3.join(os.homedir(), ".cowait");
 }
 function normPath(p) {
-  const s = p.replace(/\\/g, "/").replace(/\/+$/, "");
-  return /^[a-z]:(\/|$)/i.test(s) ? s.toLowerCase() : s;
+  if (!p) return "";
+  const fwd = p.replace(/\\/g, "/");
+  const drive = /^([a-z]:)(\/.*|$)/i.exec(fwd);
+  if (drive) {
+    const rest = path3.posix.normalize("/" + drive[2]).replace(/\/+$/, "");
+    return (drive[1] + rest).toLowerCase();
+  }
+  return path3.posix.normalize(fwd).replace(/\/+$/, "");
 }
 function within(dir, root) {
   const d = normPath(dir);
@@ -740,7 +753,6 @@ var READERS = new Set(
     "uname",
     "id",
     "exit",
-    "printenv",
     "sed",
     "find",
     "git",
@@ -787,7 +799,12 @@ var operands = (args) => args.filter((w) => !w.startsWith("-"));
 var WRITES_WITH = {
   fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)),
   // -x, -X: a command for every file found
-  git: (args) => !GIT_READERS.has(operands(args)[0] ?? "") || args.some((w) => w.startsWith("--output")),
+  git: (args) => {
+    const sub = operands(args)[0] ?? "";
+    if (!GIT_READERS.has(sub) || args.some((w) => w.startsWith("--output"))) return true;
+    if (sub === "config" && args.some((w) => w === "-f" || w === "--file" || w.startsWith("--file="))) return true;
+    return false;
+  },
   sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith("--in-place")),
   find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
   sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
@@ -937,7 +954,7 @@ function plainRepo(dir) {
   try {
     const gitDir = path6.join(dir, ".git");
     if (!fs3.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include/i.test(fs3.readFileSync(path6.join(gitDir, "config"), "utf8"));
+    return !/fsmonitor|filter|include|worktree/i.test(fs3.readFileSync(path6.join(gitDir, "config"), "utf8"));
   } catch {
     return false;
   }
@@ -987,8 +1004,8 @@ function editsIn(ctx, root, nestedMax, inner = false) {
     if (overflowed(d)) {
       for (const c of tracked) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
       const rest = tracked.filter((c) => !tooLarge.has(c.rel));
-      if (rest.length) d = diff(rest);
-      if (!rest.length || overflowed(d)) {
+      if (tooLarge.size > 0 && rest.length > 0) d = diff(rest);
+      if (!tooLarge.size || !rest.length || overflowed(d)) {
         for (const c of rest) tooLarge.add(c.rel);
         d = { ...d, status: 0, stdout: "", error: void 0, signal: null };
       }
@@ -1043,7 +1060,7 @@ var NOTE_WAIT_MS = 30 * 60 * 1e3;
 var STALE_CLAIM_MS = 60 * 1e3;
 var ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1e3;
 var endedDir = () => path7.join(dataDir(), "ended");
-var endedFile = (sid) => path7.join(endedDir(), sid.replace(/[^\w.-]/g, "_"));
+var endedFile = (sid) => path7.join(endedDir(), sid.replace(/[^\w.-]/g, "_").slice(0, 120));
 function sessionEnded(sid, now = Date.now()) {
   ensureDir(endedDir());
   fs4.writeFileSync(endedFile(sid), "");

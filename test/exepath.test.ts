@@ -43,6 +43,11 @@ describe('finding programs', () => {
     fs.writeFileSync(path.join(bin, 'tool.exe'), '');
     fs.writeFileSync(path.join(here, 'tool.exe'), '');
     fs.writeFileSync(path.join(here, 'other.exe'), '');
+    if (process.platform !== 'win32') {
+      fs.chmodSync(path.join(bin, 'tool.exe'), 0o755);
+      fs.chmodSync(path.join(here, 'tool.exe'), 0o755);
+      fs.chmodSync(path.join(here, 'other.exe'), 0o755);
+    }
     const cwd = process.cwd();
     process.chdir(here);
     try {
@@ -85,5 +90,18 @@ describe('finding programs', () => {
       /* no WindowsApps folder */
     }
     if (alias) expect(onPath('wt.exe', { PATH: apps })).toBe(path.join(apps, 'wt.exe'));
+  });
+
+  it.skipIf(process.platform === 'win32')('on POSIX skips non-executable files and directories', () => {
+    const first = tempDir('nonexec-');
+    const second = tempDir('exec-');
+    fs.writeFileSync(path.join(first, 'tool'), '');
+    fs.chmodSync(path.join(first, 'tool'), 0o644);
+    fs.mkdirSync(path.join(first, 'subtool'));
+    fs.writeFileSync(path.join(second, 'tool'), '#!/bin/sh\n');
+    fs.chmodSync(path.join(second, 'tool'), 0o755);
+    const PATH = [first, second].join(path.delimiter);
+    expect(onPath('tool', { PATH })).toBe(path.join(second, 'tool'));
+    expect(onPath('subtool', { PATH })).toBeUndefined();
   });
 });

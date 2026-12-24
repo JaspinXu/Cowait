@@ -203,7 +203,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
       const c = checkRun(s.friday);
       s.friday = c.run;
       // The shift starts over: whatever it cost today is given back.
-      if (c.fixed === 'restarted' && s.fridayFree === localDay(Date.now())) s.fridayFree = '';
+      if (c.fixed === 'restarted' && s.fridayFree === localDay(now)) s.fridayFree = '';
     });
     if (checked.fixed) toast(t(lang, checked.fixed === 'restarted' ? 'fr_fixed_restart' : 'fr_fixed_dropped'), 'yellow');
   }, [st.friday]);
@@ -265,7 +265,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
       if (!r) return;
       const before = r.phase;
       fn(r, s);
-      const out = settleFriday(s, before);
+      const out = settleFriday(s, before, now);
       if (out.ending) {
         const bits = [out.survived ? t(lang, 'fr_survived', { e: ECON.winEnergy }) : '', out.fresh ? t(lang, 'fr_new_ending', { e: ECON.endingEnergy }) : ''].filter(Boolean);
         if (bits.length) setTimeout(() => toast(bits.join(' · '), 'yellow'), 0);
@@ -279,7 +279,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
       if (!s.friday) s.friday = newWeek((Date.now() ^ Math.imul(s.totals.weeks + 1, 2654435761)) >>> 0);
       const r = s.friday as FridayRun;
       if (r.phase !== 'intro') return;
-      if (s.fridayFree !== localDay(Date.now())) s.fridayFree = localDay(Date.now());
+      if (s.fridayFree !== localDay(now)) s.fridayFree = localDay(now);
       else s.energy -= ECON.shiftCost;
       beginShift(r);
     });

@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { applyEvents, sweep } from '../src/engine/reducer.js';
-import { localDay, newState, pendingCards, coverage } from '../src/engine/state.js';
+import { localDay, newState, normalizeState, pendingCards, coverage } from '../src/engine/state.js';
 import { applyVerdict, grantDaily, ECON } from '../src/engine/economy.js';
 import { chooseMode, predictWait } from '../src/engine/predict.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { cardDiff } from '../src/engine/diff.js';
 import { isTestCommand, testOutcome } from '../src/testdetect.js';
 import { rate, nextCard } from '../src/learn/srs.js';
-import { parseCards } from '../src/learn/generate.js';
+import { parseCards, wholeCards } from '../src/learn/generate.js';
 import { toEvent, type IEvent } from '../src/events.js';
 
 const edit = (t: number, file = '/p/a.ts'): IEvent => ({ t, k: 'tool', sid: 's', cwd: '/p', tool: 'Edit', edit: { file, kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } });
@@ -134,6 +134,31 @@ describe('reducer', () => {
     expect(grantDaily(s, day1 + 26 * 3600_000)).toBe(5);
     expect(s.energy).toBe(15);
   });
+
+  it('normalizeState falls back to safe defaults for corrupt primitive fields', () => {
+    const s = normalizeState({
+      offset: Number.NaN,
+      energy: Number.POSITIVE_INFINITY,
+      coins: 'bad' as any,
+      seq: -5,
+      lastDaily: 123 as any,
+      learnDeck: null as any,
+      bestStreak: Number.NaN,
+      lastRecap: {} as any,
+      xp: -10,
+      best: { wpm: Number.NaN },
+    });
+    expect(s.offset).toBe(0);
+    expect(s.energy).toBe(10);
+    expect(s.coins).toBe(0);
+    expect(s.seq).toBe(0);
+    expect(s.lastDaily).toBe('');
+    expect(s.learnDeck).toBe('all');
+    expect(s.bestStreak).toBe(0);
+    expect(s.lastRecap).toBe('');
+    expect(s.xp).toBe(0);
+    expect(s.best.wpm).toBe(0);
+  });
 });
 
 describe('auto mode', () => {
@@ -160,17 +185,21 @@ describe('auto mode', () => {
 
   it('reviews first, then flashcards for short waits, games for long ones', () => {
     const s = newState();
+    const day1 = new Date(2026, 10, 1, 12).getTime();
+    const day2 = new Date(2026, 10, 2, 12).getTime();
     applyEvents(s, [edit(1)]);
-    expect(chooseMode(s, cfg, 300_000)).toBe('review');
+    expect(chooseMode(s, cfg, 300_000, day1)).toBe('review');
     applyVerdict(s, s.review[0].id, 'ok');
-    expect(chooseMode(s, cfg, 20_000)).toBe('learn');
-    expect(chooseMode(s, cfg, 120_000)).toBe('game');
+    expect(chooseMode(s, cfg, 20_000, day1)).toBe('learn');
+    expect(chooseMode(s, cfg, 120_000, day1)).toBe('game');
     // Friday Ship's first shift of the day is free, so a long wait still gets a game…
     s.energy = 0;
-    expect(chooseMode(s, cfg, 120_000)).toBe('game');
+    expect(chooseMode(s, cfg, 120_000, day1)).toBe('game');
     // …until it has been played and there is no energy left.
-    s.fridayFree = localDay(Date.now());
-    expect(chooseMode(s, cfg, 120_000)).toBe('learn');
+    s.fridayFree = localDay(day1);
+    expect(chooseMode(s, cfg, 120_000, day1)).toBe('learn');
+    // Next calendar day (via injected `now`): free shift is back.
+    expect(chooseMode(s, cfg, 120_000, day2)).toBe('game');
   });
 
   it('while Claude waits for you, stays on review: your next message is the thing to do, not a game', () => {
@@ -333,6 +362,11 @@ describe('AI deck parsing', () => {
     const cards = parseCards(text);
     expect(cards.length).toBeGreaterThanOrEqual(2);
     expect(cards[0].q).toMatch(/A\?|arr\[0\]/);
+  });
+
+  it('wholeCards rescues a truncated array preceded by prose brackets and raw newlines', () => {
+    const text = 'See [note 1] first.\n[{"q":"Q1?","a":"line 1\nline 2"},{"q":"Q2?","a":"unfin';
+    expect(wholeCards(text)).toEqual([{ q: 'Q1?', a: 'line 1\nline 2' }]);
   });
 
   it('tidies the cards: no bold or fences, paired backticks kept for code, repeats and extras dropped', async () => {

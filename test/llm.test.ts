@@ -184,6 +184,36 @@ describe('AI flashcards through the Messages API', () => {
       await srv.close();
     }
   });
+
+  it('aborts an API request that hangs past timeoutMs with AiError("timeout")', async () => {
+    const server = http.createServer((_req, _res) => {
+      /* never responds */
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address() as AddressInfo;
+    try {
+      process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`;
+      process.env.ANTHROPIC_API_KEY = 'test-not-a-key';
+      const e = await complete('hi', api, { timeoutMs: 120 }).catch((x) => x);
+      expect(e?.kind).toBe('timeout');
+      expect(aiErrorText(e, 'en')).toMatch(/too long/i);
+      expect(aiErrorText(e, 'zh')).toContain('耗时太久');
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it('refuses to write an empty deck when tidy drops every card', async () => {
+    const srv = await fakeApi(() => text(JSON.stringify([{ q: '```', a: '```' }])));
+    try {
+      process.env.ANTHROPIC_BASE_URL = srv.url;
+      process.env.ANTHROPIC_API_KEY = 'test-not-a-key';
+      await expect(generateTopicDeck('empty', 3, 'en', api)).rejects.toThrow(/no usable cards/i);
+    } finally {
+      await srv.close();
+    }
+  });
 });
 
 describe('AI flashcards through the claude CLI', () => {

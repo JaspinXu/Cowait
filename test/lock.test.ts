@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { buildSync } from 'esbuild';
 import { acquireLock, lockHolder, releaseLock, touchLock } from '../src/engine/store.js';
-import { tempHome } from './helpers.js';
+import { tempDir, tempHome } from './helpers.js';
 
 /** A process that is certainly alive and is not this one: the test runner that started this worker. */
 const otherLivePid = process.ppid;
@@ -53,5 +56,55 @@ describe('panel lock', () => {
     writeLock(otherLivePid, 60_000);
     touchLock();
     expect(Date.now() - fs.statSync(lockFile()).mtimeMs).toBeGreaterThan(50_000);
+  });
+
+  it('allows only one winner when multiple processes race to acquire the lock', async () => {
+    const dir = tempDir('lock-race-');
+    const storeBundle = path.join(dir, 'store.mjs');
+    buildSync({
+      entryPoints: [path.resolve('src/engine/store.ts')],
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      outfile: storeBundle,
+    });
+    const worker = path.join(dir, 'worker.mjs');
+    fs.writeFileSync(
+      worker,
+      [
+        `import { acquireLock, releaseLock } from ${JSON.stringify(pathToFileURL(storeBundle).href)};`,
+        'const res = acquireLock();',
+        'process.stdout.write(JSON.stringify({ pid: process.pid, res }) + "\\n");',
+        'if (res.ok) {',
+        '  setTimeout(() => { releaseLock(); process.exit(0); }, 400);',
+        '}',
+      ].join('\n'),
+    );
+    const runOne = () =>
+      new Promise<{ pid: number; res: { ok: boolean; pid?: number } }>((resolve, reject) => {
+        const p = spawn(process.execPath, [worker], {
+          env: { ...process.env, COWAIT_HOME: home },
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let out = '';
+        let err = '';
+        p.stdout.on('data', (c) => (out += String(c)));
+        p.stderr.on('data', (c) => (err += String(c)));
+        p.on('error', reject);
+        p.on('exit', (code) => {
+          if (code !== 0) return reject(new Error(`worker exit ${code}: ${err}`));
+          try {
+            resolve(JSON.parse(out.trim()));
+          } catch (e) {
+            reject(new Error(`bad output ${out}: ${String(e)}`));
+          }
+        });
+      });
+    const results = await Promise.all([runOne(), runOne(), runOne(), runOne()]);
+    const winners = results.filter((r) => r.res.ok);
+    const losers = results.filter((r) => !r.res.ok);
+    expect(winners).toHaveLength(1);
+    expect(losers).toHaveLength(3);
+    for (const loser of losers) expect(loser.res.pid).toBe(winners[0].pid);
   });
 });

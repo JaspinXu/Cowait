@@ -11,7 +11,7 @@ import { isCompiled, isTrial } from './runtime.js';
 import { loadConfig } from './config.js';
 import { resolveLang, t } from './i18n.js';
 import { spawnSync } from 'node:child_process';
-import { shellExe } from './exepath.js';
+import { onPath, shellExe } from './exepath.js';
 import { ensureDir, parseJson, readJson, writeJsonAtomic } from './fsutil.js';
 
 export const HOOK_MARK = '--cowait-hook';
@@ -140,8 +140,12 @@ export function removeHooks(settings: Settings): Settings {
     const arr = s.hooks[ev];
     if (!Array.isArray(arr)) continue;
     const kept = arr
-      .map((entry: any) => ({ ...entry, hooks: (entry?.hooks ?? []).filter((h: any) => !ours(h, HOOK_MARK)) }))
-      .filter((entry: any) => entry.hooks.length > 0);
+      .map((entry: any) =>
+        entry && typeof entry === 'object' && Array.isArray(entry.hooks)
+          ? { ...entry, hooks: entry.hooks.filter((h: any) => !ours(h, HOOK_MARK)) }
+          : entry,
+      )
+      .filter((entry: any) => !Array.isArray(entry?.hooks) || entry.hooks.length > 0);
     if (kept.length) s.hooks[ev] = kept;
     else delete s.hooks[ev];
   }
@@ -274,8 +278,10 @@ export const LOCAL_SETTINGS_RULE = '**/.claude/settings.local.json';
  * no git (never fails an install). Other tools' project files get a rule of their own.
  */
 export function keepOutOfGit(file: string, rule = LOCAL_SETTINGS_RULE, product = 'Claude Code'): string | null {
+  const gitBin = onPath('git');
+  if (!gitBin) return null;
   const dir = path.dirname(file);
-  const git = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 5000, windowsHide: true });
+  const git = (...a: string[]) => spawnSync(gitBin, a, { cwd: dir, encoding: 'utf8', timeout: 5000, windowsHide: true });
   try {
     // 0: ignored already, 1: not ignored, 128: not a repository; an error: no git.
     if (git('check-ignore', '-q', path.basename(file)).status !== 1) return null;
@@ -387,7 +393,13 @@ export function claudeVersion(): [number, number, number] | null {
   const given = process.env.COWAIT_CLAUDE_VERSION;
   if (given !== undefined) return parseVersion(given);
   if (knownClaude !== undefined) return knownClaude;
-  const r = spawnSync('claude --version', { shell: shellExe(), encoding: 'utf8', timeout: 15000, windowsHide: true, env: { ...process.env, COWAIT_INTERNAL: '1' } });
+  const bin = onPath('claude');
+  if (!bin) return (knownClaude = null);
+  const needsShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin);
+  const env = { ...process.env, COWAIT_INTERNAL: '1' };
+  const r = needsShell
+    ? spawnSync(`"${bin}" --version`, { shell: shellExe(), encoding: 'utf8', timeout: 15000, windowsHide: true, env })
+    : spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 15000, windowsHide: true, env });
   knownClaude = r.status === 0 ? parseVersion(r.stdout ?? '') : null;
   return knownClaude;
 }

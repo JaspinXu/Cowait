@@ -49,7 +49,7 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
 
   const act = (fn: (r: PuzzleRun, s: State) => void) =>
     update((s) => {
-      const r = s.puzzle as PuzzleRun | null;
+      const r = s.puzzle;
       if (!r) return;
       const was = r.solved;
       fn(r, s);
@@ -73,7 +73,7 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
   const startDaily = () => {
     if (dailyStars) return setMsg({ text: t(lang, 'pz_daily_done', { stars: starText(dailyStars) }), color: 'green' });
     update((s) => {
-      const r = s.puzzle as PuzzleRun | null;
+      const r = s.puzzle;
       if (!(r && r.mode === 'daily' && r.day === today && !r.solved)) s.puzzle = newPuzzleRun(dailyPuzzle(today), 'daily', Date.now(), today);
     });
     setMsg(null);

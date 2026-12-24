@@ -276,6 +276,16 @@ describe("Cowait's own iPhone window", () => {
     expect(await opening).toBeNull();
   });
 
+  it('wakes open() immediately when the browser exits or errors instead of waiting for timeout', async () => {
+    const t0 = Date.now();
+    const opening = viewer.open({ x: 0, y: 0, w: 200, h: 430 }, 10_000);
+    await new Promise((r) => setTimeout(r, 20));
+    started[0].proc.exitCode = 1;
+    started[0].proc.emit('exit', 1);
+    expect(await opening).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
   it('knows when Pane mirrors, and can ask it to start', async () => {
     const stream = { host: '127.0.0.1', port: upPort };
     expect(await streamReady(stream)).toBe(true);

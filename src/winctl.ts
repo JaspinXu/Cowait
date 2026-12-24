@@ -147,6 +147,7 @@ public static class CowaitWin {
   [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
   [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
   [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
   [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out RECT r);
 
   static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
@@ -298,7 +299,8 @@ public static class CowaitWin {
    */
   static void Cut(IntPtr h) {
     int round = cutW / 4;
-    SetWindowRgn(h, CreateRoundRectRgn(cutL, cutT, cutL + cutW + 1, cutT + cutH + 1, round, round), true);
+    IntPtr rgn = CreateRoundRectRgn(cutL, cutT, cutL + cutW + 1, cutT + cutH + 1, round, round);
+    if (rgn != IntPtr.Zero && SetWindowRgn(h, rgn, true) == 0) DeleteObject(rgn);
   }
 
   static bool CutGone(IntPtr h) {
@@ -317,7 +319,8 @@ public static class CowaitWin {
     if (hidden) {
       // Put away on the tab: on the taskbar now, not hidden where nothing could bring it back. Some
       // windows (scrcpy's) only minimize once shown, so it is shown first with nothing of it to see.
-      SetWindowRgn(h, CreateRectRgn(0, 0, 0, 0), false);
+      IntPtr empty = CreateRectRgn(0, 0, 0, 0);
+      if (empty != IntPtr.Zero && SetWindowRgn(h, empty, false) == 0) DeleteObject(empty);
       ShowWindow(h, 4);
       ShowWindow(h, 7);
     }
@@ -556,6 +559,7 @@ export class WindowsCtl implements WinCtl {
     const fail = () => {
       if (this.ps !== ps) return;
       this.ps = undefined;
+      this.buf = '';
       // On its way out the helper gave the window back its frame and owner: it is not on the panel now.
       if (this.holding) this.dropped = true;
       this.holding = false;
@@ -708,7 +712,7 @@ export const runCmd: Run = (bin, args, timeoutMs = 8000) =>
     );
   });
 
-const q = (s: string) => `"${s.replace(/["\\]/g, '')}"`;
+const q = (s: string) => `"${s.replace(/["\\\r\n]/g, '')}"`;
 
 export class MacCtl implements WinCtl {
   /** The app that had the keyboard before the phone took it: the terminal. */

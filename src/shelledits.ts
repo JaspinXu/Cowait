@@ -48,7 +48,7 @@ const READERS = new Set(
     'echo', 'printf', 'pwd', 'cd', 'pushd', 'popd', 'which', 'where', 'whoami', 'hostname', 'date', 'env', 'printenv',
     'tree', 'stat', 'file', 'du', 'df', 'sort', 'uniq', 'cut', 'tr', 'jq', 'diff', 'cmp', 'sleep', 'true', 'false',
     'test', '[', 'basename', 'dirname', 'realpath', 'readlink', 'nl', 'column', 'od', 'xxd', 'hexdump', 'md5sum',
-    'sha1sum', 'sha256sum', 'ps', 'tasklist', 'uname', 'id', 'exit', 'printenv', 'sed', 'find', 'git',
+    'sha1sum', 'sha256sum', 'ps', 'tasklist', 'uname', 'id', 'exit', 'sed', 'find', 'git',
     // PowerShell (not ForEach-Object / %: `% Delete` calls a method on every file)
     'get-childitem', 'gci', 'get-content', 'gc', 'select-string', 'sls', 'test-path', 'get-item', 'gi', 'get-location',
     'gl', 'write-output', 'write-host', 'measure-object', 'select-object', 'where-object', 'sort-object', 'format-table',
@@ -63,7 +63,12 @@ const operands = (args: string[]) => args.filter((w) => !w.startsWith('-'));
 /** Readers that write a file after all when given these arguments. */
 const WRITES_WITH: Record<string, (args: string[]) => boolean> = {
   fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)), // -x, -X: a command for every file found
-  git: (args) => !GIT_READERS.has(operands(args)[0] ?? '') || args.some((w) => w.startsWith('--output')),
+  git: (args) => {
+    const sub = operands(args)[0] ?? '';
+    if (!GIT_READERS.has(sub) || args.some((w) => w.startsWith('--output'))) return true;
+    if (sub === 'config' && args.some((w) => w === '-f' || w === '--file' || w.startsWith('--file='))) return true;
+    return false;
+  },
   sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith('--in-place')),
   find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
   sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
@@ -287,7 +292,7 @@ function plainRepo(dir: string): boolean {
   try {
     const gitDir = path.join(dir, '.git');
     if (!fs.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include/i.test(fs.readFileSync(path.join(gitDir, 'config'), 'utf8'));
+    return !/fsmonitor|filter|include|worktree/i.test(fs.readFileSync(path.join(gitDir, 'config'), 'utf8'));
   } catch {
     return false;
   }
@@ -354,8 +359,8 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Edit
     if (overflowed(d)) {
       for (const c of tracked) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
       const rest = tracked.filter((c) => !tooLarge.has(c.rel));
-      if (rest.length) d = diff(rest);
-      if (!rest.length || overflowed(d)) {
+      if (tooLarge.size > 0 && rest.length > 0) d = diff(rest);
+      if (!tooLarge.size || !rest.length || overflowed(d)) {
         for (const c of rest) tooLarge.add(c.rel);
         d = { ...d, status: 0, stdout: '', error: undefined, signal: null };
       }

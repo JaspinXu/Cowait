@@ -19,10 +19,16 @@ export function dataDir(): string {
   return path.join(os.homedir(), '.cowait');
 }
 
-/** Comparable form of a path: forward slashes, no trailing slash, and case-folded for Windows drive paths. */
+/** Comparable form of a path: forward slashes, normalised `.`/`..`, no trailing slash, and case-folded for Windows drive paths. */
 export function normPath(p: string): string {
-  const s = p.replace(/\\/g, '/').replace(/\/+$/, '');
-  return /^[a-z]:(\/|$)/i.test(s) ? s.toLowerCase() : s;
+  if (!p) return '';
+  const fwd = p.replace(/\\/g, '/');
+  const drive = /^([a-z]:)(\/.*|$)/i.exec(fwd);
+  if (drive) {
+    const rest = path.posix.normalize('/' + drive[2]).replace(/\/+$/, '');
+    return (drive[1] + rest).toLowerCase();
+  }
+  return path.posix.normalize(fwd).replace(/\/+$/, '');
 }
 
 /** Is `dir` the folder `root`, or inside it? */

@@ -193,13 +193,20 @@ export class PhoneViewer {
       ];
       const start = this.opts.start ?? ((b: string, a: string[]) => spawn(b, a, { stdio: 'ignore', windowsHide: false }));
       try {
-        this.browser = start(bin, args);
-        this.browser.on('error', () => undefined);
+        const proc = start(bin, args);
+        this.browser = proc;
+        const fail = () => {
+          if (this.browser === proc) this.browser = undefined;
+          if (!this.inset) for (const w of this.waiters.splice(0)) w(null);
+        };
+        proc.once('error', fail);
+        proc.once('exit', fail);
       } catch {
         return null;
       }
     }
     if (this.inset) return this.inset;
+    if (!this.browser || this.browser.exitCode !== null) return null;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.waiters = this.waiters.filter((w) => w !== done);

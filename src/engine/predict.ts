@@ -41,7 +41,7 @@ export function predictWait(history: TurnRecord[], cwd?: string, elapsedMs = 0):
  *  - Claude waiting for you is no wait at all: review stays, and the next message is yours to write.
  *  - A short wait gets flashcards; a long one gets a game (if there is energy for it).
  */
-export function chooseMode(s: State, cfg: Config, predictedMs: number | null): Mode {
+export function chooseMode(s: State, cfg: Config, predictedMs: number | null, now = Date.now()): Mode {
   if (pendingCards(s).length > 0) return 'review';
   // First run: show what Cowait is for (and how to hook it up) before offering a game.
   if (s.totals.turns === 0 && s.totals.cards === 0) return 'review';
@@ -51,7 +51,7 @@ export function chooseMode(s: State, cfg: Config, predictedMs: number | null): M
   const short = predictedMs !== null && predictedMs < cfg.shortWaitSec * 1000;
   if (short) return 'learn';
   const midWeek = !!s.friday && s.friday.phase !== 'intro';
-  const freeShift = s.fridayFree !== localDay(Date.now());
+  const freeShift = s.fridayFree !== localDay(now);
   const canPlay = (s.game !== null && s.game.phase !== 'dead' && s.game.phase !== 'victory') || midWeek || freeShift || s.energy >= cfg.runCost;
   return canPlay ? 'game' : 'learn';
 }

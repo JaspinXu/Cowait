@@ -103,6 +103,34 @@ describe('stats and report while the panel is closed', () => {
     expect(run('report', '--md', '--out', path.join(home, 'r.md'))).toContain('Claude worked 1 turns and changed 1 files');
     expect(fs.existsSync(path.join(home, 'state.json'))).toBe(false);
   });
+
+  it('currentState drains rotated logs (events.1.jsonl + events.jsonl) and backlogs past READ_MAX', () => {
+    const t0 = Date.now() - 120_000;
+    const first = JSON.stringify({ t: t0, k: 'prompt', sid: 's1', cwd: '/p', p: 'turn 1' }) + '\n';
+    const second = JSON.stringify({ t: t0 + 1, k: 'tool', sid: 's1', cwd: '/p', tool: 'Edit', edit: { file: '/p/old.ts', kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } }) + '\n';
+    const stop1 = JSON.stringify({ t: t0 + 2, k: 'stop', sid: 's1', cwd: '/p' }) + '\n';
+    const s0 = newState();
+    s0.offset = Buffer.byteLength(first);
+    saveState(s0);
+    // Hook rotated the old log after appending second + stop1, then wrote a new turn into events.jsonl.
+    fs.writeFileSync(path.join(home, 'events.1.jsonl'), first + second + stop1);
+    const pad = 'x'.repeat(2048);
+    // Backlog larger than READ_MAX (4 MB) so currentState must loop multiple chunks.
+    const filler = (JSON.stringify({ t: t0 + 10, k: 'tool', sid: 's2', cwd: '/p', tool: 'Read', p: pad }) + '\n').repeat(2200);
+    const tail =
+      JSON.stringify({ t: t0 + 20, k: 'prompt', sid: 's2', cwd: '/p', p: 'turn 2' }) +
+      '\n' +
+      JSON.stringify({ t: t0 + 21, k: 'tool', sid: 's2', cwd: '/p', tool: 'Edit', edit: { file: '/p/new.ts', kind: 'edit', hunks: [{ old: 'x', new: 'y' }] } }) +
+      '\n' +
+      JSON.stringify({ t: t0 + 22, k: 'stop', sid: 's2', cwd: '/p' }) +
+      '\n';
+    fs.writeFileSync(path.join(home, 'events.jsonl'), filler + tail);
+    expect(fs.statSync(path.join(home, 'events.jsonl')).size).toBeGreaterThan(4 * 1024 * 1024);
+
+    const s = currentState();
+    expect(s.review.map((c) => c.file)).toEqual(['/p/old.ts', '/p/new.ts']);
+    expect(s.totals.turns).toBe(2);
+  });
 });
 
 describe('saving', () => {

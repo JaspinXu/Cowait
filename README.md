@@ -116,7 +116,7 @@ Reaching for your phone anyway? The Phone tab puts your Android screen on the ta
 - **Daily quests**: three a day, one each for reviewing, learning and playing, +2⚡ each.
 - **Levels and 24 achievements**: XP only comes from useful things (files read, problems flagged, cards studied, puzzles solved, shifts worked), from Intern to Legendary Engineer.
 - **Weekly recap**: the first time you open the panel in a new week, how many turns Claude worked last week, how much of it you read and how many problems you caught.
-- **Settings** (language, bell, auto-switching, note relay, turn titles, update checks, mouse) are on the Me tab too.
+- **Settings** (language, bell, auto-switching, note relay, turn titles, update checks, motion, mouse) are on the Me tab too.
 
 Two currencies keep the incentives straight:
 

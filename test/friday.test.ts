@@ -7,6 +7,7 @@ import {
   STORY,
   advance,
   beginShift,
+  checkRun,
   choose,
   endingFor,
   newWeek,
@@ -255,5 +256,13 @@ describe('Friday Ship: portraits', () => {
     expect(rows[0].map((s) => s.text).join('')).toBe('▀▀ ');
     expect(rows[0][0]).toMatchObject({ fg: '#000000', bg: '#000000' });
     expect(rows[0][1]).toMatchObject({ fg: '#ffffff', bg: undefined });
+  });
+
+  it('checkRun normalises corrupt flags instead of crashing', () => {
+    const r = newWeek(5);
+    (r as any).flags = 'corrupt';
+    const checked = checkRun(r);
+    expect(checked.fixed).toBeNull();
+    expect(checked.run?.flags).toEqual([]);
   });
 });

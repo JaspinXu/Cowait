@@ -2,6 +2,8 @@ import type { AgentId } from '../agents.js';
 import type { EditInfo } from '../events.js';
 import type { Run } from '../game/engine.js';
 import type { FridayRun } from '../game/friday.js';
+import type { PuzzleRun } from '../game/stack.js';
+import type { Sprint } from '../game/sprint.js';
 
 export type SessionStatus = 'busy' | 'idle' | 'attention';
 
@@ -169,9 +171,9 @@ export interface State {
   /** Which game the Play tab shows; null = the game list. */
   arcade: Arcade | null;
   /** Stack Puzzle in progress (see game/stack.ts). */
-  puzzle: any | null;
+  puzzle: PuzzleRun | null;
   /** Code Sprint round in progress (see game/sprint.ts). */
-  sprint: any | null;
+  sprint: Sprint | null;
   best: { wpm: number };
   /** Friday Ship week in progress (or just ended, until its ending is dismissed). */
   friday: FridayRun | null;
@@ -281,33 +283,44 @@ function groupLegacyCards(s: State): State {
 export function normalizeState(raw: Partial<State> | null | undefined): State {
   const base = newState();
   if (!raw || typeof raw !== 'object') return base;
+  const num = (v: unknown, def: number) => (typeof v === 'number' && Number.isFinite(v) ? v : def);
+  const str = (v: unknown, def: string) => (typeof v === 'string' ? v : def);
+  const offset = Math.max(0, num(raw.offset, base.offset));
   return groupLegacyCards({
     ...base,
     ...raw,
+    offset,
+    energy: num(raw.energy, base.energy),
+    coins: num(raw.coins, base.coins),
+    seq: Math.max(0, num(raw.seq, base.seq)),
+    lastDaily: str(raw.lastDaily, base.lastDaily),
     totals: { ...base.totals, ...(raw.totals ?? {}) },
     sessions: raw.sessions ?? {},
     // Before other tools were read, everything came from Claude Code.
-    agents: raw.agents ?? (raw.offset || raw.totals?.turns || raw.totals?.cards ? ['claude'] : []),
+    agents: raw.agents ?? (offset || raw.totals?.turns || raw.totals?.cards ? ['claude'] : []),
     history: raw.history ?? [],
     turns: raw.turns ?? [],
     review: raw.review ?? [],
     notes: raw.notes ?? [],
     srs: raw.srs ?? {},
+    learnDeck: str(raw.learnDeck, base.learnDeck),
     relics: raw.relics ?? [],
     game: raw.game ?? null,
     arcade: raw.arcade ?? null,
     puzzle: raw.puzzle ?? null,
     sprint: raw.sprint ?? null,
-    best: { ...base.best, ...(raw.best ?? {}) },
+    best: { wpm: Math.max(0, num(raw.best?.wpm, base.best.wpm)) },
     friday: raw.friday ?? null,
-    fridayFree: raw.fridayFree ?? '',
+    fridayFree: str(raw.fridayFree, base.fridayFree),
     endings: raw.endings ?? {},
     days: raw.days ?? {},
     // Upgrading from a version without XP: earlier honest work still counts.
-    xp: raw.xp ?? backfillXp(raw.totals),
-    level: raw.level ?? 0,
+    xp: Math.max(0, num(raw.xp, backfillXp(raw.totals))),
+    level: Math.max(0, num(raw.level, base.level)),
+    bestStreak: Math.max(0, num(raw.bestStreak, base.bestStreak)),
     quests: raw.quests ?? base.quests,
     achievements: raw.achievements ?? {},
+    lastRecap: str(raw.lastRecap, base.lastRecap),
     // Anyone upgrading already knows the panel: no welcome screen for them.
     onboarded: raw.onboarded ?? (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0,
     // Same for the first-visit tips: whoever used an earlier version has seen these tabs.

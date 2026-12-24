@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box, Text } from 'ink';
+import stringWidth from 'string-width';
 import { lastWeek, levelInfo, levelTitle, questProgress, streak, QUEST_ENERGY } from '../engine/progress.js';
 import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
@@ -17,7 +18,7 @@ export function Today({ st, lang, width, now }: { st: State; lang: Lang; width: 
   const quests = questProgress(st, now);
   const head = t(lang, 'me_level', { l: lv.level, title: levelTitle(lv.level)[lang] });
   const nums = `${lv.into}/${lv.need}`;
-  const barW = Math.max(6, Math.min(24, width - head.length * 2 - nums.length - 6));
+  const barW = Math.max(6, Math.min(24, width - stringWidth(head) - nums.length - 6));
   const doneN = quests.filter((q) => q.done).length;
   return (
     <Box flexDirection="column">

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { paths } from '../paths.js';
-import { ensureDir, isBusy, parseJson, pause, readJson, writeJsonAtomic } from '../fsutil.js';
+import { ensureDir, isBusy, parseJson, pause, privateMode, readJson, writeJsonAtomic } from '../fsutil.js';
 import type { IEvent } from '../events.js';
 import { normalizeState, type State } from './state.js';
 import { applyEvents, sweep } from './reducer.js';
@@ -69,9 +69,13 @@ export function loadState(): State {
  */
 export function currentState(now = Date.now()): State {
   const s = loadState();
-  const { events, offset } = readNewEvents(s.offset);
-  applyEvents(s, events);
-  s.offset = offset;
+  // Drain rotated logs (events.1.jsonl + events.jsonl) and backlogs larger than READ_MAX.
+  for (let i = 0; i < 20; i++) {
+    const { events, offset } = readNewEvents(s.offset);
+    if (!events.length && offset === s.offset) break;
+    applyEvents(s, events);
+    s.offset = offset;
+  }
   sweep(s, now);
   return s;
 }
@@ -350,10 +354,29 @@ export function lockHolder(): number | null {
 /** Only one panel may consume events at a time, otherwise rewards would be counted twice. */
 export function acquireLock(): { ok: true } | { ok: false; pid: number } {
   ensureDir(dataDir());
+  const file = paths.lock();
+  const mode = privateMode(file, 'file');
+  for (let i = 0; i < 3; i++) {
+    const payload = JSON.stringify({ pid: process.pid, t: Date.now() });
+    try {
+      fs.writeFileSync(file, payload, { flag: 'wx', mode });
+      if (readJson<{ pid?: number }>(file, {}).pid === process.pid) return { ok: true };
+    } catch (e: any) {
+      if (e?.code !== 'EEXIST') throw e;
+    }
+    const holder = lockHolder();
+    if (holder) return { ok: false, pid: holder };
+    try {
+      fs.unlinkSync(file);
+    } catch (e: any) {
+      if (e?.code !== 'ENOENT') {
+        const after = lockHolder();
+        if (after) return { ok: false, pid: after };
+      }
+    }
+  }
   const holder = lockHolder();
-  if (holder) return { ok: false, pid: holder };
-  writeJsonAtomic(paths.lock(), { pid: process.pid, t: Date.now() });
-  return { ok: true };
+  return { ok: false, pid: holder ?? (readJson<{ pid?: number }>(file, {}).pid || 0) };
 }
 
 /** The heartbeat that keeps our lock fresh (see lockHolder). Leaves another panel's lock alone. */

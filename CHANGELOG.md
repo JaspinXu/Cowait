@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Reliability & security**
+- **Single-instance lock uses atomic exclusive creation (`wx`)**: eliminates a race when two panels start at once, while still recovering stale or dead-process locks cleanly.
+- **API flashcard requests now time out** (120 s default) instead of hanging indefinitely if a gateway or network stalls; timeout messages now cover both API and CLI providers.
+- **Safer external binary lookups & terminal output**: `git`, `claude`, `tmux`, `taskkill`, and phone tools resolve strictly through `src/exepath.ts` (`onPath` / `systemExe`), and `cowait statusline` strips terminal escape sequences from model names and directory names.
+- **Stricter config & state validation**: `loadConfig()` validates enum membership, integer bounds, and non-empty strings against `SETTING_RULES` and disables `promptTitles`, `updateCheck`, and `feedback` when `config.json` is damaged; `normalizeState()` and Friday Ship `checkRun()` guard corrupt fields.
+- **Path containment normalises `.` and `..`**: `within()` resolves relative segments while preserving Windows drive roots.
+- **Complete log catch-up in `cowait stats` / `cowait report`**: `currentState()` drains rotated logs (`events.1.jsonl` + `events.jsonl`) and backlogs over 4 MB without losing events.
+- **Resilience polish**: guarded terminal mouse shutdown against broken pipes, guarded clipboard `stdin` errors, cleared partial buffers and freed failed GDI regions in Windows window control, escaped `\r`/`\n` in macOS AppleScript quoting, woke `PhoneViewer.open()` immediately on early browser exit, guarded empty AI decks and improved truncated JSON card rescue.
+- **Reports & UI polish**: unified HTML and Markdown daily table "read" counts, escaped `|` in Markdown project tables, memoised pixel portraits and diff stats, fixed `Today` progress bar width for CJK titles, and expanded `cowait uninstall all` across all supported agents.
+
 ## 1.5.2 · 2026-12-24
 
 **What is on the card is what you approve**

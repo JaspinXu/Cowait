@@ -379,6 +379,19 @@ describe('settings.json saved with a BOM', () => {
     expect(s.model).toBe('opus');
     expect(hookStatus(s).missing).toEqual([]);
   });
+
+  it('removeHooks tolerates non-array entry.hooks without crashing', () => {
+    const s = {
+      hooks: {
+        Stop: [
+          { hooks: 'unexpected' },
+          { hooks: [{ type: 'command', command: 'node', args: ['hook.js', HOOK_MARK] }] },
+        ],
+      },
+    };
+    const next = removeHooks(s);
+    expect(next.hooks.Stop).toEqual([{ hooks: 'unexpected' }]);
+  });
 });
 
 describe('hooks written by 1.1 or older are brought up to date', () => {

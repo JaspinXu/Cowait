@@ -25,6 +25,7 @@ const SYSTEM = {
   powershell: ['System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'],
   clip: ['System32', 'clip.exe'],
   explorer: ['explorer.exe'],
+  taskkill: ['System32', 'taskkill.exe'],
 } as const;
 
 /** The full path of one of Windows' own programs. */
@@ -39,8 +40,9 @@ export function shellExe(platform: NodeJS.Platform = process.platform): string |
 
 /**
  * A program's full path from PATH, or undefined. Only absolute folders count: ".", "" or any relative
- * entry would mean the current folder again. Windows tries PATHEXT for a bare name. lstat, not stat:
- * Windows Terminal's wt.exe is an app alias that stat() cannot open.
+ * entry would mean the current folder again. Windows tries PATHEXT for a bare name. On Windows use
+ * lstat (Windows Terminal's wt.exe is an app alias that stat() cannot open); on POSIX require a
+ * regular executable file (stat follows symlinks and rejects directories or non-executable files).
  */
 export function onPath(name: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | undefined {
   const win = platform === 'win32';
@@ -52,9 +54,16 @@ export function onPath(name: string, env: NodeJS.ProcessEnv = process.env, platf
     for (const ext of exts) {
       const file = p.join(dir, name + ext);
       try {
-        if (!fs.lstatSync(file).isDirectory()) return file;
+        if (win) {
+          if (!fs.lstatSync(file).isDirectory()) return file;
+        } else {
+          if (fs.statSync(file).isFile()) {
+            fs.accessSync(file, fs.constants.X_OK);
+            return file;
+          }
+        }
       } catch {
-        /* not here */
+        /* not here or not executable */
       }
     }
   }

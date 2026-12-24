@@ -54,22 +54,24 @@ export function parseCards(text: string): QA[] {
     }
   }
   // Whole objects out of a damaged array beat an error message.
-  const rescued = wholeCards(fixControlChars(text));
+  const rescued = wholeCards(text);
   if (rescued.length) return rescued;
   throw last instanceof Error ? last : new Error(String(last));
 }
 
 /** The cards that came through whole in a JSON array cut off partway (the answer hit max_tokens). */
 export function wholeCards(text: string): QA[] {
-  const start = text.indexOf('[');
-  if (start < 0) return [];
+  const clean = fixControlChars(text);
+  const match = /\[\s*\{/.exec(clean);
+  if (!match) return [];
+  const start = match.index;
   const found: any[] = [];
   let depth = 0;
   let from = -1;
   let inString = false;
   let escaped = false;
-  for (let i = start + 1; i < text.length; i++) {
-    const ch = text[i];
+  for (let i = start + 1; i < clean.length; i++) {
+    const ch = clean[i];
     if (inString) {
       if (escaped) escaped = false;
       else if (ch === '\\') escaped = true;
@@ -80,7 +82,7 @@ export function wholeCards(text: string): QA[] {
     } else if (ch === '}' && depth > 0) {
       if (--depth === 0) {
         try {
-          found.push(JSON.parse(text.slice(from, i + 1)));
+          found.push(JSON.parse(clean.slice(from, i + 1)));
         } catch {
           /* a broken card: skip it */
         }
@@ -158,6 +160,7 @@ export async function generateTopicDeck(topic: string, n: number, lang: 'zh' | '
     FORMAT,
   ].join('\n');
   const cards = tidy(cardsFrom(await complete(prompt, cfg)), n);
+  if (!cards.length) throw new Error('Model returned no usable cards');
   return toDeck(`topic-${slug(topic)}-${Date.now().toString(36)}`, topic, cards);
 }
 
@@ -203,6 +206,7 @@ export async function generateCodebaseDeck(recent: ReviewCard[], n: number, lang
     FORMAT,
   ].join('\n');
   const cards = tidy(cardsFrom(await complete(prompt, cfg)), n);
+  if (!cards.length) throw new Error('Model returned no usable cards');
   // The time on the user's clock (toISOString would give UTC: 8 hours off in Singapore).
   const d = new Date();
   const day = `${localDay(d.getTime())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

@@ -3,6 +3,7 @@ import os from 'node:os';
 import stringWidth from 'string-width';
 import { Box, Text, type DOMElement } from 'ink';
 import { t, type Key, type Lang } from '../i18n.js';
+import { within } from '../paths.js';
 import { copyText, openUrl, paneAt, phone, ready, steps, toolFor, triedWith, XDOTOOL_COMMAND, type PhoneEnv, type PhoneKind, type PhoneTool, type PhoneView, type Step } from '../phone.js';
 import type { PhoneButton } from '../phoneview.js';
 import { InputLine, Para, useHint, useLine, type ModeProps, useKeys } from './common.js';
@@ -11,7 +12,7 @@ import { Click, pressKey, rectOf, KEY } from './mouse.js';
 /** A path with your home folder shown as ~, so it fits the narrow pane. */
 const tidyPath = (p: string) => {
   const home = os.homedir();
-  return p.toLowerCase().startsWith(home.toLowerCase()) ? '~' + p.slice(home.length) : p;
+  return home && within(p, home) ? '~' + p.slice(home.length) : p;
 };
 
 /** Rows at the top of the phone tab above the phone, when the phone sits on the tab: name, state and buttons, Follow Claude. */

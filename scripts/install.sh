@@ -95,7 +95,7 @@ main() {
 	say "Downloading $asset from $base"
 	download "$base/$asset" "$tmp/$asset"
 	download "$base/SHA256SUMS" "$tmp/SHA256SUMS"
-	expected=$(awk -v f="$asset" '$2 == f || $2 == ("*" f) { print $1 }' "$tmp/SHA256SUMS")
+	expected=$(awk -v f="$asset" '{ sub(/\r$/, "") } $2 == f || $2 == ("*" f) { print $1 }' "$tmp/SHA256SUMS")
 	[ -n "$expected" ] || fail "SHA256SUMS has no entry for $asset"
 	actual=$(sha256 "$tmp/$asset")
 	[ "$expected" = "$actual" ] || fail "checksum mismatch for $asset (expected $expected, got $actual)"

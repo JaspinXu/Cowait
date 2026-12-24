@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_CONFIG, type Config } from '../config.js';
 import { t, type Lang } from '../i18n.js';
-import { shellExe } from '../exepath.js';
+import { shellExe, systemExe } from '../exepath.js';
 
 export type Provider = 'anthropic' | 'claude-cli';
 
@@ -74,8 +74,7 @@ function spawnClaude(cmd: ClaudeCommand, args: string[], opts: SpawnOptions): Ch
 /** Stop claude and anything it started: on Windows `kill` would only reach the cmd.exe in front of it. */
 function stopTree(child: ChildProcess): void {
   if (process.platform === 'win32' && child.pid) {
-    const taskkill = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-    spawn(taskkill, ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill());
+    spawn(systemExe('taskkill'), ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill());
   } else child.kill();
 }
 
@@ -199,43 +198,56 @@ export interface Reply {
   cut: boolean;
 }
 
-async function viaApi(prompt: string, cfg: Config): Promise<Reply> {
+async function viaApi(prompt: string, cfg: Config, timeoutMs = 120_000): Promise<Reply> {
   // The same endpoint and credentials Claude Code uses: a gateway or relay in ANTHROPIC_BASE_URL
   // must get the request (and its key), not api.anthropic.com.
   const base = (process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '');
   const headers: Record<string, string> = { 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
   if (apiKey()) headers['x-api-key'] = apiKey();
   if (authToken()) headers.authorization = `Bearer ${authToken()}`;
-  let res: Response;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  timer.unref?.();
   try {
-    res = await fetch(`${base}/v1/messages`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(apiRequest(prompt, cfg)),
-      // A redirect would carry x-api-key to another host (fetch keeps it): refuse instead.
-      redirect: 'error',
-    });
-  } catch (e: any) {
-    // Behind a proxy or firewall Node's fetch fails here, while the claude CLI may get through.
-    throw new AiError('api', `${apiHost() ?? 'api.anthropic.com'}: ${String(e?.cause?.code ?? e?.cause?.message ?? e?.message ?? e)}`);
-  }
-  if (!res.ok) {
-    const body = await res.text();
-    let why = body;
+    let res: Response;
     try {
-      why = JSON.parse(body)?.error?.message ?? body;
-    } catch {
-      /* not JSON */
+      res = await fetch(`${base}/v1/messages`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(apiRequest(prompt, cfg)),
+        // A redirect would carry x-api-key to another host (fetch keeps it): refuse instead.
+        redirect: 'error',
+        signal: ac.signal,
+      });
+    } catch (e: any) {
+      if (ac.signal.aborted || e?.name === 'AbortError') throw new AiError('timeout');
+      // Behind a proxy or firewall Node's fetch fails here, while the claude CLI may get through.
+      throw new AiError('api', `${apiHost() ?? 'api.anthropic.com'}: ${String(e?.cause?.code ?? e?.cause?.message ?? e?.message ?? e)}`);
     }
-    throw new AiError('api', `API ${res.status}: ${why.slice(0, 160)}`);
+    if (!res.ok) {
+      const body = await res.text();
+      let why = body;
+      try {
+        why = JSON.parse(body)?.error?.message ?? body;
+      } catch {
+        /* not JSON */
+      }
+      throw new AiError('api', `API ${res.status}: ${why.slice(0, 160)}`);
+    }
+    const json: any = await res.json();
+    if (json.stop_reason === 'refusal') throw new AiError('refusal');
+    const text = (json.content ?? [])
+      .filter((b: any) => b.type === 'text')
+      .map((b: any) => b.text)
+      .join('');
+    return { text, cut: json.stop_reason === 'max_tokens' };
+  } catch (e: any) {
+    if (e instanceof AiError) throw e;
+    if (ac.signal.aborted || e?.name === 'AbortError') throw new AiError('timeout');
+    throw new AiError('api', `${apiHost() ?? 'api.anthropic.com'}: ${String(e?.cause?.code ?? e?.cause?.message ?? e?.message ?? e)}`);
+  } finally {
+    clearTimeout(timer);
   }
-  const json: any = await res.json();
-  if (json.stop_reason === 'refusal') throw new AiError('refusal');
-  const text = (json.content ?? [])
-    .filter((b: any) => b.type === 'text')
-    .map((b: any) => b.text)
-    .join('');
-  return { text, cut: json.stop_reason === 'max_tokens' };
 }
 
 /**
@@ -313,5 +325,5 @@ function viaCli(prompt: string, cfg: Config, timeoutMs: number): Promise<string>
 export async function complete(prompt: string, cfg: Config, opts: { timeoutMs?: number } = {}): Promise<Reply> {
   const p = await detectProvider(cfg);
   if (!p) throw new Error('NO_PROVIDER');
-  return p === 'anthropic' ? viaApi(prompt, cfg) : { text: await viaCli(prompt, cfg, opts.timeoutMs ?? 180_000), cut: false };
+  return p === 'anthropic' ? viaApi(prompt, cfg, opts.timeoutMs ?? 120_000) : { text: await viaCli(prompt, cfg, opts.timeoutMs ?? 180_000), cut: false };
 }

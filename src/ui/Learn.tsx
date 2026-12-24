@@ -66,7 +66,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
   // Pick a card whenever there is none (first render, deck switch, after rating).
   useEffect(() => {
     if (!cur || !cards.has(cur.id)) {
-      setCur(nextCard(ids, st.srs, Date.now()));
+      setCur(nextCard(ids, st.srs, now));
       setFlipped(false);
     }
   }, [cur, deckId, cards]);
@@ -93,8 +93,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
     const id = curRef.current.id;
     // Flip-and-rate in a blink is not studying, and a card pays once a day ("again" brings it
     // back in a minute): keep the rating, skip the reward.
-    const now = Date.now();
-    const quick = now - flippedAt.current < ECON.minStudyMs;
+    const quick = Date.now() - flippedAt.current < ECON.minStudyMs;
     let repeat = false;
     update((s) => {
       const prev = s.srs[id];
@@ -103,7 +102,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
       if (!quick && !repeat) {
         s.energy += ECON.learnCard;
         s.totals.learned++;
-        track(s, 'learned');
+        track(s, 'learned', now);
       }
     });
     setMsg(t(lang, quick ? 'ln_quick' : repeat ? 'ln_repeat' : 'ln_gained', { n: ECON.learnCard }));

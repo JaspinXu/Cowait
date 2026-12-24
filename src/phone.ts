@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { runCmd, winCtl, type Cells, type Inset, type Rect, type Run, type Screen, type WinCtl, type WinProblem, type WinState, type WinTarget } from './winctl.js';
-import { systemExe } from './exepath.js';
+import { onPath, systemExe } from './exepath.js';
 import { dataDir } from './paths.js';
 import { findBrowser, IPHONE_ASPECT, kickPane, PhoneViewer, streamReady, type PhoneButton } from './phoneview.js';
 
@@ -201,15 +201,18 @@ export function paneAt(p: string): { path?: string; why?: PaneMiss } {
 export function findBin(name: string): string | undefined {
   const win = process.platform === 'win32';
   const exe = win ? `${name}.exe` : name;
-  // Absolute folders only: "." or another relative entry would find a file in the current folder.
-  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter((d) => path.isAbsolute(d));
-  if (win) dirs.push(path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links'));
-  else dirs.push('/opt/homebrew/bin', '/usr/local/bin', '/snap/bin');
-  for (const d of dirs) {
-    const p = path.join(d, exe);
-    if (exists(p)) return p;
+  const extra = win
+    ? [path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links')]
+    : ['/opt/homebrew/bin', '/usr/local/bin', '/snap/bin'];
+  const cur = process.env.PATH ?? process.env.Path ?? '';
+  const found = onPath(exe, { ...process.env, PATH: [cur, ...extra].filter(Boolean).join(path.delimiter) });
+  if (!found) return undefined;
+  try {
+    return fs.statSync(found).isFile() ? found : undefined;
+  } catch (e: any) {
+    // WindowsApps / WinGet app aliases may fail statSync with EACCES; onPath already ruled out directories.
+    return win && e?.code === 'EACCES' ? found : undefined;
   }
-  return undefined;
 }
 
 /** Apple Devices or iTunes, if installed: the Store app's shell link (it opens the app), else '' (installed, nothing to open). */
@@ -489,13 +492,20 @@ export function openUrl(url: string): void {
 export function copyText(text: string): Promise<boolean> {
   const [bin, args] = clipboardCommand();
   return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      resolve(ok);
+    };
     try {
       const p = spawn(bin, args, { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
-      p.on('error', () => resolve(false));
-      p.on('exit', (code) => resolve(code === 0));
+      p.on('error', () => finish(false));
+      p.on('exit', (code) => finish(code === 0));
+      p.stdin.on('error', () => finish(false));
       p.stdin.end(text);
     } catch {
-      resolve(false);
+      finish(false);
     }
   });
 }

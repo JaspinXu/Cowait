@@ -224,7 +224,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
   }, [ck]);
 
   const lines = useMemo(() => (card ? cardDiff(card) : []), [ck]);
-  const stats = diffStats(lines);
+  const stats = useMemo(() => diffStats(lines), [lines]);
   const textW = Math.max(10, width - 8);
   const rows = useMemo(() => diffRows(lines, textW), [lines, textW]);
   const manyProjects = new Set(flat.map((c) => normPath(c.cwd))).size > 1;

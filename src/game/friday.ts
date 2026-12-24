@@ -511,10 +511,17 @@ export function checkRun(run: FridayRun | null): { run: FridayRun | null; fixed:
   const pickOk = (p: Pick | undefined) => !!p && known(p.card) && !!STORY.cards[p.card].options[p.choice];
   const meters = (m: unknown) => !!m && METERS.every((k) => typeof (m as any)[k] === 'number');
   if (typeof run !== 'object' || !Number.isInteger(run.day) || run.day < 1 || run.day > DAYS || !meters(run.meters) || !meters(run.start)) return { run: null, fixed: 'dropped' };
-  if (run.phase === 'ending') return endingById(run.ending) ? { run, fixed: null } : { run: null, fixed: 'dropped' };
+  const flagsOk = Array.isArray(run.flags) && run.flags.every((f) => typeof f === 'string');
+  if (run.phase === 'ending') {
+    if (!endingById(run.ending)) return { run: null, fixed: 'dropped' };
+    if (flagsOk) return { run, fixed: null };
+    const r: FridayRun = structuredClone(run);
+    r.flags = Array.isArray(r.flags) ? r.flags.filter((f): f is string => typeof f === 'string') : [];
+    return { run: r, fixed: null };
+  }
   const today = Array.isArray(run.today) ? run.today : [];
   const lists = [run.used, run.queue, run.deck];
-  const tidy = lists.every(Array.isArray) && run.used.every(known) && run.queue.every((q) => known(q?.card)) && run.deck.every(known);
+  const tidy = flagsOk && lists.every(Array.isArray) && run.used.every(known) && run.queue.every((q) => known(q?.card)) && run.deck.every(known);
   const shiftOk =
     run.phase === 'intro' ||
     (run.phase === 'report' && today.every(pickOk)) ||
@@ -524,6 +531,7 @@ export function checkRun(run: FridayRun | null): { run: FridayRun | null; fixed:
       (run.phase === 'card' || (run.choice !== null && !!STORY.cards[run.card!].options[run.choice])));
   if (tidy && shiftOk && Array.isArray(run.today)) return { run, fixed: null };
   const r: FridayRun = structuredClone(run);
+  r.flags = Array.isArray(r.flags) ? r.flags.filter((f): f is string => typeof f === 'string') : [];
   r.used = (Array.isArray(r.used) ? r.used : []).filter(known);
   r.queue = (Array.isArray(r.queue) ? r.queue : []).filter((q) => known(q?.card));
   r.deck = (Array.isArray(r.deck) ? r.deck : []).filter(known);

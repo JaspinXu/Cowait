@@ -116,7 +116,7 @@ AI 出题是 Cowait 唯一用到模型的地方：用便宜的小模型（Haiku�
 - **今日任务**：每天三个，一个关于审阅、一个关于学习、一个关于游戏，完成各 +2⚡。
 - **等级和 24 个成就**：经验只来自有用的事（审过的文件、标出的问题、刷的卡、解出的谜题、上完的班），从“实习生”一路升到“传奇工程师”。
 - **每周回顾**：每周第一次打开时，告诉你上周 Claude 干了多少轮、你认真看了其中多少、标出了几个问题。
-- **设置**（语言、响铃、自动切换、留言转达、记录标题、检查更新、鼠标）也在「我」页里。
+- **设置**（语言、响铃、自动切换、留言转达、记录标题、检查更新、动画、鼠标）也在「我」页里。
 
 两种货币，让激励对得上：
 
@@ -323,9 +323,11 @@ src/
   engine/               reducer（按轮分组）、经济、进度（连续天数/任务/成就/回顾）、等待预测、存储
   game/                 周五上线（剧本、引擎、像素画）、捉虫地牢、栈机谜题、代码速打（纯函数、带种子、可序列化）
   learn/                间隔重复、内置卡组、AI 出题
-  ui/                   Ink 组件：App、Review、Game（列表）、Friday、Pixel、Dungeon、Puzzle、Sprint、Learn、Me
+  ui/                   Ink 组件：App、Review、Game（列表）、Friday、Pixel、Dungeon、Puzzle、Sprint、Learn、Phone、Me
+  editor.ts             审阅页按 o：选编辑器、怎么安全启动
   report.ts             审阅报告（HTML / Markdown）
-  install.ts / update.ts / runtime.ts   接入 Claude Code、升级、独立可执行文件
+  agents.ts / tools.ts  别的 AI 编程工具：payload 适配、各工具的 hook 配置
+  install.ts / update.ts / runtime.ts   接入 Claude Code、升级、独立可执行文件与分屏
 scripts/                打包、编译、安装脚本、录制配图
 ```
 

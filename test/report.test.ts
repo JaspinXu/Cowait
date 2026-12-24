@@ -71,4 +71,26 @@ describe('cowait report', () => {
     const [p] = buildReport(s, 7, now).projects;
     expect(p).toMatchObject({ files: 1, read: 0, flagged: 0, unread: 1 });
   });
+
+  it('keeps HTML and Markdown daily tables consistent when read > files, and escapes pipes in Markdown project names', () => {
+    const s = newState();
+    const yesterday = now - DAY;
+    applyEvents(s, [
+      { t: yesterday, k: 'prompt', sid: 's', cwd: '/w/a|b' },
+      edit(yesterday + 1, '/w/a|b', '/w/a|b/f1.ts', 's'),
+      edit(yesterday + 2, '/w/a|b', '/w/a|b/f2.ts', 's'),
+      { t: yesterday + 3, k: 'stop', sid: 's', cwd: '/w/a|b' },
+      { t: now - 1000, k: 'prompt', sid: 's', cwd: '/w/a|b' },
+      edit(now - 900, '/w/a|b', '/w/a|b/f3.ts', 's'),
+      { t: now - 800, k: 'stop', sid: 's', cwd: '/w/a|b' },
+    ]);
+    // Review all 3 files today (1 file changed today, 3 read today).
+    for (const c of s.review) applyVerdict(s, c.id, 'ok', { now: now - 100 });
+    const r = buildReport(s, 2, now);
+    const md = reportMarkdown(r, 'en', '1.5.2', now);
+    const html = reportHtml(r, 'en', '1.5.2', now);
+    expect(md).toContain('| a\\|b | 3 | 3 |');
+    expect(md).toContain('| 2026-12-07 | 1 | 1 | 3 | 0 |');
+    expect(html).toContain('<tr><td>2026-12-07</td><td>1</td><td>1</td><td>3</td><td>0</td></tr>');
+  });
 });

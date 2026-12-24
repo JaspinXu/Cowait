@@ -332,7 +332,7 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   const zh = lang === 'zh';
   const statusline = flag(args, '--statusline');
   const found = foundTools();
-  const named = toolsIn(args);
+  const named = args.includes('all') ? [...AGENT_IDS] : toolsIn(args);
   const ids = named.length ? named : defaultTools(found);
 
   // Say exactly what will change before touching anything.
@@ -438,7 +438,7 @@ function cmdUninstall(args: string[], lang: Lang): void {
   const zh = lang === 'zh';
   const only = flag(args, '--project') !== flag(args, '--global');
   const scopes: Scope[] = only ? [flag(args, '--project') ? 'project' : 'user'] : ['user', 'project'];
-  const named = toolsIn(args);
+  const named = args.includes('all') ? [...AGENT_IDS] : toolsIn(args);
   for (const id of named.length ? named : AGENT_IDS)
     for (const scope of scopes) {
       const stuck = unreadableHooks(id, scope);
@@ -762,11 +762,12 @@ async function cmdSplit(lang: Lang): Promise<void> {
   } catch {
     /* not there */
   }
+  const tmuxBin = env.TMUX ? onPath('tmux', env) : undefined;
   const ctx = {
     wsl: isWsl(env, process.platform, procVersion),
     cols: process.stdout.isTTY ? process.stdout.columns : undefined,
     // tmux before 3.1 rejects `-l 40%`.
-    tmuxVersion: env.TMUX ? spawnSync('tmux', ['-V'], { encoding: 'utf8', timeout: 5000 }).stdout?.trim() : undefined,
+    tmuxVersion: tmuxBin ? spawnSync(tmuxBin, ['-V'], { encoding: 'utf8', timeout: 5000 }).stdout?.trim() : undefined,
   };
   const plan = splitPlan(selfCommand(), process.cwd(), env, ctx);
   if (!plan && ctx.wsl && env.WT_SESSION) {
@@ -844,7 +845,13 @@ async function cmdUpdate(args: string[], lang: Lang): Promise<void> {
       return;
     }
     console.log(`\n> ${cmd}`);
-    const r = spawnSync('git', ['-C', packageRoot(), 'pull', '--ff-only'], { stdio: 'inherit' });
+    const gitBin = onPath('git');
+    if (!gitBin) {
+      bad(zh ? 'PATH 里找不到 git' : 'git is not on PATH');
+      process.exitCode = 1;
+      return;
+    }
+    const r = spawnSync(gitBin, ['-C', packageRoot(), 'pull', '--ff-only'], { stdio: 'inherit' });
     if (r.status !== 0) {
       bad(zh ? 'git pull 没有成功，见上面的输出' : 'git pull did not succeed, see above');
       process.exitCode = 1;
@@ -916,13 +923,18 @@ async function cmdStatusline(): Promise<void> {
   if (!process.stdin.isTTY) {
     raw = await new Promise<string>((resolve) => {
       let d = '';
-      const timer = setTimeout(() => resolve(d), 800);
-      process.stdin.setEncoding('utf8');
-      process.stdin.on('data', (c) => (d += c));
-      process.stdin.on('end', () => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
         clearTimeout(timer);
         resolve(d);
-      });
+      };
+      const timer = setTimeout(finish, 800);
+      process.stdin.setEncoding('utf8');
+      process.stdin.on('data', (c) => (d += c));
+      process.stdin.on('end', finish);
+      process.stdin.on('error', finish);
     });
   }
   let input: any = {};

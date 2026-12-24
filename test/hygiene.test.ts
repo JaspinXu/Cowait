@@ -32,4 +32,13 @@ describe('hand-written files', () => {
     }
     expect(found).toEqual([]);
   });
+
+  it('keeps site/index.html version, Search Console meta and Phone copy in sync', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const html = fs.readFileSync(path.join(ROOT, 'site/index.html'), 'utf8');
+    expect(html).toContain(`"softwareVersion": "${pkg.version}"`);
+    expect(html).toContain('<meta name="google-site-verification" content="byNBwNOHkV8MMrtGnlXgkOYgme-PBO9kOPEEpE0LF-w">');
+    expect(html).not.toContain('就在手机下方');
+    expect(html).not.toContain('sit right below it');
+  });
 });

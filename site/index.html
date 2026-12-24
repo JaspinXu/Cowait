@@ -45,7 +45,7 @@
   "@type": "SoftwareApplication",
   "name": "Cowait",
   "alternateName": ["Cowait for Claude Code", "cowait-cli"],
-  "description": "A free, open-source terminal side panel for Claude Code. It groups the files each Claude Code turn changed, counts a file as reviewed only after it has been on screen long enough, relays one-line notes to Claude through hooks without interrupting the turn, and offers a pixel-art visual novel about a week with an AI coding agent, a daily stack-machine puzzle, a card roguelike, a typing game and flashcards between turns.",
+  "description": "A free, open-source terminal side panel for Claude Code (and Codex, Antigravity, Gemini CLI, Qwen Code). It groups the files each turn changed, counts a file as reviewed only after it has been on screen long enough, relays one-line notes through hooks without interrupting the turn, and offers a pixel-art visual novel about a week with an AI coding agent, a daily stack-machine puzzle, a card roguelike, a typing game and flashcards between turns.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "url": "https://jaspinxu.github.io/Cowait/",
@@ -56,7 +56,7 @@
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "inLanguage": ["en", "zh-CN"],
-  "keywords": "Claude Code, Claude Code hooks, AI code review, review coverage, terminal UI, TUI, side panel, waiting time, developer tools",
+  "keywords": "Claude Code, Codex, Antigravity, Gemini CLI, Qwen Code, Claude Code hooks, AI code review, review coverage, terminal UI, TUI, side panel, waiting time, developer tools",
   "sameAs": ["https://github.com/JaspinXu/Cowait", "https://www.npmjs.com/package/cowait-cli", "https://www.producthunt.com/products/cowait"],
   "author": { "@type": "Person", "name": "Zhaobin Xu", "url": "https://github.com/JaspinXu" }
 }
@@ -468,8 +468,8 @@ footer .grow { flex: 1; }
         <h3 lang="en">Reaching for your phone? Use this one</h3>
         <p lang="zh-CN">等 Claude 时很多人会拿起手机。手机页把 iPhone 或 Android 的画面投到电脑上：安卓直接放进面板里，iPhone 摆在旁边。打开“跟着 Claude”：Claude 开工时手机弹出来，<b>干完了手机自动让开、面板叫你回来审</b>。</p>
         <p lang="en">Plenty of people pick up their phone while Claude works. The Phone tab mirrors your phone onto the screen: Android right in the panel, an iPhone beside it. With Follow Claude on, it shows up when Claude starts and <b>steps aside when Claude is done</b>, so the panel can call you back to review.</p>
-        <p lang="zh-CN">Windows + iPhone 用开源的 Pane，Mac + iPhone 用系统自带的 iPhone 镜像，Android 用 scrcpy。页面上有一份清单，能自己检查的会自动打勾。用鼠标点就是点、拖就是滑；Windows 上 iPhone 的主屏幕、多任务和截图按钮就在手机下方。</p>
-        <p lang="en">Windows with an iPhone uses the open-source Pane, a Mac uses its built-in iPhone Mirroring, and Android uses scrcpy. The tab shows a checklist and ticks off what it can check by itself. Click to tap and drag to swipe; on Windows the iPhone's Home, App Switcher and Screenshot buttons sit right below it.</p>
+        <p lang="zh-CN">Windows + iPhone 用开源的 Pane，Mac + iPhone 用系统自带的 iPhone 镜像，Android 用 scrcpy。页面上有一份清单，能自己检查的会自动打勾。用鼠标点就是点、拖就是滑、右键返回或回主屏幕；Windows 上 iPhone 留在 Pane 自己的窗口里，其他按键在它的工具栏上。</p>
+        <p lang="en">Windows with an iPhone uses the open-source Pane, a Mac uses its built-in iPhone Mirroring, and Android uses scrcpy. The tab shows a checklist and ticks off what it can check by itself. Click to tap, drag to swipe, right-click for Back or Home; on Windows the iPhone stays in Pane's own window, with its buttons in Pane's toolbar.</p>
       </div>
       <div class="tabtext" role="tabpanel" id="panel-me" aria-labelledby="tab-me" data-panel="me" hidden="until-found">
         <h3 lang="zh-CN">等级、连续天数、今日任务</h3>
@@ -810,7 +810,9 @@ footer .grow { flex: 1; }
     later(1500, finish);
   }
   function write() {
-    var t = T[lang()], i = at, el = $('pfoot');
+    var el = $('pfoot');
+    if (el.querySelector('input')) return;
+    var t = T[lang()], i = at;
     foot([['Enter', t.send, function () { send(i, box.value.trim() || t.note); }], ['Esc', t.stop, function () { choices(i); say(i ? 'two' : 'one'); }, true]]);
     var box = document.createElement('input');
     box.value = t.note;
@@ -867,9 +869,10 @@ footer .grow { flex: 1; }
   // y, n and r work from the keyboard while the terminal is on screen and nobody is typing.
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    var b = /^[ynr]$/.test(e.key) && keys[e.key];
+    var k = e.key.toLowerCase();
+    var b = /^[ynr]$/i.test(e.key) && keys[k];
     var r = $('play').getBoundingClientRect();
-    if (!b || r.bottom < 120 || r.top > innerHeight - 120) return;
+    if (!b || b.classList.contains('down') || r.bottom < 120 || r.top > innerHeight - 120) return;
     e.preventDefault();
     b.classList.add('down');
     later(90, function () { b.click(); });

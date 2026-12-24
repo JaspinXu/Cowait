@@ -2,8 +2,9 @@
 //   node scripts/site.mjs [out]     (default: data/site, inside the clone)
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(root, process.argv[2] ?? 'data/site');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });

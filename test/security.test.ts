@@ -3,13 +3,16 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { DEFAULT_CONFIG, type Config } from '../src/config.js';
+import { DEFAULT_CONFIG, loadConfig, type Config } from '../src/config.js';
 import { safeText } from '../src/events.js';
 import { parseCards, wholeCards } from '../src/learn/generate.js';
 import { claudeCommand, complete } from '../src/learn/llm.js';
 import { writeJsonAtomic } from '../src/fsutil.js';
 import { shellFolders } from '../src/phone.js';
 import { systemExe } from '../src/exepath.js';
+import { normPath, within } from '../src/paths.js';
+import { statusLine } from '../src/statusline.js';
+import { newState } from '../src/engine/state.js';
 import { tempDir, tempHome } from './helpers.js';
 
 // Findings of the security review of the 2026-12-08 hardening pass.
@@ -115,5 +118,57 @@ describe('Windows tools', () => {
       return { ok: false, out: '' } as any;
     });
     expect(bins).toEqual([systemExe('powershell')]);
+  });
+});
+
+describe('path normalisation and traversal', () => {
+  it('resolves . and .. before checking containment, keeping Windows drive roots intact', () => {
+    expect(within('/proj/../other', '/proj')).toBe(false);
+    expect(within('/proj/./sub', '/proj')).toBe(true);
+    expect(within('C:\\proj\\..\\other', 'C:\\proj')).toBe(false);
+    expect(within('C:\\proj\\a\\..\\b\\', 'c:/proj')).toBe(true);
+    expect(within('C:\\proj\\sub', 'C:\\')).toBe(true);
+    expect(normPath('C:\\proj\\..\\..')).toBe('c:');
+    expect(normPath('C:\\')).toBe('c:');
+  });
+});
+
+describe('loadConfig validation and broken-file privacy', () => {
+  it('rejects out-of-range ints, unknown enums and blank non-empty text', () => {
+    const home = tempHome();
+    fs.writeFileSync(
+      path.join(home, 'config.json'),
+      JSON.stringify({
+        lang: 'fr',
+        llm: 'gpt',
+        phone: 'nokia',
+        runCost: -5,
+        shortWaitSec: 99999,
+        model: '   ',
+        cliModel: '',
+      }),
+    );
+    expect(loadConfig()).toEqual(DEFAULT_CONFIG);
+  });
+
+  it('disables promptTitles, updateCheck and feedback when config.json is broken', () => {
+    const home = tempHome();
+    fs.writeFileSync(path.join(home, 'config.json'), '{ broken json');
+    const cfg = loadConfig();
+    expect(cfg.promptTitles).toBe(false);
+    expect(cfg.updateCheck).toBe(false);
+    expect(cfg.feedback).toBe(false);
+  });
+});
+
+describe('statusLine ANSI sanitisation', () => {
+  it('neutralises escape sequences in model name and directory basename', () => {
+    const out = statusLine(
+      { model: { display_name: `Opus${ESC}[31m` }, workspace: { current_dir: `/work/app${osc52}` } },
+      newState(),
+      'en',
+    );
+    expect(out).not.toContain(ESC);
+    expect(out).toContain('␛');
   });
 });

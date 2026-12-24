@@ -330,7 +330,9 @@ export function hookedTools(cwd = process.cwd()): AgentId[] {
 /** The project's file is in git: hooks with this machine's paths would land in everyone's checkout. */
 function sharedInGit(file: string): boolean {
   if (!fs.existsSync(file)) return false;
-  const r = spawnSync('git', ['ls-files', '--error-unmatch', path.basename(file)], { cwd: path.dirname(file), stdio: 'ignore', timeout: 5000, windowsHide: true });
+  const git = onPath('git');
+  if (!git) return false;
+  const r = spawnSync(git, ['ls-files', '--error-unmatch', path.basename(file)], { cwd: path.dirname(file), stdio: 'ignore', timeout: 5000, windowsHide: true });
   return r.status === 0;
 }
 

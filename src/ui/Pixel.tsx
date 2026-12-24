@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Text } from 'ink';
 import { SPRITES, type Sprite } from '../game/fridayArt.js';
 import type { Mood, Who } from '../game/friday.js';
@@ -54,10 +54,11 @@ export function frameOf(s: Sprite, mood: Mood, talk: boolean, blink: boolean): s
   return patched(s.base, [mood === 'neutral' ? undefined : s[mood], talk ? s.talk : undefined, blink ? s.blink : undefined]);
 }
 
-export function PixelArt({ rows, palette }: { rows: string[]; palette: Record<string, string> }) {
+export const PixelArt = React.memo(function PixelArt({ rows, palette }: { rows: string[]; palette: Record<string, string> }) {
+  const rendered = useMemo(() => pixelRows(rows, palette), [rows, palette]);
   return (
     <Box flexDirection="column" flexShrink={0}>
-      {pixelRows(rows, palette).map((spans, i) => (
+      {rendered.map((spans, i) => (
         <Text key={i}>
           {spans.map((s, j) => (
             <Text key={j} color={s.fg} backgroundColor={s.bg}>
@@ -68,7 +69,7 @@ export function PixelArt({ rows, palette }: { rows: string[]; palette: Record<st
       ))}
     </Box>
   );
-}
+});
 
 /** Blink now and then: shut for a moment every three to five seconds. */
 export function useBlink(on: boolean): boolean {
@@ -98,15 +99,18 @@ export function useBlink(on: boolean): boolean {
  * A cast member's portrait: blinking, and talking while `talking` is true. Width = sprite width
  * (half of it for the mini one); `rows` terminal rows tall (all of it by default; fewer crops from the bottom).
  */
-export function Portrait({ who, mood, talking, motion, mini = false, rows }: { who: Who; mood: Mood; talking: boolean; motion: boolean; mini?: boolean; rows?: number }) {
+export const Portrait = React.memo(function Portrait({ who, mood, talking, motion, mini = false, rows }: { who: Who; mood: Mood; talking: boolean; motion: boolean; mini?: boolean; rows?: number }) {
   const s = who === '-' ? undefined : SPRITES[who];
   const blink = useBlink(motion && !!s);
   const size = mini ? MINI_W : SPRITE_W;
   const tall = rows ?? size / 2;
-  if (!s) return <Box width={size} height={tall} flexShrink={0} />;
-  const frame = mini ? miniFrame(s, mood, talking, blink) : frameOf(s, mood, talking, blink);
-  return <PixelArt rows={frame.slice(0, tall * 2)} palette={s.palette} />;
-}
+  const frame = useMemo(
+    () => (s ? (mini ? miniFrame(s, mood, talking, blink) : frameOf(s, mood, talking, blink)).slice(0, tall * 2) : null),
+    [s, mood, talking, blink, mini, tall],
+  );
+  if (!s || !frame) return <Box width={size} height={tall} flexShrink={0} />;
+  return <PixelArt rows={frame} palette={s.palette} />;
+});
 
 export const SPRITE_W = 28;
 export const SPRITE_H = 28;

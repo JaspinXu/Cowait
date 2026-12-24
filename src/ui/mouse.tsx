@@ -332,5 +332,9 @@ export function setMouseReporting(on: boolean): void {
   if (!terminal || on === reporting) return;
   reporting = on;
   // 1000: clicks and wheel, 1006: SGR coordinates (no 223-column limit).
-  terminal.write(on ? '\x1b[?1000h\x1b[?1006h' : '\x1b[?1000l\x1b[?1006l');
+  try {
+    terminal.write(on ? '\x1b[?1000h\x1b[?1006h' : '\x1b[?1000l\x1b[?1006l');
+  } catch {
+    /* terminal pipe already closed */
+  }
 }

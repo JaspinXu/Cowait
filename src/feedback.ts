@@ -28,7 +28,7 @@ export const STALE_CLAIM_MS = 60 * 1000;
 const ENDED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 const endedDir = () => path.join(dataDir(), 'ended');
-const endedFile = (sid: string) => path.join(endedDir(), sid.replace(/[^\w.-]/g, '_'));
+const endedFile = (sid: string) => path.join(endedDir(), sid.replace(/[^\w.-]/g, '_').slice(0, 120));
 
 /**
  * A session ended (/exit, /clear, a /resume switch): the notes written for it may now go to the next

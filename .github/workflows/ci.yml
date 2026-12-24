@@ -33,6 +33,8 @@ jobs:
       # Type-checks, bundles dist/ and runs the test suite.
       - run: npm run typecheck
       - run: npm test
+      - if: runner.os == 'Linux'
+        run: git diff --exit-code dist/
 
   x11:
     # The phone tab moves another app's window: on Linux through xdotool. Tried here on a real X server

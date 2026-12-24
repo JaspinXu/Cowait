@@ -155,6 +155,8 @@ function labels(lang: Lang): (typeof T)[Lang] {
   return Object.fromEntries(Object.entries(T[lang]).map(([k, v]) => [k, typeof v === 'string' ? saidOf(v) : v])) as (typeof T)[Lang];
 }
 
+const mdCell = (s: string) => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
 export function reportMarkdown(r: ReportData, lang: Lang, version: string, now = Date.now()): string {
   const x = labels(lang);
   const lines = [
@@ -175,7 +177,7 @@ export function reportMarkdown(r: ReportData, lang: Lang, version: string, now =
   if (r.projects.length) {
     if (r.projectsKept) lines.push(`_${x.kept(r.projectsKept.kept, r.projectsKept.of)}_`, '');
     lines.push(`| ${x.project} | ${x.files} | ${x.read} | ${x.flagged} | ${x.unread} | ${x.pending} |`, '|---|---:|---:|---:|---:|---:|');
-    for (const p of r.projects) lines.push(`| ${p.name} | ${p.files} | ${p.read} | ${p.flagged} | ${p.unread} | ${p.pending} |`);
+    for (const p of r.projects) lines.push(`| ${mdCell(p.name)} | ${p.files} | ${p.read} | ${p.flagged} | ${p.unread} | ${p.pending} |`);
     lines.push('');
   }
   lines.push(`| ${x.day} | ${x.turns} | ${x.files} | ${x.read} | ${x.learned} |`, '|---|---:|---:|---:|---:|');
@@ -217,7 +219,7 @@ function dailyChart(r: ReportData, x: (typeof T)['en']): string {
   return `<figure class="chart" role="img" aria-label="${esc(x.chart)}"><div class="plot">${ticks}<div class="cols">${cols}</div></div></figure>
 <div class="legend"><i style="background:var(--read)"></i>${esc(x.read)}<i style="background:var(--files)"></i>${esc(x.unreadPart)}</div>
 <details><summary>${esc(x.table)}</summary><table><thead><tr><th>${x.day}</th><th>${x.turns}</th><th>${x.files}</th><th>${x.read}</th><th>${x.learned}</th></tr></thead><tbody>${r.days
-    .map((d) => `<tr><td>${d.day}</td><td>${d.turns}</td><td>${d.files}</td><td>${Math.min(d.reviewed + d.flagged, d.files)}</td><td>${d.learned}</td></tr>`)
+    .map((d) => `<tr><td>${d.day}</td><td>${d.turns}</td><td>${d.files}</td><td>${d.reviewed + d.flagged}</td><td>${d.learned}</td></tr>`)
     .join('')}</tbody></table></details>`;
 }
 

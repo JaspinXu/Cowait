@@ -66,6 +66,8 @@ describe('commands that only read skip the check', () => {
     'xxd -r dump.hex out.bin',
     'tree -o tree.txt',
     'git diff --output=change.patch',
+    'git config -f .gitmodules submodule.x.url https://example.com',
+    'git config --file=custom.cfg user.name Alice',
     'fd -e ts -x prettier --write',
     'fd -e tmp -X rm',
     'fd -e ts --exec-batch eslint --fix',

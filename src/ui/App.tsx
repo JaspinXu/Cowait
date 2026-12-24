@@ -373,7 +373,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       next.kind === 'reward' ? REWARD_MS + taken * 1000 : FEEDBACK_MS,
     );
   };
+  const aliveRef = useRef(true);
   const pushToast = (x: Toast) => {
+    if (!aliveRef.current) return;
     if (x.kind === 'feedback') {
       toastQueue.current = [x, ...toastQueue.current.filter((q) => q.kind !== 'feedback')];
       // Replace a feedback toast on screen at once; a reward toast finishes first.
@@ -431,7 +433,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const evs = settleProgress(s);
     commit(s);
     // After the caller's own feedback toast ("✓ +1⚡"), not before it.
-    if (evs.length) setTimeout(() => celebrate(evs), 0);
+    if (evs.length) setTimeout(() => { if (aliveRef.current) celebrate(evs); }, 0);
   };
 
   // Settings as of the last change. The poll reads them here: its timer can fire after a change
@@ -470,7 +472,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         setAlert(null);
         if (cfgRef.current.phoneFollow !== false) void phone.claudeStarted();
         // The phone tab is yours, like Me: a new turn does not take you away from it.
-        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== 'phone') go(chooseMode(s, cfg, predictWait(s.history, sig.cwd)));
+        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== 'phone') go(chooseMode(s, cfgRef.current, predictWait(s.history, sig.cwd)));
       } else if (sig.type === 'new_card') {
         // Review first: fresh changes pull you to the review tab, unless you are busy elsewhere.
         if (autoRef.current && !typingRef.current && m !== 'review' && m !== 'me' && m !== 'phone' && !inFight(m, s)) go('review');
@@ -523,10 +525,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     celebrate(settleProgress(s));
     commit(s);
     for (const text of [notice ?? []].flat()) if (text) pushToast({ text, color: 'yellow', kind: 'reward' });
-    if (cfg.updateCheck && checkUpdate) {
+    if (cfgRef.current.updateCheck && checkUpdate) {
       checkUpdate()
         .then((u) => {
-          if (!u) return;
+          if (!u || !aliveRef.current) return;
           // The installer one-liners and a clone's git command are too long for a toast:
           // `cowait update` prints the right one (and can run it).
           const cmd = stringWidth(u.command) <= 30 ? u.command : 'cowait update';
@@ -534,7 +536,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         })
         .catch(() => undefined);
     }
-    return () => clearTimeout(toastTimer.current);
+    return () => {
+      aliveRef.current = false;
+      clearTimeout(toastTimer.current);
+    };
   }, []);
 
   // Poll the event log the hook appends to. The timer calls the latest render's tick, so a setting
@@ -608,8 +613,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       });
       showToast(t(lang, 'deck_ready'), 'cyan');
     }
-    // Second granularity: React skips the re-render when the value has not changed.
-    setNow(Math.floor(t0 / 1000) * 1000);
+    // Second granularity while a session is busy; slower tick when idle to avoid unnecessary re-renders.
+    const sec = Math.floor(t0 / 1000) * 1000;
+    const isBusy = busySessions(s ?? cur).length > 0;
+    setNow((prev) => (isBusy || sec - prev >= 15_000 ? sec : prev));
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
@@ -629,11 +636,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   useEffect(() => {
     const was = prevPending.current;
     prevPending.current = pending;
-    if (cfg.autoMode && mode === 'review' && was > 0 && pending === 0 && !typing) {
+    if (autoRef.current && mode === 'review' && was > 0 && pending === 0 && !typing) {
       // Only if you are still on the review tab by then: never override a tab you picked yourself.
       const id = setTimeout(() => {
-        if (modeRef.current !== 'review' || typingRef.current) return;
-        const next = chooseMode(ref.current, cfg, predictWait(ref.current.history));
+        if (!autoRef.current || modeRef.current !== 'review' || typingRef.current) return;
+        const next = chooseMode(ref.current, cfgRef.current, predictWait(ref.current.history));
         modeRef.current = next;
         setMode(next);
       }, 1500);
@@ -746,7 +753,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const overlay = overlayRef.current;
     const alert = alertRef.current;
     if (overlay === 'welcome') {
-      if (input === 'L') setCfg({ ...cfg, lang: lang === 'zh' ? 'en' : 'zh' });
+      if (input === 'L') setCfg({ ...cfgRef.current, lang: cfgRef.current.lang === 'zh' ? 'en' : 'zh' });
       else if (trial && (key.return || input === 'd') && onDemo) {
         onDemo();
         exit();
@@ -792,14 +799,15 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         return next;
       });
     } else if (input === 'm') {
-      if (!cfg.feedback) showToast(t(lang, 'note_off'), 'yellow');
+      if (!cfgRef.current.feedback) showToast(t(lang, 'note_off'), 'yellow');
       else {
         note.open();
         setTypingNow(true);
       }
     } else if (input === 'a') {
-      setCfg({ ...cfg, autoMode: !cfg.autoMode });
-      showToast(t(lang, cfg.autoMode ? 'auto_off' : 'auto_on'), 'gray');
+      const next = !cfgRef.current.autoMode;
+      setCfg({ ...cfgRef.current, autoMode: next });
+      showToast(t(lang, next ? 'auto_on' : 'auto_off'), 'gray');
     }
     else if (input === 'd' && demoKeyNow()) {
       onDemo!();

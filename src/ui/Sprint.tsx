@@ -37,7 +37,7 @@ function noRecord(lang: Lang, d: Done): string {
  * be wasteful, so it is written back when you pause or finish.
  */
 export function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, onExit }: ModeProps & { onExit: () => void }) {
-  const resume = st.sprint && !st.sprint.done ? (st.sprint as SprintRun) : null;
+  const resume = st.sprint && !st.sprint.done ? st.sprint : null;
   const ref = useRef<SprintRun | null>(resume);
   const [, render] = useState(0);
   const [done, setDone] = useState<Done | null>(null);
