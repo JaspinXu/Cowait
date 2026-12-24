@@ -1,6 +1,6 @@
 {
   "name": "cowait-cli",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Cowait for Claude Code, Codex and other AI coding CLIs: a terminal side panel that shows what each turn changed, relays one-line notes to the agent without interrupting it, and fills the wait with a daily puzzle, a card game or flashcards.",
   "main": "dist/cli.js",
   "scripts": {

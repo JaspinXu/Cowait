@@ -116,7 +116,7 @@ function isCompiled() {
   return [typeof main3 === "string" ? main3 : "", import.meta.url, process.argv[1] ?? ""].some((p) => p && isBunfsPath(p));
 }
 function appVersion() {
-  if ("1.5.0") return "1.5.0";
+  if ("1.5.1") return "1.5.1";
   try {
     return JSON.parse(fs2.readFileSync(path2.join(packageRoot(), "package.json"), "utf8")).version;
   } catch {

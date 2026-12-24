@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 · 2026-12-24
 
 - **Gemini CLI: a note that catches it as it stops no longer opens a turn of its own.** Gemini CLI hands such a note back as a new message, and the panel showed it as one of yours, titled "[Cowait] While you were working…". The real Gemini CLI and Qwen Code now run in Cowait's tests, with a stand-in for the model.
 - **Linux: the phone opens with Ubuntu's own scrcpy.** scrcpy 3.3.4 crashed as it started, because Cowait resized its window before the phone's first picture was there. Cowait now waits until scrcpy shows it.
