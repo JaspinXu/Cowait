@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.5.4 · 2026-12-24
+
+**Nothing missed, nothing sent to the wrong place**
 
 - **A long stretch of work with the panel closed is all there when you open it.** Past 8 MB the hook starts a new log; if the panel had read everything before it closed, the full log was skipped, and its changes never got a card.
 - **A note goes to the session you were writing to.** When another session started, or yours ended, while you were typing, the note could leave for the other project. And a note file another program had open for a moment could be handed to a session in any project.
