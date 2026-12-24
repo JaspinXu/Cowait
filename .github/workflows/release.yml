@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like v0.3.0 (matching package.json) to build the standalone binaries,
-# publish a GitHub Release with them, and publish to npm when an NPM_TOKEN secret exists.
+# publish a GitHub Release with them, and publish to npm.
 on:
   push:
     tags: ['v*']
@@ -35,6 +35,8 @@ jobs:
           fi
       - run: npm run typecheck
       - run: npm test
+      # npm gets the committed dist/, so it has to be what these sources build.
+      - run: git diff --exit-code dist/
       # Cross-compiles all five targets from Linux.
       - run: node scripts/compile.mjs
       - name: Smoke test the Linux binary
@@ -82,10 +84,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub Release
-      id-token: write # npm provenance
-    env:
-      # Secrets cannot be used in `if:` directly; expose whether one is set through the environment.
-      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -117,12 +115,31 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" release/cowait-* release/SHA256SUMS release/THIRD_PARTY_LICENSES.txt release/install.sh release/install.ps1 \
             --title "Cowait $GITHUB_REF_NAME" --generate-notes --verify-tag $pre
+
+  npm:
+    # Its own job, so that it can be run again alone, and only it can ask for npm's credentials.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false # nothing from an earlier run gets into the package
+      # No token anywhere: npm trusts this repository and this file name (package settings on npmjs.com,
+      # "Trusted Publisher"), so renaming release.yml breaks publishing. Provenance is added by npm.
       - name: Publish to npm
-        if: env.HAS_NPM_TOKEN == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          npm ci
+          v="${GITHUB_REF_NAME#v}"
+          if [ "$(npm view "cowait-cli@$v" version 2>/dev/null)" = "$v" ]; then
+            echo "cowait-cli $v is already on npm"
+            exit 0
+          fi
           tag="latest"
-          case "$GITHUB_REF_NAME" in *-*) tag="next" ;; esac
-          npm publish --provenance --access public --tag "$tag"
+          case "$v" in *-*) tag="next" ;; esac
+          # The committed dist/, tested in `build`. No dependencies and no scripts run in this job.
+          npm publish --ignore-scripts --access public --tag "$tag"

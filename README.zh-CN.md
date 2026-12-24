@@ -314,7 +314,7 @@ node dist/cli.js demo
 claude plugin test plugin   # /cowait 插件自己的测试（要装 Claude Code）
 ```
 
-打 `v*` 标签会触发 GitHub Actions：跑测试、编出 Windows / macOS / Linux 的独立可执行文件（macOS 的签名）、发布 Release，配置了 `NPM_TOKEN` 时同时发布到 npm。
+打 `v*` 标签会触发 GitHub Actions：跑测试、编出 Windows / macOS / Linux 的独立可执行文件（macOS 的签名）、发布 Release，再发布到 npm（可信发布，不用 token，带来源证明）。
 
 ```
 src/

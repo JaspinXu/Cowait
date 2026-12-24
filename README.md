@@ -314,7 +314,7 @@ node dist/cli.js demo
 claude plugin test plugin   # the /cowait plugin's own tests (needs Claude Code)
 ```
 
-Pushing a `v*` tag runs GitHub Actions: tests, standalone binaries for Windows / macOS / Linux (macOS ones signed), a GitHub Release, and an npm publish when `NPM_TOKEN` is set.
+Pushing a `v*` tag runs GitHub Actions: tests, standalone binaries for Windows / macOS / Linux (macOS ones signed), a GitHub Release, and an npm publish with provenance (trusted publishing, no token).
 
 ```
 src/
