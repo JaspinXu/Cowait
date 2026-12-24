@@ -29,7 +29,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.5.1** 已发布（2026-12-24；npm `cowait-cli`、GitHub Release 五个平台、官网）：只有修复，都是用真的 AI 工具和真的安卓系统测出来的（Linux、macOS 的手机页，Gemini CLI 的留言）。1.5.0（2026-12-23）是别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发**；现在里面有一轮审查修的问题（卡片上看到的就是批准的、留言和设置写不进去时不丢，经过见 `docs/history/2026-12-24-review-pass.md`） |
+| 版本 | **1.5.2** 已发布（2026-12-24；npm `cowait-cli`、GitHub Release 五个平台、官网）：一轮审查修的问题（卡片上看到的就是批准的、留言和设置写不进去时不丢，经过见 `docs/history/2026-12-24-review-pass.md`）。1.5.1（同一天）是用真的 AI 工具和真的安卓系统测出来的修复（Linux、macOS 的手机页，Gemini CLI 的留言）。1.5.0（2026-12-23）是别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发** |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）；`agents.yml` 用真的 Gemini CLI、Qwen Code 加假模型跑一轮（改了相关代码跑，每周也跑）；`phone.yml` 在 Linux 和 Mac 上用安卓模拟器 + 真的 scrcpy 测手机页（改了 `phone.ts` / `winctl.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
