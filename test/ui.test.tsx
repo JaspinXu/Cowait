@@ -380,6 +380,16 @@ describe('first run', () => {
     app.unmount();
   });
 
+  it('L on the welcome screen switches the language on the first press while it is still on auto', async () => {
+    const app = render(<App cfg={{ ...cfgEn, lang: 'auto' }} lang="zh" initial={newState()} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes(t('zh', 'wl_title')));
+    const zh = app.lastFrame() ?? '';
+    app.stdin.write('L');
+    await until(() => app.lastFrame() !== zh);
+    expect(loadConfig().lang).toBe('en');
+    app.unmount();
+  });
+
   it('Esc on the welcome screen changes nothing on disk but never shows it again', async () => {
     const proj = tempDir('proj-');
     const app = render(<App cfg={cfgEn} lang="en" initial={newState()} daily={0} pollMs={30} setupHint cwd={proj} />);

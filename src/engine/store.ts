@@ -333,13 +333,14 @@ function pidAlive(pid: number): boolean {
 export const LOCK_BEAT_MS = 10_000;
 /** ...so a lock untouched for longer was left by a panel that was killed (its pane closed). */
 const LOCK_STALE_MS = 30_000;
+/** A lock without a PID in it yet is being written; one that stays so for longer never will be. */
+const LOCK_FILL_MS = 1500;
 
 /**
  * PID of another panel that holds the lock for this data folder, or null. Freshness comes first:
  * a killed panel's PID can soon belong to an unrelated program (Windows reuses PIDs quickly).
  */
-export function lockHolder(): number | null {
-  const file = paths.lock();
+export function lockHolder(file = paths.lock()): number | null {
   let age: number;
   try {
     age = Date.now() - fs.statSync(file).mtimeMs;
@@ -351,32 +352,95 @@ export function lockHolder(): number | null {
   return pidAlive(cur.pid) ? cur.pid : null;
 }
 
+/** Remove a file that may be gone already or, on Windows, held open for a moment. */
+function drop(file: string): void {
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    /* gone, or the next start's to clean up */
+  }
+}
+
+/**
+ * Make our lock, unless there is one: false. It is written under another name and then linked into
+ * place, which the file system does in one step and only when the name is free: nobody ever sees
+ * it half written.
+ */
+function createLock(file: string): boolean {
+  const mode = privateMode(file, 'file');
+  const payload = JSON.stringify({ pid: process.pid, t: Date.now() });
+  const own = `${file}.${process.pid}.new`;
+  try {
+    fs.writeFileSync(own, payload, { mode });
+    fs.linkSync(own, file);
+    return true;
+  } catch (e: any) {
+    if (e?.code === 'EEXIST') return false;
+  } finally {
+    drop(own);
+  }
+  // No hard links here (exFAT, some network drives): create it, then fill it. Whoever looks in
+  // between finds it empty and waits (LOCK_FILL_MS).
+  try {
+    fs.writeFileSync(file, payload, { flag: 'wx', mode });
+    return true;
+  } catch (e: any) {
+    if (e?.code === 'EEXIST' || isBusy(e)) return false;
+    throw e;
+  }
+}
+
+/** Is another panel between creating its lock and writing its PID into it? */
+function beingWritten(file: string): boolean {
+  try {
+    return Date.now() - fs.statSync(file).mtimeMs < LOCK_FILL_MS && !readJson<{ pid?: number }>(file, {}).pid;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Take a lock nobody holds out of the way. Two panels can come across the same one: by the time the
+ * slower one removes it, the name may already be the faster one's new lock. So move it aside first
+ * (one step, only one of them gets it), look at what it was, and give it back if it is in use.
+ */
+export function setAside(file: string): void {
+  const aside = `${file}.${process.pid}.old`;
+  try {
+    fs.renameSync(file, aside);
+  } catch {
+    return; // someone else was faster, or it is held open for a moment: look again
+  }
+  if (lockHolder(aside)) {
+    try {
+      fs.linkSync(aside, file);
+    } catch {
+      try {
+        fs.copyFileSync(aside, file, fs.constants.COPYFILE_EXCL);
+      } catch {
+        /* a third panel has made its own by now */
+      }
+    }
+  }
+  drop(aside);
+}
+
 /** Only one panel may consume events at a time, otherwise rewards would be counted twice. */
 export function acquireLock(): { ok: true } | { ok: false; pid: number } {
   ensureDir(dataDir());
   const file = paths.lock();
-  const mode = privateMode(file, 'file');
-  for (let i = 0; i < 3; i++) {
-    const payload = JSON.stringify({ pid: process.pid, t: Date.now() });
-    try {
-      fs.writeFileSync(file, payload, { flag: 'wx', mode });
-      if (readJson<{ pid?: number }>(file, {}).pid === process.pid) return { ok: true };
-    } catch (e: any) {
-      if (e?.code !== 'EEXIST') throw e;
-    }
+  const end = Date.now() + 2 * LOCK_FILL_MS;
+  do {
+    if (createLock(file)) return { ok: true };
     const holder = lockHolder();
     if (holder) return { ok: false, pid: holder };
-    try {
-      fs.unlinkSync(file);
-    } catch (e: any) {
-      if (e?.code !== 'ENOENT') {
-        const after = lockHolder();
-        if (after) return { ok: false, pid: after };
-      }
+    if (beingWritten(file)) pause(25);
+    else {
+      setAside(file);
+      pause(5);
     }
-  }
-  const holder = lockHolder();
-  return { ok: false, pid: holder ?? (readJson<{ pid?: number }>(file, {}).pid || 0) };
+  } while (Date.now() < end);
+  return { ok: false, pid: lockHolder() ?? (readJson<{ pid?: number }>(file, {}).pid || 0) };
 }
 
 /** The heartbeat that keeps our lock fresh (see lockHolder). Leaves another panel's lock alone. */

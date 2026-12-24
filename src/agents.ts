@@ -222,7 +222,8 @@ function fromGemini(p: any): Payload | null {
 
 /** Qwen Code uses Claude Code's event names with Gemini CLI's tools. */
 function fromQwen(p: any): Payload | null {
-  return p.hook_event_name === 'PostToolUse' ? fromGeminiTool(p) : p;
+  if (p.hook_event_name === 'PostToolUse') return fromGeminiTool(p);
+  return p.hook_event_name === 'PostToolUseFailure' && p.tool_name === 'run_shell_command' ? { ...p, tool_name: 'Bash' } : p;
 }
 
 // ------------------------------------------------------------------ Antigravity
@@ -283,7 +284,7 @@ export const conversationOf = (p: any): string => str(p?.session_id) || str(p?.r
  */
 export function takesNotes(agent: AgentId, event: string): boolean {
   if (event === 'UserPromptSubmit') return true;
-  return agent === 'antigravity' ? event === 'BetweenSteps' : event === 'PostToolUse';
+  return agent === 'antigravity' ? event === 'BetweenSteps' : event === 'PostToolUse' || event === 'PostToolUseFailure';
 }
 
 /** The answer that hands `text` to the agent, in its own words. `event` is Claude Code's name for it. */

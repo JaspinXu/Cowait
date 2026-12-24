@@ -292,7 +292,7 @@ function plainRepo(dir: string): boolean {
   try {
     const gitDir = path.join(dir, '.git');
     if (!fs.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include|worktree/i.test(fs.readFileSync(path.join(gitDir, 'config'), 'utf8'));
+    return !/fsmonitor|filter|include|worktree\s*=|worktreeconfig/i.test(fs.readFileSync(path.join(gitDir, 'config'), 'utf8'));
   } catch {
     return false;
   }

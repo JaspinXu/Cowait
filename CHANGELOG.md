@@ -2,11 +2,17 @@
 
 ## Unreleased
 
+**What Claude's commands did, all of it**
+- **Files changed by a command that then failed get a card.** Claude Code reports a command that exits with anything but 0 (failing tests after a fix, a build that stops half way) as a separate event, and Cowait never listened to it: those files were missing from the review, and the failed test run was not shown. **Run `cowait install` once more to add it to hooks you already have**; `cowait doctor` says when it is not there yet.
+- **A turn's tests count as they ended.** Red, then fixed, then green is green, and earns the coins. "0 errors" in a passing run, or the word "failed" in a test's name, no longer reads as a failure.
+- **The card on your screen stays there.** When Claude started its next turn while you were reading, the newest file took the place of the one you were about to approve.
+- **Windows: `cowait split` works in a folder with `;` in its path.** Windows Terminal read it as the start of another command.
+
 **Reliability & security**
-- **Single-instance lock uses atomic exclusive creation (`wx`)**: eliminates a race when two panels start at once, while still recovering stale or dead-process locks cleanly.
+- **Two panels started at once can no longer both run**, nor both take over what a crashed one left behind: the lock is put in place, and taken away, in one step.
 - **API flashcard requests now time out** (120 s default) instead of hanging indefinitely if a gateway or network stalls; timeout messages now cover both API and CLI providers.
 - **Safer external binary lookups & terminal output**: `git`, `claude`, `tmux`, `taskkill`, and phone tools resolve strictly through `src/exepath.ts` (`onPath` / `systemExe`), and `cowait statusline` strips terminal escape sequences from model names and directory names.
-- **Stricter config & state validation**: `loadConfig()` validates enum membership, integer bounds, and non-empty strings against `SETTING_RULES` and disables `promptTitles`, `updateCheck`, and `feedback` when `config.json` is damaged; `normalizeState()` and Friday Ship `checkRun()` guard corrupt fields.
+- **Stricter config & state validation**: `loadConfig()` validates enum membership, integer bounds, and non-empty strings against `SETTING_RULES`, and turns `promptTitles` and `updateCheck` off while `config.json` is damaged (notes keep going out); `normalizeState()` and Friday Ship `checkRun()` guard corrupt fields.
 - **Path containment normalises `.` and `..`**: `within()` resolves relative segments while preserving Windows drive roots.
 - **Complete log catch-up in `cowait stats` / `cowait report`**: `currentState()` drains rotated logs (`events.1.jsonl` + `events.jsonl`) and backlogs over 4 MB without losing events.
 - **Resilience polish**: guarded terminal mouse shutdown against broken pipes, guarded clipboard `stdin` errors, cleared partial buffers and freed failed GDI regions in Windows window control, escaped `\r`/`\n` in macOS AppleScript quoting, woke `PhoneViewer.open()` immediately on early browser exit, guarded empty AI decks and improved truncated JSON card rescue.

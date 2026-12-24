@@ -155,8 +155,8 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
         x.lastAt = e.t;
         x.tools++;
         if (e.bash?.test) {
-          if (e.bash.result === 'pass') x.pass = true;
-          else if (e.bash.result === 'fail') x.fail = true;
+          // The last run counts: tests that passed before an edit say nothing about the edit.
+          if (e.bash.result === 'pass' || e.bash.result === 'fail') Object.assign(x, { pass: e.bash.result === 'pass', fail: e.bash.result === 'fail' });
         }
         // `edits`: the files a shell command changed, each like an edit of its own.
         for (const edit of [...(e.edit ? [e.edit] : []), ...(Array.isArray(e.edits) ? e.edits : [])]) {

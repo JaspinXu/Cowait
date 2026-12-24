@@ -616,7 +616,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     // Second granularity while a session is busy; slower tick when idle to avoid unnecessary re-renders.
     const sec = Math.floor(t0 / 1000) * 1000;
     const isBusy = busySessions(s ?? cur).length > 0;
-    setNow((prev) => (isBusy || sec - prev >= 15_000 ? sec : prev));
+    setNow((prev) => (isBusy || Math.abs(sec - prev) >= 15_000 ? sec : prev));
   };
   const tickRef = useRef(tick);
   tickRef.current = tick;
@@ -753,7 +753,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const overlay = overlayRef.current;
     const alert = alertRef.current;
     if (overlay === 'welcome') {
-      if (input === 'L') setCfg({ ...cfgRef.current, lang: cfgRef.current.lang === 'zh' ? 'en' : 'zh' });
+      if (input === 'L') setCfg({ ...cfgRef.current, lang: lang === 'zh' ? 'en' : 'zh' }); // what is on screen: the setting may be 'auto'
       else if (trial && (key.return || input === 'd') && onDemo) {
         onDemo();
         exit();

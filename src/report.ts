@@ -213,7 +213,7 @@ function dailyChart(r: ReportData, x: (typeof T)['en']): string {
       const read = Math.min(d.reviewed + d.flagged, d.files);
       const seg = (n: number, cls: string) => (n ? `<div class="bar ${cls}" style="height:${px(n)}px"></div>` : '');
       const date = (r.days.length - 1 - i) % every === 0 ? d.day.slice(5).replace('-', '/') : '';
-      return `<div class="col" title="${esc(x.tip(d.day, d.files, read))}"><div class="stack">${seg(d.files - read, 'unread')}${seg(read, 'read')}</div><span class="x">${date}</span></div>`;
+      return `<div class="col" title="${esc(x.tip(d.day, d.files, d.reviewed + d.flagged))}"><div class="stack">${seg(d.files - read, 'unread')}${seg(read, 'read')}</div><span class="x">${date}</span></div>`;
     })
     .join('');
   return `<figure class="chart" role="img" aria-label="${esc(x.chart)}"><div class="plot">${ticks}<div class="cols">${cols}</div></div></figure>

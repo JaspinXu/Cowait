@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { handleHook } from '../src/hook.js';
 import { addNote, pendingNotes } from '../src/feedback.js';
-import { tempHome, readEvents } from './helpers.js';
+import { tempDir, tempHome, readEvents } from './helpers.js';
 
 let home: string;
 beforeEach(() => {
@@ -157,6 +157,49 @@ describe('hook', () => {
     addNote({ id: 'n8', t: 5, text: 'add a test', cwd: '/proj', sid: 's1' });
     const out = handleHook(JSON.stringify({ ...base, agent_type: 'reviewer', hook_event_name: 'PostToolUse', tool_name: 'Read' }), 10);
     expect(JSON.parse(out!).hookSpecificOutput.additionalContext).toContain('"add a test"');
+  });
+
+  it('logs a command that failed (PostToolUseFailure): its files, its test result, and the notes go with it', () => {
+    // Real Claude Code 2.1.358: a command that exits with anything but 0 fires this event, never PostToolUse.
+    const dir = tempDir('failed-');
+    const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, stdio: 'ignore' });
+    git('init', '-q');
+    fs.writeFileSync(path.join(dir, 'a.js'), 'export const a = 1;\n');
+    git('add', '.');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x');
+    fs.appendFileSync(path.join(dir, 'a.js'), 'export const b = 2;\n');
+    const payload = {
+      session_id: 's', cwd: dir, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', is_interrupt: false, duration_ms: 900,
+      tool_input: { command: "echo 'export const b = 2;' >> a.js && node --test" },
+      error: 'Exit code 1\n✖ x (0.4ms)\nℹ tests 1\nℹ pass 0\nℹ fail 1',
+    };
+    addNote({ id: 'n1', t: 5, text: 'use a Map', cwd: dir, sid: 's' });
+    const out = JSON.parse(handleHook(JSON.stringify(payload))!);
+    expect(out.hookSpecificOutput.hookEventName).toBe('PostToolUseFailure');
+    expect(out.hookSpecificOutput.additionalContext).toContain('use a Map');
+    const ev = readEvents(home).find((e) => e.k === 'tool');
+    expect(ev.bash).toEqual({ test: true, result: 'fail' });
+    expect(ev.edits.map((e: any) => path.basename(e.file))).toEqual(['a.js']);
+  });
+
+  it('tests that end with an error have failed, whatever they printed; other commands say nothing about them', () => {
+    const run = (command: string, error: string, more = {}) => {
+      home = tempHome();
+      handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command }, error, ...more }));
+      return readEvents(home)[0].bash.result;
+    };
+    expect(run('cd web && npx vitest run', 'Exit code 1\nError: Failed to parse source')).toBe('fail');
+    expect(run('npx vitest run --coverage', 'Exit code 1\n Tests  5 passed (5)\nERROR: Coverage for lines (70%) is below 80%')).toBe('fail');
+    expect(run('npm test && ./deploy.sh', 'Exit code 2\n Tests  5 passed (5)\ndeploy: no such host')).toBe('pass');
+    expect(run('npx vitest --watch', 'Exit code 143\nCommand timed out after 2m 0s\n')).toBe('unknown');
+    expect(run('npm test', 'aborted', { is_interrupt: true })).toBe('unknown');
+  });
+
+  it('an edit that failed changed nothing: no card', () => {
+    handleHook(JSON.stringify({ session_id: 's', cwd: '/p', hook_event_name: 'PostToolUseFailure', tool_name: 'Edit', tool_input: { file_path: '/p/a.ts', old_string: 'x', new_string: 'y' }, error: 'File has been modified since read' }));
+    const [ev] = readEvents(home);
+    expect(ev).toMatchObject({ k: 'tool', tool: 'Edit' });
+    expect(ev.edit).toBeUndefined();
   });
 
   it('ends a turn that died on an API error (StopFailure) with the error, and keeps notes for later', () => {

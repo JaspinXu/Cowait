@@ -199,8 +199,12 @@ export class PhoneViewer {
           if (this.browser === proc) this.browser = undefined;
           if (!this.inset) for (const w of this.waiters.splice(0)) w(null);
         };
-        proc.once('error', fail);
-        proc.once('exit', fail);
+        proc.on('error', fail);
+        // Leaving with 0 at once can mean it handed the window to a browser still open on this
+        // profile: the page says so itself, or the wait below runs out.
+        proc.once('exit', (code) => {
+          if (code !== 0) fail();
+        });
       } catch {
         return null;
       }

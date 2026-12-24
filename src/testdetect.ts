@@ -74,9 +74,22 @@ export function isTestCommand(command: string): boolean {
   return command.split(/&&|\|\||;|\||\n/).some(segmentIsTest);
 }
 
+/** Nothing but tests (and getting to their folder): how such a command ends is how the tests ended. */
+export function onlyTests(command: string): boolean {
+  const parts = command.split(/&&|\|\||;|\||\n/).filter((x) => x.trim() && !/^\s*cd\s/.test(x));
+  return parts.length > 0 && parts.every(segmentIsTest);
+}
+
+/** "2 errors", "1 failed": in a summary it is the result; in a test's name or a log line it is not. */
+const FAIL_COUNT = String.raw`[1-9]\d*\s+(?:tests?\s+)?(?:failed|failing|failures?|errors?)\b`;
+const PASS_COUNT = String.raw`\d+\s+(?:passed|passing)\b`;
+
 const FAIL_PATTERNS: RegExp[] = [
-  /\b[1-9]\d*\s+(failed|failing|failures?)\b/i,
-  /\b[1-9]\d*\s+errors?\b(?!\s*=\s*0)/i,
+  // A line that starts with counts: `1 failing`, `3 examples, 1 failure`, `== 1 error in 0.5s ==`,
+  // ` Tests  1 failed | 4 passed`, `web:test: 1 failing` (a monorepo runner's prefix).
+  new RegExp(String.raw`^[\s=]*(?:\S*test\S*:\s+)?(?:(?:tests?|errors?|test files|(?:test )?suites):?\s+)?(?:\d+\s+[a-z ]+[,;|]\s*)*${FAIL_COUNT}`, 'im'),
+  // Failures counted next to passes, wherever on the line.
+  new RegExp(`${PASS_COUNT}[^\\n]*[,;|(]\\s*${FAIL_COUNT}|${FAIL_COUNT}\\s*[,;|][^\\n]*${PASS_COUNT}`, 'i'),
   /^\s*FAIL\b/m,
   /^--- FAIL/m,
   /test result: FAILED/,
@@ -111,10 +124,14 @@ const PASS_PATTERNS: RegExp[] = [
   /^\s*[1-9]\d*\s+pass\s*$/m,
 ];
 
+const ANY_FAIL_COUNT = new RegExp(String.raw`\b${FAIL_COUNT}`, 'i');
+
 export type TestResult = 'pass' | 'fail' | 'unknown';
 
-export function testOutcome(output: string): TestResult {
-  if (!output) return 'unknown';
+export function testOutcome(text: string): TestResult {
+  if (!text) return 'unknown';
+  // Colours would hide where a line starts.
+  const output = text.replace(/\x1b\[[\d;]*m/g, '');
   if (FAIL_PATTERNS.some((r) => r.test(output))) return 'fail';
   // unittest: `Ran 0 tests` or every test skipped still ends in `OK`.
   const ran = /^Ran (\d+) tests? in/m.exec(output);
@@ -123,5 +140,6 @@ export function testOutcome(output: string): TestResult {
     if (ran[1] === '0' || (skipped && skipped[1] === ran[1])) return 'unknown';
   }
   if (PASS_PATTERNS.some((r) => r.test(output))) return 'pass';
-  return 'unknown';
+  // Nothing says it passed: a count of failures anywhere is the best there is to go by.
+  return ANY_FAIL_COUNT.test(output) ? 'fail' : 'unknown';
 }

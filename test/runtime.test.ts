@@ -212,6 +212,8 @@ describe('cowait split', () => {
   it('opens Windows Terminal detached with the command as separate arguments', () => {
     const p = splitPlan(['C:\\node.exe', 'G:\\Co wait\\dist\\cli.js'], 'G:\\proj', { WT_SESSION: 'x' })!;
     expect(p).toEqual({ via: 'windows-terminal', bin: 'wt.exe', args: ['-w', '0', 'sp', '-V', '-s', '0.4', '-d', 'G:\\proj', 'C:\\node.exe', 'G:\\Co wait\\dist\\cli.js'], detached: true });
+    // wt starts its next command at a ; even inside an argument.
+    expect(splitPlan(['C:\\node.exe'], 'G:\\a;b', { WT_SESSION: 'x' })!.args.slice(-2)).toEqual(['G:\\a\\;b', 'C:\\node.exe']);
   });
 
   it('gives tmux the command as separate arguments, so the user’s shell never reads it', () => {

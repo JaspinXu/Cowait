@@ -327,12 +327,21 @@ function toolsIn(args: string[]): AgentId[] {
   return AGENT_IDS.filter((id) => args.some((a) => toolNamed(a) === id));
 }
 
+/** The events hooks written by an older Cowait lack, each with what it is for. */
+function laterEvents(events: string[], zh: boolean): string {
+  const why: Record<string, [string, string]> = {
+    StopFailure: ['出错停下时提醒你', 'tells you when a turn stops on an error'],
+    PostToolUseFailure: ['失败的命令改了哪些文件、测试没过', 'files a failed command changed, and failed tests'],
+  };
+  return events.map((ev) => (why[ev] ? (zh ? `${ev}（${why[ev][0]}）` : `${ev} (${why[ev][1]})`) : ev)).join(zh ? '、' : ', ');
+}
+
 async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   const scope: Scope = flag(args, '--project') ? 'project' : 'user';
   const zh = lang === 'zh';
   const statusline = flag(args, '--statusline');
   const found = foundTools();
-  const named = args.includes('all') ? [...AGENT_IDS] : toolsIn(args);
+  const named = toolsIn(args);
   const ids = named.length ? named : defaultTools(found);
 
   // Say exactly what will change before touching anything.
@@ -340,8 +349,7 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   for (const id of ids) {
     const file = toolSettingsPath(id, scope);
     const st = toolStatus(id, scope);
-    const events = [...st.installed, ...st.missing];
-    if (id === 'claude' && !events.includes('StopFailure')) events.splice(3, 0, 'StopFailure');
+    const events = [...st.installed, ...st.missing, ...st.later];
     info(`${zh ? '修改' : 'edit'} ${file}${fs.existsSync(file) ? '' : zh ? '（不存在，会新建）' : ' (does not exist yet, will be created)'}`);
     info(
       zh
@@ -530,8 +538,8 @@ async function cmdDoctor(lang: Lang): Promise<void> {
     if (st.later.length)
       info(
         zh
-          ? `还没加上新的 ${st.later.join(', ')}（Claude 出错停下时提醒你）—— 再运行一次 cowait install${scope === 'project' ? ' --project' : ''} 就有了`
-          : `Not added yet: ${st.later.join(', ')} (tells you when Claude stops on an error) — run cowait install${scope === 'project' ? ' --project' : ''} again to add it`,
+          ? `还没加上新的 ${laterEvents(st.later, zh)}—— 再运行一次 cowait install${scope === 'project' ? ' --project' : ''} 就有了`
+          : `Not added yet: ${laterEvents(st.later, zh)} — run cowait install${scope === 'project' ? ' --project' : ''} again to add`,
       );
     const again = `cowait install${scope === 'project' ? ' --project' : ''}`;
     if (gone)
@@ -555,7 +563,8 @@ async function cmdDoctor(lang: Lang): Promise<void> {
     const again = `cowait install ${st.id}${st.scope === 'project' ? ' --project' : ''}`;
     const { product } = AGENTS[st.id];
     if (st.missing.length) bad(`${product}: ${st.file}: ${zh ? '缺少' : 'missing'} ${st.missing.join(', ')} — ${zh ? '运行' : 'run'} ${again}`);
-    else ok(`${product} ${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/${st.installed.length}): ${st.file}`);
+    else ok(`${product} ${zh ? 'hooks 已配置' : 'hooks configured'} (${st.installed.length}/${st.installed.length + st.later.length}): ${st.file}`);
+    if (st.later.length) info(zh ? `还没加上新的 ${laterEvents(st.later, zh)}—— 再运行一次 ${again} 就有了` : `Not added yet: ${laterEvents(st.later, zh)} — run ${again} again to add`);
     if (st.gone) bad(zh ? `这些 hooks 要运行 ${st.gone}，它已经不在了 —— 运行 ${again}` : `These hooks run ${st.gone}, which no longer exists — run ${again}`);
     const trust = trustStep(st.id, st.scope);
     if (trust) info(t(lang, trust));

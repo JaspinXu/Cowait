@@ -120,7 +120,7 @@ export function loadConfig(): Config {
   // Unreadable after a hand edit: the defaults, except that nothing you may have turned off for privacy is on.
   const cfg: Record<string, unknown> = {
     ...DEFAULT_CONFIG,
-    ...(broken ? { promptTitles: false, updateCheck: false, feedback: false } : value),
+    ...(broken ? { promptTitles: false, updateCheck: false } : value),
   };
   // Validate every key against SETTING_RULES (type, enum membership, integer bounds, non-empty text).
   for (const [k, def] of Object.entries(DEFAULT_CONFIG)) {

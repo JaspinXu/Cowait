@@ -114,6 +114,27 @@ describe('the empty review tab after an interrupted turn', () => {
   });
 });
 
+describe('a newer turn while you are reading', () => {
+  it('leaves the card on screen where it is: y must not approve one you never saw', async () => {
+    const home = tempHome();
+    const t = Date.now() - 5 * MIN;
+    const s: State = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] };
+    applyEvents(s, [prompt(t, 'first job'), edit(t + 1, '/p/reading.ts'), stop(t + 2)]);
+    const app = render(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={s} daily={0} pollMs={30} />);
+    const until = async (check: () => boolean) => {
+      for (const end = Date.now() + 3000; !check() && Date.now() < end; ) await new Promise((r) => setTimeout(r, 15));
+    };
+    await until(() => (app.lastFrame() ?? '').includes('reading.ts'));
+    const now = Date.now();
+    fs.appendFileSync(path.join(home, 'events.jsonl'), [prompt(now, 'second job', 's2'), edit(now + 1, '/p/unseen.ts', 's2')].map((e) => JSON.stringify(e) + '\n').join(''));
+    await until(() => (app.lastFrame() ?? '').includes('Review 2'));
+    expect(app.lastFrame()).toContain('Review 2');
+    expect(app.lastFrame()).toContain('reading.ts');
+    expect(app.lastFrame()).not.toContain('unseen.ts');
+    app.unmount();
+  });
+});
+
 describe('turn titles for waiting files', () => {
   it('keeps the turn of a waiting file, however many turns come after it', () => {
     const s = newState();

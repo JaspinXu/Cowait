@@ -868,7 +868,8 @@ footer .grow { flex: 1; }
   }
   // y, n and r work from the keyboard while the terminal is on screen and nobody is typing.
   document.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    // Browsers filling in a form send key events without a key.
+    if (!e.key || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     var k = e.key.toLowerCase();
     var b = /^[ynr]$/i.test(e.key) && keys[k];
     var r = $('play').getBoundingClientRect();

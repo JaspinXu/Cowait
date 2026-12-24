@@ -3,7 +3,7 @@
  * and the panel (reader). Keep this file dependency-free: the hook imports it and
  * must start fast.
  */
-import { isTestCommand, testOutcome, type TestResult } from './testdetect.js';
+import { isTestCommand, onlyTests, testOutcome, type TestResult } from './testdetect.js';
 import type { AgentId, Payload } from './agents.js';
 
 export interface Hunk {
@@ -267,6 +267,17 @@ export function toEvent(p: Payload | any, now: number, opts: { titles?: boolean 
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;
       }
+      return ev;
+    }
+    // The tool failed. An edit that failed changed nothing; a command may have changed files before
+    // it did (the hook looks), and failing tests come this way: they exit with 1.
+    case 'PostToolUseFailure': {
+      const tool = safeText(str(p.tool_name)) || 'tool';
+      const ev: IEvent = { t: now, k: 'tool', sid, cwd, tool };
+      const bash = SHELL_TOOLS.has(tool) ? bashInfo(p.tool_input, { output: str(p.error), interrupted: p.is_interrupt === true }) : undefined;
+      if (bash) ev.bash = bash;
+      // Tests that never got to a summary (a file that does not parse), or passed below the coverage asked for.
+      if (bash?.test && !p.is_interrupt && /^Exit code [1-9]/.test(str(p.error)) && !/^Command timed out/m.test(str(p.error)) && onlyTests(str(p.tool_input?.command))) bash.result = 'fail';
       return ev;
     }
     case 'Stop':

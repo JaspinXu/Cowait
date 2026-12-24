@@ -214,6 +214,20 @@ describe.skipIf(!hasGit)('a shell command that changed files', () => {
     expect(got[0].patch!.flatMap((h) => h.lines)).toEqual(['-export const a = 1;', '+export const a = 2;']);
   });
 
+  it('looks into a repository inside it with a branch named worktree-something', () => {
+    const dir = repo();
+    const inner = path.join(dir, 'inner');
+    fs.mkdirSync(inner);
+    git(inner, 'init', '-q');
+    fs.writeFileSync(path.join(inner, 'lib.js'), 'export const a = 1;\n');
+    git(inner, 'add', '-A');
+    git(inner, 'commit', '-qm', 'init');
+    git(inner, 'config', 'branch.worktree-fix.remote', 'origin');
+    fs.writeFileSync(path.join(inner, 'lib.js'), 'export const a = 2;\n');
+    bash(dir, "sed -i 's/1/2/' inner/lib.js", 500);
+    expect(edits().map((e) => path.basename(e.file))).toEqual(['lib.js']);
+  });
+
   it('never runs git in a repository inside the project whose own settings run programs', () => {
     // An unpacked archive can carry a .git/config; nothing else runs git in it, so the hook would be
     // the first, starting its fsmonitor (or clean filter) command without asking anyone.

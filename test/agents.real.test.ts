@@ -10,7 +10,7 @@ import { readEvents, tempDir } from './helpers.js';
 
 /**
  * The real Gemini CLI and Qwen Code with Cowait's hooks, installed by `cowait install`. Only the model
- * is made up: a small server on this machine that asks for the same four steps every time, so no
+ * is made up: a small server on this machine that asks for the same five steps every time, so no
  * account is needed. Only where asked: COWAIT_AGENTS names them, as .github/workflows/agents.yml does.
  */
 const agents = (process.env.COWAIT_AGENTS ?? '').split(',').filter(Boolean);
@@ -108,10 +108,13 @@ describe.runIf(agents.length)('real agents with a made-up model', () => {
     expect(installed.status, installed.stdout + installed.stderr).toBe(0);
 
     const write = `node -e "require('fs').writeFileSync('c.txt','by a command')"`;
+    // Exits with 3 after writing: Qwen Code reports that as another event than a command that worked.
+    const fails = `node -e "require('fs').writeFileSync('d.txt','before it failed');process.exit(3)"`;
     const steps: Step[] = [
       { tool: 'replace', args: { file_path: path.join(project, 'a.ts'), old_string: '"old"', new_string: '"new"', instruction: 'change the word' } },
       { tool: 'write_file', args: { file_path: path.join(project, 'b.ts'), content: 'export const b = 2;\n' } },
       { tool: 'run_shell_command', args: { command: write, description: 'write c.txt', is_background: false } },
+      { tool: 'run_shell_command', args: { command: fails, description: 'write d.txt, then fail', is_background: false } },
       { say: 'All done.' },
     ];
     if (id === 'qwen') {
@@ -152,7 +155,7 @@ describe.runIf(agents.length)('real agents with a made-up model', () => {
     const state = newState();
     applyEvents(state, events);
     const cards = state.review.map((c) => path.basename(c.file)).sort();
-    expect(cards, story).toEqual(['a.ts', 'b.ts', 'c.txt']);
+    expect(cards, story).toEqual(['a.ts', 'b.ts', 'c.txt', 'd.txt']);
     expect(state.turns.map((x) => x.title), story).toEqual(['please change the word']);
     // And both notes reached the model: the first before it was done, the second instead of stopping.
     expect(asked.findIndex((b) => b.includes('NOTE-ON-THE-WAY')), story).toBeLessThan(steps.length);

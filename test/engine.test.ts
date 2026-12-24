@@ -23,6 +23,16 @@ describe('reducer', () => {
     ]);
     expect(s.coins).toBe(13);
     expect(s.totals).toMatchObject({ turns: 1, testsPassed: 1, cards: 1 });
+    // The last run of a turn counts: passing before an edit says nothing about the edit.
+    const run = (t: number, result: 'pass' | 'fail' | 'unknown'): any => ({ t, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash', bash: { test: true, result } });
+    const turn = (...results: ('pass' | 'fail' | 'unknown')[]) => {
+      const x = newState();
+      const sigs = applyEvents(x, [{ t: 1, k: 'prompt', sid: 's', cwd: '/p' }, ...results.map((r, i) => run(i + 2, r)), { t: 90, k: 'stop', sid: 's', cwd: '/p' }]);
+      const { pass, fail } = sigs.find((g: any) => g.type === 'turn_done') as any;
+      return { pass, fail };
+    };
+    expect(turn('pass', 'fail')).toEqual({ pass: false, fail: true });
+    expect(turn('fail', 'pass', 'unknown')).toEqual({ pass: true, fail: false });
     expect(s.history).toEqual([{ cwd: '/p', ms: 60_000, t: 60_000 }]);
     expect(pendingCards(s)).toHaveLength(1);
     expect(sig.map((x) => x.type)).toEqual(['turn_start', 'turn_done', 'new_card']);
@@ -300,6 +310,23 @@ describe('test detection', () => {
     [' 4 pass\n 0 fail\n 6 expect() calls\nRan 4 tests across 1 file. [21.00ms]', 'pass'],
     ['(fail) cart > totals [0.40ms]\n 3 pass\n 1 fail\nRan 4 tests across 1 file.', 'fail'],
     ['something else', 'unknown'],
+    // A count in a test's name or in what the code logs is not the result (each of these passed).
+    ['✓ returns 2 errors for bad input\n Tests  5 passed (5)', 'pass'],
+    ['logged 1 error (expected)\n12 passed in 0.31s', 'pass'],
+    ['client_test.go:12: got 3 errors\nok  \tgithub.com/x/y\t0.012s', 'pass'],
+    // ...and in a summary it is, whatever comes before it.
+    ['===== 1 error in 0.52s =====', 'fail'],
+    ['5 passed, 2 errors in 0.52s', 'fail'],
+    [' Test Files  1 passed (1)\n      Tests  5 passed (5)\n     Errors  1 error', 'fail'],
+    ['3 examples, 1 failure', 'fail'],
+    ['12 runs, 30 assertions, 1 failures, 0 errors, 0 skips', 'fail'],
+    ['2 examples, 0 failures, 1 error occurred outside of examples', 'fail'],
+    ['Summary [0.5s] 5 tests run: 4 passed, 1 failed, 0 skipped', 'fail'],
+    ['web:test:   5 passing (8ms)\nweb:test:   1 failing', 'fail'],
+    ['  1 failed\n    [chromium] › a.spec.ts\n  4 passed (3.1s)', 'fail'],
+    ['3 tests completed, 1 failed', 'fail'],
+    ['\x1b[31m  1 failing\x1b[0m\n\x1b[32m  5 passing\x1b[0m', 'fail'],
+    ['compiling: 2 errors', 'fail'],
     // From real runners (2026-12-08 evaluation): skipped-only or empty runs passed nothing.
     ['  0 passing (2ms)\n  1 pending', 'unknown'],
     ['Ran 1 test in 0.000s\n\nOK (skipped=1)', 'unknown'],

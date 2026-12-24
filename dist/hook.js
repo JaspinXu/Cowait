@@ -345,7 +345,8 @@ function fromGemini(p) {
   }
 }
 function fromQwen(p) {
-  return p.hook_event_name === "PostToolUse" ? fromGeminiTool(p) : p;
+  if (p.hook_event_name === "PostToolUse") return fromGeminiTool(p);
+  return p.hook_event_name === "PostToolUseFailure" && p.tool_name === "run_shell_command" ? { ...p, tool_name: "Bash" } : p;
 }
 function fromAntigravity(p, phase) {
   const id = str(p.conversationId);
@@ -390,7 +391,7 @@ function readPayload(agent, p, phase) {
 var conversationOf = (p) => str(p?.session_id) || str(p?.rootConversationId) || str(p?.conversationId);
 function takesNotes(agent, event) {
   if (event === "UserPromptSubmit") return true;
-  return agent === "antigravity" ? event === "BetweenSteps" : event === "PostToolUse";
+  return agent === "antigravity" ? event === "BetweenSteps" : event === "PostToolUse" || event === "PostToolUseFailure";
 }
 function noteReply(agent, event, text) {
   if (event === "Stop") {
@@ -467,9 +468,18 @@ function segmentIsTest(segment) {
 function isTestCommand(command) {
   return command.split(/&&|\|\||;|\||\n/).some(segmentIsTest);
 }
+function onlyTests(command) {
+  const parts = command.split(/&&|\|\||;|\||\n/).filter((x) => x.trim() && !/^\s*cd\s/.test(x));
+  return parts.length > 0 && parts.every(segmentIsTest);
+}
+var FAIL_COUNT = String.raw`[1-9]\d*\s+(?:tests?\s+)?(?:failed|failing|failures?|errors?)\b`;
+var PASS_COUNT = String.raw`\d+\s+(?:passed|passing)\b`;
 var FAIL_PATTERNS = [
-  /\b[1-9]\d*\s+(failed|failing|failures?)\b/i,
-  /\b[1-9]\d*\s+errors?\b(?!\s*=\s*0)/i,
+  // A line that starts with counts: `1 failing`, `3 examples, 1 failure`, `== 1 error in 0.5s ==`,
+  // ` Tests  1 failed | 4 passed`, `web:test: 1 failing` (a monorepo runner's prefix).
+  new RegExp(String.raw`^[\s=]*(?:\S*test\S*:\s+)?(?:(?:tests?|errors?|test files|(?:test )?suites):?\s+)?(?:\d+\s+[a-z ]+[,;|]\s*)*${FAIL_COUNT}`, "im"),
+  // Failures counted next to passes, wherever on the line.
+  new RegExp(`${PASS_COUNT}[^\\n]*[,;|(]\\s*${FAIL_COUNT}|${FAIL_COUNT}\\s*[,;|][^\\n]*${PASS_COUNT}`, "i"),
   /^\s*FAIL\b/m,
   /^--- FAIL/m,
   /test result: FAILED/,
@@ -502,8 +512,10 @@ var PASS_PATTERNS = [
   /^\s*[ℹ#]\s*pass\s+[1-9]\d*\s*$/m,
   /^\s*[1-9]\d*\s+pass\s*$/m
 ];
-function testOutcome(output) {
-  if (!output) return "unknown";
+var ANY_FAIL_COUNT = new RegExp(String.raw`\b${FAIL_COUNT}`, "i");
+function testOutcome(text) {
+  if (!text) return "unknown";
+  const output = text.replace(/\x1b\[[\d;]*m/g, "");
   if (FAIL_PATTERNS.some((r) => r.test(output))) return "fail";
   const ran = /^Ran (\d+) tests? in/m.exec(output);
   if (ran) {
@@ -511,7 +523,7 @@ function testOutcome(output) {
     if (ran[1] === "0" || skipped && skipped[1] === ran[1]) return "unknown";
   }
   if (PASS_PATTERNS.some((r) => r.test(output))) return "pass";
-  return "unknown";
+  return ANY_FAIL_COUNT.test(output) ? "fail" : "unknown";
 }
 
 // src/events.ts
@@ -651,6 +663,16 @@ function toEvent(p, now, opts = {}) {
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;
       }
+      return ev;
+    }
+    // The tool failed. An edit that failed changed nothing; a command may have changed files before
+    // it did (the hook looks), and failing tests come this way: they exit with 1.
+    case "PostToolUseFailure": {
+      const tool = safeText(str2(p.tool_name)) || "tool";
+      const ev = { t: now, k: "tool", sid, cwd, tool };
+      const bash = SHELL_TOOLS.has(tool) ? bashInfo(p.tool_input, { output: str2(p.error), interrupted: p.is_interrupt === true }) : void 0;
+      if (bash) ev.bash = bash;
+      if (bash?.test && !p.is_interrupt && /^Exit code [1-9]/.test(str2(p.error)) && !/^Command timed out/m.test(str2(p.error)) && onlyTests(str2(p.tool_input?.command))) bash.result = "fail";
       return ev;
     }
     case "Stop":
@@ -954,7 +976,7 @@ function plainRepo(dir) {
   try {
     const gitDir = path6.join(dir, ".git");
     if (!fs3.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include|worktree/i.test(fs3.readFileSync(path6.join(gitDir, "config"), "utf8"));
+    return !/fsmonitor|filter|include|worktree\s*=|worktreeconfig/i.test(fs3.readFileSync(path6.join(gitDir, "config"), "utf8"));
   } catch {
     return false;
   }
@@ -1247,7 +1269,7 @@ function hookReply(raw, now = Date.now(), agent = "claude") {
   const ev = toEvent(p, now, { titles: config.titles });
   if (ev && agent !== "claude") ev.a = agent;
   const phase = (x) => conversation && !inSubagent && writeMark(conversation, x, now);
-  if (ev?.k === "tool" && name === "PostToolUse" && SHELL_TOOLS.has(ev.tool) && cwd) {
+  if (ev?.k === "tool" && (name === "PostToolUse" || name === "PostToolUseFailure") && SHELL_TOOLS.has(ev.tool) && cwd) {
     tryTo(() => {
       const took = typeof p.duration_ms === "number" ? p.duration_ms : mark.at !== void 0 ? now - mark.at : void 0;
       const edits = shellEdits(cwd, took, now, typeof p.tool_input?.command === "string" ? p.tool_input.command : "");

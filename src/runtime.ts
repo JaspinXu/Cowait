@@ -268,6 +268,7 @@ export function splitPlan(cmd: string[], cwd: string, env: NodeJS.ProcessEnv = p
   if (env.TERM_PROGRAM === 'ghostty' && platform === 'darwin')
     return { via: 'ghostty', bin: 'osascript', args: [...GHOSTTY_SCRIPT.flatMap((l) => ['-e', l]), cwd, cmd.map(shQuote).join(' ')] };
   if (env.WT_SESSION && !ctx.wsl && !ideTerminal(env))
-    return { via: 'windows-terminal', bin: 'wt.exe', args: ['-w', '0', 'sp', '-V', '-s', String(pct / 100), '-d', cwd, ...cmd], detached: true };
+    // wt takes a ; for the start of its next command, even inside an argument (a folder's name).
+    return { via: 'windows-terminal', bin: 'wt.exe', args: ['-w', '0', 'sp', '-V', '-s', String(pct / 100), '-d', ...[cwd, ...cmd].map((a) => a.replace(/;/g, '\\;'))], detached: true };
   return null;
 }

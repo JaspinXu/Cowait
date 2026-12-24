@@ -213,6 +213,11 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
   }, [focusTurn]);
 
   const card = flat.find((c) => c.id === sel) ?? flat[0];
+  // Stay on the card that is on screen: a newer turn sorts before it, and the key you press for
+  // this one must not land on that one.
+  useEffect(() => {
+    if (card && !flat.some((c) => c.id === selRef.current)) setSel(card.id);
+  }, [card?.id]);
   const group = card ? groups.find((g) => g.key === turnKeyOf(card)) : undefined;
   const ck = card ? contentKey(card) : '';
 

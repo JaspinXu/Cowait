@@ -151,13 +151,15 @@ describe('loadConfig validation and broken-file privacy', () => {
     expect(loadConfig()).toEqual(DEFAULT_CONFIG);
   });
 
-  it('disables promptTitles, updateCheck and feedback when config.json is broken', () => {
+  it('keeps prompt titles and update checks off when config.json is broken, and notes on, as the hook does', () => {
     const home = tempHome();
     fs.writeFileSync(path.join(home, 'config.json'), '{ broken json');
     const cfg = loadConfig();
     expect(cfg.promptTitles).toBe(false);
     expect(cfg.updateCheck).toBe(false);
-    expect(cfg.feedback).toBe(false);
+    // The hook hands notes over with a broken file. A panel that called them off would be wrong,
+    // and the next setting you change would write that down for good.
+    expect(cfg.feedback).toBe(true);
   });
 });
 

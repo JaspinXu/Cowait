@@ -27,6 +27,7 @@ import {
   ours,
   readClaudeSettings,
   readSettings,
+  LATER,
   refreshHooks,
   removeHooks,
   splitCommandLine,
@@ -119,6 +120,7 @@ const OTHERS: Record<Other, Tool> = {
     events: [
       ['UserPromptSubmit', false, 10],
       ['PostToolUse', true, 10],
+      ['PostToolUseFailure', true, 10],
       ['Stop', false, 10],
       ['StopFailure', false, 10],
       ['Notification', false, 10],
@@ -263,6 +265,8 @@ export interface ToolStatus {
   file: string;
   installed: string[];
   missing: string[];
+  /** Added to Cowait since these hooks were written: not there yet, and not an error. */
+  later: string[];
   /** What the installed hooks run. */
   exec: HookExec | null;
   /** Part of that is no longer on disk: the hooks fail on every event. */
@@ -275,7 +279,7 @@ export function toolStatus(id: AgentId, scope: Scope, cwd = process.cwd()): Tool
     const s = readClaudeSettings(scope, cwd);
     const st = hookStatus(s);
     const exec = ourHook(s);
-    return { id, file, installed: st.installed, missing: st.missing, exec, gone: exec && missingFile(exec) };
+    return { id, file, installed: st.installed, missing: st.missing, later: st.later, exec, gone: exec && missingFile(exec) };
   }
   let s: Settings = {};
   try {
@@ -287,10 +291,11 @@ export function toolStatus(id: AgentId, scope: Scope, cwd = process.cwd()): Tool
   let exec: HookExec | null = null;
   const installed: string[] = [];
   const missing: string[] = [];
+  const later: string[] = [];
   for (const [ev] of OTHERS[id].events) {
     const entries = Array.isArray(byEvent?.[ev]) ? byEvent[ev] : [];
     const mine = entries.flatMap((e: any) => (Array.isArray(e?.hooks) ? e.hooks : [e])).find((h: any) => ours(h, HOOK_MARK));
-    (mine ? installed : missing).push(ev);
+    (mine ? installed : LATER.has(ev) ? later : missing).push(ev);
     if (mine && !exec) {
       if (Array.isArray(mine.args)) exec = { command: String(mine.command), args: mine.args.map(String) };
       else {
@@ -299,7 +304,7 @@ export function toolStatus(id: AgentId, scope: Scope, cwd = process.cwd()): Tool
       }
     }
   }
-  return { id, file, installed, missing, exec, gone: exec && missingFile(exec) };
+  return { id, file, installed, missing, later, exec, gone: exec && missingFile(exec) };
 }
 
 /**

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildSync } from 'esbuild';
-import { acquireLock, lockHolder, releaseLock, touchLock } from '../src/engine/store.js';
+import { acquireLock, lockHolder, releaseLock, setAside, touchLock } from '../src/engine/store.js';
 import { tempDir, tempHome } from './helpers.js';
 
 /** A process that is certainly alive and is not this one: the test runner that started this worker. */
@@ -56,6 +56,33 @@ describe('panel lock', () => {
     writeLock(otherLivePid, 60_000);
     touchLock();
     expect(Date.now() - fs.statSync(lockFile()).mtimeMs).toBeGreaterThan(50_000);
+  });
+
+  it('waits for a lock that is still being written instead of taking it away', async () => {
+    // Creating the file and filling it can be two steps: another panel may look in between.
+    fs.writeFileSync(lockFile(), '');
+    const fill = `console.log('up'); setTimeout(() => require('fs').writeFileSync(${JSON.stringify(lockFile())}, JSON.stringify({ pid: ${otherLivePid}, t: Date.now() })), 200)`;
+    const p = spawn(process.execPath, ['-e', fill], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const gone = new Promise((r) => p.on('exit', r));
+    await new Promise((r) => p.stdout.once('data', r));
+    expect(acquireLock()).toEqual({ ok: false, pid: otherLivePid });
+    await gone;
+  });
+
+  it('takes over a lock left empty by a panel that died writing it', () => {
+    fs.writeFileSync(lockFile(), '');
+    const at = new Date(Date.now() - 60_000);
+    fs.utimesSync(lockFile(), at, at);
+    expect(acquireLock()).toEqual({ ok: true });
+  });
+
+  it('gives a lock back when it turns out to be a running panel’s, taken over a moment before', () => {
+    writeLock(otherLivePid, 0);
+    setAside(lockFile());
+    expect(lockHolder()).toBe(otherLivePid);
+    writeLock(otherLivePid, 60_000);
+    setAside(lockFile());
+    expect(fs.readdirSync(home).filter((f) => f.startsWith('panel.lock'))).toEqual([]);
   });
 
   it('allows only one winner when multiple processes race to acquire the lock', async () => {

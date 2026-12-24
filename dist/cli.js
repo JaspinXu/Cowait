@@ -218,7 +218,7 @@ function splitPlan(cmd, cwd2, env2 = process.env, ctx = {}, platform2 = process.
   if (env2.TERM_PROGRAM === "ghostty" && platform2 === "darwin")
     return { via: "ghostty", bin: "osascript", args: [...GHOSTTY_SCRIPT.flatMap((l5) => ["-e", l5]), cwd2, cmd.map(shQuote).join(" ")] };
   if (env2.WT_SESSION && !ctx.wsl && !ideTerminal(env2))
-    return { via: "windows-terminal", bin: "wt.exe", args: ["-w", "0", "sp", "-V", "-s", String(pct3 / 100), "-d", cwd2, ...cmd], detached: true };
+    return { via: "windows-terminal", bin: "wt.exe", args: ["-w", "0", "sp", "-V", "-s", String(pct3 / 100), "-d", ...[cwd2, ...cmd].map((a) => a.replace(/;/g, "\\;"))], detached: true };
   return null;
 }
 var BUNFS, compiledOverride, ITERM_SCRIPT, GHOSTTY_SCRIPT, PANEL_MIN_COLS, ideTerminal, AGENT_SHELL_MARKER, CODEX_PLAIN;
@@ -448,7 +448,7 @@ function loadConfig() {
   const { value, broken } = readEdited(paths.config());
   const cfg = {
     ...DEFAULT_CONFIG,
-    ...broken ? { promptTitles: false, updateCheck: false, feedback: false } : value
+    ...broken ? { promptTitles: false, updateCheck: false } : value
   };
   for (const [k, def] of Object.entries(DEFAULT_CONFIG)) {
     const v = cfg[k];
@@ -650,7 +650,8 @@ function fromGemini(p) {
   }
 }
 function fromQwen(p) {
-  return p.hook_event_name === "PostToolUse" ? fromGeminiTool(p) : p;
+  if (p.hook_event_name === "PostToolUse") return fromGeminiTool(p);
+  return p.hook_event_name === "PostToolUseFailure" && p.tool_name === "run_shell_command" ? { ...p, tool_name: "Bash" } : p;
 }
 function fromAntigravity(p, phase) {
   const id = str(p.conversationId);
@@ -694,7 +695,7 @@ function readPayload(agent, p, phase) {
 }
 function takesNotes(agent, event) {
   if (event === "UserPromptSubmit") return true;
-  return agent === "antigravity" ? event === "BetweenSteps" : event === "PostToolUse";
+  return agent === "antigravity" ? event === "BetweenSteps" : event === "PostToolUse" || event === "PostToolUseFailure";
 }
 function noteReply(agent, event, text) {
   if (event === "Stop") {
@@ -2386,8 +2387,13 @@ function segmentIsTest(segment) {
 function isTestCommand(command) {
   return command.split(/&&|\|\||;|\||\n/).some(segmentIsTest);
 }
-function testOutcome(output) {
-  if (!output) return "unknown";
+function onlyTests(command) {
+  const parts2 = command.split(/&&|\|\||;|\||\n/).filter((x) => x.trim() && !/^\s*cd\s/.test(x));
+  return parts2.length > 0 && parts2.every(segmentIsTest);
+}
+function testOutcome(text) {
+  if (!text) return "unknown";
+  const output = text.replace(/\x1b\[[\d;]*m/g, "");
   if (FAIL_PATTERNS.some((r) => r.test(output))) return "fail";
   const ran = /^Ran (\d+) tests? in/m.exec(output);
   if (ran) {
@@ -2395,9 +2401,9 @@ function testOutcome(output) {
     if (ran[1] === "0" || skipped && skipped[1] === ran[1]) return "unknown";
   }
   if (PASS_PATTERNS.some((r) => r.test(output))) return "pass";
-  return "unknown";
+  return ANY_FAIL_COUNT.test(output) ? "fail" : "unknown";
 }
-var RUNNERS, WRAPPERS, RUN_WRAPPERS, VALUE_FLAGS, TEST_VERB, PYTHON, FAIL_PATTERNS, PASS_PATTERNS;
+var RUNNERS, WRAPPERS, RUN_WRAPPERS, VALUE_FLAGS, TEST_VERB, PYTHON, FAIL_COUNT, PASS_COUNT, FAIL_PATTERNS, PASS_PATTERNS, ANY_FAIL_COUNT;
 var init_testdetect = __esm({
   "src/testdetect.ts"() {
     "use strict";
@@ -2412,9 +2418,14 @@ var init_testdetect = __esm({
     };
     TEST_VERB = /* @__PURE__ */ new Set(["go", "dotnet", "deno", "swift", "mix", "flutter", "dart"]);
     PYTHON = /^python(\d+(\.\d+)?)?(\.exe)?$|^py$/;
+    FAIL_COUNT = String.raw`[1-9]\d*\s+(?:tests?\s+)?(?:failed|failing|failures?|errors?)\b`;
+    PASS_COUNT = String.raw`\d+\s+(?:passed|passing)\b`;
     FAIL_PATTERNS = [
-      /\b[1-9]\d*\s+(failed|failing|failures?)\b/i,
-      /\b[1-9]\d*\s+errors?\b(?!\s*=\s*0)/i,
+      // A line that starts with counts: `1 failing`, `3 examples, 1 failure`, `== 1 error in 0.5s ==`,
+      // ` Tests  1 failed | 4 passed`, `web:test: 1 failing` (a monorepo runner's prefix).
+      new RegExp(String.raw`^[\s=]*(?:\S*test\S*:\s+)?(?:(?:tests?|errors?|test files|(?:test )?suites):?\s+)?(?:\d+\s+[a-z ]+[,;|]\s*)*${FAIL_COUNT}`, "im"),
+      // Failures counted next to passes, wherever on the line.
+      new RegExp(`${PASS_COUNT}[^\\n]*[,;|(]\\s*${FAIL_COUNT}|${FAIL_COUNT}\\s*[,;|][^\\n]*${PASS_COUNT}`, "i"),
       /^\s*FAIL\b/m,
       /^--- FAIL/m,
       /test result: FAILED/,
@@ -2447,6 +2458,7 @@ var init_testdetect = __esm({
       /^\s*[ℹ#]\s*pass\s+[1-9]\d*\s*$/m,
       /^\s*[1-9]\d*\s+pass\s*$/m
     ];
+    ANY_FAIL_COUNT = new RegExp(String.raw`\b${FAIL_COUNT}`, "i");
   }
 });
 
@@ -2581,6 +2593,16 @@ function toEvent(p, now, opts = {}) {
         const bash = bashInfo(p.tool_input, p.tool_response);
         if (bash) ev.bash = bash;
       }
+      return ev;
+    }
+    // The tool failed. An edit that failed changed nothing; a command may have changed files before
+    // it did (the hook looks), and failing tests come this way: they exit with 1.
+    case "PostToolUseFailure": {
+      const tool = safeText(str2(p.tool_name)) || "tool";
+      const ev = { t: now, k: "tool", sid, cwd: cwd2, tool };
+      const bash = SHELL_TOOLS.has(tool) ? bashInfo(p.tool_input, { output: str2(p.error), interrupted: p.is_interrupt === true }) : void 0;
+      if (bash) ev.bash = bash;
+      if (bash?.test && !p.is_interrupt && /^Exit code [1-9]/.test(str2(p.error)) && !/^Command timed out/m.test(str2(p.error)) && onlyTests(str2(p.tool_input?.command))) bash.result = "fail";
       return ev;
     }
     case "Stop":
@@ -3086,11 +3108,11 @@ function trimCards(s) {
   if (s.review.length <= ECON.maxCards) return 0;
   const overflow = s.review.length - ECON.maxCards;
   const doneIdx = s.review.map((c, i) => c.status !== "new" ? i : -1).filter((i) => i >= 0);
-  const drop = new Set(doneIdx.slice(0, overflow));
+  const drop2 = new Set(doneIdx.slice(0, overflow));
   let unread = 0;
-  for (let i = 0; i < s.review.length && drop.size < overflow; i++) {
-    if (drop.has(i)) continue;
-    drop.add(i);
+  for (let i = 0; i < s.review.length && drop2.size < overflow; i++) {
+    if (drop2.has(i)) continue;
+    drop2.add(i);
     const c = s.review[i];
     s.totals.skipped++;
     s.totals.expired++;
@@ -3098,7 +3120,7 @@ function trimCards(s) {
     if (m) m.lost = (m.lost ?? 0) + 1;
     unread++;
   }
-  s.review = s.review.filter((_, i) => !drop.has(i));
+  s.review = s.review.filter((_, i) => !drop2.has(i));
   return unread;
 }
 function applyEvents(s, events) {
@@ -3130,8 +3152,7 @@ function applyEvents(s, events) {
         x.lastAt = e.t;
         x.tools++;
         if (e.bash?.test) {
-          if (e.bash.result === "pass") x.pass = true;
-          else if (e.bash.result === "fail") x.fail = true;
+          if (e.bash.result === "pass" || e.bash.result === "fail") Object.assign(x, { pass: e.bash.result === "pass", fail: e.bash.result === "fail" });
         }
         for (const edit of [...e.edit ? [e.edit] : [], ...Array.isArray(e.edits) ? e.edits : []]) {
           const file = normPath(edit.file);
@@ -3462,8 +3483,7 @@ function pidAlive(pid) {
     return e?.code === "EPERM";
   }
 }
-function lockHolder() {
-  const file = paths.lock();
+function lockHolder(file = paths.lock()) {
   let age;
   try {
     age = Date.now() - fs5.statSync(file).mtimeMs;
@@ -3474,31 +3494,74 @@ function lockHolder() {
   if (!cur.pid || cur.pid === process.pid || age > LOCK_STALE_MS) return null;
   return pidAlive(cur.pid) ? cur.pid : null;
 }
-function acquireLock() {
-  ensureDir(dataDir());
-  const file = paths.lock();
+function drop(file) {
+  try {
+    fs5.unlinkSync(file);
+  } catch {
+  }
+}
+function createLock(file) {
   const mode = privateMode(file, "file");
-  for (let i = 0; i < 3; i++) {
-    const payload = JSON.stringify({ pid: process.pid, t: Date.now() });
+  const payload = JSON.stringify({ pid: process.pid, t: Date.now() });
+  const own = `${file}.${process.pid}.new`;
+  try {
+    fs5.writeFileSync(own, payload, { mode });
+    fs5.linkSync(own, file);
+    return true;
+  } catch (e) {
+    if (e?.code === "EEXIST") return false;
+  } finally {
+    drop(own);
+  }
+  try {
+    fs5.writeFileSync(file, payload, { flag: "wx", mode });
+    return true;
+  } catch (e) {
+    if (e?.code === "EEXIST" || isBusy(e)) return false;
+    throw e;
+  }
+}
+function beingWritten(file) {
+  try {
+    return Date.now() - fs5.statSync(file).mtimeMs < LOCK_FILL_MS && !readJson(file, {}).pid;
+  } catch {
+    return false;
+  }
+}
+function setAside(file) {
+  const aside = `${file}.${process.pid}.old`;
+  try {
+    fs5.renameSync(file, aside);
+  } catch {
+    return;
+  }
+  if (lockHolder(aside)) {
     try {
-      fs5.writeFileSync(file, payload, { flag: "wx", mode });
-      if (readJson(file, {}).pid === process.pid) return { ok: true };
-    } catch (e) {
-      if (e?.code !== "EEXIST") throw e;
-    }
-    const holder2 = lockHolder();
-    if (holder2) return { ok: false, pid: holder2 };
-    try {
-      fs5.unlinkSync(file);
-    } catch (e) {
-      if (e?.code !== "ENOENT") {
-        const after = lockHolder();
-        if (after) return { ok: false, pid: after };
+      fs5.linkSync(aside, file);
+    } catch {
+      try {
+        fs5.copyFileSync(aside, file, fs5.constants.COPYFILE_EXCL);
+      } catch {
       }
     }
   }
-  const holder = lockHolder();
-  return { ok: false, pid: holder ?? (readJson(file, {}).pid || 0) };
+  drop(aside);
+}
+function acquireLock() {
+  ensureDir(dataDir());
+  const file = paths.lock();
+  const end = Date.now() + 2 * LOCK_FILL_MS;
+  do {
+    if (createLock(file)) return { ok: true };
+    const holder = lockHolder();
+    if (holder) return { ok: false, pid: holder };
+    if (beingWritten(file)) pause(25);
+    else {
+      setAside(file);
+      pause(5);
+    }
+  } while (Date.now() < end);
+  return { ok: false, pid: lockHolder() ?? (readJson(file, {}).pid || 0) };
 }
 function touchLock() {
   const file = paths.lock();
@@ -3518,7 +3581,7 @@ function releaseLock() {
     }
   }
 }
-var backupOf, LOCK_WAIT_MS, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, quitRequest, LOCK_BEAT_MS, LOCK_STALE_MS;
+var backupOf, LOCK_WAIT_MS, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, quitRequest, LOCK_BEAT_MS, LOCK_STALE_MS, LOCK_FILL_MS;
 var init_store = __esm({
   "src/engine/store.ts"() {
     "use strict";
@@ -3541,6 +3604,7 @@ var init_store = __esm({
     quitRequest = () => path6.join(dataDir(), "panel.quit");
     LOCK_BEAT_MS = 1e4;
     LOCK_STALE_MS = 3e4;
+    LOCK_FILL_MS = 1500;
   }
 });
 
@@ -3860,13 +3924,15 @@ var init_install = __esm({
     HOOK_EVENTS = [
       ["UserPromptSubmit", false],
       ["PostToolUse", true],
+      // Instead of PostToolUse when the tool failed: a command that exits with anything but 0, say.
+      ["PostToolUseFailure", true],
       ["Stop", false],
       // Instead of Stop when a turn ends on an API error (a usage limit, an overloaded server).
       ["StopFailure", false],
       ["Notification", false],
       ["SessionEnd", false]
     ];
-    LATER = /* @__PURE__ */ new Set(["StopFailure"]);
+    LATER = /* @__PURE__ */ new Set(["StopFailure", "PostToolUseFailure"]);
     fwd = (p) => p.replace(/\\/g, "/");
     realOr = (p) => {
       try {
@@ -3975,7 +4041,7 @@ function toolStatus(id, scope, cwd2 = process.cwd()) {
     const s2 = readClaudeSettings(scope, cwd2);
     const st = hookStatus(s2);
     const exec4 = ourHook(s2);
-    return { id, file, installed: st.installed, missing: st.missing, exec: exec4, gone: exec4 && missingFile(exec4) };
+    return { id, file, installed: st.installed, missing: st.missing, later: st.later, exec: exec4, gone: exec4 && missingFile(exec4) };
   }
   let s = {};
   try {
@@ -3986,10 +4052,11 @@ function toolStatus(id, scope, cwd2 = process.cwd()) {
   let exec3 = null;
   const installed = [];
   const missing = [];
+  const later = [];
   for (const [ev] of OTHERS[id].events) {
     const entries = Array.isArray(byEvent?.[ev]) ? byEvent[ev] : [];
     const mine = entries.flatMap((e) => Array.isArray(e?.hooks) ? e.hooks : [e]).find((h) => ours(h, HOOK_MARK));
-    (mine ? installed : missing).push(ev);
+    (mine ? installed : LATER.has(ev) ? later : missing).push(ev);
     if (mine && !exec3) {
       if (Array.isArray(mine.args)) exec3 = { command: String(mine.command), args: mine.args.map(String) };
       else {
@@ -3998,7 +4065,7 @@ function toolStatus(id, scope, cwd2 = process.cwd()) {
       }
     }
   }
-  return { id, file, installed, missing, exec: exec3, gone: exec3 && missingFile(exec3) };
+  return { id, file, installed, missing, later, exec: exec3, gone: exec3 && missingFile(exec3) };
 }
 function unreadableHooks(id, scope, cwd2 = process.cwd()) {
   const file = toolSettingsPath(id, scope, cwd2);
@@ -4156,6 +4223,7 @@ var init_tools = __esm({
         events: [
           ["UserPromptSubmit", false, 10],
           ["PostToolUse", true, 10],
+          ["PostToolUseFailure", true, 10],
           ["Stop", false, 10],
           ["StopFailure", false, 10],
           ["Notification", false, 10],
@@ -25347,6 +25415,9 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     clearFocus();
   }, [focusTurn]);
   const card2 = flat.find((c) => c.id === sel) ?? flat[0];
+  (0, import_react32.useEffect)(() => {
+    if (card2 && !flat.some((c) => c.id === selRef.current)) setSel(card2.id);
+  }, [card2?.id]);
   const group = card2 ? groups.find((g) => g.key === turnKeyOf(card2)) : void 0;
   const ck = card2 ? contentKey(card2) : "";
   (0, import_react32.useEffect)(() => {
@@ -29809,8 +29880,10 @@ var init_phoneview = __esm({
               if (this.browser === proc) this.browser = void 0;
               if (!this.inset) for (const w of this.waiters.splice(0)) w(null);
             };
-            proc.once("error", fail);
-            proc.once("exit", fail);
+            proc.on("error", fail);
+            proc.once("exit", (code) => {
+              if (code !== 0) fail();
+            });
           } catch {
             return null;
           }
@@ -31859,7 +31932,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     }
     const sec = Math.floor(t0 / 1e3) * 1e3;
     const isBusy2 = busySessions(s ?? cur).length > 0;
-    setNow((prev) => isBusy2 || sec - prev >= 15e3 ? sec : prev);
+    setNow((prev) => isBusy2 || Math.abs(sec - prev) >= 15e3 ? sec : prev);
   };
   const tickRef = (0, import_react41.useRef)(tick2);
   tickRef.current = tick2;
@@ -31977,7 +32050,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     const overlay2 = overlayRef.current;
     const alert2 = alertRef.current;
     if (overlay2 === "welcome") {
-      if (input === "L") setCfg({ ...cfgRef.current, lang: cfgRef.current.lang === "zh" ? "en" : "zh" });
+      if (input === "L") setCfg({ ...cfgRef.current, lang: lang === "zh" ? "en" : "zh" });
       else if (trial && (key2.return || input === "d") && onDemo) {
         onDemo();
         exit();
@@ -32519,7 +32592,7 @@ function dailyChart(r, x) {
     const read2 = Math.min(d.reviewed + d.flagged, d.files);
     const seg = (n, cls) => n ? `<div class="bar ${cls}" style="height:${px(n)}px"></div>` : "";
     const date = (r.days.length - 1 - i) % every === 0 ? d.day.slice(5).replace("-", "/") : "";
-    return `<div class="col" title="${esc(x.tip(d.day, d.files, read2))}"><div class="stack">${seg(d.files - read2, "unread")}${seg(read2, "read")}</div><span class="x">${date}</span></div>`;
+    return `<div class="col" title="${esc(x.tip(d.day, d.files, d.reviewed + d.flagged))}"><div class="stack">${seg(d.files - read2, "unread")}${seg(read2, "read")}</div><span class="x">${date}</span></div>`;
   }).join("");
   return `<figure class="chart" role="img" aria-label="${esc(x.chart)}"><div class="plot">${ticks}<div class="cols">${cols}</div></div></figure>
 <div class="legend"><i style="background:var(--read)"></i>${esc(x.read)}<i style="background:var(--files)"></i>${esc(x.unreadPart)}</div>
@@ -32975,7 +33048,7 @@ function plainRepo(dir) {
   try {
     const gitDir = path11.join(dir, ".git");
     if (!fs9.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include|worktree/i.test(fs9.readFileSync(path11.join(gitDir, "config"), "utf8"));
+    return !/fsmonitor|filter|include|worktree\s*=|worktreeconfig/i.test(fs9.readFileSync(path11.join(gitDir, "config"), "utf8"));
   } catch {
     return false;
   }
@@ -33141,7 +33214,7 @@ function hookReply(raw, now = Date.now(), agent = "claude") {
   const ev = toEvent(p, now, { titles: config.titles });
   if (ev && agent !== "claude") ev.a = agent;
   const phase = (x) => conversation && !inSubagent && writeMark(conversation, x, now);
-  if (ev?.k === "tool" && name === "PostToolUse" && SHELL_TOOLS.has(ev.tool) && cwd2) {
+  if (ev?.k === "tool" && (name === "PostToolUse" || name === "PostToolUseFailure") && SHELL_TOOLS.has(ev.tool) && cwd2) {
     tryTo(() => {
       const took = typeof p.duration_ms === "number" ? p.duration_ms : mark.at !== void 0 ? now - mark.at : void 0;
       const edits = shellEdits(cwd2, took, now, typeof p.tool_input?.command === "string" ? p.tool_input.command : "");
@@ -33555,19 +33628,25 @@ function toolsIn(args) {
   if (args.includes("all")) return foundTools();
   return AGENT_IDS.filter((id) => args.some((a) => toolNamed(a) === id));
 }
+function laterEvents(events, zh) {
+  const why = {
+    StopFailure: ["\u51FA\u9519\u505C\u4E0B\u65F6\u63D0\u9192\u4F60", "tells you when a turn stops on an error"],
+    PostToolUseFailure: ["\u5931\u8D25\u7684\u547D\u4EE4\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3001\u6D4B\u8BD5\u6CA1\u8FC7", "files a failed command changed, and failed tests"]
+  };
+  return events.map((ev) => why[ev] ? zh ? `${ev}\uFF08${why[ev][0]}\uFF09` : `${ev} (${why[ev][1]})` : ev).join(zh ? "\u3001" : ", ");
+}
 async function cmdInstall(args, lang) {
   const scope = flag(args, "--project") ? "project" : "user";
   const zh = lang === "zh";
   const statusline = flag(args, "--statusline");
   const found = foundTools();
-  const named = args.includes("all") ? [...AGENT_IDS] : toolsIn(args);
+  const named = toolsIn(args);
   const ids = named.length ? named : defaultTools(found);
   console.log(zh ? "\ncowait install \u5C06\u4F1A\uFF1A" : "\ncowait install will:");
   for (const id of ids) {
     const file = toolSettingsPath(id, scope);
     const st = toolStatus(id, scope);
-    const events = [...st.installed, ...st.missing];
-    if (id === "claude" && !events.includes("StopFailure")) events.splice(3, 0, "StopFailure");
+    const events = [...st.installed, ...st.missing, ...st.later];
     info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs19.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
     info(
       zh ? `\u6DFB\u52A0 ${events.length} \u6761 hooks\uFF08${events.join(" / ")}\uFF09\uFF0C` + (scope === "user" ? `\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 ${AGENTS[id].product} \u751F\u6548` : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : `add ${events.length} hooks (${events.join(" / ")}), ` + (scope === "user" ? `for ${AGENTS[id].product} in every project on this machine` : "for this project only")
@@ -33727,7 +33806,7 @@ async function cmdDoctor(lang) {
     else ok(`${zh ? "hooks \u5DF2\u914D\u7F6E" : "hooks configured"} (${st.installed.length}/${st.installed.length + st.later.length}): ${file}`);
     if (st.later.length)
       info(
-        zh ? `\u8FD8\u6CA1\u52A0\u4E0A\u65B0\u7684 ${st.later.join(", ")}\uFF08Claude \u51FA\u9519\u505C\u4E0B\u65F6\u63D0\u9192\u4F60\uFF09\u2014\u2014 \u518D\u8FD0\u884C\u4E00\u6B21 cowait install${scope === "project" ? " --project" : ""} \u5C31\u6709\u4E86` : `Not added yet: ${st.later.join(", ")} (tells you when Claude stops on an error) \u2014 run cowait install${scope === "project" ? " --project" : ""} again to add it`
+        zh ? `\u8FD8\u6CA1\u52A0\u4E0A\u65B0\u7684 ${laterEvents(st.later, zh)}\u2014\u2014 \u518D\u8FD0\u884C\u4E00\u6B21 cowait install${scope === "project" ? " --project" : ""} \u5C31\u6709\u4E86` : `Not added yet: ${laterEvents(st.later, zh)} \u2014 run cowait install${scope === "project" ? " --project" : ""} again to add`
       );
     const again = `cowait install${scope === "project" ? " --project" : ""}`;
     if (gone)
@@ -33746,7 +33825,8 @@ async function cmdDoctor(lang) {
     const again = `cowait install ${st.id}${st.scope === "project" ? " --project" : ""}`;
     const { product } = AGENTS[st.id];
     if (st.missing.length) bad(`${product}: ${st.file}: ${zh ? "\u7F3A\u5C11" : "missing"} ${st.missing.join(", ")} \u2014 ${zh ? "\u8FD0\u884C" : "run"} ${again}`);
-    else ok(`${product} ${zh ? "hooks \u5DF2\u914D\u7F6E" : "hooks configured"} (${st.installed.length}/${st.installed.length}): ${st.file}`);
+    else ok(`${product} ${zh ? "hooks \u5DF2\u914D\u7F6E" : "hooks configured"} (${st.installed.length}/${st.installed.length + st.later.length}): ${st.file}`);
+    if (st.later.length) info(zh ? `\u8FD8\u6CA1\u52A0\u4E0A\u65B0\u7684 ${laterEvents(st.later, zh)}\u2014\u2014 \u518D\u8FD0\u884C\u4E00\u6B21 ${again} \u5C31\u6709\u4E86` : `Not added yet: ${laterEvents(st.later, zh)} \u2014 run ${again} again to add`);
     if (st.gone) bad(zh ? `\u8FD9\u4E9B hooks \u8981\u8FD0\u884C ${st.gone}\uFF0C\u5B83\u5DF2\u7ECF\u4E0D\u5728\u4E86 \u2014\u2014 \u8FD0\u884C ${again}` : `These hooks run ${st.gone}, which no longer exists \u2014 run ${again}`);
     const trust = trustStep(st.id, st.scope);
     if (trust) info(t(lang, trust));

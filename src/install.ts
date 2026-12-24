@@ -21,6 +21,8 @@ export const STATUS_MARK = '--cowait-statusline';
 const HOOK_EVENTS: [string, boolean][] = [
   ['UserPromptSubmit', false],
   ['PostToolUse', true],
+  // Instead of PostToolUse when the tool failed: a command that exits with anything but 0, say.
+  ['PostToolUseFailure', true],
   ['Stop', false],
   // Instead of Stop when a turn ends on an API error (a usage limit, an overloaded server).
   ['StopFailure', false],
@@ -28,8 +30,8 @@ const HOOK_EVENTS: [string, boolean][] = [
   ['SessionEnd', false],
 ];
 
-/** Hooked since after 1.1: hooks written before lack them until the next install or refresh, which is not an error. */
-const LATER = new Set(['StopFailure']);
+/** Hooked since after 1.1 or 1.5.2: hooks written before lack them until the next install or refresh, which is not an error. */
+export const LATER = new Set(['StopFailure', 'PostToolUseFailure']);
 
 type Settings = Record<string, any>;
 

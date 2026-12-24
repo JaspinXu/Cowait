@@ -74,7 +74,7 @@ describe('cowait doctor', () => {
     expect(cowait(['install', '--yes']).out).toMatch(/✗.*disableAllHooks.*settings\.json/);
     const r = cowait(['doctor']);
     expect(r.out).toMatch(new RegExp(`✗.*"disableAllHooks": true.*${path.join(proj, '.claude', 'settings.json').replace(/[\\.]/g, '\\$&')}`));
-    expect(r.out).toContain('hooks configured (6/6)');
+    expect(r.out).toContain('hooks configured (7/7)');
   });
 
   it('prints no colour codes into a pipe or a file, unless FORCE_COLOR asks for them', () => {
@@ -290,6 +290,13 @@ describe('other coding agents', () => {
     for (const f of ['.claude/settings.local.json', '.gemini/settings.json', '.qwen/settings.json']) expect(fs.readFileSync(path.join(proj, f), 'utf8'), f).not.toContain(HOOK_MARK);
     // Files that held nothing but our hooks are gone.
     for (const f of ['.codex/hooks.json', '.agents/hooks.json']) expect(fs.existsSync(path.join(proj, f)), f).toBe(false);
+  });
+
+  it('install all means every tool on this machine, not the ones that are not here', () => {
+    const r = cowait(['install', 'all', '--project', '--yes'], { ...env(), COWAIT_TOOLS: 'claude,codex' });
+    expect(r.status, r.out).toBe(0);
+    expect(fs.existsSync(path.join(proj, '.codex', 'hooks.json'))).toBe(true);
+    for (const f of ['.agents/hooks.json', '.gemini/settings.json', '.qwen/settings.json']) expect(fs.existsSync(path.join(proj, f)), f).toBe(false);
   });
 
   it('one tool’s broken settings do not stop the rest', () => {

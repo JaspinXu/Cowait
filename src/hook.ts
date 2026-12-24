@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Hook entry point. Claude Code runs this on UserPromptSubmit, PostToolUse, Stop, StopFailure,
+ * Hook entry point. Claude Code runs this on UserPromptSubmit, PostToolUse(Failure), Stop, StopFailure,
  * Notification and SessionEnd, passing the payload on stdin. StopFailure (a turn ended on an API
  * error) is logged like Stop; its output is ignored by Claude Code, so no note is handed over there.
  * Codex, Antigravity, Gemini CLI and Qwen Code run it with `--agent=<id>`: agents.ts turns their
@@ -142,7 +142,7 @@ export function hookReply(raw: string, now = Date.now(), agent: AgentId = 'claud
   if (ev && agent !== 'claude') ev.a = agent;
   const phase = (x: Phase) => conversation && !inSubagent && writeMark(conversation, x, now);
   // Files a shell command changed: Claude Code does not say which, so look (shelledits.ts).
-  if (ev?.k === 'tool' && name === 'PostToolUse' && SHELL_TOOLS.has(ev.tool) && cwd) {
+  if (ev?.k === 'tool' && (name === 'PostToolUse' || name === 'PostToolUseFailure') && SHELL_TOOLS.has(ev.tool) && cwd) {
     tryTo(() => {
       const took = typeof p.duration_ms === 'number' ? p.duration_ms : mark.at !== undefined ? now - mark.at : undefined;
       const edits = shellEdits(cwd, took, now, typeof p.tool_input?.command === 'string' ? p.tool_input.command : '');

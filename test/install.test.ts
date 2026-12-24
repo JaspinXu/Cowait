@@ -34,7 +34,7 @@ const userHooks = {
 const exec = { command: 'node', args: ['hook.js', HOOK_MARK] };
 /** The events Cowait 1.1 and older hooked. */
 const FIVE = ['UserPromptSubmit', 'PostToolUse', 'Stop', 'Notification', 'SessionEnd'];
-const ALL = ['UserPromptSubmit', 'PostToolUse', 'Stop', 'StopFailure', 'Notification', 'SessionEnd'];
+const ALL = ['UserPromptSubmit', 'PostToolUse', 'PostToolUseFailure', 'Stop', 'StopFailure', 'Notification', 'SessionEnd'];
 
 /** What Cowait 1.1 and older wrote: one shell command line per hook. */
 function oldStyle(command: string) {
@@ -44,7 +44,7 @@ function oldStyle(command: string) {
 }
 
 describe('settings merge', () => {
-  it('adds all six hooks next to the user’s own, idempotently', () => {
+  it('adds all seven hooks next to the user’s own, idempotently', () => {
     const once = addHooks(userHooks, exec);
     const twice = addHooks(once, exec);
     expect(twice).toEqual(once);
@@ -67,8 +67,8 @@ describe('settings merge', () => {
 
   it('spots hooks written by 1.1 and reads back what they ran', () => {
     const old = oldStyle(`"D:/nodejs/node.exe" "G:/a b/dist/hook.js" ${HOOK_MARK}`);
-    // StopFailure came later: not there yet is not an error (install or the next refresh adds it).
-    expect(hookStatus(old)).toEqual({ installed: FIVE, missing: [], later: ['StopFailure'], outdated: true });
+    // These two came later: not there yet is not an error (install or the next refresh adds them).
+    expect(hookStatus(old)).toEqual({ installed: FIVE, missing: [], later: ['PostToolUseFailure', 'StopFailure'], outdated: true });
     const noEnd = addHooks({}, exec);
     delete noEnd.hooks.SessionEnd;
     expect(hookStatus(noEnd).missing).toEqual(['SessionEnd']);
