@@ -30,7 +30,7 @@ const HOOK_EVENTS: [string, boolean][] = [
   ['SessionEnd', false],
 ];
 
-/** Hooked since after 1.1 or 1.5.2: hooks written before lack them until the next install or refresh, which is not an error. */
+/** Hooked since 1.2 or 1.5.3: hooks written before lack them until the next install or refresh, which is not an error. */
 export const LATER = new Set(['StopFailure', 'PostToolUseFailure']);
 
 type Settings = Record<string, any>;

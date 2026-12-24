@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.3 · 2026-12-24
 
 **What Claude's commands did, all of it**
 - **Files changed by a command that then failed get a card.** Claude Code reports a command that exits with anything but 0 (failing tests after a fix, a build that stops half way) as a separate event, and Cowait never listened to it: those files were missing from the review, and the failed test run was not shown. **Run `cowait install` once more to add it to hooks you already have**; `cowait doctor` says when it is not there yet.
@@ -9,6 +9,7 @@
 - **Windows: `cowait split` works in a folder with `;` in its path.** Windows Terminal read it as the start of another command.
 
 **Reliability & security**
+- **Antigravity is tried for real** (`agy` 1.6.4, on Windows): edits, a new file, a command that failed and a note all arrive.
 - **Two panels started at once can no longer both run**, nor both take over what a crashed one left behind: the lock is put in place, and taken away, in one step.
 - **API flashcard requests now time out** (120 s default) instead of hanging indefinitely if a gateway or network stalls; timeout messages now cover both API and CLI providers.
 - **Safer external binary lookups & terminal output**: `git`, `claude`, `tmux`, `taskkill`, and phone tools resolve strictly through `src/exepath.ts` (`onPath` / `systemExe`), and `cowait statusline` strips terminal escape sequences from model names and directory names.
