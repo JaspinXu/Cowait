@@ -429,16 +429,18 @@ scene("end", CUT.end, END, function (root) {
   logoBlock(root, this, F(190, 330));
   this.cmd = css(el("div", "cmd", '<span class="pr">$</span> npm install -g cowait-cli', root), { top: F(574, 1010) + "px" });
   this.meta = css(el("div", "meta", L("<b>Free and open source</b> · github.com/JaspinXu/Cowait", "<b>免费开源</b> · GitHub 搜 Cowait"), root), { top: F(748, 1170) + "px" });
+  this.also = css(el("div", "meta", L("Also works with Codex, Antigravity, Gemini CLI and Qwen Code", "Codex、Antigravity、Gemini CLI、Qwen Code 也能用"), root), { top: F(826, 1236) + "px", fontSize: F(32, 32) + "px" });
 }, function (t) {
   const s = t - CUT.end;
   this.bg(t);
   centerLogo(this);
-  for (const n of [this.cmd, this.meta]) n.style.left = (SW - n.offsetWidth) / 2 + "px";
+  for (const n of [this.cmd, this.meta, this.also]) n.style.left = (SW - n.offsetWidth) / 2 + "px";
   pop(this.logo, s, 0.1, { from: 0.4 });
   fadeUp(this.wm, s, 0.25, { dy: 30 });
   fadeUp(this.sub, s, 0.45, { dy: 20 });
   fadeUp(this.cmd, s, 1.6, { dy: 30 });
   fadeUp(this.meta, s, 2.6, { dy: 20 });
+  fadeUp(this.also, s, 3.3, { dy: 20 });
 });
 
 // ================================================================ the cover (?cover=WxH): the film's promise over the review page

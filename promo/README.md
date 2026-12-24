@@ -1,7 +1,7 @@
 # 宣传片
 
-76 秒，1920×1080，30 fps，英文旁白（另有中文配音的竖屏版，见最后一节）。成片在 `docs/media/`：`film-en.mp4`、烧了中文字幕的 `film-zh.mp4`、
-官网用的封面 `film-poster.jpg` 和 README 用的两张封面 `film-en.jpg` / `film-zh.jpg`；官网的「76 秒看懂 Cowait」一节
+76 秒，1920×1080，30 fps，英文旁白（另有中文配音的竖屏版，见最后一节）。成片在 `docs/media/`：`film-en.mp4`、烧了中文字幕的 `film-zh.mp4`
+和官网用的封面 `film-poster.jpg`；官网的「76 秒看懂 Cowait」一节
 按页面语言放其中一个。字幕文件在 `subtitles/`（中英各一份 SRT）。
 
 讲的顺序：用 Claude Code 一半时间在等、代码没人看就过去了 → 片名 → `/cowait` 打开分屏 → 每一轮改了什么、
@@ -12,7 +12,8 @@
 
 - **面板画面是真的。** `capture.tsx` 用 `src/ui/App` 在假终端里（`test/render.js` 的 `renderSized`）跑脚本化的几轮
   Claude，录下每一帧的 ANSI 和停留时长；`capture.mjs` 把它打包运行，转成和 `scripts/media/record.mjs` 一样的
-  单元格 HTML，相同的行只存一次，写进 `film/panel.json`。界面改了就重录：`node promo/capture.mjs`。
+  单元格 HTML，相同的行只存一次，写进 `film/panel.json`。界面改了就重录：`node promo/capture.mjs`（中文加 `--lang zh`，
+  两种语言可以同时跑，各给一个草稿目录）。每日谜题天天换，脚本用游戏自己的求解器算出当天的解再按。
 - 左边的 Claude Code 窗口是照着它的样子重画的（不是截图）。
 - 画面是一个网页（`film/index.html` + `film.js`）：`window.__render(t)` 按时间直接画出任意一帧，不依赖上一帧，
   所以可以多进程并行截图。`render.mjs` 用本机 Chrome（playwright-core）逐帧截图，`mix.py` 混音，ffmpeg 编码。
@@ -36,9 +37,10 @@ Pixabay Content License），存成 `promo/music/funky-friday-night.mp3`。需�
 node promo/capture.mjs                                       # 面板画面 → promo/film/panel.json（界面改了才需要）
 node promo/render.mjs --out <帧目录> --every 15 --audit      # 每 0.5 秒一帧，检查文字有没有出安全区
 node promo/render.mjs --out <帧目录> --mp4 <母版.mp4>        # 整片 + 混音（约 1 分钟）
+node promo/render.mjs --out <帧目录> --mp4 <母版.mp4> --audio docs/media/film-en.mp4   # 只改了画面：沿用成片的声音，不用下音乐
 ```
 
-网页版（小于 10 MB）和烧中文字幕的版本：
+网页版（小于 10 MB）和烧中文字幕的版本（沿用旧声音时把 `-c:a aac -b:a 128k` 换成 `-c:a copy`，免得再压一遍）：
 
 ```bash
 ffmpeg -i <母版.mp4> -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart docs/media/film-en.mp4

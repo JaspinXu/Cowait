@@ -15,6 +15,7 @@ import { CWD, EDITS, TITLES } from '../src/demo.js';
 import { claimNotes } from '../src/feedback.js';
 import { saveDeck } from '../src/learn/decks.js';
 import { beginShift, newWeek } from '../src/game/friday.js';
+import { dailyPuzzle, solve } from '../src/game/stack.js';
 import type { IEvent } from '../src/events.js';
 import type { Lang } from '../src/i18n.js';
 import { renderSized } from '../test/render.js';
@@ -274,7 +275,12 @@ async function game(home: string, cols: number, rows: number, keys: string[], wa
   return f;
 }
 
-export const puzzle = (home: string, cols: number, rows: number) => game(home, cols, rows, ['3', '\r', '1', '2'], [600, 600, 500, 500]);
+/** The puzzle changes every day: press the first two buttons of today's own solution, whatever day this is recorded. */
+export const puzzle = (home: string, cols: number, rows: number) => {
+  const p = dailyPuzzle(localDay(Date.now()));
+  const [a, b] = solve(p.start, p.target, p.buttons) ?? [0, 0];
+  return game(home, cols, rows, ['3', '\r', String(a! + 1), String(b! + 1)], [600, 600, 500, 500]);
+};
 export const sprint = (home: string, cols: number, rows: number) => game(home, cols, rows, ['4', '\r', '@line:16'], [600, 900, 400]);
 
 /** Learn: a card the AI wrote about Claude's latest change, flipped. */
