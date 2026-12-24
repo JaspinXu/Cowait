@@ -122,7 +122,7 @@ AI 出题是 Cowait 唯一用到模型的地方：用便宜的小模型（Haiku�
 
 | | 怎么赚 | 怎么花 |
 |---|---|---|
-| ⚡ **能量** | **靠你自己**：认真审过一个文件 +1，看过的文件给 Claude 写一句话 +2，刷一张卡 +1，今日任务 +2，成就 +3，每天第一次打开 +5，通关地牢或撑到周五 +5。没看就过、一眨眼就打分的不算 | 当天再上一班「周五上线」（2⚡）、开一局捉虫地牢（3⚡）、代码速打（1⚡）、练习谜题（1⚡）。每天第一班和每日谜题免费 |
+| ⚡ **能量** | **靠你自己**：认真审过一个文件 +1，看过的文件给 Claude 写一句话 +2，刷一张卡 +1，今日任务 +2，成就 +3，每天第一次打开 +5，通关地牢或撑到周五 +5，第一次看到的结局再 +3。没看就过、一眨眼就打分的不算 | 当天再上一班「周五上线」（2⚡）、开一局捉虫地牢（3⚡）、代码速打（1⚡）、练习谜题（1⚡）。每天第一班和每日谜题免费 |
 | 💰 **金币** | **只看 Claude 的成果**：真正干活的一轮 +3，这一轮测试通过再 +10。只聊天不干活的一轮，等多久都是 0 | 捉虫地牢的永久装备 |
 
 到处通用：`Tab`（或直接点页签）切换页面，`m` 给 Claude 留言，`a` 开关自动模式，`?` 看所有按键，`q` 退出。鼠标也到处能用：点按钮、点卡片、点底栏的按键提示，滚轮翻页，右键返回。开着鼠标时想选中文字，按住 Shift 再拖（iTerm2 是 Option，macOS 自带的“终端”是 Fn），或者在「我 → 设置」里关掉鼠标。
@@ -190,7 +190,7 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 | Gemini CLI | `cowait install gemini` | |
 | Qwen Code | `cowait install qwen` | 只装到一个项目时，它下次启动会请你同意这几条 hook |
 
-`cowait install all` 接入这台电脑上有的全部工具；加 `--project` 只对当前文件夹生效。Gemini CLI（0.74）和 Qwen Code（0.31）每周在 Windows、macOS、Linux 上用真的程序测一遍，只有模型是假的：改文件、跑命令、留言都能送到。Antigravity（`agy` 1.6.4）在 Windows 上实测过真的一轮：改文件、新建文件、跑命令（包括失败的）、留言都能送到。哪里不对，[告诉我们](https://github.com/JaspinXu/Cowait/issues)。
+`cowait install all` 接入这台电脑上有的全部工具；加 `--project` 只对当前文件夹生效。最新版的 Gemini CLI 和 Qwen Code 每周在 Windows、macOS、Linux 上用真的程序测一遍，只有模型是假的：改文件、跑命令、留言都能送到。Antigravity（`agy` 1.6.4）在 Windows 上实测过真的一轮：改文件、新建文件、跑命令（包括失败的）、留言都能送到。哪里不对，[告诉我们](https://github.com/JaspinXu/Cowait/issues)。
 
 **终端。** 只要能腾出 40 列，面板在哪个终端里都能跑。区别只在由谁来分屏：
 
@@ -264,7 +264,7 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 flowchart LR
     CC["Claude Code"] -- "UserPromptSubmit · PostToolUse<br/>PostToolUseFailure · Stop · StopFailure<br/>Notification · SessionEnd" --> H["hook<br/>（永远以 0 退出）"]
     H -- 追加 --> L[("events.jsonl")]
-    L -- "每 400ms 轮询" --> P["Cowait 面板<br/>审阅 · 游戏 · 学习 · 我"]
+    L -- "每 400ms 轮询" --> P["Cowait 面板<br/>审阅 · 游戏 · 学习 · 手机 · 我"]
     P -- "你写的话" --> Q[("feedback/")]
     Q -- "由对应的会话<br/>原子认领" --> H
     H -- "additionalContext，<br/>或一次性拦下 Stop" --> CC

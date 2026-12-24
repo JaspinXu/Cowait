@@ -122,7 +122,7 @@ Two currencies keep the incentives straight:
 
 | | Earned by | Spent on |
 |---|---|---|
-| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon or making it to Friday. Unread approvals and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
+| ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon or making it to Friday, +3 for an ending you had not seen. Unread approvals and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
 | 💰 **Coins** | **Claude's results only**: +3 for a turn that used tools, +10 more when its tests pass. A chat-only turn earns 0 however long it takes | Permanent Debug Dungeon gear |
 
 Everywhere: `Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto mode, `?` shows every key, `q` quits. The mouse works too: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text, hold Shift as you drag (Option in iTerm2, Fn in macOS Terminal), or turn the mouse off in Me → Settings.
@@ -190,7 +190,7 @@ Removed Cowait first? Then Claude Code shows a hook error on every event, becaus
 | Gemini CLI | `cowait install gemini` | |
 | Qwen Code | `cowait install qwen` | for a single project it asks you to approve the hooks on its next start |
 
-`cowait install all` hooks up every one on your machine; add `--project` for this folder only. Gemini CLI (0.74) and Qwen Code (0.31) are tested every week as the real programs, on Windows, macOS and Linux, with a stand-in for the model: edits, commands and notes all arrive. With Antigravity (`agy` 1.6.4), a real turn was tried on Windows: edits, a new file, commands (one that failed too) and a note all arrive.
+`cowait install all` hooks up every one on your machine; add `--project` for this folder only. The latest Gemini CLI and Qwen Code are tested every week as the real programs, on Windows, macOS and Linux, with a stand-in for the model: edits, commands and notes all arrive. With Antigravity (`agy` 1.6.4), a real turn was tried on Windows: edits, a new file, commands (one that failed too) and a note all arrive.
 
 **Terminals.** The panel runs in any terminal with 40 columns to spare. What differs is who opens the pane:
 
@@ -264,7 +264,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 flowchart LR
     CC["Claude Code"] -- "UserPromptSubmit · PostToolUse<br/>PostToolUseFailure · Stop · StopFailure<br/>Notification · SessionEnd" --> H["hook<br/>(always exits 0)"]
     H -- append --> L[("events.jsonl")]
-    L -- "poll every 400ms" --> P["Cowait panel<br/>review · play · learn · me"]
+    L -- "poll every 400ms" --> P["Cowait panel<br/>review · play · learn · phone · me"]
     P -- "your notes" --> Q[("feedback/")]
     Q -- "claimed atomically<br/>by the right session" --> H
     H -- "additionalContext,<br/>or blocks Stop once" --> CC
