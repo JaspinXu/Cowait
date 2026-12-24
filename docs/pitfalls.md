@@ -40,3 +40,4 @@
 36. **Git Bash 会把以 `/` 开头的参数改成 Windows 路径**：`/model haiku` 发给测试用的 Claude Code 变成了 `D:/Git/model haiku`（被当成 prompt 发给了模型），`gh api /markdown` 变成 `D:/Git/markdown`。往别的程序传这类参数前 `export MSYS_NO_PATHCONV=1`，`gh api` 的路径不写开头的 `/`。往 Claude Code 发 prompt 时，文字和回车要分两次写入（一次写进去的回车会被它当成粘贴的一部分，不提交）。
 37. **Codex 项目里的 hooks 不报错也不跑**（2026-12-23 用 0.179.0 实测）：项目没被信任时 `.codex/hooks.json` 直接不加载；信任了项目，新的或改过的 hook 还要在 `/hooks` 里再信任一次。脚本里验证：`codex exec -c "projects={'<Windows 路径>'={trust_level=\"trusted\"}}" --dangerously-bypass-hook-trust --skip-git-repo-check …`，只影响这一次，不改用户的 `~/.codex/config.toml`。
 38. **一行命令要同时过 cmd 和 PowerShell**：`"C:\Program Files\nodejs\node.exe" x` 在 PowerShell 里是一个字符串，`C:/nodejs/node.exe` 在 cmd 里不是程序，单引号 cmd 不认。所以 `shellLine` 让程序名裸着、用反斜杠，有空格就写 `node`。`test/tools.test.ts` 在本机有的每个 shell 里真跑一遍。
+39. **别同时开几个 vitest 进程**（2026-12-24）：它们抢 `node_modules/.vitest-cache`，在 Windows 上其中一个会在启动时以 EPERM 退出，看起来像“没有失败的用例”，其实一个都没跑。一个进程自己就会并行；看结果要看用例总数，不只看有没有 FAIL。

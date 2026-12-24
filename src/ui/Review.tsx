@@ -10,6 +10,7 @@ import { addNote } from '../feedback.js';
 import { editor } from '../editor.js';
 import { safeText } from '../events.js';
 import { normPath } from '../paths.js';
+import { errorCode } from '../fsutil.js';
 import { AGENTS } from '../agents.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
 import { InputLine, Para, fit, newNoteId, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
@@ -46,8 +47,12 @@ function shownMs(key: string): number {
 
 /** Edits to the file in this turn, including older ones the card no longer shows. */
 const parts = (c: ReviewCard) => 1 + (c.more?.length ?? 0) + (c.older ?? 0);
-/** A new edit folded into the card is new content: its reading clock starts over. */
-const contentKey = (c: ReviewCard) => `${c.id}:${parts(c)}`;
+/**
+ * A new edit folded into the card is new content: its reading clock starts over. The time of the
+ * latest edit is part of it: a command's change takes the place of the one before, and the number
+ * of edits stays the same.
+ */
+const contentKey = (c: ReviewCard) => `${c.id}:${parts(c)}:${c.last ?? c.t}`;
 const changedLines = (c: ReviewCard) => {
   const s = diffStats(cardDiff(c));
   return s.add + s.del;
@@ -316,7 +321,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     setScroll(0);
   };
 
-  const submitNote = (raw: string) => {
+  const submitNote = (raw: string): void | false => {
     const text = raw.trim();
     const target = noteCard.current;
     setTyping(false);
@@ -327,7 +332,14 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     const noteId = newNoteId();
     const at = Date.now();
     const cwd = target.cwd || undefined;
-    if (relay) addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd, sid: target.sid });
+    if (relay)
+      try {
+        addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd, sid: target.sid });
+      } catch (e) {
+        setTyping(true);
+        toast(t(lang, 'note_unsent', { e: errorCode(e) }), 'red');
+        return false;
+      }
     let gain = 0;
     let quick = false;
     const next = neighbour(target.id);

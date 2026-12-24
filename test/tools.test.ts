@@ -19,6 +19,7 @@ import {
   toolSettingsPath,
   toolStatus,
   uninstallTool,
+  unreadableHooks,
 } from '../src/tools.js';
 import { HOOK_MARK } from '../src/install.js';
 import { readEvents, tempDir, tempHome } from './helpers.js';
@@ -185,4 +186,25 @@ describe('one command line for every shell', () => {
       expect(r.stdout.trim(), r.stderr).toBe(JSON.stringify([HOOK_MARK, '--agent=codex']));
     });
   }
+});
+
+describe('settings Cowait must not touch', () => {
+  it('says which file still has its hooks when a comment makes it unreadable', () => {
+    installTool('gemini', { scope: 'user', cwd, trial: false });
+    const file = toolSettingsPath('gemini', 'user', cwd);
+    expect(unreadableHooks('gemini', 'user', cwd)).toBeNull();
+    fs.writeFileSync(file, '// my note\n' + fs.readFileSync(file, 'utf8'));
+    expect(unreadableHooks('gemini', 'user', cwd)).toBe(file);
+    fs.writeFileSync(file, '// nothing of ours\n{}');
+    expect(unreadableHooks('gemini', 'user', cwd)).toBeNull();
+  });
+
+  it('keeps this machine\'s paths out of a Claude Code project file that is committed', () => {
+    const file = toolSettingsPath('claude', 'project', cwd);
+    put(file, {});
+    execFileSync('git', ['init', '-q'], { cwd });
+    execFileSync('git', ['add', '-f', '.claude/settings.local.json'], { cwd });
+    expect(() => installTool('claude', { scope: 'project', cwd, trial: false })).toThrow(/settings\.local\.json/);
+    expect(read(file)).toEqual({});
+  });
 });

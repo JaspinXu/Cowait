@@ -82,9 +82,10 @@ function closeTurn(s: State, sid: string, x: Session): void {
 function addPart(card: ReviewCard, edit: EditInfo): void {
   if (edit.kind === 'shell') {
     // A command's change is the file's whole difference from the last commit: it stands in for the
-    // ones an earlier command in this turn left, instead of showing the same lines twice.
-    if (card.more) card.more = card.more.filter((p) => p.kind !== 'shell');
-    if (card.kind === 'shell') {
+    // ones an earlier command in this turn left, instead of showing the same lines twice. Not for one
+    // from before a commit of the file (another base): the new difference no longer holds it.
+    if (card.more) card.more = card.more.filter((p) => p.kind !== 'shell' || p.base !== edit.base);
+    if (card.kind === 'shell' && card.base === edit.base) {
       Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined, noText: undefined }, edit, { file: card.file });
       return;
     }
@@ -94,7 +95,7 @@ function addPart(card: ReviewCard, edit: EditInfo): void {
   if (more.length < MAX_PARTS) return;
   // The card's own fields hold its first edit shown: move the next one up into its place.
   const next = more.shift()!;
-  Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined }, next, { file: card.file });
+  Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined, noText: undefined, base: undefined }, next, { file: card.file });
   card.older = (card.older ?? 0) + 1;
 }
 

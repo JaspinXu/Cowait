@@ -38,6 +38,11 @@ export interface EditInfo {
    * the same file was logged means the command did not touch it (it was only near the command's start).
    */
   mtime?: number;
+  /**
+   * A command's change only: the committed version it is compared with (git's id for its contents).
+   * Left out for a new file. Two changes with the same one overlap: the later holds the earlier.
+   */
+  base?: string;
 }
 
 /** A shell command (Bash or PowerShell tool): was it a test run, and how did it go. */

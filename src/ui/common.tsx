@@ -161,11 +161,12 @@ export function useLine() {
     value,
     isOpen: () => ref.current !== null,
     open: () => set(''),
-    handle(input: string, key: KeyLike, onSubmit: (text: string) => void, onCancel: () => void): void {
+    /** `onSubmit` returns false when the text could not be used: the line stays open with it. */
+    handle(input: string, key: KeyLike, onSubmit: (text: string) => void | false, onCancel: () => void): void {
       const cur = ref.current ?? '';
       if (key.return) {
         set(null);
-        onSubmit(cur);
+        if (onSubmit(cur) === false) set(cur);
       } else if (key.escape) {
         set(null);
         onCancel();

@@ -33,6 +33,8 @@ describe('commands that only read skip the check', () => {
     'FOO=1 env -i BAR=2 ls src',
     'sort -u names.txt | uniq -c',
     'Get-ChildItem | ? Name -like "*.js"',
+    'fd -e ts src',
+    'ls src & git status',
   ].filter((c) => !c.startsWith('npm')))('%s', (cmd) => expect(readOnlyCommand(cmd)).toBe(true));
 
   it.each([
@@ -64,6 +66,10 @@ describe('commands that only read skip the check', () => {
     'xxd -r dump.hex out.bin',
     'tree -o tree.txt',
     'git diff --output=change.patch',
+    'fd -e ts -x prettier --write',
+    'fd -e tmp -X rm',
+    'fd -e ts --exec-batch eslint --fix',
+    'echo start & npx prettier --write .',
   ])('%s may write', (cmd) => expect(readOnlyCommand(cmd)).toBe(false));
 });
 
@@ -402,5 +408,70 @@ describe('telling binary files from text', () => {
     // A read that stops in the middle of a character is still text.
     expect(looksBinary(Buffer.from('中文', 'utf8').subarray(0, 4))).toBe(false);
     expect(looksBinary(Buffer.alloc(0))).toBe(false);
+  });
+});
+
+describe('changes that used to go missing', () => {
+  const git = (dir: string, ...args: string[]) => {
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+  };
+  const repo = (files: Record<string, string>) => {
+    const dir = tempDir('shell-gone-');
+    git(dir, 'init', '-q');
+    git(dir, 'config', 'core.autocrlf', 'false');
+    for (const [f, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+      fs.writeFileSync(path.join(dir, f), text);
+    }
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'start');
+    return dir;
+  };
+  const edits = async (dir: string) => {
+    const { shellEdits } = await import('../src/shelledits.js');
+    return (shellEdits(dir, 5000, Date.now(), 'node gen.js') ?? []).map((e) => ({ ...e, file: path.relative(dir, e.file).replace(/\\/g, '/') }));
+  };
+
+  it.each(['diff.mnemonicPrefix', 'diff.noprefix'])('shows tracked files whatever %s says in your git config', async (key) => {
+    const dir = repo({ 'src/a.ts': 'one\n', 'b/in.ts': 'one\n' });
+    git(dir, 'config', key, 'true');
+    fs.writeFileSync(path.join(dir, 'src/a.ts'), 'two\n');
+    fs.writeFileSync(path.join(dir, 'b/in.ts'), 'two\n');
+    const found = await edits(dir);
+    expect(found.map((e) => e.file).sort()).toEqual(['b/in.ts', 'src/a.ts']);
+    expect(found.every((e) => e.patch?.length)).toBe(true);
+  });
+
+  it('a rewritten data file too big to read does not take the small ones with it', async () => {
+    const rows = (x: string) => Array.from({ length: 150_000 }, (_, i) => `{"id":${i},"value":"${x.repeat(50)}"}\n`).join('');
+    const dir = repo({ 'src/a.ts': 'one\n', 'data.json': rows('x') });
+    fs.writeFileSync(path.join(dir, 'src/a.ts'), 'two\n');
+    fs.writeFileSync(path.join(dir, 'data.json'), rows('y'));
+    const found = await edits(dir);
+    expect(found.find((e) => e.file === 'src/a.ts')?.patch?.length).toBe(1);
+    expect(found.find((e) => e.file === 'data.json')).toMatchObject({ noText: 'large' });
+  }, 20_000);
+
+  it('a commit between two commands keeps the change made before it on the card', async () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
+    const dir = repo({ 'a.ts': lines.join('\n') + '\n' });
+    const s = newState();
+    const step = async (t: number, i: number, text: string) => {
+      lines[i] = text;
+      fs.writeFileSync(path.join(dir, 'a.ts'), lines.join('\n') + '\n');
+      const found = (await edits(dir)).map((e) => ({ ...e, mtime: t }));
+      applyEvents(s, [{ t, k: 'tool', sid: 's', cwd: dir, tool: 'Bash', edits: found } as IEvent]);
+    };
+    applyEvents(s, [{ t: 1000, k: 'prompt', sid: 's', cwd: dir, p: 'go' } as IEvent]);
+    const shown = () => cardDiff(pendingCards(s)[0]).filter((l) => l.type === 'add').map((l) => l.text);
+    await step(2000, 2, 'FIRST');
+    await step(3000, 3, 'SECOND');
+    expect(shown()).toEqual(['FIRST', 'SECOND']); // the same base: once each, not FIRST twice
+    git(dir, 'commit', '-qam', 'half way');
+    await step(4000, 20, 'THIRD');
+    await step(5000, 21, 'FOURTH');
+    expect(pendingCards(s)).toHaveLength(1);
+    expect(shown()).toEqual(['FIRST', 'SECOND', 'THIRD', 'FOURTH']);
   });
 });

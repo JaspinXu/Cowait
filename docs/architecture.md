@@ -32,12 +32,16 @@ Claude Code ──hooks──▶ hook（dist/hook.js 或 cowait hook）──app
 ## 命令改的文件（`shelledits.ts`）
 
 Claude 常用 Bash/PowerShell（`sed -i`、脚本、生成器）改文件，Edit 工具的 payload 里没有这些。`PostToolUse` 的 Bash/PowerShell 事件之后，hook 用 `git status --porcelain -z` 找 mtime 落在 `[现在 - duration_ms - 1.5 s, 现在 + 1.5 s]` 的文件，`git diff HEAD` 拿差异（新文件整个读），记进事件的 `edits`，面板给每个文件一张 `kind: shell` 卡（标“命令改的 · 对比上次提交”）。只读命令（`ls`/`cat`/`grep`/`git status`/`Get-Content`…，有 `>` 重定向、反引号、`$(`、`{` 就不算只读；`env`、`sort -o`、`uniq 入 出`、`xxd 入 出`、`tree -o`、`git --output` 这类“看着只读其实会写”的在 `WRITES_WITH` 里）不查；`git diff HEAD` 失败时只有确认没有 HEAD（`rev-parse --verify` 返回 1）才把已跟踪文件当新文件，其他失败（超时、对象坏了）这些文件不出卡，绝不把改动显示成新建；git 单次超时 2.5 秒、整次检查最多 3.2 秒；一小时内 `git status` 超时两次的仓库，这一小时里不再查（`<数据目录>/slowgit/` 记超时的时间点）。项目里未跟踪的子仓库（`?? dir/` 且里面有 `.git`，不是 submodule）也会查，最多 3 个，但只查 `plainRepo` 的：`.git` 是普通目录、config 里没有 fsmonitor/filter/include（解压来的压缩包可能带恶意 `.git/config`，git status 会执行 fsmonitor 和 clean filter，2026-12-08 本机复现过），查的时候还加 `-c core.fsmonitor=false`。状态循环用 `lstat`，命令建的符号链接不跟进去读。二进制文件出一张不显示内容的卡（`noText: 'binary'`）：git 只认含 0 字节的文件为二进制，所以另外用 `looksBinary` 看前 8 KB（有 0 字节，或超过三成是乱码/控制字符；Latin-1、GBK 这类别的编码的文本文件仍算文本）判断新文件和改过的文件；超过 256 KB 的新文件是 `noText: 'large'`。命令卡带文件的 `mtime`：同一轮里这个文件的卡最近一次记录时间（`last ?? t`）不早于它，说明是前一个 Edit/Write 写的、命令没再动，reducer 直接跳过（往前多看的 1.5 秒会把它带进来）。代价：Windows 上可能写文件的命令 hook 从约 80 ms 变成约 250 ms（主要是启动 git）。已知限制：命令删掉/改名的文件不出卡；差异对比的是上次提交，之前几轮没提交的改动会一起出现。
+
+**同一轮里几条命令改了同一个文件**：每条命令的差异都是对比 HEAD 的，后一条已经包含前一条，所以卡片上用新的换掉旧的。例外是 Claude 中途提交过：之后的差异从新的提交算起，不再包含提交前的改动。所以每处改动带着 `base`（差异 `index` 行里已提交内容的 blob id，前 12 位），`base` 一样才换，不一样就并排留着。用 blob id 而不是 HEAD 的 sha：它就在已经拿到的 diff 里，不用多跑一次 git；而且只有这个文件被提交了它才变，提交别的文件不影响。
+
+`git diff` 的参数写死前缀和完整 id（`--src-prefix=a/ --dst-prefix=b/ --full-index`），不受用户 git 配置影响。输出超过上限（ENOBUFS）时，超过 256 KB 的文件只记 `noText: 'large'`，其余的重新 diff 一次。
 ## 按轮审阅（`engine/reducer.ts`、`ui/Review.tsx`）
 
 `prompt` 事件开一个 `TurnMeta`（`key = sid@turnStart`，`title` 来自事件的 `p`），同一轮里同一个文件的修改合到一张卡的 `more` 里（每卡最多 20 处）。面板按轮分组、**最新的一轮在前**，选中项按卡片 id 记（不按下标，新改动进来光标不会跳）。旧版本存下的没有 `turn` 的卡片，`normalizeState` 按会话和 10 分钟静默切成轮。
 ## 诚实审阅
 
-`Review.tsx` 的模块级 `dwell` 累计每张卡当前内容（`id:处数`）**真正显示在屏幕上的时长**（切走、看帮助时暂停）。`y` 和 `Y` 都用 `isSkim(改动行数, 显示时长)` 判断：不够就算“没看就过”（通过但不加能量、不计覆盖率）。整轮每个文件都真看过 → `fullTurn`（每轮只奖励一次，`TurnMeta.full`）。放了 24 小时没人看的卡由 `sweep` 归档成跳过（`totals.expired`）。
+`Review.tsx` 的模块级 `dwell` 累计每张卡当前内容（`id:处数:最后一次改动的时间`，命令改的文件处数不变、内容会换）**真正显示在屏幕上的时长**（切走、看帮助时暂停）。`y` 和 `Y` 都用 `isSkim(改动行数, 显示时长)` 判断：不够就算“没看就过”（通过但不加能量、不计覆盖率）。整轮每个文件都真看过 → `fullTurn`（每轮只奖励一次，`TurnMeta.full`）。放了 24 小时没人看的卡由 `sweep` 归档成跳过（`totals.expired`）。
 ## 进度（`engine/progress.ts`）
 
 调用方用 `track(s, 活动)` 记今天的 `DayStat`（`state.days`，留 120 天）和 XP；App 的 `update()` 之后调用 `settleProgress` 发放任务/成就/升级并返回事件（第一次 settle 时 `level === 0`，已经满足的成就静默发放，不刷屏）。「我」页和审阅页空着时的七天打卡行由 `lastWeek()` 从 `state.days` 算，没有另存数据。连续天数只认“有用的一天”：审过 ≥1 个文件、刷 ≥5 张卡、或解出每日谜题。今日任务按日期哈希挑：审阅/学习/游戏各一个。周回顾：每周第一次打开时显示上周（`lastRecap` 记已显示的周）。

@@ -47,6 +47,24 @@ export function readJson<T>(file: string, fallback: T): T {
   }
 }
 
+/**
+ * A file you may edit by hand: what it holds, or `broken` when it is there and cannot be read as
+ * JSON. That is not the same as having no file: a setting in it may be the one that was turned off.
+ */
+export function readEdited<T>(file: string): { value: T | null; broken: boolean } {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    return { value: null, broken: (e as { code?: string }).code !== 'ENOENT' };
+  }
+  try {
+    return { value: raw.trim() ? parseJson<T>(raw) : null, broken: false };
+  } catch {
+    return { value: null, broken: true };
+  }
+}
+
 /** Block this thread for `ms` (short waits in synchronous file code; there is no event loop to yield to). */
 export function pause(ms: number): void {
   try {
@@ -65,7 +83,10 @@ const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
 export const isBusy = (e: unknown): boolean => BUSY.has((e as { code?: string } | null)?.code ?? '');
 const RENAME_TRIES_MS = 1000;
 
-function renamePatiently(from: string, to: string): void {
+/** What went wrong, in a word: ENOSPC, EPERM… */
+export const errorCode = (e: unknown): string => (e as { code?: string } | null)?.code ?? String((e as Error)?.message ?? e).slice(0, 60);
+
+export function renamePatiently(from: string, to: string): void {
   let waited = 0;
   let step = 10;
   for (;;) {

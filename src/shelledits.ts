@@ -62,6 +62,7 @@ const GIT_READERS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-f
 const operands = (args: string[]) => args.filter((w) => !w.startsWith('-'));
 /** Readers that write a file after all when given these arguments. */
 const WRITES_WITH: Record<string, (args: string[]) => boolean> = {
+  fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)), // -x, -X: a command for every file found
   git: (args) => !GIT_READERS.has(operands(args)[0] ?? '') || args.some((w) => w.startsWith('--output')),
   sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith('--in-place')),
   find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
@@ -79,7 +80,7 @@ export function readOnlyCommand(command: string): boolean {
   const cmd = command.replace(HARMLESS_REDIRECT, ' ');
   // `{`: a PowerShell script block (`? { ... }`) can do anything.
   if (!cmd.trim() || /[>`{]|\$\(/.test(cmd)) return false;
-  for (const part of cmd.split(/&&|\|\||;|\||\n/)) {
+  for (const part of cmd.split(/&&|\|\||[;|&\n]/)) {
     const words = part.trim().split(/\s+/).filter(Boolean);
     // Prefixes that run the rest as its own command: `FOO=1 env -i BAR=2 time ls` is `ls`. Other env options: unsure.
     while (words.length && /^(?:\w+=.*|command|time|env|-i|--ignore-environment)$/.test(words[0])) words.shift();
@@ -140,27 +141,41 @@ function diffPath(line: string): string {
 
 type DiffHunk = { oldStart: number; newStart: number; lines: string[] };
 
-/** A unified diff from git, by file: Claude Code's structuredPatch shape; 'binary' for a binary file. */
-export function parseDiff(out: string): Map<string, DiffHunk[] | 'binary'> {
+/**
+ * A unified diff from git, by file: Claude Code's structuredPatch shape; 'binary' for a binary file.
+ * `bases` gets each file's committed version (the first id on its `index` line; none for a new file).
+ */
+export function parseDiff(out: string, bases = new Map<string, string>()): Map<string, DiffHunk[] | 'binary'> {
   const files = new Map<string, DiffHunk[] | 'binary'>();
   let hunks: DiffHunk[] | null = null;
   let cur: DiffHunk | null = null;
+  let base = '';
+  const add = (file: string, what: DiffHunk[] | 'binary') => {
+    files.set(file, what);
+    if (base) bases.set(file, base);
+  };
   for (const raw of out.split('\n')) {
     const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
     if (line.startsWith('diff --git ')) {
       hunks = null;
       cur = null;
+      base = '';
+      continue;
+    }
+    const index = !hunks && /^index ([0-9a-f]+)\.\./.exec(line);
+    if (index) {
+      base = /^0+$/.test(index[1]) ? '' : index[1].slice(0, 12);
       continue;
     }
     const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
     if (bin && !hunks) {
-      files.set(unquote(bin[1]), 'binary');
+      add(unquote(bin[1]), 'binary');
       continue;
     }
     if (!cur && line.startsWith('+++ ')) {
       if (line.startsWith('+++ /dev/null')) continue;
       hunks = [];
-      files.set(diffPath(line), hunks);
+      add(diffPath(line), hunks);
       continue;
     }
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
@@ -327,10 +342,25 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Edit
   // Any other failure (out of time, an unreadable object) leaves them out: never a changed file shown as new.
   const tracked = shown.filter((c) => !c.untracked);
   let diffs: Map<string, DiffHunk[] | 'binary'> | null = new Map();
+  const bases = new Map<string, string>();
+  const tooLarge = new Set<string>();
   let noHead = false;
   if (tracked.length) {
-    const d = run(['diff', '--no-ext-diff', '--no-textconv', '--no-color', '-U3', 'HEAD', '--', ...tracked.map((c) => c.rel)]);
-    if (d.status === 0 && typeof d.stdout === 'string') diffs = parseDiff(d.stdout);
+    // The prefixes are spelled out: diff.noprefix and diff.mnemonicPrefix in your git config change them.
+    const diff = (files: Changed[]) =>
+      run(['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--full-index', '--src-prefix=a/', '--dst-prefix=b/', '-U3', 'HEAD', '--', ...files.map((c) => c.rel)]);
+    let d = diff(tracked);
+    // One rewritten data file or lockfile can be more than fits: the others are still shown whole.
+    if (overflowed(d)) {
+      for (const c of tracked) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
+      const rest = tracked.filter((c) => !tooLarge.has(c.rel));
+      if (rest.length) d = diff(rest);
+      if (!rest.length || overflowed(d)) {
+        for (const c of rest) tooLarge.add(c.rel);
+        d = { ...d, status: 0, stdout: '', error: undefined, signal: null };
+      }
+    }
+    if (d.status === 0 && typeof d.stdout === 'string') diffs = parseDiff(d.stdout, bases);
     else if (!d.error && !d.signal && run(['rev-parse', '--verify', '--quiet', 'HEAD']).status === 1) noHead = true;
     else diffs = null;
   }
@@ -338,7 +368,13 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Edit
   const edits: EditInfo[] = [];
   for (const c of shown) {
     const info =
-      c.untracked || noHead ? newFileEdit(root, c) : diffs ? changedFileEdit(root, c, diffs.get(c.rel)) : null;
+      c.untracked || noHead
+        ? newFileEdit(root, c)
+        : tooLarge.has(c.rel)
+          ? { ...cardBase(root, c), noText: 'large' as const }
+          : diffs
+            ? changedFileEdit(root, c, diffs.get(c.rel), bases.get(c.rel))
+            : null;
     if (info) edits.push(info);
   }
   for (const dir of nested) {
@@ -348,9 +384,14 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Edit
   return edits;
 }
 
+/** git had more to say than the hook reads (maxBuffer). */
+const overflowed = (r: { error?: Error }) => (r.error as { code?: string } | undefined)?.code === 'ENOBUFS';
+
+const cardBase = (root: string, c: Changed) => ({ file: safeText(path.join(root, c.rel)), kind: 'shell' as const, mtime: Math.floor(c.mtime) });
+
 /** A card for a new file: all of it, or why it is not shown. Null if it is gone again. */
 function newFileEdit(root: string, c: Changed): EditInfo | null {
-  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const, created: true, mtime: Math.floor(c.mtime) };
+  const base = { ...cardBase(root, c), created: true };
   if (c.size > MAX_NEW_BYTES) return { ...base, noText: 'large' };
   let buf: Buffer;
   try {
@@ -365,15 +406,15 @@ function newFileEdit(root: string, c: Changed): EditInfo | null {
 }
 
 /** A card for a tracked file, from its diff against the last commit. Null if it is back to that. */
-function changedFileEdit(root: string, c: Changed, hunks: DiffHunk[] | 'binary' | undefined): EditInfo | null {
-  const base = { file: safeText(path.join(root, c.rel)), kind: 'shell' as const, mtime: Math.floor(c.mtime) };
+function changedFileEdit(root: string, c: Changed, hunks: DiffHunk[] | 'binary' | undefined, against?: string): EditInfo | null {
+  const base = { ...cardBase(root, c), ...(against ? { base: against } : {}) };
   // git calls a file binary only for a NUL byte: random bytes or an image without one come out as text.
   if (hunks === 'binary' || (hunks?.length && headIsBinary(path.join(root, c.rel)))) return { ...base, noText: 'binary' };
   return hunks?.length ? withPatch(base, hunks) : null;
 }
 
 /** The card with its patch, saying how much of it was cut to keep the log small. */
-function withPatch(base: Pick<EditInfo, 'file' | 'kind' | 'created' | 'mtime'>, hunks: DiffHunk[]): EditInfo {
+function withPatch(base: Pick<EditInfo, 'file' | 'kind' | 'created' | 'mtime' | 'base'>, hunks: DiffHunk[]): EditInfo {
   const cut = { add: 0, del: 0 };
   const info: EditInfo = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
   if (cut.add || cut.del) info.clip = cut;

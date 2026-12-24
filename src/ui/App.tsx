@@ -13,6 +13,7 @@ import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, tra
 import { addNote } from '../feedback.js';
 import type { Scope } from '../install.js';
 import { normPath, within } from '../paths.js';
+import { errorCode } from '../fsutil.js';
 import { PANEL_MIN_COLS } from '../runtime.js';
 import { PIP_H, WithPip, pipFits } from './Pip.js';
 import { setAgents, t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
@@ -411,7 +412,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     } catch (e: any) {
       // A full disk, or another program holding the file: keep going and try again on a later poll.
       dirty.current = true;
-      if (!saveFailed.current) pushToast({ text: t(lang, 'save_failed', { e: String(e?.code ?? e?.message ?? e).slice(0, 24) }), color: 'red', kind: 'reward' });
+      if (!saveFailed.current) pushToast({ text: t(lang, 'save_failed', { e: errorCode(e).slice(0, 24) }), color: 'red', kind: 'reward' });
       saveFailed.current = true;
       return;
     }
@@ -440,7 +441,12 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     autoRef.current = c.autoMode;
     cfgRef.current = c;
     setCfgState(c);
-    saveConfig(c);
+    try {
+      saveConfig(c);
+    } catch (e) {
+      // A full disk, or a file another program holds: the setting still counts until you quit.
+      showToast(t(lang, 'cfg_unsaved', { e: errorCode(e) }), 'red');
+    }
   };
 
   const ring = () => {
@@ -635,7 +641,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     }
   }, [pending]);
 
-  const sendNote = (raw: string) => {
+  const sendNote = (raw: string): void | false => {
     setTypingNow(false);
     const text = raw.trim();
     if (!text) return;
@@ -643,7 +649,13 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const { sid, cwd: noteCwd } = noteTarget(s);
     const id = newNoteId();
     const at = Date.now();
-    addNote({ id, t: at, text, cwd: noteCwd, sid });
+    try {
+      addNote({ id, t: at, text, cwd: noteCwd, sid });
+    } catch (e) {
+      setTypingNow(true);
+      showToast(t(lang, 'note_unsent', { e: errorCode(e) }), 'red');
+      return false;
+    }
     update((x) => {
       recordNote(x, { id, t: at, text, cwd: noteCwd });
       // A note is useful work (XP), but energy is for notes about a specific change.

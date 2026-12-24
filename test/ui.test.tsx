@@ -6,7 +6,7 @@ import { render } from 'ink-testing-library';
 import { App, projectFolder, mergeRewards } from '../src/ui/App.js';
 import { localDay, newState, type State } from '../src/engine/state.js';
 import { loadState } from '../src/engine/store.js';
-import { DEFAULT_CONFIG, loadConfig } from '../src/config.js';
+import { DEFAULT_CONFIG, loadConfig, saveConfig } from '../src/config.js';
 import { pendingNotes } from '../src/feedback.js';
 import { weekKey } from '../src/engine/progress.js';
 import { solve, type PuzzleRun } from '../src/game/stack.js';
@@ -1317,5 +1317,58 @@ describe('rewards that arrive together', () => {
     const long = r('x '.repeat(60).trim());
     expect(mergeRewards(r('✓ Quest done +2⚡'), [long], 59).taken).toBe(0);
     expect(mergeRewards({ text: '✓ +1⚡', color: 'green', kind: 'feedback' }, [r('a')], 59).taken).toBe(0);
+  });
+});
+
+describe('what is on the card is what y approves', () => {
+  const shell = (t: number, added: string) => ({
+    t, k: 'tool', sid: 's', cwd: '/proj', tool: 'Bash',
+    edits: [{ file: '/proj/a.ts', kind: 'shell', base: 'abc', mtime: t, patch: [{ oldStart: 1, newStart: 1, lines: [' top', '+' + added] }] }],
+  });
+
+  it('a second command on the same file shows its own change, and the reading clock starts over', async () => {
+    const now = Date.now();
+    emit({ t: now - 5000, k: 'prompt', sid: 's', cwd: '/proj', p: 'go' });
+    emit(shell(now - 4000, 'FIRST_line'));
+    const app = render(<App cfg={{ ...cfgEn, autoMode: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('FIRST_line'));
+    await sleep(1200);
+    emit(shell(now, 'SECOND_line'));
+    await until(() => (app.lastFrame() ?? '').includes('SECOND_line'));
+    expect(app.lastFrame()).toContain('SECOND_line');
+    expect(app.lastFrame()).not.toContain('FIRST_line');
+    app.unmount();
+  });
+
+  it('a note that cannot be written stays in the line, and the panel stays up', async () => {
+    emit({ t: Date.now() - 5000, k: 'prompt', sid: 's', cwd: '/proj', p: 'go' });
+    emit(shell(Date.now() - 4000, 'FIRST_line'));
+    const app = render(<App cfg={{ ...cfgEn, autoMode: false }} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    await until(() => (app.lastFrame() ?? '').includes('FIRST_line'));
+    await sleep(100);
+    const folder = path.join(home, 'feedback');
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.writeFileSync(folder, 'in the way');
+    await typeKeys(app, 'n');
+    await sleep(60);
+    await typeKeys(app, 'rename this');
+    app.stdin.write('\r');
+    await until(() => (app.lastFrame() ?? '').includes('Not saved'));
+    expect(app.lastFrame()).toContain('Not saved');
+    expect(app.lastFrame()).toContain('rename this');
+    fs.rmSync(folder);
+    app.stdin.write('\r');
+    await until(() => pendingNotes().length === 1);
+    expect(pendingNotes().map((n) => n.text)).toEqual(['rename this']);
+    app.unmount();
+  });
+
+  it('a config.json with a slip in it keeps prompt titles off, and is not lost', () => {
+    const file = path.join(home, 'config.json');
+    fs.writeFileSync(file, '{ "promptTitles": false, }');
+    expect(loadConfig().promptTitles).toBe(false);
+    saveConfig({ ...loadConfig(), bell: false });
+    expect(fs.readFileSync(file + '.broken', 'utf8')).toContain('"promptTitles": false, }');
+    expect(loadConfig()).toMatchObject({ bell: false, promptTitles: false });
   });
 });

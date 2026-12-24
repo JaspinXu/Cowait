@@ -29,7 +29,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.5.1** 已发布（2026-12-24；npm `cowait-cli`、GitHub Release 五个平台、官网）：只有修复，都是用真的 AI 工具和真的安卓系统测出来的（Linux、macOS 的手机页，Gemini CLI 的留言）。1.5.0（2026-12-23）是别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发** |
+| 版本 | **1.5.1** 已发布（2026-12-24；npm `cowait-cli`、GitHub Release 五个平台、官网）：只有修复，都是用真的 AI 工具和真的安卓系统测出来的（Linux、macOS 的手机页，Gemini CLI 的留言）。1.5.0（2026-12-23）是别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页。之后的改动写在 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发**；现在里面有一轮审查修的问题（卡片上看到的就是批准的、留言和设置写不进去时不丢，经过见 `docs/history/2026-12-24-review-pass.md`） |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）；`agents.yml` 用真的 Gemini CLI、Qwen Code 加假模型跑一轮（改了相关代码跑，每周也跑）；`phone.yml` 在 Linux 和 Mac 上用安卓模拟器 + 真的 scrcpy 测手机页（改了 `phone.ts` / `winctl.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
@@ -153,7 +153,7 @@ Claude Code ──hooks──▶ hook ──append──▶ <数据目录>/event
 
 - **Ink 和输入**：连续按键会丢，按键处理里读 ref（1）；打字时所有键归输入框（2）；新挂载的页面要等一拍才收键（17）；`useKeys` 代替 `useInput`（27）；定时器里读设置走 `cfgRef`（21）；重要画面前加冷静期，玩家会狂按 Enter（28）；延时切换在触发时重新检查（11）。
 - **布局**：折行用 `Para`（9）；内容区的 `flexShrink={0}` 别去掉（10）；emoji 宽度（4）。
-- **测试**：假终端会合并紧挨着的写入（3）；`ink-testing-library` 固定 100 列，窄屏用 `renderSized`（12）；一个失败会连锁拖垮一片，`setup.ts` 每个用例后卸载（23）；先等够显示时间再审（24）；等新画面独有的字（26）；按天判断用 `now`（31）；时序问题在本机抓，CI 会重试 2 次（17）。
+- **测试**：假终端会合并紧挨着的写入（3）；`ink-testing-library` 固定 100 列，窄屏用 `renderSized`（12）；一个失败会连锁拖垮一片，`setup.ts` 每个用例后卸载（23）；先等够显示时间再审（24）；等新画面独有的字（26）；按天判断用 `now`（31）；时序问题在本机抓，CI 会重试 2 次（17）；别同时开几个 vitest 进程（39）。
 - **状态和文件**：`normalizeState` 新字段要显式给默认值（5）；JSON 读取走 `parseJson`（BOM，7）；`dist/cli.js` 强制 LF（8）。
 - **真实验证**：hook 能不能跑要用真的 `claude -p` 测（22）；Claude 也用 shell 命令改文件（25）；从 Claude Code 里开的面板带着它的环境变量（29）。
 - **在用户的 Windows 桌面上实测**（真终端、窗口、手机）：先读 19、20、29、30、32–34、36。

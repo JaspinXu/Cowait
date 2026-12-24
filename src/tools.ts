@@ -302,6 +302,24 @@ export function toolStatus(id: AgentId, scope: Scope, cwd = process.cwd()): Tool
   return { id, file, installed, missing, exec, gone: exec && missingFile(exec) };
 }
 
+/**
+ * The settings file still runs Cowait's hooks, and it is not plain JSON (Gemini CLI, for one, allows
+ * comments): Cowait can neither see nor remove them without losing what else is written there.
+ */
+export function unreadableHooks(id: AgentId, scope: Scope, cwd = process.cwd()): string | null {
+  const file = toolSettingsPath(id, scope, cwd);
+  try {
+    readSettings(file);
+    return null;
+  } catch {
+    try {
+      return fs.readFileSync(file, 'utf8').includes(HOOK_MARK) ? file : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
 const SCOPES: Scope[] = ['user', 'project'];
 
 /** The tools whose hooks are in the user's settings or this project's. */
@@ -327,14 +345,18 @@ export interface ToolResult {
 }
 
 export function installTool(id: AgentId, opts: { scope: Scope; cwd?: string; statusline?: boolean; force?: boolean; trial?: boolean }): ToolResult {
+  const own = toolSettingsPath(id, opts.scope, opts.cwd);
+  if (opts.scope === 'project' && sharedInGit(own)) {
+    const shown = id === 'claude' ? '.claude/settings.local.json' : OTHERS[id].project.join('/');
+    throw new Error(t(resolveLang(loadConfig()), 'i_shared', { file: shown, cmd: `cowait install ${id}` }));
+  }
   if (id === 'claude') {
     const r = install(opts);
     return { id, file: r.file, backup: r.backup, excluded: r.excluded, claude: r };
   }
   const lang = resolveLang(loadConfig());
   if (opts.trial ?? isTrial()) throw new Error(t(lang, 'trial_first'));
-  const file = toolSettingsPath(id, opts.scope, opts.cwd);
-  if (opts.scope === 'project' && sharedInGit(file)) throw new Error(t(lang, 'i_shared', { file: OTHERS[id].project.join('/'), cmd: `cowait install ${id}` }));
+  const file = own;
   const { settings, existed } = readSettings(file);
   const backup = existed ? backupSettings(file, opts.scope, opts.cwd) : undefined;
   ensureDir(path.dirname(file));

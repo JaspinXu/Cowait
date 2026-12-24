@@ -1,5 +1,6 @@
 import { paths } from './paths.js';
-import { readJson, writeJsonAtomic } from './fsutil.js';
+import fs from 'node:fs';
+import { readEdited, writeJsonAtomic } from './fsutil.js';
 
 export interface Config {
   /** UI language: auto-detected from the system locale unless set. */
@@ -115,8 +116,9 @@ export function parseSetting(key: keyof Config, raw: string): Config[keyof Confi
 }
 
 export function loadConfig(): Config {
-  const saved = readJson<Record<string, unknown> | null>(paths.config(), {}) ?? {};
-  const cfg: Record<string, unknown> = { ...DEFAULT_CONFIG, ...saved };
+  const { value, broken } = readEdited<Record<string, unknown>>(paths.config());
+  // Unreadable after a hand edit: the defaults, except that nothing you may have turned off for privacy is on.
+  const cfg: Record<string, unknown> = { ...DEFAULT_CONFIG, ...(broken ? { promptTitles: false } : value) };
   // A value of the wrong type means the default (older versions of `cowait config runCost` saved null).
   for (const [k, def] of Object.entries(DEFAULT_CONFIG)) {
     const v = cfg[k];
@@ -126,5 +128,7 @@ export function loadConfig(): Config {
 }
 
 export function saveConfig(cfg: Config): void {
+  // A file with a slip in it still holds your settings: keep it next to the new one.
+  if (readEdited(paths.config()).broken) fs.copyFileSync(paths.config(), paths.config() + '.broken');
   writeJsonAtomic(paths.config(), cfg, true);
 }

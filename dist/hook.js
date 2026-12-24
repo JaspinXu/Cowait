@@ -109,6 +109,19 @@ function readJson(file, fallback) {
     return fallback;
   }
 }
+function readEdited(file) {
+  let raw;
+  try {
+    raw = fs2.readFileSync(file, "utf8");
+  } catch (e) {
+    return { value: null, broken: e.code !== "ENOENT" };
+  }
+  try {
+    return { value: raw.trim() ? parseJson(raw) : null, broken: false };
+  } catch {
+    return { value: null, broken: true };
+  }
+}
 function pause(ms) {
   try {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -772,6 +785,8 @@ var READERS = new Set(
 var GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
 var operands = (args) => args.filter((w) => !w.startsWith("-"));
 var WRITES_WITH = {
+  fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)),
+  // -x, -X: a command for every file found
   git: (args) => !GIT_READERS.has(operands(args)[0] ?? "") || args.some((w) => w.startsWith("--output")),
   sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith("--in-place")),
   find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
@@ -786,7 +801,7 @@ var HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
 function readOnlyCommand(command) {
   const cmd = command.replace(HARMLESS_REDIRECT, " ");
   if (!cmd.trim() || /[>`{]|\$\(/.test(cmd)) return false;
-  for (const part of cmd.split(/&&|\|\||;|\||\n/)) {
+  for (const part of cmd.split(/&&|\|\||[;|&\n]/)) {
     const words = part.trim().split(/\s+/).filter(Boolean);
     while (words.length && /^(?:\w+=.*|command|time|env|-i|--ignore-environment)$/.test(words[0])) words.shift();
     if (!words.length) continue;
@@ -826,26 +841,37 @@ function diffPath(line) {
   if (p.startsWith('"') && p.endsWith('"')) p = unquote(p.slice(1, -1));
   return p.replace(/^b\//, "");
 }
-function parseDiff(out) {
+function parseDiff(out, bases = /* @__PURE__ */ new Map()) {
   const files = /* @__PURE__ */ new Map();
   let hunks = null;
   let cur = null;
+  let base = "";
+  const add = (file, what) => {
+    files.set(file, what);
+    if (base) bases.set(file, base);
+  };
   for (const raw of out.split("\n")) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
     if (line.startsWith("diff --git ")) {
       hunks = null;
       cur = null;
+      base = "";
+      continue;
+    }
+    const index = !hunks && /^index ([0-9a-f]+)\.\./.exec(line);
+    if (index) {
+      base = /^0+$/.test(index[1]) ? "" : index[1].slice(0, 12);
       continue;
     }
     const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
     if (bin && !hunks) {
-      files.set(unquote(bin[1]), "binary");
+      add(unquote(bin[1]), "binary");
       continue;
     }
     if (!cur && line.startsWith("+++ ")) {
       if (line.startsWith("+++ /dev/null")) continue;
       hunks = [];
-      files.set(diffPath(line), hunks);
+      add(diffPath(line), hunks);
       continue;
     }
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
@@ -952,16 +978,28 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   const shown = changed.slice(0, MAX_SHELL_FILES);
   const tracked = shown.filter((c) => !c.untracked);
   let diffs = /* @__PURE__ */ new Map();
+  const bases = /* @__PURE__ */ new Map();
+  const tooLarge = /* @__PURE__ */ new Set();
   let noHead = false;
   if (tracked.length) {
-    const d = run(["diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U3", "HEAD", "--", ...tracked.map((c) => c.rel)]);
-    if (d.status === 0 && typeof d.stdout === "string") diffs = parseDiff(d.stdout);
+    const diff = (files) => run(["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index", "--src-prefix=a/", "--dst-prefix=b/", "-U3", "HEAD", "--", ...files.map((c) => c.rel)]);
+    let d = diff(tracked);
+    if (overflowed(d)) {
+      for (const c of tracked) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
+      const rest = tracked.filter((c) => !tooLarge.has(c.rel));
+      if (rest.length) d = diff(rest);
+      if (!rest.length || overflowed(d)) {
+        for (const c of rest) tooLarge.add(c.rel);
+        d = { ...d, status: 0, stdout: "", error: void 0, signal: null };
+      }
+    }
+    if (d.status === 0 && typeof d.stdout === "string") diffs = parseDiff(d.stdout, bases);
     else if (!d.error && !d.signal && run(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1) noHead = true;
     else diffs = null;
   }
   const edits = [];
   for (const c of shown) {
-    const info = c.untracked || noHead ? newFileEdit(root, c) : diffs ? changedFileEdit(root, c, diffs.get(c.rel)) : null;
+    const info = c.untracked || noHead ? newFileEdit(root, c) : tooLarge.has(c.rel) ? { ...cardBase(root, c), noText: "large" } : diffs ? changedFileEdit(root, c, diffs.get(c.rel), bases.get(c.rel)) : null;
     if (info) edits.push(info);
   }
   for (const dir of nested) {
@@ -970,8 +1008,10 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   }
   return edits;
 }
+var overflowed = (r) => r.error?.code === "ENOBUFS";
+var cardBase = (root, c) => ({ file: safeText(path6.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) });
 function newFileEdit(root, c) {
-  const base = { file: safeText(path6.join(root, c.rel)), kind: "shell", created: true, mtime: Math.floor(c.mtime) };
+  const base = { ...cardBase(root, c), created: true };
   if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
   let buf;
   try {
@@ -984,8 +1024,8 @@ function newFileEdit(root, c) {
   if (lines.length && lines[lines.length - 1] === "") lines.pop();
   return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }]);
 }
-function changedFileEdit(root, c, hunks) {
-  const base = { file: safeText(path6.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) };
+function changedFileEdit(root, c, hunks, against) {
+  const base = { ...cardBase(root, c), ...against ? { base: against } : {} };
   if (hunks === "binary" || hunks?.length && headIsBinary(path6.join(root, c.rel))) return { ...base, noText: "binary" };
   return hunks?.length ? withPatch(base, hunks) : null;
 }
@@ -1161,8 +1201,8 @@ function forgetMarks(now) {
   });
 }
 function hookConfig() {
-  const c = readJson(paths.config(), {});
-  return { relay: c.feedback !== false, titles: c.promptTitles !== false };
+  const { value: c, broken } = readEdited(paths.config());
+  return { relay: c?.feedback !== false, titles: !broken && c?.promptTitles !== false };
 }
 var nothing = (out = null) => ({ out, delivered: () => void 0, failed: () => void 0 });
 function handleHook(raw, now = Date.now(), agent = "claude") {

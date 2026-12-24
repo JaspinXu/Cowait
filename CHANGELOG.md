@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+**What is on the card is what you approve**
+- **A second command on the same file is shown before it counts as seen.** When Claude changed a file with a command and then again with another, the card kept the first change on screen while you could already approve both. It now redraws, and the time it has to be on screen starts over.
+- **A change Claude committed halfway through the turn stays on the card.** The next command on that file replaced it with what came after the commit.
+- **One very large changed file no longer hides the others.** The diff ran into its size limit and every file of that command came without its lines; now only the large one does.
+- Commands run by `fd -x` / `fd --exec`, and those before a single `&`, count as commands that can change files. Personal git settings for diff prefixes (`diff.noprefix`, `diff.mnemonicPrefix`) no longer change what a card shows.
+
+**Nothing you typed is lost**
+- **A note that cannot be saved stays in the line**, and the panel says so. A full disk or a locked folder used to close the panel. A setting that cannot be saved says so too.
+- **A slip in `config.json` no longer turns prompt titles back on.** With the file unreadable, Cowait used its defaults, and those keep the first line of your messages. It now keeps none until the file is fixed, `cowait doctor` says what is wrong, and changing a setting in the panel first saves your file as `config.json.broken`.
+
+**Install and uninstall**
+- **`cowait uninstall` and `cowait doctor` say when a settings file with Cowait's hooks in it cannot be edited** (comments, a trailing comma), instead of reporting that all is removed. One tool's broken file no longer stops the others from being cleaned up.
+- Claude Code's project settings are not written to either when they are committed to git, as with the other tools.
+
 ## 1.5.1 · 2026-12-24
 
 - **Gemini CLI: a note that catches it as it stops no longer opens a turn of its own.** Gemini CLI hands such a note back as a new message, and the panel showed it as one of yours, titled "[Cowait] While you were working…". The real Gemini CLI and Qwen Code now run in Cowait's tests, with a stand-in for the model.

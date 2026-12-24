@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { dataDir, paths } from './paths.js';
-import { appendLine, ensureDir, readJson } from './fsutil.js';
+import { appendLine, ensureDir, readEdited } from './fsutil.js';
 import { agentFromArgs, conversationOf, noteReply, quietReply, readPayload, takesNotes, type AgentId, type Phase } from './agents.js';
 import { SHELL_TOOLS, toEvent, type IEvent } from './events.js';
 import { shellEdits } from './shelledits.js';
@@ -90,8 +90,9 @@ function forgetMarks(now: number): void {
 
 /** The two settings the hook cares about, read once per call. */
 function hookConfig(): { relay: boolean; titles: boolean } {
-  const c = readJson<{ feedback?: boolean; promptTitles?: boolean }>(paths.config(), {});
-  return { relay: c.feedback !== false, titles: c.promptTitles !== false };
+  const { value: c, broken } = readEdited<{ feedback?: boolean; promptTitles?: boolean }>(paths.config());
+  // Unreadable after a hand edit: it may say promptTitles: false, so not a word of yours is kept.
+  return { relay: c?.feedback !== false, titles: !broken && c?.promptTitles !== false };
 }
 
 /**

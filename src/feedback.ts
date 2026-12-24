@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { dataDir, paths, within } from './paths.js';
-import { ensureDir, parseJson, privateMode } from './fsutil.js';
+import { ensureDir, parseJson, privateMode, renamePatiently } from './fsutil.js';
 
 export interface Note {
   id: string;
@@ -68,13 +68,19 @@ function isFor(note: Note, cwd: string | undefined, sid: string | undefined, now
   return within(cwd, note.cwd);
 }
 
+/** Throws when the note cannot be written (a full disk, say): the panel keeps the text and says so. */
 export function addNote(note: Note): void {
   const dir = paths.feedback();
   ensureDir(dir);
   const file = path.join(dir, `${note.t}-${note.id}.json`);
   const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(note), { mode: privateMode(tmp, 'file') });
-  fs.renameSync(tmp, file);
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(note), { mode: privateMode(tmp, 'file') });
+    renamePatiently(tmp, file);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 function noteFiles(): string[] {

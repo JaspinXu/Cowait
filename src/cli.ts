@@ -10,7 +10,7 @@ import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, ty
 import { resolveLang, saidOf, setAgents, t, fmtAgo, type Lang } from './i18n.js';
 import { colorAllowed } from './text.js';
 import { dataDir, packageRoot, paths } from './paths.js';
-import { ensureDir, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
+import { ensureDir, readEdited, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, chooseDeck, currentState, dropQuitRequest, LOCK_BEAT_MS, loadState, lockHolder, openState, quitRequested, releaseLock, requestQuit, saveState, touchLock } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
@@ -27,6 +27,7 @@ import {
   readClaudeSettings,
   showExec,
   type HookExec,
+  HOOK_MARK,
   type HooksOff,
   type Scope,
 } from './install.js';
@@ -47,6 +48,7 @@ import {
   toolStatus,
   trustStep,
   uninstallTool,
+  unreadableHooks,
 } from './tools.js';
 import { statusLine } from './statusline.js';
 import { aiErrorText, apiHost, detectProvider, providerLabel } from './learn/llm.js';
@@ -421,6 +423,12 @@ async function cmdInstall(args: string[], lang: Lang): Promise<void> {
   console.log(`\n${zh ? '下一步：' : 'Next:'}\n${steps.map((s, i) => `  ${i + 1}. ${s}`).join('\n')}\n`);
 }
 
+/** Hooks in a settings file that is not plain JSON (see unreadableHooks): what to do about it. */
+const cannotRead = (file: string, zh: boolean) =>
+  zh
+    ? `${file} 里还有 Cowait 的 hooks，但这个文件不是标准 JSON（可能写了注释），所以没有动它。请删掉带 ${HOOK_MARK} 的那几项，或去掉注释后再运行一次`
+    : `${file} still has Cowait's hooks, but it is not plain JSON (a comment, perhaps), so it was left alone. Delete the entries with ${HOOK_MARK} in them, or remove the comments and run this again`;
+
 /**
  * Every place Cowait installs to: the user settings and this folder's project settings (the
  * welcome screen's default) of every tool, so `cowait uninstall` before removing Cowait leaves no
@@ -433,9 +441,23 @@ function cmdUninstall(args: string[], lang: Lang): void {
   const named = toolsIn(args);
   for (const id of named.length ? named : AGENT_IDS)
     for (const scope of scopes) {
+      const stuck = unreadableHooks(id, scope);
+      if (stuck) {
+        bad(cannotRead(stuck, zh));
+        process.exitCode = 1;
+        continue;
+      }
       // Settings of a tool nobody hooked up are not worth a line, except Claude Code's (or one asked for).
       if (id !== 'claude' && !named.length && !toolStatus(id, scope).installed.length) continue;
-      const r = uninstallTool(id, { scope });
+      let r: ReturnType<typeof uninstallTool>;
+      try {
+        r = uninstallTool(id, { scope });
+      } catch (e: any) {
+        // One tool's broken settings do not keep the hooks of the others in place.
+        bad(`${AGENTS[id].product}: ${e?.message ?? e}`);
+        process.exitCode = 1;
+        continue;
+      }
       if (r.changed) ok(zh ? `已从 ${r.file} 移除 Cowait 的 hooks（其他配置原样保留）` : `Removed Cowait hooks from ${r.file} (everything else untouched)`);
       if (r.backup) ok(`${zh ? '原文件已备份到' : 'backup'}: ${r.backup}`);
       if (!r.changed) info(zh ? `${r.file} 里没有 Cowait 的配置` : `No Cowait entries in ${r.file}`);
@@ -538,7 +560,9 @@ async function cmdDoctor(lang: Lang): Promise<void> {
     const trust = trustStep(st.id, st.scope);
     if (trust) info(t(lang, trust));
   }
-  const free = found.filter((id) => id !== 'claude' && !otherStatus.some((x) => x.id === id));
+  const stuck = AGENT_IDS.flatMap((id) => (['user', 'project'] as Scope[]).map((scope) => ({ id, file: unreadableHooks(id, scope) }))).filter((x) => x.file);
+  for (const x of stuck) bad(cannotRead(x.file!, zh));
+  const free = found.filter((id) => id !== 'claude' && !otherStatus.some((x) => x.id === id) && !stuck.some((x) => x.id === id));
   if (free.length) info(zh ? `还能接入 ${toolNames(free, lang)}：cowait install ${free.join(' ')}` : `Can also hook up ${toolNames(free, lang)}: cowait install ${free.join(' ')}`);
   const cv = claudeVersion();
   // sh runs a one-line hook fine, and a Claude Code too old for exec form needs one (the version line says so).
@@ -568,6 +592,12 @@ async function cmdDoctor(lang: Lang): Promise<void> {
       );
   }
 
+  if (readEdited(paths.config()).broken)
+    bad(
+      zh
+        ? `${paths.config()} 不是有效的 JSON，正在用默认设置（消息标题先关着）：改好它，或删掉它`
+        : `${paths.config()} is not valid JSON, so the defaults apply (with prompt titles off): fix it, or delete it`,
+    );
   try {
     ensureDir(dataDir());
     fs.accessSync(dataDir(), fs.constants.W_OK);
