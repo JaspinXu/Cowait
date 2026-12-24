@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.2 · 2026-12-24
 
 **What is on the card is what you approve**
 - **A second command on the same file is shown before it counts as seen.** When Claude changed a file with a command and then again with another, the card kept the first change on screen while you could already approve both. It now redraws, and the time it has to be on screen starts over.
