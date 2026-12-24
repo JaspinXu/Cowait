@@ -308,7 +308,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
       {title}
       <Text> </Text>
       {run?.phase === 'dead' ? <Text color="red">{t(lang, 'gm_dead', { f: run.floor })}</Text> : null}
-      {run?.phase === 'victory' ? <Text color="green">{t(lang, 'gm_victory', { e: ECON.winEnergy })}</Text> : null}
+      {run?.phase === 'victory' ? <Text color="green">{t(lang, 'gm_victory', { e: ECON.winEnergy * (run.overtime ? 2 : 1) })}</Text> : null}
       {!run ? (
         <>
           <Para text={t(lang, 'gm_intro')} width={width - 1} />

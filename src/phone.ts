@@ -24,7 +24,6 @@ export type PhoneTool = 'pane' | 'mirroring' | 'scrcpy';
 
 export const PANE_URL = 'https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/latest';
 export const APPLE_DEVICES_URL = 'ms-windows-store://pdp/?productid=9NP83LWLPZ9K';
-export const SCRCPY_URL = 'https://github.com/Genymobile/scrcpy#get-the-app';
 const ACCESSIBILITY_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility';
 const MIRRORING_APP = '/System/Applications/iPhone Mirroring.app';
 

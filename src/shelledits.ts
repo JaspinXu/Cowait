@@ -59,6 +59,9 @@ const READERS = new Set(
 /** git subcommands that leave the working tree alone. */
 const GIT_READERS = new Set(['status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'blame', 'grep', 'describe', 'shortlog', 'reflog', 'remote', 'fetch', 'branch', 'tag', 'cat-file', 'rev-list', 'merge-base', 'config', 'help', 'version', 'whatchanged']);
 
+/** One sed command that only prints: `10,20p`, `$d`, `/x/p`, `s/a/b/g`. */
+const PLAIN_SED = /^(['"]?)(?:(?:(?:\d+|\$)(?:,(?:\d+|\$))?|\/[^/\\]*\/)?[pdq=]|s\/(?:[^/\\]|\\.)*\/(?:[^/\\]|\\.)*\/[gpI\d]*)\1$/;
+
 const operands = (args: string[]) => args.filter((w) => !w.startsWith('-'));
 /** Readers that write a file after all when given these arguments. */
 const WRITES_WITH: Record<string, (args: string[]) => boolean> = {
@@ -69,7 +72,8 @@ const WRITES_WITH: Record<string, (args: string[]) => boolean> = {
     if (sub === 'config' && args.some((w) => w === '-f' || w === '--file' || w.startsWith('--file='))) return true;
     return false;
   },
-  sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith('--in-place')),
+  // `w out.txt`, `s/a/b/w out.txt` and GNU's `e` hide in the script itself: only the plain forms are sure to read.
+  sed: (args) => args.some((w) => w.startsWith('-') && !/^-[nEru]+$/.test(w)) || !PLAIN_SED.test(operands(args)[0] ?? ''),
   find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
   sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
   tree: (args) => args.includes('-o'),

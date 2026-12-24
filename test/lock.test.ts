@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildSync } from 'esbuild';
-import { acquireLock, lockHolder, releaseLock, setAside, touchLock } from '../src/engine/store.js';
+import { acquireLock, clearLock, lockHolder, releaseLock, touchLock } from '../src/engine/store.js';
 import { tempDir, tempHome } from './helpers.js';
 
 /** A process that is certainly alive and is not this one: the test runner that started this worker. */
@@ -76,13 +76,28 @@ describe('panel lock', () => {
     expect(acquireLock()).toEqual({ ok: true });
   });
 
-  it('gives a lock back when it turns out to be a running panel’s, taken over a moment before', () => {
+  it('never moves a running panel’s lock, not even for a moment', () => {
+    // Taken aside and put back, there was an instant in which a third panel could make its own.
     writeLock(otherLivePid, 0);
-    setAside(lockFile());
+    const { ino } = fs.statSync(lockFile());
+    clearLock(lockFile());
     expect(lockHolder()).toBe(otherLivePid);
+    expect(fs.statSync(lockFile()).ino).toBe(ino);
     writeLock(otherLivePid, 60_000);
-    setAside(lockFile());
+    clearLock(lockFile());
     expect(fs.readdirSync(home).filter((f) => f.startsWith('panel.lock'))).toEqual([]);
+  });
+
+  it('only the panel holding the claim clears a dead lock; a claim left behind does not last', () => {
+    writeLock(otherLivePid, 60_000);
+    const claim = `${lockFile()}.takeover`;
+    fs.writeFileSync(claim, '');
+    clearLock(lockFile()); // another panel is at it
+    expect(fs.existsSync(lockFile())).toBe(true);
+    const at = new Date(Date.now() - 60_000);
+    fs.utimesSync(claim, at, at); // it died there
+    expect(acquireLock()).toEqual({ ok: true });
+    expect(fs.existsSync(claim)).toBe(false);
   });
 
   it('allows only one winner when multiple processes race to acquire the lock', async () => {

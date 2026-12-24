@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A long stretch of work with the panel closed is all there when you open it.** Past 8 MB the hook starts a new log; if the panel had read everything before it closed, the full log was skipped, and its changes never got a card.
+- **A note goes to the session you were writing to.** When another session started, or yours ended, while you were typing, the note could leave for the other project. And a note file another program had open for a moment could be handed to a session in any project.
+- **Files written by `sed`'s own `w` command get a card.** `sed -n 'w copy.js'` and `s/a/b/w out.txt` passed for commands that only read.
+- Windows: the install script works in a Windows PowerShell 5.1 started from PowerShell 7 (it could not find `Get-FileHash` there and stopped). Two installs running at the same time no longer delete each other's download, and if the new `cowait.exe` cannot be put in place, the old one goes back.
+- Three panels started at the same moment as one that had crashed could still end up with two running: a running panel's lock is now never moved at all.
+- Winning the Debug Dungeon in overtime says +10⚡, which is what it always paid. The help no longer describes iPhone buttons that only an old version of Pane has.
+
 ## 1.5.3 · 2026-12-24
 
 **What Claude's commands did, all of it**

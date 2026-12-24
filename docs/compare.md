@@ -56,5 +56,5 @@ Kickbacks.ai, spinyield, IdleAds and others replace the spinner text with sponso
 
 - You want reviews inside your IDE: an editor integration fits better.
 - You juggle many sessions and want a dashboard of all of them: try a session monitor.
-- You do not want anything added to Claude Code's settings: Cowait needs hooks (the panel's welcome page adds them for the current project only, `cowait install` for every project unless you pass `--project`; it backs up the file first, and `cowait uninstall` removes only its own entries).
+- You do not want anything added to Claude Code's settings: Cowait needs hooks (the panel's welcome page adds them for the current project with Enter, or for every project with `g`; `cowait install` for every project unless you pass `--project`; it backs up the file first, and `cowait uninstall` removes only its own entries).
 - You only want to see the diff: `/diff` is already built in.

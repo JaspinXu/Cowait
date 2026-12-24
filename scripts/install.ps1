@@ -31,8 +31,10 @@
   $dir = [IO.Path]::GetFullPath($dir)
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $exe = Join-Path $dir 'cowait.exe'
-  $tmp = Join-Path $dir 'cowait.download.exe'
-  $sums = Join-Path $dir 'SHA256SUMS.download'
+  # Names of our own: two installs at once must not take each other's half-written download.
+  $own = [Guid]::NewGuid().ToString('N')
+  $tmp = Join-Path $dir "cowait.download-$own.exe"
+  $sums = Join-Path $dir "SHA256SUMS.download-$own"
 
   try {
     Write-Host "Downloading $asset from $base"
@@ -44,15 +46,22 @@
       if ($line -match '^([0-9a-fA-F]{64})\s+\*?(\S+)\s*$' -and $Matches[2] -eq $asset) { $expected = $Matches[1].ToLowerInvariant() }
     }
     if (-not $expected) { throw "SHA256SUMS has no entry for $asset" }
-    $actual = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLowerInvariant()
+    # Not Get-FileHash: Windows PowerShell 5.1 started from PowerShell 7 cannot load the module it is in.
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($tmp)
+    try { $actual = -join ($sha.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') }) }
+    finally { $stream.Close(); $sha.Dispose() }
     if ($actual -ne $expected) { throw "Checksum mismatch for $asset (expected $expected, got $actual)" }
 
-    # A running cowait.exe (the panel, or a hook call in progress) cannot be overwritten, but it can be renamed.
-    if (Test-Path -LiteralPath $exe) {
-      try { Remove-Item -LiteralPath $exe -Force }
-      catch { Move-Item -LiteralPath $exe -Destination (Join-Path $dir ('cowait.old-{0}.exe' -f [DateTime]::UtcNow.Ticks)) -Force }
+    # A running cowait.exe (the panel, or a hook call in progress) cannot be overwritten, but it can be
+    # renamed. The old one goes back if the new one cannot take its place.
+    $old = Join-Path $dir "cowait.old-$own.exe"
+    if (Test-Path -LiteralPath $exe) { Move-Item -LiteralPath $exe -Destination $old }
+    try { Move-Item -LiteralPath $tmp -Destination $exe }
+    catch {
+      if ((Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath $exe)) { Move-Item -LiteralPath $old -Destination $exe }
+      throw
     }
-    Move-Item -LiteralPath $tmp -Destination $exe
   }
   finally {
     Remove-Item -LiteralPath $tmp, $sums -Force -ErrorAction SilentlyContinue

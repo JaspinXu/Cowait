@@ -29,7 +29,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.5.3** 已发布（2026-12-24；npm `cowait-cli`、GitHub Release 五个平台、官网）：**失败的命令改的文件以前没有卡片**，现在挂了 `PostToolUseFailure`（老用户要再跑一次 `cowait install`）；面板锁重写，经过见 `docs/history/2026-12-24-second-review.md`。1.5.2（同一天）是上一轮审查修的问题（卡片上看到的就是批准的、留言和设置写不进去时不丢，经过见 `docs/history/2026-12-24-review-pass.md`）。1.5.1（同一天）是用真的 AI 工具和真的安卓系统测出来的修复（Linux、macOS 的手机页，Gemini CLI 的留言）。1.5.0（2026-12-23）是别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页。之后的改动写进 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发** |
+| 版本 | **1.5.3** 已发布（2026-12-24；npm `cowait-cli`、GitHub Release 五个平台、官网）：**失败的命令改的文件以前没有卡片**，现在挂了 `PostToolUseFailure`（老用户要再跑一次 `cowait install`）；面板锁重写，经过见 `docs/history/2026-12-24-second-review.md`。**main 上有还没发的修复**（日志换代漏一整批、留言给错项目、安装脚本，见 `CHANGELOG.md` 的 Unreleased 和 `docs/history/2026-12-24-third-review.md`）。1.5.2（同一天）是上一轮审查修的问题（卡片上看到的就是批准的、留言和设置写不进去时不丢，经过见 `docs/history/2026-12-24-review-pass.md`）。1.5.1（同一天）是用真的 AI 工具和真的安卓系统测出来的修复（Linux、macOS 的手机页，Gemini CLI 的留言）。1.5.0（2026-12-23）是别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页。之后的改动写进 `CHANGELOG.md` 的 `## Unreleased`，**用户说发才发** |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）；`agents.yml` 用真的 Gemini CLI、Qwen Code 加假模型跑一轮（改了相关代码跑，每周也跑）；`phone.yml` 在 Linux 和 Mac 上用安卓模拟器 + 真的 scrcpy 测手机页（改了 `phone.ts` / `winctl.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
@@ -61,7 +61,7 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 - **改 `~/.claude/settings.json`（全局）之前必须得到用户明确同意。** 默认用 `--project`。别的工具的全局配置（`~/.codex/hooks.json` 等）一样。
 - **对外发布的动作先问用户**：npm publish、打 release tag、改 GitHub Pages 设置。改 `site/` 或 `docs/media` 推到 main 是正常提交（会自动部署）。发版流程见 [docs/maintainer.md](docs/maintainer.md)。
 - **仓库是公开的**：提交前确认没有密钥和隐私信息。Pane 那个问题已随 Pane 1.5.0 公开，只写它发行说明里有的内容，不写复现步骤。
-- **用户电脑上一切放 G 盘**（C 盘快满了）：npm 缓存 `G:\Cowait\.npm-cache`，录图临时文件 `data/.media`，草稿 `data/scratch`。
+- **用户电脑上一切放 G 盘**：npm 缓存 `G:\Cowait\.npm-cache`，录图临时文件 `data/.media`，草稿 `data/scratch`。
 - **`dist/` 已提交**：`src/` 和 `dist/` 一起提交，用户 `git pull` 就生效。
 - 每次改进：测试 → 提交 → **推到 GitHub**。提交身份 `Zhaobin Xu <sea.xuo@gmail.com>`，加你所在环境要求的 AI 署名行。
 - 仓库保持干净：不留过程文件和一次性脚本；删文件时说清删了哪些。

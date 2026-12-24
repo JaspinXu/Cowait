@@ -349,6 +349,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const [hint, setHint] = useState('');
   const [focusTurn, setFocusTurn] = useState<string | null>(null);
   const note = useLine();
+  /** Who the note being typed is for: whoever it was when the line opened, whatever starts or stops meanwhile. */
+  const noteTo = useRef<ReturnType<typeof noteTarget>>({});
   const lastSweep = useRef(0);
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -556,21 +558,23 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const cur = ref.current;
     let s: State | null = null;
     let sigs: Signal[] = [];
-    const { events, offset } = readNewEvents(cur.offset);
-    if (events.length || offset !== cur.offset) {
+    const { events, offset, logHead } = readNewEvents(cur);
+    if (events.length || offset !== cur.offset || logHead !== cur.logHead) {
       s = structuredClone(cur);
       s.offset = offset;
+      s.logHead = logHead;
       sigs = applyEvents(s, events);
     }
     const base = s ?? cur;
     let rotated = false;
     if (busySessions(base).length === 0) {
-      const r = rotateIfLarge(base.offset);
+      const r = rotateIfLarge(base);
       if (r.rotated) {
         rotated = true;
         s = s ?? structuredClone(cur);
         sigs = sigs.concat(applyEvents(s, r.events));
         s.offset = 0;
+        s.logHead = '';
       }
     }
     let archived = 0;
@@ -653,7 +657,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     const text = raw.trim();
     if (!text) return;
     const s = ref.current;
-    const { sid, cwd: noteCwd } = noteTarget(s);
+    const { sid, cwd: noteCwd } = noteTo.current;
     const id = newNoteId();
     const at = Date.now();
     try {
@@ -801,6 +805,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     } else if (input === 'm') {
       if (!cfgRef.current.feedback) showToast(t(lang, 'note_off'), 'yellow');
       else {
+        noteTo.current = noteTarget(ref.current);
         note.open();
         setTypingNow(true);
       }
@@ -914,7 +919,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     clearFocus: () => setFocusTurn(null),
   };
 
-  const target = noteOpen ? noteTarget(st) : {};
+  const target = noteOpen ? noteTo.current : {};
   const rule = '─'.repeat(Math.max(10, width - 1));
   const helpKey = t(lang, 'help_key');
   const footer =

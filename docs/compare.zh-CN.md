@@ -56,5 +56,5 @@ Kickbacks.ai、spinyield、IdleAds 等把转圈动画的文字换成赞助内容
 
 - 你想在 IDE 里审：编辑器集成更合适。
 - 你同时跑很多会话，想要一个总览看板：试试会话监控工具。
-- 你不想在 Claude Code 的配置里加任何东西：Cowait 需要 hooks（欢迎页里接入只对当前项目生效，`cowait install` 对所有项目生效，加 `--project` 只对当前项目；都会先备份配置文件，`cowait uninstall` 只删它自己加的条目）。
+- 你不想在 Claude Code 的配置里加任何东西：Cowait 需要 hooks（欢迎页里按 Enter 只对当前项目生效、按 `g` 对所有项目生效，`cowait install` 对所有项目生效，加 `--project` 只对当前项目；都会先备份配置文件，`cowait uninstall` 只删它自己加的条目）。
 - 你只想看 diff：`/diff` 已经自带了。

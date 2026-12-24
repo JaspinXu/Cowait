@@ -151,6 +151,8 @@ export interface State {
   v: 1;
   /** Bytes of events.jsonl already folded into this state. */
   offset: number;
+  /** Which log file `offset` is in (see `headOf` in store.ts): '' before any, null when an older version saved it. */
+  logHead: string | null;
   energy: number;
   coins: number;
   seq: number;
@@ -202,6 +204,7 @@ export function newState(): State {
   return {
     v: 1,
     offset: 0,
+    logHead: '',
     energy: 10,
     coins: 0,
     seq: 0,
@@ -290,6 +293,7 @@ export function normalizeState(raw: Partial<State> | null | undefined): State {
     ...base,
     ...raw,
     offset,
+    logHead: typeof raw.logHead === 'string' ? raw.logHead : null,
     energy: num(raw.energy, base.energy),
     coins: num(raw.coins, base.coins),
     seq: Math.max(0, num(raw.seq, base.seq)),

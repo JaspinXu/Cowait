@@ -817,6 +817,7 @@ var READERS = new Set(
   ].map((x) => x.toLowerCase())
 );
 var GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
+var PLAIN_SED = /^(['"]?)(?:(?:(?:\d+|\$)(?:,(?:\d+|\$))?|\/[^/\\]*\/)?[pdq=]|s\/(?:[^/\\]|\\.)*\/(?:[^/\\]|\\.)*\/[gpI\d]*)\1$/;
 var operands = (args) => args.filter((w) => !w.startsWith("-"));
 var WRITES_WITH = {
   fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)),
@@ -827,7 +828,8 @@ var WRITES_WITH = {
     if (sub === "config" && args.some((w) => w === "-f" || w === "--file" || w.startsWith("--file="))) return true;
     return false;
   },
-  sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith("--in-place")),
+  // `w out.txt`, `s/a/b/w out.txt` and GNU's `e` hide in the script itself: only the plain forms are sure to read.
+  sed: (args) => args.some((w) => w.startsWith("-") && !/^-[nEru]+$/.test(w)) || !PLAIN_SED.test(operands(args)[0] ?? ""),
   find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
   sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
   tree: (args) => args.includes("-o"),
@@ -1159,6 +1161,10 @@ function takeNotes(cwd, sid, now = Date.now()) {
     try {
       note = parseJson(text);
       if (!note || typeof note.text !== "string") throw new Error("not a note");
+      if (!isFor(note, cwd, sid, now)) {
+        fs4.rmSync(`${src}.claim`, { force: true });
+        continue;
+      }
       notes.push(note);
       files.push(f);
     } catch {

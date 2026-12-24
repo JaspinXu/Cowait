@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -135,6 +135,26 @@ describe('claiming a note', () => {
       expect(fs.readdirSync(path.join(home, 'feedback'))).toEqual([]);
     }
   }, 30_000);
+
+  it('a note whose first read failed still goes only to its own project', () => {
+    addNote({ id: 'n', t: 1, text: 'for the shop', cwd: '/work/shop' });
+    const read = fs.readFileSync;
+    let busy = true;
+    const spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((f: any, ...rest: any[]) => {
+      if (busy && String(f).endsWith('-n.json')) {
+        busy = false; // a virus scanner has it open, this once
+        throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+      }
+      return (read as any)(f, ...rest);
+    }) as typeof fs.readFileSync);
+    try {
+      expect(at('X', '/work/other', 'PostToolUse', 9, { tool_name: 'Read' })).toBeNull();
+      expect(busy).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(at('C', '/work/shop', 'PostToolUse', 10, { tool_name: 'Read' })).toContain('for the shop');
+  });
 
   it('a claim left by a hook that died is taken over after a minute', () => {
     addNote({ id: 'n', t: 1, text: 'left behind' });

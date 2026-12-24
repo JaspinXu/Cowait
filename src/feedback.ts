@@ -178,6 +178,11 @@ export function takeNotes(cwd?: string, sid?: string, now = Date.now()): Claim {
     try {
       note = parseJson<Note>(text);
       if (!note || typeof note.text !== 'string') throw new Error('not a note');
+      // The first read can fail (a scanner had the file open), and then nobody has asked whose it is.
+      if (!isFor(note, cwd, sid, now)) {
+        fs.rmSync(`${src}.claim`, { force: true });
+        continue;
+      }
       notes.push(note);
       files.push(f);
     } catch {

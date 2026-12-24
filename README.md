@@ -92,7 +92,7 @@ Once you have read Claude's changes, the panel fills the rest of the wait. Auto 
 <img src="docs/media/friday-en.png" alt="Friday Ship: Wednesday morning, Pip the AI coding agent admits the API it found doesn't exist; two choices, each showing which way it moves the four meters" width="80%">
 
 - **Friday Ship** (3 min a shift, one shift a day): a pixel-art visual novel. You're the new engineer at a five-person startup, and on Friday the first customer goes live. All week the CTO, the CEO, the on-call engineer, a senior who has seen it all, the customer and **Pip, the team's eager AI coding agent** bring you decisions, and you keep four meters (Code, Ship, Team, Trust) above zero. Choices come back days later: let Pip merge its own pull requests on Monday, and on Wednesday you find out what it did to the database. Ten endings. The first shift each day is free, and **Insight** (each choice shows which way it moves the meters) turns on once you have read 3 of Claude's real changes that day.
-- **Debug Dungeon** (10–20 min a run): a turn-based card roguelike down 6 floors of bugs. The **Heisenbug** dodges your first hit unless you `console.log` it first; your hand is **Rubber Duck**, **git bisect**, **Pair Programming**, **Friday Deploy**… Beat it and there is a harder overtime mode.
+- **Debug Dungeon** (10–20 min a run): a turn-based card roguelike down 6 floors of bugs. The **Heisenbug** dodges your first hit unless you `console.log` it first; your hand is **Rubber Duck**, **git bisect**, **Pair Programming**, **Friday Deploy**… For a harder run there is overtime (`o`), which pays double for a win.
 - **Stack Puzzle** (2–5 min): an old machine with only a stack; press buttons until the stack is exactly the goal. **One puzzle a day, the same for everyone**, with a spoiler-free result line to share.
 - **Code Sprint** (1 min): type 5 real lines of code, often the code Claude just wrote: one more look at it.
 
@@ -114,7 +114,7 @@ Reaching for your phone anyway? The Phone tab puts your Android screen on the ta
 
 - **Streak 🔥**: a day counts when you read one changed file, study 5 cards or solve the daily puzzle. Playing alone does not count. The 🔥 in the header turns grey while today is still open.
 - **Daily quests**: three a day, one each for reviewing, learning and playing, +2⚡ each.
-- **Levels and 24 achievements**: XP only comes from useful things (files read, problems flagged, cards studied, puzzles solved, shifts worked), from Intern to Legendary Engineer.
+- **Levels and 24 achievements**: XP comes from reviewing, studying and getting somewhere in the games, never from how long you waited; from Intern to Legendary Engineer.
 - **Weekly recap**: the first time you open the panel in a new week, how many turns Claude worked last week, how much of it you read and how many problems you caught.
 - **Settings** (language, bell, auto-switching, note relay, turn titles, update checks, motion, mouse) are on the Me tab too.
 
@@ -190,7 +190,7 @@ Removed Cowait first? Then Claude Code shows a hook error on every event, becaus
 | Gemini CLI | `cowait install gemini` | |
 | Qwen Code | `cowait install qwen` | for a single project it asks you to approve the hooks on its next start |
 
-`cowait install all` hooks up every one on your machine; add `--project` for this folder only. The latest Gemini CLI and Qwen Code are tested every week as the real programs, on Windows, macOS and Linux, with a stand-in for the model: edits, commands and notes all arrive. With Antigravity (`agy` 1.6.4), a real turn was tried on Windows: edits, a new file, commands (one that failed too) and a note all arrive.
+`cowait install all` hooks up every one on your machine; add `--project` for this folder only. The latest Gemini CLI and Qwen Code are tested every week as the real programs, on Windows, macOS and Linux, with a stand-in for the model: edits, commands and notes all arrive. With Antigravity (`agy` 1.6.4), a real turn was tried on Windows: edits, a new file, commands (one that failed too) and a note all arrive. If something is off, [tell us](https://github.com/JaspinXu/Cowait/issues).
 
 **Terminals.** The panel runs in any terminal with 40 columns to spare. What differs is who opens the pane:
 

@@ -777,7 +777,7 @@ function helpText(lang, env2) {
             ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\uFF0Co \u5728\u7F16\u8F91\u5668\u91CC\u6253\u5F00\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
             ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
             ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
-            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002iPhone \u5728\u9762\u677F\u4E0A\u65F6\uFF0C\u4E0A\u9762\u4E00\u6392\u662F\u624B\u673A\u6309\u952E\u548C\u622A\u56FE\u3002"],
+            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002"],
             ["\u6211", "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u3001\u6210\u5C31\u3001\u8BBE\u7F6E\u3002"]
           ]
         },
@@ -806,7 +806,7 @@ function helpText(lang, env2) {
           ["Review", "Each turn's files. y fine, n write Claude a line, Y whole turn, o open in your editor. Only what you read counts."],
           ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
           ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
-          ["Phone", "Your phone on (or beside) the panel while Claude works. With an iPhone on the panel, the row above it has its buttons and a screenshot."],
+          ["Phone", "Your phone on (or beside) the panel while Claude works."],
           ["Me", "Level, streak, quests, achievements, settings."]
         ]
       },
@@ -855,7 +855,7 @@ var init_i18n = __esm({
     S = {
       zh: {
         brand: "Cowait",
-        explain_wallet: "\u26A1 \u80FD\u91CF\uFF1A\u8BA4\u771F\u5BA1\u6539\u52A8\u3001\u5237\u5361\u3001\u505A\u4EFB\u52A1\u8D5A\uFF0C\u7528\u6765\u73A9\u6E38\u620F\n\u{1F4B0} \u91D1\u5E01\uFF1AClaude \u6BCF\u8F6E +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7 +10",
+        explain_wallet: "\u26A1 \u80FD\u91CF\uFF1A\u8BA4\u771F\u5BA1\u6539\u52A8\u3001\u5237\u5361\u3001\u505A\u4EFB\u52A1\u8D5A\uFF0C\u7528\u6765\u73A9\u6E38\u620F\n\u{1F4B0} \u91D1\u5E01\uFF1AClaude \u5E72\u6D3B\u7684\u6BCF\u4E00\u8F6E +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7 +10",
         st_busy: "Claude \u5DE5\u4F5C\u4E2D",
         st_idle: "Claude \u5728\u7B49\u4F60",
         st_attention: "Claude \u5728\u7B49\u4F60\u786E\u8BA4",
@@ -1318,7 +1318,7 @@ var init_i18n = __esm({
       },
       en: {
         brand: "Cowait",
-        explain_wallet: "\u26A1 energy: earned by reading changes and cards; buys games\n\u{1F4B0} coins: +3 per turn, +10 if tests pass",
+        explain_wallet: "\u26A1 energy: earned by reading changes and cards; buys games\n\u{1F4B0} coins: +3 per working turn, +10 if tests pass",
         st_busy: "Claude is working",
         st_idle: "Claude is waiting for you",
         st_attention: "Claude needs your approval",
@@ -2148,6 +2148,7 @@ function newState() {
   return {
     v: 1,
     offset: 0,
+    logHead: "",
     energy: 10,
     coins: 0,
     seq: 0,
@@ -2229,6 +2230,7 @@ function normalizeState(raw) {
     ...base,
     ...raw,
     offset,
+    logHead: typeof raw.logHead === "string" ? raw.logHead : null,
     energy: num(raw.energy, base.energy),
     coins: num(raw.coins, base.coins),
     seq: Math.max(0, num(raw.seq, base.seq)),
@@ -3267,6 +3269,7 @@ var init_reducer = __esm({
 });
 
 // src/engine/store.ts
+import { createHash } from "node:crypto";
 import fs5 from "node:fs";
 import path6 from "node:path";
 function readStateFile(file) {
@@ -3305,10 +3308,11 @@ function loadState() {
 function currentState(now = Date.now()) {
   const s = loadState();
   for (let i = 0; i < 20; i++) {
-    const { events, offset } = readNewEvents(s.offset);
-    if (!events.length && offset === s.offset) break;
+    const { events, offset, logHead } = readNewEvents(s);
+    if (!events.length && offset === s.offset && logHead === s.logHead) break;
     applyEvents(s, events);
     s.offset = offset;
+    s.logHead = logHead;
   }
   sweep(s, now);
   return s;
@@ -3407,19 +3411,46 @@ function readChunk(file, offset, max) {
     fs5.closeSync(fd);
   }
 }
-function readNewEvents(offset, max = READ_MAX) {
-  const file = paths.events();
-  const size = sizeOf(file);
-  if (size === offset) return { events: [], offset };
-  if (size < offset || !endsLine(file, offset)) {
-    const prev = paths.eventsPrev();
-    const rest = sizeOf(prev) - offset;
-    const events = offset > 0 && rest > 0 && rest <= PREV_MAX && endsLine(prev, offset) ? readChunk(prev, offset, PREV_MAX).events : [];
-    return { events, offset: 0 };
+function headOf(file) {
+  try {
+    const fd = fs5.openSync(file, "r");
+    try {
+      const b = Buffer.alloc(HEAD_BYTES);
+      const n = fs5.readSync(fd, b, 0, HEAD_BYTES, 0);
+      const nl = b.subarray(0, n).indexOf(10);
+      if (nl < 0 && n < HEAD_BYTES) return "";
+      return createHash("sha1").update(b.subarray(0, nl < 0 ? n : nl)).digest("hex").slice(0, 16);
+    } finally {
+      fs5.closeSync(fd);
+    }
+  } catch {
+    return "";
   }
-  return readChunk(file, offset, max);
 }
-function rotateIfLarge(offset) {
+function placeOf(offset, file, prev) {
+  for (const f2 of [file, prev]) if (offset > 0 && sizeOf(f2) >= offset && endsLine(f2, offset)) return { offset, logHead: headOf(f2) };
+  return { offset: 0, logHead: headOf(file) || null };
+}
+function readNewEvents(at, max = READ_MAX) {
+  const file = paths.events();
+  const prev = paths.eventsPrev();
+  const now = headOf(file);
+  let { offset, logHead } = at.logHead === null ? placeOf(at.offset, file, prev) : at;
+  if (logHead !== null && logHead !== now) {
+    const old = headOf(prev);
+    if (old) {
+      if (old !== logHead) offset = 0;
+      const r = readChunk(prev, offset, max);
+      if (r.offset !== offset) return { ...r, logHead: old };
+      logHead = old;
+    }
+    if (!now) return { events: [], offset, logHead };
+    offset = 0;
+  }
+  if (offset > sizeOf(file) || !endsLine(file, offset)) offset = 0;
+  return { ...readChunk(file, offset, max), logHead: now || logHead };
+}
+function rotateIfLarge({ offset, logHead }) {
   const file = paths.events();
   let size = 0;
   try {
@@ -3427,7 +3458,7 @@ function rotateIfLarge(offset) {
   } catch {
     return { events: [], rotated: false };
   }
-  if (size < ROTATE_BYTES || offset < size) return { events: [], rotated: false };
+  if (size < ROTATE_BYTES || offset < size || logHead !== headOf(file)) return { events: [], rotated: false };
   const old = `${file}.${Date.now()}.old`;
   try {
     fs5.renameSync(file, old);
@@ -3528,24 +3559,22 @@ function beingWritten(file) {
     return false;
   }
 }
-function setAside(file) {
-  const aside = `${file}.${process.pid}.old`;
+function clearLock(file) {
+  const claim = `${file}.takeover`;
   try {
-    fs5.renameSync(file, aside);
+    fs5.writeFileSync(claim, "", { flag: "wx" });
   } catch {
+    try {
+      if (Date.now() - fs5.statSync(claim).mtimeMs > LOCK_FILL_MS) drop(claim);
+    } catch {
+    }
     return;
   }
-  if (lockHolder(aside)) {
-    try {
-      fs5.linkSync(aside, file);
-    } catch {
-      try {
-        fs5.copyFileSync(aside, file, fs5.constants.COPYFILE_EXCL);
-      } catch {
-      }
-    }
+  try {
+    if (!lockHolder(file) && !beingWritten(file)) drop(file);
+  } finally {
+    drop(claim);
   }
-  drop(aside);
 }
 function acquireLock() {
   ensureDir(dataDir());
@@ -3557,7 +3586,7 @@ function acquireLock() {
     if (holder) return { ok: false, pid: holder };
     if (beingWritten(file)) pause(25);
     else {
-      setAside(file);
+      clearLock(file);
       pause(5);
     }
   } while (Date.now() < end);
@@ -3581,7 +3610,7 @@ function releaseLock() {
     }
   }
 }
-var backupOf, LOCK_WAIT_MS, deckRequest, stamp, READ_MAX, PREV_MAX, ROTATE_BYTES, quitRequest, LOCK_BEAT_MS, LOCK_STALE_MS, LOCK_FILL_MS;
+var backupOf, LOCK_WAIT_MS, deckRequest, stamp, READ_MAX, PREV_MAX, HEAD_BYTES, ROTATE_BYTES, quitRequest, LOCK_BEAT_MS, LOCK_STALE_MS, LOCK_FILL_MS;
 var init_store = __esm({
   "src/engine/store.ts"() {
     "use strict";
@@ -3600,6 +3629,7 @@ var init_store = __esm({
     };
     READ_MAX = 4 * 1024 * 1024;
     PREV_MAX = 8 * 1024 * 1024;
+    HEAD_BYTES = 200;
     ROTATE_BYTES = 2 * 1024 * 1024;
     quitRequest = () => path6.join(dataDir(), "panel.quit");
     LOCK_BEAT_MS = 1e4;
@@ -4588,6 +4618,10 @@ function takeNotes(cwd2, sid, now = Date.now()) {
     try {
       note = parseJson(text);
       if (!note || typeof note.text !== "string") throw new Error("not a note");
+      if (!isFor(note, cwd2, sid, now)) {
+        fs10.rmSync(`${src}.claim`, { force: true });
+        continue;
+      }
       notes.push(note);
       files.push(f2);
     } catch {
@@ -28416,7 +28450,7 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     title,
     /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
     run?.phase === "dead" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "red", children: t(lang, "gm_dead", { f: run.floor }) }) : null,
-    run?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy }) }) : null,
+    run?.phase === "victory" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "green", children: t(lang, "gm_victory", { e: ECON.winEnergy * (run.overtime ? 2 : 1) }) }) : null,
     !run ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "gm_intro"), width: width - 1 }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Para, { text: t(lang, "gm_intro2"), width: width - 1, color: "gray" })
@@ -31709,6 +31743,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   const [hint2, setHint] = (0, import_react41.useState)("");
   const [focusTurn, setFocusTurn] = (0, import_react41.useState)(null);
   const note = useLine();
+  const noteTo = (0, import_react41.useRef)({});
   const lastSweep = (0, import_react41.useRef)(0);
   const modeRef = (0, import_react41.useRef)(mode);
   modeRef.current = mode;
@@ -31878,21 +31913,23 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     const cur = ref.current;
     let s = null;
     let sigs = [];
-    const { events, offset } = readNewEvents(cur.offset);
-    if (events.length || offset !== cur.offset) {
+    const { events, offset, logHead } = readNewEvents(cur);
+    if (events.length || offset !== cur.offset || logHead !== cur.logHead) {
       s = structuredClone(cur);
       s.offset = offset;
+      s.logHead = logHead;
       sigs = applyEvents(s, events);
     }
     const base = s ?? cur;
     let rotated = false;
     if (busySessions(base).length === 0) {
-      const r = rotateIfLarge(base.offset);
+      const r = rotateIfLarge(base);
       if (r.rotated) {
         rotated = true;
         s = s ?? structuredClone(cur);
         sigs = sigs.concat(applyEvents(s, r.events));
         s.offset = 0;
+        s.logHead = "";
       }
     }
     let archived = 0;
@@ -31965,7 +32002,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     const text = raw.trim();
     if (!text) return;
     const s = ref.current;
-    const { sid, cwd: noteCwd } = noteTarget(s);
+    const { sid, cwd: noteCwd } = noteTo.current;
     const id = newNoteId();
     const at = Date.now();
     try {
@@ -32094,6 +32131,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     } else if (input === "m") {
       if (!cfgRef.current.feedback) showToast(t(lang, "note_off"), "yellow");
       else {
+        noteTo.current = noteTarget(ref.current);
         note.open();
         setTypingNow(true);
       }
@@ -32205,7 +32243,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     focusTurn,
     clearFocus: () => setFocusTurn(null)
   };
-  const target = noteOpen ? noteTarget(st) : {};
+  const target = noteOpen ? noteTo.current : {};
   const rule = "\u2500".repeat(Math.max(10, width - 1));
   const helpKey = t(lang, "help_key");
   const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? t(lang, "wl_mouse") : typing2 ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
@@ -32773,7 +32811,7 @@ init_fsutil();
 import fs9 from "node:fs";
 import path11 from "node:path";
 import { spawnSync as spawnSync3 } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 var MAX_SHELL_FILES = 40;
 var SLACK_MS = 1500;
 var GIT_TIMEOUT_MS = 2500;
@@ -32889,6 +32927,7 @@ var READERS = new Set(
   ].map((x) => x.toLowerCase())
 );
 var GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
+var PLAIN_SED = /^(['"]?)(?:(?:(?:\d+|\$)(?:,(?:\d+|\$))?|\/[^/\\]*\/)?[pdq=]|s\/(?:[^/\\]|\\.)*\/(?:[^/\\]|\\.)*\/[gpI\d]*)\1$/;
 var operands = (args) => args.filter((w) => !w.startsWith("-"));
 var WRITES_WITH = {
   fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)),
@@ -32899,7 +32938,8 @@ var WRITES_WITH = {
     if (sub === "config" && args.some((w) => w === "-f" || w === "--file" || w.startsWith("--file="))) return true;
     return false;
   },
-  sed: (args) => args.some((w) => /^-[a-z]*i/i.test(w) || w.startsWith("--in-place")),
+  // `w out.txt`, `s/a/b/w out.txt` and GNU's `e` hide in the script itself: only the plain forms are sure to read.
+  sed: (args) => args.some((w) => w.startsWith("-") && !/^-[nEru]+$/.test(w)) || !PLAIN_SED.test(operands(args)[0] ?? ""),
   find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
   sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
   tree: (args) => args.includes("-o"),
@@ -33021,7 +33061,7 @@ function headIsBinary(file) {
   }
 }
 function slowMarker(root) {
-  return path11.join(dataDir(), "slowgit", createHash("sha1").update(path11.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+  return path11.join(dataDir(), "slowgit", createHash2("sha1").update(path11.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
 }
 function recentTimeouts(root, now) {
   const times = readJson(slowMarker(root), []);

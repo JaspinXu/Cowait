@@ -1,4 +1,5 @@
 /** Disk I/O for the panel: state file, incremental event reading, log rotation, single-instance lock. */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { paths } from '../paths.js';
@@ -71,10 +72,11 @@ export function currentState(now = Date.now()): State {
   const s = loadState();
   // Drain rotated logs (events.1.jsonl + events.jsonl) and backlogs larger than READ_MAX.
   for (let i = 0; i < 20; i++) {
-    const { events, offset } = readNewEvents(s.offset);
-    if (!events.length && offset === s.offset) break;
+    const { events, offset, logHead } = readNewEvents(s);
+    if (!events.length && offset === s.offset && logHead === s.logHead) break;
     applyEvents(s, events);
     s.offset = offset;
+    s.logHead = logHead;
   }
   sweep(s, now);
   return s;
@@ -220,24 +222,63 @@ function readChunk(file: string, offset: number, max: number): { events: IEvent[
   }
 }
 
+/** A position in the event log: which file, and how far into it. The state carries both. */
+export type LogAt = Pick<State, 'offset' | 'logHead'>;
+
+const HEAD_BYTES = 200;
+
 /**
- * Read complete lines appended to the event log since `offset`, at most `max` bytes at a time.
- * A log started afresh (the hook moved a full one to events.1.jsonl, or it was deleted) shows as a
- * file shorter than `offset`, or one whose byte before `offset` is not a line end: then the unread
- * tail of events.1.jsonl is read once if it is small, and the new file from its start.
+ * What tells one log file from the next, under whatever name: its first line, which carries a time
+ * (as a hash; the line can hold the title of a turn). '' while there is no complete line.
  */
-export function readNewEvents(offset: number, max = READ_MAX): { events: IEvent[]; offset: number } {
-  const file = paths.events();
-  const size = sizeOf(file);
-  if (size === offset) return { events: [], offset };
-  if (size < offset || !endsLine(file, offset)) {
-    const prev = paths.eventsPrev();
-    const rest = sizeOf(prev) - offset;
-    // Only the file our position belongs to, and only if that is cheap; else catch up from the top.
-    const events = offset > 0 && rest > 0 && rest <= PREV_MAX && endsLine(prev, offset) ? readChunk(prev, offset, PREV_MAX).events : [];
-    return { events, offset: 0 };
+function headOf(file: string): string {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const b = Buffer.alloc(HEAD_BYTES);
+      const n = fs.readSync(fd, b, 0, HEAD_BYTES, 0);
+      const nl = b.subarray(0, n).indexOf(0x0a);
+      if (nl < 0 && n < HEAD_BYTES) return '';
+      return createHash('sha1').update(b.subarray(0, nl < 0 ? n : nl)).digest('hex').slice(0, 16);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
   }
-  return readChunk(file, offset, max);
+}
+
+/** A position saved before `logHead` was: the file whose line ends there. */
+function placeOf(offset: number, file: string, prev: string): LogAt {
+  for (const f of [file, prev]) if (offset > 0 && sizeOf(f) >= offset && endsLine(f, offset)) return { offset, logHead: headOf(f) };
+  return { offset: 0, logHead: headOf(file) || null };
+}
+
+/**
+ * Read complete lines appended to the event log since `at`, at most `max` bytes at a time.
+ * The hook moves a full log to events.1.jsonl and starts another. When the position is not in the
+ * log there is now, that older file comes first: what is left of it, or all of it when it was
+ * begun and filled while the panel was closed.
+ */
+export function readNewEvents(at: LogAt, max = READ_MAX): { events: IEvent[] } & LogAt {
+  const file = paths.events();
+  const prev = paths.eventsPrev();
+  const now = headOf(file);
+  let { offset, logHead } = at.logHead === null ? placeOf(at.offset, file, prev) : at;
+  if (logHead !== null && logHead !== now) {
+    const old = headOf(prev);
+    if (old) {
+      if (old !== logHead) offset = 0;
+      const r = readChunk(prev, offset, max);
+      if (r.offset !== offset) return { ...r, logHead: old };
+      logHead = old;
+    }
+    if (!now) return { events: [], offset, logHead }; // the next log has not begun
+    offset = 0;
+  }
+  // The same first line, but shorter or cut elsewhere: written again from the start.
+  if (offset > sizeOf(file) || !endsLine(file, offset)) offset = 0;
+  return { ...readChunk(file, offset, max), logHead: now || logHead };
 }
 
 const ROTATE_BYTES = 2 * 1024 * 1024;
@@ -246,7 +287,7 @@ const ROTATE_BYTES = 2 * 1024 * 1024;
  * Keep the log small. Only called when every session is idle: rename the file away,
  * fold in anything appended since the last read, then drop it.
  */
-export function rotateIfLarge(offset: number): { events: IEvent[]; rotated: boolean } {
+export function rotateIfLarge({ offset, logHead }: LogAt): { events: IEvent[]; rotated: boolean } {
   const file = paths.events();
   let size = 0;
   try {
@@ -254,7 +295,7 @@ export function rotateIfLarge(offset: number): { events: IEvent[]; rotated: bool
   } catch {
     return { events: [], rotated: false };
   }
-  if (size < ROTATE_BYTES || offset < size) return { events: [], rotated: false };
+  if (size < ROTATE_BYTES || offset < size || logHead !== headOf(file)) return { events: [], rotated: false };
   const old = `${file}.${Date.now()}.old`;
   try {
     fs.renameSync(file, old);
@@ -400,29 +441,29 @@ function beingWritten(file: string): boolean {
 }
 
 /**
- * Take a lock nobody holds out of the way. Two panels can come across the same one: by the time the
- * slower one removes it, the name may already be the faster one's new lock. So move it aside first
- * (one step, only one of them gets it), look at what it was, and give it back if it is in use.
+ * Take a lock nobody holds out of the way. Two panels can come across the same one, and by the time
+ * the slower one removes it the name may already be the faster one's new lock. So only the panel
+ * that holds the claim removes anything, after looking again: while the lock is there nobody can
+ * make another, and without the claim nobody can take it away.
  */
-export function setAside(file: string): void {
-  const aside = `${file}.${process.pid}.old`;
+export function clearLock(file: string): void {
+  const claim = `${file}.takeover`;
   try {
-    fs.renameSync(file, aside);
+    fs.writeFileSync(claim, '', { flag: 'wx' });
   } catch {
-    return; // someone else was faster, or it is held open for a moment: look again
-  }
-  if (lockHolder(aside)) {
+    // Another panel is at it: look again in a moment. One that died doing it left the claim behind.
     try {
-      fs.linkSync(aside, file);
+      if (Date.now() - fs.statSync(claim).mtimeMs > LOCK_FILL_MS) drop(claim);
     } catch {
-      try {
-        fs.copyFileSync(aside, file, fs.constants.COPYFILE_EXCL);
-      } catch {
-        /* a third panel has made its own by now */
-      }
+      /* done already */
     }
+    return;
   }
-  drop(aside);
+  try {
+    if (!lockHolder(file) && !beingWritten(file)) drop(file);
+  } finally {
+    drop(claim);
+  }
 }
 
 /** Only one panel may consume events at a time, otherwise rewards would be counted twice. */
@@ -436,7 +477,7 @@ export function acquireLock(): { ok: true } | { ok: false; pid: number } {
     if (holder) return { ok: false, pid: holder };
     if (beingWritten(file)) pause(25);
     else {
-      setAside(file);
+      clearLock(file);
       pause(5);
     }
   } while (Date.now() < end);

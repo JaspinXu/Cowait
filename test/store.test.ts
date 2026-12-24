@@ -111,6 +111,7 @@ describe('stats and report while the panel is closed', () => {
     const stop1 = JSON.stringify({ t: t0 + 2, k: 'stop', sid: 's1', cwd: '/p' }) + '\n';
     const s0 = newState();
     s0.offset = Buffer.byteLength(first);
+    s0.logHead = null; // saved by an older version: found by its position
     saveState(s0);
     // Hook rotated the old log after appending second + stop1, then wrote a new turn into events.jsonl.
     fs.writeFileSync(path.join(home, 'events.1.jsonl'), first + second + stop1);

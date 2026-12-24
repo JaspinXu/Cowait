@@ -647,6 +647,23 @@ describe('large changes', () => {
 });
 
 describe('notes to Claude', () => {
+  it('a note goes to whoever it was for when the line opened, even if another session starts meanwhile', async () => {
+    const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
+    const t = Date.now();
+    emit({ t, k: 'prompt', sid: 'shop', cwd: '/work/shop' });
+    await until(() => app.lastFrame()!.includes('working'));
+    app.stdin.write('m');
+    await until(() => app.lastFrame()!.includes('Note to Claude'));
+    app.stdin.write('u');
+    emit({ t: t + 5000, k: 'prompt', sid: 'blog', cwd: '/work/blog' }); // the other project is the busier one now
+    await sleep(150);
+    for (const ch of 'se pnpm') app.stdin.write(ch);
+    app.stdin.write('\r');
+    await sleep(60);
+    expect(pendingNotes()[0]).toMatchObject({ text: 'use pnpm', cwd: '/work/shop', sid: 'shop' });
+    app.unmount();
+  });
+
   it('m sends a free-form note to the project Claude is working in, and confirms delivery', async () => {
     const app = render(<App cfg={cfgEn} lang="en" initial={ready()} daily={0} pollMs={30} />);
     const t = Date.now();

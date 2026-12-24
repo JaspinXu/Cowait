@@ -50,7 +50,7 @@ Claude 常用 Bash/PowerShell（`sed -i`、脚本、生成器）改文件，Edit
 每条带 `cwd` 和 `sid`；`claimNotes(cwd, sid)`：认领靠 `wx` 独占创建 `.claim` 文件（几个工具同时跑也只送一次，60 秒没删的认领算过期）；带 `sid` 的留言只给那个会话，除非它已结束（`SessionEnd` 记在 `<数据目录>/ended/`）或留言超过 30 分钟；不带 `sid` 的只拿当前目录等于或在留言项目之内的，**不拿父目录的**；子代理（payload 里有 `agent_id`）**不拿**留言。hook 的输出写成功之后才删留言。解析失败改名 `*.unreadable`，绝不静默删除。送达：`PostToolUse`/`UserPromptSubmit` 用 `additionalContext`；`Stop` 时 `stop_hook_active` 为假就 block 一次。
 ## 面板外壳（`ui/App.tsx`）
 
-五个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。每个页面第一次打开时顶上有一行黄色提示（`state.tips` 记看过的页面），第一次按键或点击就消失。欢迎页的 `d` 让 `cli.ts` 的 `runPanel` 先退出当前面板、在 `data/demo` 跑演示（`back` 模式），演示结束再打开真面板（`panelOnce` 循环）。
+五个页面 + 三个浮层（欢迎页 `welcome`、周回顾 `recap`、帮助 `help`）。底栏只有一行：当前页面通过 `useHint` 上报的按键提示 + `? 帮助`；打字/速打时不显示 `? 帮助`。提示（toast）分两种：反馈（`✓ +1⚡`）立即替换上一条反馈；奖励（任务、成就、升级、新版本）排队，并且用 `setTimeout(0)` 排在调用方自己的反馈之后。完成提醒带 `turn` 时按 Enter 跳到那一轮（`focusTurn`）。除了手机页，每个页面第一次打开时顶上有一行黄色提示（`state.tips` 记看过的页面），第一次按键或点击就消失。欢迎页的 `d` 让 `cli.ts` 的 `runPanel` 先退出当前面板、在 `data/demo` 跑演示（`back` 模式），演示结束再打开真面板（`panelOnce` 循环）。
 
 欢迎页只问一件事：Pip 说一句面板是干什么的，下面是键帽样子的选项，Enter 那一项底下写明会改哪个文件（`.claude/settings.local.json`）。Pip（`ui/Pip.tsx` 的 `WithPip`）还出现在审阅页等第一处改动和全部看完的时候，和「周五上线」共用 `fridayArt.ts` 的像素；窄于 56 列（`MIN_W`）或终端没有颜色时不画，文字占满整行。
 ## 试玩（npx / pnpm dlx / bunx）
@@ -82,7 +82,7 @@ macOS 上也有两条：进程在不等于窗口在（scrcpy 起来几秒后才�
 `src/exepath.ts` 在 `cli.ts`/`hook.ts` 最先 import，设 `NoDefaultCurrentDirectoryInExePath=1`（Windows 默认会先在当前目录找程序，别人仓库里的 `wt.exe`/`claude.bat` 会被执行）；Windows 自带工具用 `systemExe()` 全路径，`wt.exe` 用 `onPath()` 只在 PATH 的绝对目录里找，需要 shell 时用 `shellExe()`（全路径的 cmd.exe）。新加的 spawn 都要走这几个函数。AI 卡组的 `claude -p` 用 `--tools ""`、`--strict-mcp-config`、`--setting-sources user`、关掉 hooks 和自动记忆的 `--settings` 文件、`--no-session-persistence`，在 `mkdtemp` 建的私有临时目录里跑，跑完删掉。
 ## 其他
 
-事件日志 2 MB 滚动（面板关着时 hook 自己在 8 MB 时换成 `events.1.jsonl`）；状态文件写坏了从 `state.json.bak` 恢复（被杀毒软件等占着时先等最多 3 秒，不算损坏）；显示到终端的外来文字（改动、路径、标题、通知、模型写的抽认卡）都过 `events.ts` 的 `safeText`（终端转义变 `␛`，双向控制字符变 `⁇`）；macOS/Linux 上数据目录 0700、文件 0600；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`；`cowait close` 往数据目录写 `panel.quit`（`{pid}`，持锁面板的 PID），面板每次轮询第一件事就是取走它、像按 `q` 一样退出（先存盘），PID 不对的请求直接丢掉（上一个面板没取走的）。命令最多等 8 秒，**请求被取走并且锁释放**才算关掉（锁只是不见了或过期了不算：面板正切到演示、或者卡住了）；真数据目录没有面板时再看 `<数据目录>/demo`（演示有自己的锁），演示里收到关闭请求整个进程退出，不回到真面板（`panelOnce` 返回 `closed`）；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
+事件日志 2 MB 滚动（面板关着时 hook 自己在 8 MB 时换成 `events.1.jsonl`；状态里的 `logHead` 是第一行的哈希，记着 `offset` 属于哪个文件，换过文件就先把旧的读完再读新的）；状态文件写坏了从 `state.json.bak` 恢复（被杀毒软件等占着时先等最多 3 秒，不算损坏）；显示到终端的外来文字（改动、路径、标题、通知、模型写的抽认卡）都过 `events.ts` 的 `safeText`（终端转义变 `␛`，双向控制字符变 `⁇`）；macOS/Linux 上数据目录 0700、文件 0600；面板状态用户操作立即落盘、日志折叠的变化最多 3 秒一次；比现在早 15 秒以上的信号不提醒；面板单实例 `data/panel.lock`（过期的锁只有拿到 `panel.lock.takeover` 的那个面板能删，删之前再看一眼；活着的锁从不移动）；`cowait close` 往数据目录写 `panel.quit`（`{pid}`，持锁面板的 PID），面板每次轮询第一件事就是取走它、像按 `q` 一样退出（先存盘），PID 不对的请求直接丢掉（上一个面板没取走的）。命令最多等 8 秒，**请求被取走并且锁释放**才算关掉（锁只是不见了或过期了不算：面板正切到演示、或者卡住了）；真数据目录没有面板时再看 `<数据目录>/demo`（演示有自己的锁），演示里收到关闭请求整个进程退出，不回到真面板（`panelOnce` 返回 `closed`）；数据目录 `COWAIT_HOME` > 独立可执行文件 `~/.cowait` > clone `<root>/data` > npm `~/.cowait`。
 ## 界面布局
 
 按 60 列窄分屏设计，测试里中英文各有一次 60×26 全界面溢出检查；预览脚本还查过 46 列。大段文字用 `Para`/`Labeled`（`text.ts` 的 `wrapText`）。

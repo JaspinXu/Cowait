@@ -17,7 +17,7 @@ export function resolveLang(cfg: Pick<Config, 'lang'>): Lang {
 const S = {
   zh: {
     brand: 'Cowait',
-    explain_wallet: '⚡ 能量：认真审改动、刷卡、做任务赚，用来玩游戏\n💰 金币：Claude 每轮 +3，测试通过 +10',
+    explain_wallet: '⚡ 能量：认真审改动、刷卡、做任务赚，用来玩游戏\n💰 金币：Claude 干活的每一轮 +3，测试通过 +10',
     st_busy: 'Claude 工作中',
     st_idle: 'Claude 在等你',
     st_attention: 'Claude 在等你确认',
@@ -481,7 +481,7 @@ const S = {
   },
   en: {
     brand: 'Cowait',
-    explain_wallet: '⚡ energy: earned by reading changes and cards; buys games\n💰 coins: +3 per turn, +10 if tests pass',
+    explain_wallet: '⚡ energy: earned by reading changes and cards; buys games\n💰 coins: +3 per working turn, +10 if tests pass',
     st_busy: 'Claude is working',
     st_idle: 'Claude is waiting for you',
     st_attention: 'Claude needs your approval',
@@ -1002,7 +1002,7 @@ function helpText(lang: Lang, env: Record<string, string | undefined>): HelpCont
             ['审阅', '每轮改了哪些文件。y 没问题，n 写一句给 Claude（它下一步就看到），Y 整轮通过，o 在编辑器里打开。看过才算数。'],
             ['游戏', '周五上线、捉虫地牢、栈机谜题、代码速打，随时能停。'],
             ['学习', '抽认卡。t 让 AI 出题，g 考 Claude 刚写的代码。'],
-            ['手机', '手机投到面板上（或旁边）刷，Claude 干完自动收起。iPhone 在面板上时，上面一排是手机按键和截图。'],
+            ['手机', '手机投到面板上（或旁边）刷，Claude 干完自动收起。'],
             ['我', '等级、连续天数、今日任务、成就、设置。'],
           ],
         },
@@ -1031,7 +1031,7 @@ function helpText(lang: Lang, env: Record<string, string | undefined>): HelpCont
           ['Review', "Each turn's files. y fine, n write Claude a line, Y whole turn, o open in your editor. Only what you read counts."],
           ['Play', 'Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time.'],
           ['Learn', "Flashcards; t AI deck, g quiz on Claude's code."],
-          ['Phone', 'Your phone on (or beside) the panel while Claude works. With an iPhone on the panel, the row above it has its buttons and a screenshot.'],
+          ['Phone', 'Your phone on (or beside) the panel while Claude works.'],
           ['Me', 'Level, streak, quests, achievements, settings.'],
         ],
       },
