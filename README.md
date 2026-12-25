@@ -43,12 +43,12 @@ cowait split                  # opens the panel in a pane to the right
 
 On the welcome screen press **Enter** to hook up this project, then give Claude Code a task: the panel comes alive. Sessions already running pick up the hooks by themselves; if one stays quiet, start a new one.
 
-- **What it changes:** it adds hooks to this project's `.claude/settings.local.json` and tells git to ignore that file. Nothing outside the project, unless you press **g** for every project (it backs up `~/.claude/settings.json` first). Your data stays in `~/.cowait`.
+- **What it changes:** it adds hooks to this project's `.claude/settings.local.json` and tells git to ignore that file. Nothing outside the project, unless you choose every project (**g** on the welcome screen, or plain `cowait install`): that changes `~/.claude/settings.json`, backed up first. Your data stays in `~/.cowait`.
 - **Undo:** `cowait uninstall`, then `npm rm -g cowait-cli`. Hooks of your own are never touched.
 - **Does it slow Claude down?** The hook takes about 50 ms per event (a little more after a shell command, when it asks git what changed), always exits 0 and has a hard 4-second limit.
 - **Does my code go anywhere?** No. Everything stays on your machine; the only network calls are a daily version check you can turn off and the AI flashcards when you ask for them. See [Privacy](#privacy).
 - **Using Codex, Antigravity, Gemini CLI or Qwen Code?** Press **a** on the welcome screen to hook up that one instead, or run `cowait install codex` (from Cowait 1.5). See [Works with](#works-with).
-- **Terminal can't split by itself?** `cowait split` opens the pane in Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2 and, on macOS, Ghostty. Anywhere else (VS Code's terminal, a JetBrains IDE, macOS Terminal) it tells you how to split it, then run `cowait` in the new pane. The panel is laid out for 60 columns or more and needs at least 40.
+- **Terminal can't split by itself?** `cowait split` opens the pane in Windows Terminal, tmux, zellij, WezTerm, kitty, iTerm2 and, on macOS, Ghostty. Anywhere else it tells you what to do by hand: split VS Code's or a JetBrains IDE's terminal, or open a second window where there are no panes (macOS Terminal); then run `cowait` there. The panel is laid out for 60 columns or more and needs at least 40.
 - **Other ways in:** a standalone binary without Node, a `/cowait` command inside Claude Code, or a git clone. See [More ways to install](#more-ways-to-install).
 
 ## Why
@@ -79,19 +79,19 @@ One group per turn, newest first. On top: the turn's title (the first line of yo
 | `←→` `[ ]` `↑↓` | other file / other turn / scroll the diff |
 | `m` | write Claude a line about anything, from any tab |
 
-**Notes reach Claude without stopping it.** A note goes to the session that made the change, and Claude reads it after its next tool call. If Claude is about to finish, Cowait holds it back once so it handles the note first (Claude takes one more step). If Claude is already done, the note goes along with your next message. The panel tells you when it arrived. Turn note relay off in Me → Settings if you'd rather keep notes to yourself.
+**Notes reach Claude without stopping it.** A note goes to the session that made the change, and Claude reads it after its next tool call. If Claude is about to finish, Cowait holds it back once so it handles the note first (Claude takes one more step). If Claude is already done, the note goes along with your next message. The panel tells you when it arrived. To keep notes to yourself, switch off **Relay notes to Claude** in Me → Settings.
 
-**Don't want a change? `x` takes it back.** The file on disk goes back to what it was, whether Claude edited it, created it, rewrote it or changed it with a command. With several changes on the card, press the number of the one that should go, or Enter for all of them. Claude is told, with your reason if you type one, so it works on from there instead of redoing it. What is committed already can go back too: the file on disk changes, the commit does not, and the panel says so. A file is only touched when it can be restored exactly. If it has changed since Claude left it (you were in it too, or a formatter ran), or nothing says what a command found there (a file git does not track), nothing is written and Claude is asked to undo it instead.
+**Don't want a change? `x` takes it back.** The file on disk goes back to what it was, whether Claude edited it, created it, rewrote it or changed it with a command. With several changes on the card, press the number of the one that should go, or Enter for all of them. Claude is told, with your reason if you type one, so it carries on from there instead of redoing it. What is committed already can go back too: the file on disk changes, the commit does not, and the panel says so. A file is only touched when it can be restored exactly. If it has changed since Claude last touched it (you edited it too, or a formatter ran), or there is no record of what a command overwrote (a file git does not track), nothing is written and Claude is asked to undo it instead.
 
 **Changed again after you read it?** What is new comes first; what you have already read is below it, dimmed.
 
 **When Claude finishes,** the panel rings and says what happened: how long it took, how many files, whether tests passed. **Enter** jumps to that turn's unread files. Changes nobody looked at for a day are archived as skipped, so the queue never becomes a guilt pile.
 
-**Only what you read counts.** Cowait knows which changes were on screen, and for how long. Approve in the blink of an eye, with changes further down you never scrolled to, or without opening (`o`) what does not fit here (a change of many hundred lines, an image), and the file is still approved, but it is not counted as read and earns nothing. The same goes for a note, and for undoing it. So your review coverage (in `cowait stats` and `cowait report`, on your own machine) says how much of Claude's code you actually looked at.
+**Only what you read counts.** Cowait knows which changes were on screen, and for how long. If you approve in the blink of an eye, without scrolling to every change, or without opening (`o`) what the card can't show (an image, a change of many hundred lines), the file is approved but not counted as read, and earns nothing. The same goes for a note or an undo. So your review coverage (in `cowait stats` and `cowait report`, on your own machine) says how much of Claude's code you actually looked at.
 
 ## While you wait
 
-Once you have read Claude's changes, the panel fills the rest of the wait. Auto mode (on by default, `a` to toggle) opens flashcards for a short wait and a game for a long one, and stays on Review while there is something to read or Claude is waiting for you. Every game is one key per step, and you can drop it the moment Claude is done. All of it is optional: Review works on its own.
+Once you have read Claude's changes, the panel fills the rest of the wait. Auto-switch (on by default, `a` to toggle) opens flashcards for a short wait and a game for a long one, and stays on Review while there is something to read or Claude is waiting for you. Every game is one key per step, and you can drop it the moment Claude is done. All of it is optional: Review works on its own.
 
 ### Play
 
@@ -108,7 +108,7 @@ Once you have read Claude's changes, the panel fills the rest of the wait. Auto 
 
 Spaced-repetition flashcards: five built-in bilingual decks (Git, networking and HTTP, OS and concurrency, LLMs and agents, system design), `t` for 12 AI-written cards on any topic, and `g` for a quiz on **Claude's latest changes**: what changed, why, and what is worth double-checking.
 
-AI decks are the only part of Cowait that uses a model: a small, cheap one (Haiku), through `ANTHROPIC_API_KEY` if set (at `ANTHROPIC_BASE_URL` when you use a gateway, like Claude Code), otherwise your signed-in `claude` CLI. To always use the CLI: `cowait config llm claude-cli`.
+AI decks are the only part of Cowait that uses a model: a small, cheap one (Haiku), through `ANTHROPIC_API_KEY` if set (by way of your gateway if `ANTHROPIC_BASE_URL` names one), otherwise your signed-in `claude` CLI. To always use the CLI: `cowait config llm claude-cli`.
 
 ### Phone
 
@@ -118,9 +118,9 @@ Reaching for your phone anyway? The Phone tab puts your Android screen on the ta
 
 <img src="docs/media/me-en.png" alt="Me: level, a 5-day streak, today's quests, this week's review numbers, achievements" width="80%">
 
-- **Streak 🔥**: a day counts when you read one changed file, study 5 cards or solve the daily puzzle. Playing alone does not count. The 🔥 in the header turns grey while today is still open.
+- **Streak 🔥**: a day counts when you read one changed file, study 5 cards or solve the daily puzzle. Just playing does not count. The 🔥 in the header stays grey until today counts.
 - **Daily quests**: three a day, one each for reviewing, learning and playing, +2⚡ each.
-- **Levels and 24 achievements**: XP comes from reviewing, studying and getting somewhere in the games, never from how long you waited; from Intern to Legendary Engineer.
+- **Levels and 24 achievements**: from Intern to Legendary Engineer. XP comes from reviewing, studying and getting somewhere in the games, never from how long you waited.
 - **Weekly recap**: the first time you open the panel in a new week, how many turns Claude worked last week, how much of it you read and how many problems you caught.
 - **Settings** (language, bell, auto-switching, note relay, turn titles, update checks, motion, mouse) are on the Me tab too.
 
@@ -131,7 +131,7 @@ Two currencies keep the incentives straight:
 | ⚡ **Energy** | **You**: +1 per file actually read, +2 for a note about a file you read, +1 per flashcard, +2 per daily quest, +3 per achievement, +5 on the first open of the day, +5 for beating the dungeon or making it to Friday, +3 for an ending you had not seen. Unread approvals and instant ratings earn nothing | A second Friday Ship shift in a day (2⚡), a Debug Dungeon run (3⚡), a Code Sprint round (1⚡), a practice puzzle (1⚡). The first shift and the daily puzzle are free |
 | 💰 **Coins** | **Claude's results only**: +3 for a turn that used tools, +10 more when its tests pass. A chat-only turn earns 0 however long it takes | Permanent Debug Dungeon gear |
 
-Everywhere: `Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto mode, `?` shows every key, `q` quits. The mouse works too: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text, hold Shift as you drag (Option in iTerm2, Fn in macOS Terminal), or turn the mouse off in Me → Settings.
+Everywhere: `Tab` (or a click on the tab) switches tabs, `m` writes Claude a note, `a` toggles auto-switch, `?` opens the help, `q` quits. The mouse works too: click buttons, cards and the keys in the footer, scroll with the wheel, right-click to go back. To select text, hold Shift as you drag (Option in iTerm2, Fn in macOS Terminal), or turn the mouse off in Me → Settings.
 
 ## More ways to install
 
@@ -140,7 +140,7 @@ To update an npm install: `npm install -g cowait-cli@latest`. The panel looks fo
 <details>
 <summary>Install from source</summary>
 
-`dist/` is prebuilt and committed, so there is no `npm install` and nothing to download:
+`dist/` is prebuilt and committed, so there is nothing to build and no dependencies to download:
 
 ```bash
 git clone https://github.com/JaspinXu/Cowait.git
@@ -159,11 +159,11 @@ curl -fsSL https://github.com/JaspinXu/Cowait/releases/latest/download/install.s
 irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | iex             # Windows PowerShell
 ```
 
-The install scripts check SHA-256 sums, install into your user folder (no admin rights) and update in place when run again. Or download a file from [Releases](https://github.com/JaspinXu/Cowait/releases/latest) and run `cowait install` with it. On macOS a downloaded file first needs `chmod +x cowait-darwin-arm64` and `xattr -d com.apple.quarantine cowait-darwin-arm64` (the binaries are signed but not notarized, so Gatekeeper blocks a quarantined one; the install script needs neither step). To update a file downloaded by hand, download the new one and run `cowait install` with it again.
+The install scripts check SHA-256 sums, install into your user folder (no admin rights) and update in place when run again. Or download a file from [Releases](https://github.com/JaspinXu/Cowait/releases/latest) and run it with `install`, for example `./cowait-darwin-arm64 install`. On macOS a downloaded file first needs `chmod +x cowait-darwin-arm64` and `xattr -d com.apple.quarantine cowait-darwin-arm64` (the binaries are signed but not notarized, so Gatekeeper blocks a quarantined one; the install script needs neither step). To update a file downloaded by hand, download the new one and run it with `install` again.
 
 ### `/cowait` in Claude Code
 
-A small Claude Code plugin adds a slash command: `/cowait` opens the panel in a split beside Claude Code, `/cowait close` quits it. It runs your `cowait` command straight away: no turn of the model, no tokens, and it works while Claude is busy. Install it once, at the prompt of a Claude Code session in a terminal:
+A small Claude Code plugin adds a slash command: `/cowait` opens the panel in a split beside Claude Code, `/cowait close` quits it. It runs your `cowait` command straight away: no model call, no tokens, and it works while Claude is busy. Install it once, at the prompt of a Claude Code session in a terminal:
 
 ```
 /plugin install cowait --marketplace JaspinXu/Cowait
@@ -191,7 +191,7 @@ Removed Cowait first? Then Claude Code shows a hook error on every event, becaus
 | Agent | Hook it up | What to know |
 |---|---|---|
 | Claude Code ≥ 2.1.139 | `cowait install` | status line and the `/cowait` command, too |
-| Codex CLI | `cowait install codex` | Codex runs new hooks only once you trust them: type `/hooks` in it. Tried end to end with a real session (0.179) |
+| Codex CLI | `cowait install codex` | Codex skips new hooks until you trust them: type `/hooks` in it. Tried end to end with a real session (0.179) |
 | Antigravity (CLI, app) | `cowait install antigravity` | it has no hook for "needs your approval", so that alert never comes |
 | Gemini CLI | `cowait install gemini` | |
 | Qwen Code | `cowait install qwen` | for a single project it asks you to approve the hooks on its next start |
@@ -206,7 +206,7 @@ Removed Cowait first? Then Claude Code shows a hook error on every event, becaus
 | It tells you the key, you split | Ghostty on Linux, Warp, Konsole, Terminator, Tilix, VS Code, Cursor and Windsurf, JetBrains IDEs |
 | No panes: a second window, or tmux | macOS Terminal, GNOME Terminal, Alacritty, the plain Windows console |
 
-**Shells and systems.** Windows, macOS and Linux (WSL too). bash, zsh, fish, Nushell, PowerShell and cmd all do: neither the hooks nor the split depends on your shell's grammar. A [CI job](.github/workflows/terminals.yml) opens the real thing (tmux, zellij and WezTerm on Linux and macOS, kitty on Linux, iTerm2 and Ghostty on macOS), runs `cowait split` in it and checks that the panel is there.
+**Shells and systems.** Windows, macOS and Linux (WSL too). bash, zsh, fish, Nushell, PowerShell and cmd all work: neither the hooks nor the split depends on your shell's syntax. A [CI job](.github/workflows/terminals.yml) opens the real thing (tmux, zellij and WezTerm on Linux and macOS, kitty on Linux, iTerm2 and Ghostty on macOS), runs `cowait split` in it and checks that the panel is there.
 
 ## Commands
 
@@ -234,7 +234,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | Key | Default | Meaning |
 |---|---|---|
 | `lang` | `auto` | `zh` / `en` / `auto` (system language) |
-| `autoMode` | `true` | switch tabs automatically: changes first, short waits learn, long waits play; while Claude waits for you, the panel stays on Review |
+| `autoMode` | `true` | switch tabs automatically: changes first, then flashcards for a short wait or a game for a long one; while Claude waits for you, the panel stays on Review |
 | `feedback` | `true` | relay your notes to Claude (off: `n` still flags the file, nothing is sent) |
 | `bell` | `true` | ring when Claude finishes or needs you |
 | `promptTitles` | `true` | keep the first line of each message as the turn's title (local only) |
@@ -278,7 +278,7 @@ flowchart LR
 
 - **The hook** is a tiny dependency-free program Claude Code runs on 7 events. It squeezes each payload into one compact log event. It can never hang or break Claude: it always exits 0, with a hard 4-second timeout, and it only ever holds Claude back to hand over a note (below). On Windows the standalone binary takes about 32 ms per call, the Node version about 50 ms.
 - **The panel** folds the log into state: sessions busy or idle, each turn's title and files, rewards, per-day stats. The core is a pure reducer with its own tests. Whatever happened while the panel was closed is caught up quietly, without bells or alerts.
-- **Your notes** travel through a small folder, each tagged with the project and Claude session it is for. The session that made the change gets the note; another session in the same project (a second tab, a worktree session below it) takes it only once that session has ended or the note has waited 30 minutes, and project A's notes never land in project B. Subagents (Explore, Plan, background agents) never take one: it waits for the main conversation. After a tool call notes reach Claude as `additionalContext`; if Claude is about to stop, Cowait **blocks Stop once** so it handles them first; if Claude is idle, they go along with your next message. Each note is handed over exactly once, and removed only after the hook's reply is out.
+- **Your notes** travel through a small folder, each tagged with the project and Claude session it is for. The session that made the change gets the note; another session in the same project (a second tab, or one in a worktree inside it) takes it only after that session has ended or the note has waited 30 minutes, and project A's notes never land in project B. Subagents (Explore, Plan, background agents) never take one: it waits for the main conversation. After a tool call notes reach Claude as `additionalContext`; if Claude is about to stop, Cowait **blocks Stop once** so it handles them first; if Claude is idle, they go along with your next message. Each note is handed over exactly once, and removed only after the hook's reply is out.
 - **Test detection** splits each shell command (Bash or PowerShell) at `&&`, `;` and `|`, recognises test runners (`npm test`, `pnpm --filter api test`, `pytest`, `python manage.py test`, `bundle exec rspec`, `go test`, `cargo test`, `mix test`, …) and reads the summary line for pass or fail.
 
 The whole loop has run end to end with real Claude Code sessions on Linux and Windows 11: Claude received a note and acted on it, Edits arrived with real line numbers, and `npm test` was recognised as passing.
@@ -286,9 +286,9 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 ## Known limitations
 
 - **It needs a second pane.** Claude Code owns its terminal, so Cowait lives next to it.
-- **A note left as a turn ends makes Claude run one more step.** That is how the Stop hook lets it act on your note. Turn note relay off in settings if you'd rather not.
-- **In a project that formats by itself, it is mostly Claude that undoes a change.** Say a hook runs prettier after each of Claude's edits: the file is no longer what Claude left, Cowait will not write to it, and `x` asks Claude to undo it.
-- **Some of what commands do to files is not shown.** Files a command deleted, renamed or put back as last committed (`git restore`) get no card, nor do those that come with an old date (`cp -p`, an archive unpacked); when one command changes more than 40 files, the others are only named.
+- **A note left as a turn ends makes Claude run one more step.** That is how the Stop hook lets it act on your note. If you don't want that, switch off **Relay notes to Claude** in Me → Settings.
+- **With auto-formatting, undoing is mostly left to Claude.** Say a hook runs prettier after each of Claude's edits: the file is no longer what Claude left, Cowait will not write to it, and `x` asks Claude to undo it.
+- **Some of what commands do to files is not shown.** Files a command deleted, renamed or put back as last committed (`git restore`) get no card, nor do those that keep an old date (`cp -p`, an unpacked archive); when one command changes more than 40 files, the others are only named.
 - **Other agents tell less.** Codex and Antigravity send no line numbers with an edit, so the card shows the change without them.
 - **Interrupted turns.** When you press Esc, Claude Code sends no Stop event; Cowait marks the session idle after 15 quiet minutes.
 - **"Read" is a heuristic.** It knows whether a change was on screen and for how long, not where your eyes were.

@@ -40,7 +40,7 @@ const TEXT = {
     a: 'So a malformed body is rejected with a 400 and the validation errors instead of being written to the database. Success now returns 201 instead of 200, so check any client that looks at the status code.',
   },
   zh: {
-    note: '这里返回 201 会打断前端，保持 200',
+    note: '这里返回 201 前端会出错，保持 200',
     why: '这次没让你改这个',
     free: '顺便在 CHANGELOG 里记一笔',
     deck: '看懂最近的改动 · 2026-11-01 09:30',

@@ -248,7 +248,7 @@ describe('taking a change back', () => {
     const app = open();
     await shows(app, 'app.ini');
     await press(app, 'x', 'Undo which');
-    await press(app, '1', 'That part as committed, your own edits too');
+    await press(app, '1', 'That part as committed: your edits go too');
     await press(app, '\r', 'Undone, just that one');
     expect(read('app.ini')).toBe(committed.replace('old', 'new'));
     // Not "one of your changes": the first line of it was the user's.
@@ -296,7 +296,7 @@ describe('taking a change back', () => {
     claude('a.ts', 'a\n', 'b\n');
     const app = open({ feedback: false }, 100);
     await shows(app, 'a.ts');
-    await press(app, 'x', 'not told');
+    await press(app, 'x', 'is not told');
     fs.writeFileSync(at('a.ts'), 'mine\n');
     await press(app, '\r', "Can't undo it here");
     expect(read('a.ts')).toBe('mine\n');
@@ -373,7 +373,7 @@ describe('taking a change back', () => {
     const app = open();
     await shows(app, 'a.ts');
     await press(app, 'x', 'The file changed since');
-    expect(app.lastFrame()).toContain('Claude has to undo it');
+    expect(app.lastFrame()).toContain('Ask Claude to undo it');
     await press(app, '\r', 'Noted');
     expect(read('a.ts')).toBe('a\nB, mine\n');
     expect(pendingNotes()[0].text).toContain('The panel could not take them out itself, so they are still in the file on disk.');
@@ -388,7 +388,7 @@ describe('taking a change back', () => {
     await shows(app, 'b.ts');
     await press(app, 'x', "Can't undo it here");
     await press(app, 'l', 'b.ts  edit');
-    await press(app, 'x', 'not told');
+    await press(app, 'x', 'is not told');
     await press(app, '\r', 'Undone');
     expect(read('b.ts')).toBe('a\nb\n');
     expect(pendingNotes()).toEqual([]);
@@ -466,7 +466,7 @@ describe('a file changed again while you write a note on it', () => {
     claude('a.ts', v1, v1.replace('line 40\n', 'forty\n'));
     await shows(app, 'forty');
     await sleep(900);
-    await press(app, '\r', 'the new part still waits');
+    await press(app, '\r', 'its new part still waits');
     expect(pendingNotes().map((n) => n.text)).toEqual(['why that?']);
     const f = app.lastFrame();
     expect(f).toContain('You wrote: why that?');
@@ -589,18 +589,18 @@ describe('in a narrow pane', () => {
     await press(app, 'x', '[1]');
     await press(app, '1', '✗ @@ -2 +2 @@');
     fits();
-    warns('这一处会回到上次提交，你自己没提交的也会撤', 'That part as committed, your own edits too');
+    warns('这一处会回到上次提交，你自己没提交的也会撤', 'That part as committed: your edits go too');
     await press(app, '\x1b', 'y ');
     await press(app, 'x', '[1]');
     await press(app, '\r', lang === 'zh' ? '原因' : 'Why?');
     fits();
-    warns('会回到上次提交，你自己没提交的也会撤', 'Back to the last commit, your own edits too');
+    warns('会回到上次提交，你自己没提交的也会撤', 'Back to the last commit: your edits go too');
     await press(app, '\x1b', 'y ');
     git('commit', '-qam', 'since');
     await press(app, 'x', '[1]');
     await press(app, '\r', lang === 'zh' ? '原因' : 'Why?');
     fits();
-    warns('会回到命令改之前，你自己没提交的也会撤', 'Back to before the command, your own edits too'); // no commit to name
+    warns('会回到命令改之前，你自己没提交的也会撤', 'Back to before the command: your edits go too'); // no commit to name
     await press(app, '\r', lang === 'zh' ? '提交里还有它' : 'still in your commit');
     fits();
     expect(read('b.ts')).toBe(before);
@@ -725,14 +725,14 @@ describe('only what was on screen counts as read', () => {
       const app = open();
       await shows(app, '1 more line not shown (o opens the file)');
       await sleep(900);
-      await press(app, 'y', 'not counted: the rest is in the file (o)');
+      await press(app, 'y', 'not counted: not all of it fits here (o)');
       await shows(app, 'b.ts  edit');
       await press(app, 'o', 'Opened in ed');
       await sleep(900);
       await press(app, 'y', '✓ +1⚡');
       await shows(app, 'binary file: contents not shown (o opens it)');
       await sleep(900);
-      await press(app, 'y', 'not counted: the rest is in the file (o)');
+      await press(app, 'y', 'not counted: not all of it fits here (o)');
       expect(loadState().totals).toMatchObject({ reviewed: 1, skimmed: 2 });
     } finally {
       Object.assign(editor, was);
@@ -749,7 +749,7 @@ describe('only what was on screen counts as read', () => {
       await shows(app, '… 2 lines are too long to show whole (o opens the file)');
       expect(app.lastFrame()).toContain('a.json  edit +1 -1');
       await sleep(900);
-      await press(app, 'y', 'not counted: the rest is in the file (o)');
+      await press(app, 'y', 'not counted: not all of it fits here (o)');
       await shows(app, 'b.json  edit');
       await press(app, 'o', 'Opened in ed');
       await sleep(900);
@@ -811,7 +811,7 @@ describe('only what was on screen counts as read', () => {
     claude('a.ts', v1, v1.replace('b 0\n', 'b 1\n'));
     await shows(app, 'changed since you read it');
     await sleep(4500);
-    await press(app, 'y', 'not counted: the rest is in the file (o)');
+    await press(app, 'y', 'not counted: not all of it fits here (o)');
     expect(loadState().totals).toMatchObject({ reviewed: 0, flagged: 0 });
   }, 30_000);
 
@@ -834,7 +834,7 @@ describe('only what was on screen counts as read', () => {
         await sleep(Math.max(500, since + 4500 - Date.now())); // that many lines count as read after four seconds
         await press(app, 'y', decided);
       };
-      await look('a.ts', 'Opened in ed, but the file has changed since this card', 'not counted: the file you opened is a later one');
+      await look('a.ts', 'Opened in ed, but the file has changed since this card', 'not counted: you opened a later version');
       await look('b.ts', 'Opened in ed at line', '✓ +1⚡');
       await look('c.ts', 'Opened in ed at line', '✓ +1⚡');
       expect(loadState().totals).toMatchObject({ reviewed: 2, skimmed: 1 });
@@ -958,7 +958,7 @@ describe('what is on the last line', () => {
     await sleep(900);
     await press(app, 'y', '✓ +1⚡');
     await press(app, 'x', 'Undo it. Why?');
-    await shows(app, 'Back to the last commit, your own edits too');
+    await shows(app, 'Back to the last commit: your edits go too');
     expect(app.lastFrame()).not.toContain('✓ +1⚡');
   });
 
@@ -985,15 +985,15 @@ describe('what is on the last line', () => {
     const app = open();
     await shows(app, 'a.ts  edit');
     await press(app, 'x', 'Undo it. Why?');
-    expect(app.lastFrame()).not.toContain('your own edits too');
+    expect(app.lastFrame()).not.toContain('your edits go too');
     // You change something at the end, and a command of Claude's something at the top: what goes by now is all of it.
     command({ 'a.ts': v1.replace('line 6\n', 'six\n').replace('=base', '=mine') });
     await shows(app, 'edits + a command');
     await press(app, '\r', 'Claude just changed this file again: look, then press Enter');
-    expect(app.lastFrame()).toContain('Back to the last commit, your own edits too');
+    expect(app.lastFrame()).toContain('Back to the last commit: your edits go too');
     expect(read('a.ts')).toContain('owner=mine');
     await press(app, '\x1b', 'y ok');
-    expect(app.lastFrame()).not.toContain('your own edits too');
+    expect(app.lastFrame()).not.toContain('your edits go too');
   });
 
   it('nor by the word that Claude got a note of yours, which waits till you are done', async () => {

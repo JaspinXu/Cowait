@@ -25,7 +25,7 @@ export const SCRIPT = String.raw`
 day 1 周一 · 入职第一天 | Monday · Day one
 day 2 周二 · 冲刺 | Tuesday · The push
 day 3 周三 · 出事了 | Wednesday · Things break
-day 4 周四 · 冻结前夜 | Thursday · Before the freeze
+day 4 周四 · 上线前夜 | Thursday · Before the freeze
 day 5 周五 · 上线 | Friday · Ship it
 
 # ================================================================= Monday
@@ -41,7 +41,7 @@ fx q+1 p-1
 say zhou smile ……总算来了个读代码的人。 | ...Finally, someone who reads code.
 opt 马上开工 | Start shipping now
 fx p+1 q-1
-say jay smile 这就对了！我已经开始喜欢你了。 | That's the spirit! I like you already.
+say jay smile 这就对了！我就喜欢你这样的。 | That's the spirit! I like you already.
 
 card automerge day=1 fixed
 say pip smile 提个建议：我的 PR 我自己合并，能快三倍！ | Suggestion: I merge my own pull requests. Three times faster!
@@ -55,7 +55,7 @@ say pip 收到。我会把改动拆小，方便你看。 | Got it. I'll keep my 
 
 card alerts day=1-2
 say mia 新人，提醒一句：我们还没有监控告警。 | Hey, new kid. Heads up: we have no alerting.
-say mia 出了事，我们会是从客户那里听说的。 | If something breaks, we'll hear it from the customer.
+say mia 出了事，得等客户打电话来，我们才知道。 | If something breaks, we'll hear it from the customer.
 opt 今天就把告警配上 | Set up alerts today
 fx q+1 p-1 +alerts
 say mia smile 你是我这周最喜欢的人。 | You are my favorite person this week.
@@ -94,7 +94,7 @@ fx q-1 m+1
 say pip smile 太好了，那全都没问题！ | Great, so they're all fine!
 
 card lunch day=1-2
-say lin smile 一起吃午饭吗？聊聊你这几天的感觉。 | Lunch? Tell me how your week is going.
+say lin smile 一起吃午饭吗？聊聊你刚来的感觉。 | Lunch? Tell me how your week is going.
 opt 好啊，一起去 | Sure, let's go
 fx m+2 p-1
 say lin smile 楼下那家面馆，你会喜欢的。 | The noodle place downstairs. You'll like it.
@@ -104,7 +104,7 @@ say lin 好。别把汤洒在键盘上。 | Okay. Don't spill soup on the keyboa
 
 card tests100 day=1-3
 say pip smile 好消息！我给每个函数都生成了测试，覆盖率 100%！ | Good news! I wrote tests for every function. 100% coverage!
-say zhou frown 它断言的是 expect(true).toBe(true)。 | It asserts expect(true).toBe(true).
+say zhou frown 它断言的是 expect(true).toBe(true)。 | They all say expect(true).toBe(true).
 opt 改成真正的测试 | Rewrite them as real tests
 fx q+2 p-1 +pipgrows
 say pip 原来测试是要测点什么的！ | Oh, tests are supposed to test something!
@@ -247,7 +247,7 @@ say zhou frown 删掉。 | Delete it.
 opt 让阿杰删掉 | Make Jay delete it
 fx t+1 m-1
 say jay frown 好吧……它有 12 个赞呢。 | Fine... it had twelve likes.
-opt 随它去，营销嘛 | Let it go, it's marketing
+opt 随它去，营销嘛 | Leave it up, it's marketing
 fx m+1 +tweet
 say pip smile 我从来不出错！这句话本身没有错。 | I never make mistakes! That sentence has no mistakes.
 
@@ -270,7 +270,7 @@ say pip 好的。我们……什么也没发生过。 | Okay. Nothing... ever ha
 card coverupfound later
 say lin frown 何总的客户在问，周三的订单怎么没了。 | Ms Ho's customers are asking where Wednesday's orders went.
 say lin frown 你知道这件事吗？ | Did you know about this?
-opt 全部说出来 | Tell her everything
+opt 全部说出来 | Tell Lin everything
 fx t-1 m+1 -coverup
 say lin 谢谢你说实话。我们一起去跟何总解释。 | Thank you for telling me. We'll explain it to Ms Ho together.
 opt “可能是网络问题” | "Probably a network glitch."
@@ -303,15 +303,15 @@ fx t+1 p-1
 say jay smile 他们会爱上这些大按钮的。 | They're going to love those big buttons.
 opt 他们会习惯的 | They'll get used to it
 fx p+1 t-1
-say mia “他们会习惯的”，著名遗言。 | "They'll get used to it." Famous last words.
+say mia “他们会习惯的”，好大一个 flag。 | "They'll get used to it." Famous last words.
 
 card visit day=3 fixed pm
 say ho 我正好路过，来看看进展。 | I was in the area. Thought I'd see how it's going.
 say ho 我的调度员每天手工排 300 辆车。周五真能帮上他们吗？ | My dispatchers plan 300 trucks a day by hand. Will Friday really help them?
 opt 照实给她看，包括问题 | Show her everything, bugs and all
 fx t+2 p-1
-say ho smile 我喜欢看到真实的东西。 | I like seeing the real thing.
-opt 只演示准备好的部分 | Show only the polished path
+say ho smile 我就想看真实的样子。 | I like seeing the real thing.
+opt 只演示准备好的部分 | Show only the parts that work
 fx t+1 p+1
 say jay smile 看，每辆车都排得整整齐齐！ | Look, every truck perfectly scheduled!
 
@@ -322,7 +322,7 @@ say jay frown 那个……深色模式还没开始做。 | So... dark mode hasn'
 say pip smile 我今晚可以通宵！我不用睡觉，只要很多 token。 | I can pull an all-nighter! I don't sleep. I just need lots of tokens.
 opt 让 Pip 今晚做完 | Pip builds it tonight
 fx p-1 q-1 +darkdone
-say pip smile 明早见！它会非常……深。 | See you tomorrow! It'll be very... dark.
+say pip smile 明早见！保证黑得……什么都看不清。 | See you tomorrow! It'll be very... dark.
 opt 跟何总说要推迟 | Tell Ms Ho it slips
 fx t-2 m+1 -darkmode
 say jay frown 这个电话我来打。你欠我一杯咖啡。 | I'll make the call. You owe me a coffee.
@@ -335,7 +335,7 @@ fx q+1 p-1
 say lin smile 很好。 | Good.
 opt 再给半天 | Give it another half day
 fx p+2 q-1 m-1
-say mia frown 每次“再给半天”，我都会失去半个晚上的觉。 | Every "half day more" costs me half a night's sleep.
+say mia frown 每次“再给半天”，我就少睡半宿。 | Every "another half day" costs me half a night's sleep.
 
 card dinner day=4 fixed pm
 say jay smile 今晚团队聚餐，我请客！ | Team dinner tonight. My treat!
@@ -354,12 +354,12 @@ say lin 怎么上？ | How do we roll it out?
 opt 先放 5% 流量，盯着看 | 5% of traffic first, and watch
 fx q+1 p-1
 fx q+1 if=alerts
-say mia smile if=alerts 告警一片绿。我可以喝咖啡了。 | Alerts all green. I may drink my coffee.
+say mia smile if=alerts 告警一片绿。我可以喝咖啡了。 | All green. I can finally have my coffee.
 say mia if=!alerts 我会一直盯着日志。用肉眼。 | I'll watch the logs. With my eyes.
 opt 一次全量 | Everything, all at once
 fx p+1
 fx q-2 if=skiptests
-say jay smile 大胆！我喜欢！ | Bold! I love it!
+say jay smile 有魄力！我喜欢！ | Bold! I love it!
 
 card skipbite later if=skiptests
 say mia frown 还记得周二跳过的那些测试吗？ | Remember the tests we skipped on Tuesday?
@@ -407,7 +407,7 @@ opt “准备好了。” | "It's ready."
 fx t+2 if=q>=6
 fx t-2 if=q<6
 say ho smile if=q>=6 那我们就上线。 | Then let's go live.
-say ho if=q<6 我们走着瞧。 | We'll see.
+say ho if=q<6 是吗？那就看看再说。 | We'll see.
 opt “核心好了，还差这些……” | "The core is. Here's what isn't."
 fx t+1 +honest
 say ho smile 我更愿意听实话。 | I'd rather hear the truth.
@@ -431,7 +431,7 @@ say pip 大家都走了，只剩下我。 | Everyone left. It's just me now.
 say pip 我给每个人都留了一份交接文档。 | I left each of you a handover document.
 
 ending walk over=t
-title 何总走了 | Ms Ho Walks
+title 客户跑了 | Ms Ho Walks
 say ho 我需要一个能信任的团队。 | I need a team I can trust.
 say ho 祝你们好运。 | Good luck to you.
 
@@ -444,7 +444,7 @@ say pip smile 下周我们还一起干吧！ | Let's do it again next week!
 ending perfect if=q>=7,p>=6,m>=6,t>=7
 title 完美上线 | Ship It
 say ho smile 我的调度员今天提前一小时下班了。 | My dispatchers went home an hour early today.
-say lin smile 这就是我们做这件事的原因。 | That's why we do this.
+say lin smile 忙这一周，图的就是这个。 | That's why we do this.
 say jay smile 下周，十家客户！ | Next week: ten customers!
 say mia frown …… | ...
 
@@ -465,6 +465,6 @@ say jay frown 何总说，下周再来看看。 | Ms Ho says she'll look again n
 
 ending fine
 title 上线了，大概 | Shipped, More or Less
-say lin 上线了。有些地方能用，有些地方……大部分能用。 | We shipped. Some parts work. Some parts mostly work.
+say lin 上线了。有的功能能用，有的……基本能用。 | We shipped. Some parts work. Some parts mostly work.
 say pip smile 下周会更好的！ | Next week will be better!
 `;

@@ -23,7 +23,7 @@ Cowait works at a different level:
 
 - **By turn, not by working tree.** Each turn is titled with what you asked for, with how long it took and whether its tests passed; several edits to one file in a turn are read together.
 - **Notes without interrupting.** Write one line about a file (or anything) and Claude receives it after its next tool call, routed to the right session and project.
-- **Undo one change, not the whole turn.** Claude Code's `/rewind` [goes back to the start of a prompt](https://code.claude.com/docs/en/checkpointing), and leaves files that only shell commands changed as they are. `x` in Cowait takes back one file, or one change in it, while Claude works on; it covers files changed by commands too, and Claude is told so that it does not redo it.
+- **Undo one change, not the whole turn.** Claude Code's `/rewind` [goes back to the start of a prompt](https://code.claude.com/docs/en/checkpointing), and leaves files that only shell commands changed as they are. `x` in Cowait takes back one file, or one change in it, while Claude keeps working; it covers files changed by commands too, and Claude is told, so it does not redo the change.
 - **Honest coverage.** A file counts as reviewed only if it stayed on screen long enough; `cowait report` turns that into a per-day, per-project report.
 - **A separate pane.** It lives next to Claude Code in any terminal, not inside its fullscreen view.
 
@@ -37,13 +37,13 @@ If you run many sessions in parallel and mostly need to know which one wants you
 
 Wing IDE shows a review button that opens a diff view once Claude is idle with changes ready ([docs](https://wingware.com/doc/claudecode/tool)). kizu is a terminal tool for watching diffs live with inline review.
 
-These are the closest to what Cowait does first. The differences: Cowait reviews while Claude is still working, file by file as they arrive; your notes reach Claude through Claude Code's hooks (as `additionalContext`, or by holding back the end of a turn once) instead of a new prompt; a change you take back is gone from the file and Claude hears why; and it keeps a coverage number that skims cannot inflate.
+These come closest to Cowait's main job. The differences: with Cowait you review while Claude is still working, file by file as the changes arrive; your notes reach Claude through Claude Code's hooks (as `additionalContext`, or by holding back the end of a turn once) instead of a new prompt; a change you take back is gone from the file and Claude hears why; and it keeps a coverage number that skims cannot inflate.
 
 ## Games while waiting
 
 [claudemon](https://www.producthunt.com/posts/claudemon) is a Pokémon-style game that advances while Claude works, with battles in a second terminal tab. [Claude Code Arcade](https://www.everydev.ai/tools/claude-code-arcade) turns the status line into an arcade game driven by Claude's activity. ClaudeLab shows an isometric pixel office.
 
-Cowait has games too: Friday Ship (a pixel-art visual novel about a week with an AI coding agent), Debug Dungeon (a card roguelike), Stack Puzzle (one puzzle a day, the same for everyone) and Code Sprint (typing real code). The difference is the loop around them; in Friday Ship, reading three of Claude's real changes in a day is what lets you see where each choice leads. Energy comes from what you do (reading Claude's changes, flashcards, daily quests), never from waiting; the first Friday Ship shift and the puzzle of each day are free, other rounds cost energy. The coins that buy gear come only from Claude's results (a turn that did work, tests that passed). A twenty-minute turn that goes nowhere pays nothing extra.
+Cowait has games too: Friday Ship (a pixel-art visual novel about a week with an AI coding agent), Debug Dungeon (a card roguelike), Stack Puzzle (one puzzle a day, the same for everyone) and Code Sprint (typing real code). The difference is the loop around them; in Friday Ship, reading three of Claude's real changes in a day lets you see which of the four meters (Code, Ship, Team, Trust) each choice raises or lowers. Energy comes from what you do (reading Claude's changes, flashcards, daily quests), never from waiting; the first Friday Ship shift and the puzzle of each day are free, other rounds cost energy. The coins that buy gear come only from Claude's results (a turn that did work, tests that passed). A twenty-minute turn that goes nowhere pays nothing extra.
 
 ## Learning while waiting
 
@@ -51,7 +51,7 @@ sidequest uses hooks to tell when Claude is busy and teaches you an unrelated to
 
 ## Spinner ads
 
-Kickbacks.ai, spinyield, IdleAds and others replace the spinner text with sponsored lines and share the revenue. Cowait has no ads, no account and no telemetry; nothing leaves your machine unless you ask the AI for flashcards.
+Kickbacks.ai, spinyield, IdleAds and others replace the spinner text with sponsored lines and share the revenue. Cowait has no ads, no account and no telemetry; your code leaves your machine only if you ask the AI for flashcards.
 
 ## When Cowait is not the right tool
 

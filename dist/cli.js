@@ -124,7 +124,7 @@ function isCompiled() {
   return [typeof main3 === "string" ? main3 : "", import.meta.url, process.argv[1] ?? ""].some((p) => p && isBunfsPath(p));
 }
 function appVersion() {
-  if ("1.6.0") return "1.6.0";
+  if ("1.6.1") return "1.6.1";
   try {
     return JSON.parse(fs2.readFileSync(path2.join(packageRoot(), "package.json"), "utf8")).version;
   } catch {
@@ -977,7 +977,7 @@ var init_i18n = __esm({
         rv_binary: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6309 o \u6253\u5F00\u770B\uFF09",
         rv_empty_file: "\u7A7A\u6587\u4EF6",
         rv_large: "\u6587\u4EF6\u592A\u5927\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6309 o \u6253\u5F00\u770B\uFF09",
-        rv_rest: "\u8FD9\u6761\u547D\u4EE4\u6539\u7684\u6587\u4EF6\u592A\u591A\uFF0C\u8FD9 {n} \u4E2A\u6CA1\u6709\u5355\u72EC\u5217\u51FA\u6765\uFF1A",
+        rv_rest: "\u8FD9\u6761\u547D\u4EE4\u6539\u7684\u6587\u4EF6\u592A\u591A\uFF0C\u8FD9 {n} \u4E2A\u53EA\u5217\u6587\u4EF6\u540D\uFF1A",
         rv_rest_more: "\u2026 \u8FD8\u6709 {n} \u4E2A",
         rv_rest_file: "\u53E6\u5916 {n} \u4E2A\u6587\u4EF6",
         rv_parts: "{n} \u5904\u4FEE\u6539",
@@ -1037,7 +1037,7 @@ var init_i18n = __esm({
         rv_undo_changed: "\u6587\u4EF6\u540E\u6765\u53C8\u53D8\u8FC7\uFF0C\u8FD9\u91CC\u4E0D\u64A4 \xB7 Enter \u8BA9 Claude \u64A4 \xB7 Esc",
         rv_undo_partial: "\u8BF4\u4E0D\u51C6\u539F\u6765\u662F\u4EC0\u4E48\u6837\uFF0C\u8FD9\u91CC\u4E0D\u64A4 \xB7 Enter \u8BA9 Claude \u64A4 \xB7 Esc",
         rv_undo_off: "\u8FD9\u91CC\u64A4\u4E0D\u4E86\uFF0C\u7559\u8A00\u8F6C\u8FBE\u53C8\u5173\u7740\uFF1A\u6309 o \u6253\u5F00\uFF0C\u81EA\u5DF1\u6539",
-        rv_undo_fail: "\u6CA1\u64A4\u6210\uFF08{e}\uFF09\uFF0C\u6587\u4EF6\u8FD8\u662F\u539F\u6837",
+        rv_undo_fail: "\u6CA1\u64A4\u6210\uFF08{e}\uFF09\uFF0C\u6587\u4EF6\u4E00\u70B9\u6CA1\u52A8",
         rv_undo_again: "Claude \u521A\u53C8\u6539\u4E86\u8FD9\u4E2A\u6587\u4EF6\uFF1A\u770B\u4E00\u773C\uFF0C\u518D\u6309 Enter",
         rv_undo_lost: "Claude \u521A\u628A\u8FD9\u4E00\u5904\u53C8\u6539\u4E86\uFF1A\u770B\u4E00\u773C\uFF0C\u518D\u6309 x",
         rv_undone: "\u2717 \u5DF2\u64A4\u6389 +{n}\u26A1 \xB7 \u6309 u \u653E\u56DE\u53BB",
@@ -1052,7 +1052,7 @@ var init_i18n = __esm({
         rv_back_copy: "u \u53EA\u653E\u56DE\u521A\u64A4\u6389\u7684\u3002\u66F4\u65E9\u90A3\u6B21\uFF0C\u64A4\u4E4B\u524D\u7684\u6837\u5B50\u5728 {path}",
         rv_open_ok: "\u5DF2\u5728 {name} \u6253\u5F00\uFF0C\u7B2C {line} \u884C",
         rv_open_later: "\u5DF2\u5728 {name} \u6253\u5F00\uFF0C\u4F46\u6587\u4EF6\u540E\u6765\u53C8\u53D8\u4E86\uFF1A\u4E0D\u662F\u8FD9\u5F20\u5361\u4E0A\u7684\u6837\u5B50",
-        rv_open_fail: "{name} \u6CA1\u6253\u5F00\uFF1A\u7528 cowait config editor \u6362\u4E00\u4E2A\u547D\u4EE4\u8BD5\u8BD5",
+        rv_open_fail: '{name} \u6CA1\u6253\u5F00\uFF1A\u6362\u4E2A\u547D\u4EE4\u8BD5\u8BD5\uFF0Ccowait config editor "\u547D\u4EE4"',
         rv_open_none: '\u6CA1\u627E\u5230\u80FD\u6253\u5F00\u5B83\u7684\u7F16\u8F91\u5668\u3002\u6307\u5B9A\u4E00\u4E2A\uFF1Acowait config editor "code -g {file}:{line}"',
         rv_open_gone: "\u8FD9\u4E2A\u6587\u4EF6\u5DF2\u7ECF\u4E0D\u5728\u4E86\uFF08\u88AB\u5220\u6389\u6216\u6539\u540D\u4E86\uFF09",
         rv_only_names: "\u8FD9\u91CC\u53EA\u6709\u6587\u4EF6\u540D\uFF1A\u8981\u9010\u4E2A\u6253\u5F00\u770B\uFF0C\u8981\u64A4\u5C31\u6309 n \u544A\u8BC9 Claude",
@@ -1087,7 +1087,7 @@ var init_i18n = __esm({
         set_lang: "\u8BED\u8A00",
         set_lang_v: "\u4E2D\u6587",
         set_bell: "Claude \u5B8C\u6210\u65F6\u54CD\u94C3",
-        set_auto: "\u81EA\u52A8\u5207\u6362\u6A21\u5F0F",
+        set_auto: "\u81EA\u52A8\u5207\u6362\u9875\u9762",
         set_feedback: "\u7559\u8A00\u8F6C\u8FBE\u7ED9 Claude",
         set_titles: "\u8BB0\u5F55\u6BCF\u8F6E\u7684\u6807\u9898",
         set_update: "\u68C0\u67E5\u65B0\u7248\u672C",
@@ -1101,6 +1101,7 @@ var init_i18n = __esm({
         ln_all: "\u5168\u90E8\u5361\u7EC4",
         ln_due: "\u5F85\u590D\u4E60 {n}",
         ln_new: "\u65B0\u5361",
+        ln_unseen: "\u65B0\u5361 {n}",
         ln_review: "\u590D\u4E60",
         ln_q: "\u95EE",
         ln_a: "\u7B54",
@@ -1118,7 +1119,7 @@ var init_i18n = __esm({
         ln_busy_gen: "\u4E0A\u4E00\u5957\u8FD8\u5728\u51FA\uFF0C\u7B49\u5B83\u597D\u4E86\u518D\u6765",
         ln_same_changes: "\u8FD9\u6279\u6539\u52A8\u5DF2\u7ECF\u51FA\u8FC7\u9898\u4E86\uFF0C\u5207\u5230\u300C{t}\u300D\u3002Claude \u6539\u4E86\u65B0\u4EE3\u7801\u518D\u6309 g",
         ln_no_provider: "\u8981 AI \u51FA\u9898\uFF0C\u9700\u8981\u8BBE\u7F6E ANTHROPIC_API_KEY\uFF0C\u6216\u8005\u88C5\u597D\u5E76\u767B\u5F55 claude \u547D\u4EE4",
-        ln_no_changes: "Claude \u8FD8\u6CA1\u6539\u8FC7\u4EE3\u7801\uFF0C\u5148\u53BB\u5E72\u70B9\u6D3B\u5427",
+        ln_no_changes: "Claude \u8FD8\u6CA1\u6539\u8FC7\u4EE3\u7801\uFF0C\u5148\u7ED9\u5B83\u6D3E\u4E2A\u6D3B\u5427",
         ln_topic: "\u60F3\u5B66\u4EC0\u4E48\u4E3B\u9898\uFF1A",
         ln_gained: "+{n}\u26A1",
         ln_quick: "\u592A\u5FEB\u4E86\uFF0C\u8FD9\u5F20\u4E0D\u52A0\u26A1",
@@ -1150,7 +1151,7 @@ var init_i18n = __esm({
         fr_day_of: "\u7B2C {d} \u5929\uFF0C\u5171 {n} \u5929",
         fr_real: "\u73B0\u5B9E\u91CC\uFF1AClaude \u4ECA\u5929\u6539\u4E86 {f} \u4E2A\u6587\u4EF6\uFF0C\u4F60\u8BA4\u771F\u770B\u4E86 {r} \u4E2A\u3002",
         fr_insight_on: "\u6D1E\u5BDF\u5DF2\u5F00\u542F\uFF1A\u4ECA\u5929\u4F60\u8BA4\u771F\u5BA1\u8FC7 {n} \u4E2A\u6587\u4EF6\uFF0C\u6BCF\u4E2A\u9009\u9879\u90FD\u4F1A\u663E\u793A\u8BA9\u6307\u6807\u5347\u8FD8\u662F\u964D\u3002",
-        fr_insight_off: "\u518D\u8BA4\u771F\u5BA1 {n} \u4E2A Claude \u6539\u7684\u6587\u4EF6\uFF0C\u5C31\u80FD\u5F00\u542F\u6D1E\u5BDF\uFF1A\u770B\u6E05\u6BCF\u4E2A\u9009\u9879\u8BA9\u6307\u6807\u5347\u8FD8\u662F\u964D\u3002",
+        fr_insight_off: "\u518D\u8BA4\u771F\u5BA1 Claude \u6539\u7684 {n} \u4E2A\u6587\u4EF6\uFF0C\u5C31\u80FD\u5F00\u542F\u6D1E\u5BDF\uFF1A\u770B\u6E05\u6BCF\u4E2A\u9009\u9879\u8BA9\u6307\u6807\u5347\u8FD8\u662F\u964D\u3002",
         fr_insight_hint: "\u518D\u8BA4\u771F\u5BA1 {n} \u4E2A\u6587\u4EF6\uFF0C\u9009\u9879\u4F1A\u663E\u793A \u25B2\u25BC",
         fr_work_key: "Enter \u4E0A\u73ED",
         fr_next_key: "Enter \u7EE7\u7EED",
@@ -1294,12 +1295,12 @@ var init_i18n = __esm({
         ph_pane_own: "\u8FD9\u4E2A Pane \u4E0D\u8BA9\u522B\u7684\u7A0B\u5E8F\u663E\u793A\u5B83\u7684\u753B\u9762\uFF0C\u6240\u4EE5\u624B\u673A\u7559\u5728 Pane \u81EA\u5DF1\u7684\u7A97\u53E3\u91CC\uFF0C\u6309\u952E\u4E5F\u5728\u5B83\u7684\u5DE5\u5177\u680F\u4E0A\u3002",
         ph_tip_scrcpy: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\uFF1A\u70B9\u5C31\u662F\u70B9\uFF0C\u62D6\u52A8\u662F\u6ED1\u52A8\uFF0C\u6EDA\u8F6E\u4E0A\u4E0B\u7FFB\uFF0C\u53F3\u952E\u662F\u8FD4\u56DE\u3002\u58F0\u97F3\u4E5F\u5728\u7535\u8111\u4E0A\u653E\uFF08\u5B89\u5353 11 \u8D77\uFF09\u3002\u6309 x \u5173\u95ED\u5C31\u65AD\u5F00\u3002",
         ph_tip_mirroring: "\u5728\u624B\u673A\u7A97\u53E3\u91CC\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u90FD\u80FD\u7528\u3002\u5173\u6389\u7A97\u53E3\u5C31\u65AD\u5F00\u3002",
-        ph_third: "{tool} \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF1BCowait \u53EA\u8D1F\u8D23\u6253\u5F00\u5B83\u3001\u628A\u7A97\u53E3\u6446\u5230\u624B\u673A\u9875\u4E0A\uFF08\u6216\u9762\u677F\u65C1\u8FB9\uFF09\uFF0C\u753B\u9762\u4E0D\u7ECF\u8FC7 Cowait\u3002",
+        ph_third: "\u6295\u5C4F\u7684\u662F {tool}\uFF1BCowait \u53EA\u8D1F\u8D23\u6253\u5F00\u5B83\u3001\u628A\u7A97\u53E3\u6446\u5230\u624B\u673A\u9875\u4E0A\uFF08\u6216\u9762\u677F\u65C1\u8FB9\uFF09\uFF0C\u753B\u9762\u4E0D\u7ECF\u8FC7 Cowait\u3002",
         ph_third_pane: "Pane \u662F\u7B2C\u4E09\u65B9\u5F00\u6E90\u8F6F\u4EF6\uFF08GPL\uFF09\uFF0C\u7531\u4F60\u81EA\u5DF1\u4E0B\u8F7D\uFF1B\u624B\u673A\u753B\u9762\u53EA\u5728\u8FD9\u53F0\u7535\u8111\u4E0A\u663E\u793A\uFF0C\u4E0D\u4F1A\u4F20\u51FA\u53BB\u3002",
         ph_untested: "\u8FD9\u4E2A\u7EC4\u5408\u8FD8\u6CA1\u5728\u771F\u673A\u4E0A\u8BD5\u8FC7\uFF0C\u9047\u5230\u95EE\u9898\u8BF7\u5230 GitHub \u63D0 issue\u3002",
         ph_emulator_only: "\u8FD9\u4E2A\u7EC4\u5408\u53EA\u5728 Android \u6A21\u62DF\u5668\u4E0A\u8BD5\u8FC7\uFF0C\u771F\u673A\u9047\u5230\u95EE\u9898\u8BF7\u5230 GitHub \u63D0 issue\u3002",
         ph_err_missing: "\u8FD8\u6CA1\u627E\u5230 {tool}\uFF0C\u5148\u5B8C\u6210\u4E0A\u9762\u7684\u6B65\u9AA4\u3002",
-        ph_err_nowindow: "\u7B49\u4E86 25 \u79D2\u6CA1\u770B\u5230\u624B\u673A\u7A97\u53E3\u3002\u624B\u673A\u8FDE\u4E0A\u5E76\u89E3\u9501\u4E86\u5417\uFF1F",
+        ph_err_nowindow: "\u7B49\u4E86 25 \u79D2\u6CA1\u770B\u5230\u624B\u673A\u7A97\u53E3\u3002iPhone \u9501\u5C4F\u4E86\u3001\u5728\u65C1\u8FB9\u5417\uFF1F",
         ph_err_spawn: "{tool} \u542F\u52A8\u5931\u8D25\u3002",
         ph_path_prompt: "Pane.exe \u7684\u8DEF\u5F84\uFF08\u53EF\u4EE5\u628A\u6587\u4EF6\u62D6\u8FDB\u6765\uFF09: ",
         ph_path_bad: "\u8FD9\u4E2A\u8DEF\u5F84\u4E0B\u6CA1\u627E\u5230\u6587\u4EF6",
@@ -1334,7 +1335,7 @@ var init_i18n = __esm({
         wl_s1: "\u770B",
         wl_s1_d: "\u5B83\u6539\u7684\u6BCF\u4E2A\u6587\u4EF6\uFF1Ay \u901A\u8FC7\uFF0Cn \u5199\u53E5\u8BDD\u7ED9\u5B83",
         wl_s2: "\u73A9",
-        wl_s2_d: "\u8BA4\u771F\u770B\u8FC7\u5C31\u6709 \u26A1\uFF0C\u62FF\u6765\u73A9\u6E38\u620F\u3001\u5237\u5361\u7247",
+        wl_s2_d: "\u8BA4\u771F\u770B\u6539\u52A8\u3001\u5237\u5361\u90FD\u6709 \u26A1\uFF0C\u62FF\u6765\u73A9\u6E38\u620F",
         wl_s3: "\u56DE",
         wl_s3_d: "Claude \u4E00\u5E72\u5B8C\uFF0C\u6211\u5C31\u54CD\u94C3\u53EB\u4F60",
         wl_mouse: "\u6309\u952E\u6216\u8005\u7528\u9F20\u6807\u70B9\uFF0C\u90FD\u884C",
@@ -1342,9 +1343,9 @@ var init_i18n = __esm({
         wl_here_d: "\u53EA\u6539{files}\uFF0C\u968F\u65F6\u80FD\u64A4\u9500",
         wl_tool: "\u6539\u4E3A\u63A5\u5165 {tools}",
         wl_files: "\u5B83\u4EEC\u5404\u81EA\u7684\u914D\u7F6E\u6587\u4EF6",
-        trust_codex: "Codex \u8981\u4F60\u5148\u8FC7\u76EE\u624D\u4F1A\u8FD0\u884C\uFF1A\u6253\u5F00 codex\uFF0C\u8F93\u5165 /hooks\uFF0C\u4FE1\u4EFB Cowait \u7684\u51E0\u6761\u3002",
+        trust_codex: "\u6253\u5F00 codex\uFF0C\u8F93\u5165 /hooks\uFF0C\u4FE1\u4EFB Cowait \u7684\u51E0\u6761\uFF0CCodex \u624D\u4F1A\u8FD0\u884C\u5B83\u4EEC\u3002",
         trust_qwen: "Qwen Code \u4E0B\u6B21\u542F\u52A8\u4F1A\u5148\u5217\u51FA\u8FD9\u51E0\u6761 hook\uFF0C\u9009\u540C\u610F\u5C31\u884C\u3002",
-        trust_antigravity: "Antigravity \u8981\u5148\u4FE1\u4EFB\u8FD9\u4E2A\u6587\u4EF6\u5939\uFF0C\u624D\u4F1A\u8FD0\u884C\u9879\u76EE\u91CC\u7684 hook\u3002",
+        trust_antigravity: "\u5148\u5728 Antigravity \u91CC\u4FE1\u4EFB\u8FD9\u4E2A\u6587\u4EF6\u5939\uFF0C\u5B83\u624D\u4F1A\u8FD0\u884C\u9879\u76EE\u91CC\u7684 hook\u3002",
         i_shared: "{file} \u5DF2\u7ECF\u63D0\u4EA4\u5230 git\uFF0C\u56E2\u961F\u5171\u7528\uFF0CCowait \u4E0D\u5F80\u91CC\u5199\u8FD9\u53F0\u7535\u8111\u7684\u8DEF\u5F84\u3002\u6539\u4E3A\u5BF9\u6240\u6709\u9879\u76EE\u751F\u6548\uFF1A{cmd}",
         wl_trial: "npx \u53EA\u80FD\u8BD5\u73A9\u3002\u8981\u7528\u5728\u81EA\u5DF1\u7684\u9879\u76EE\u4E0A\uFF0C\u5148\u88C5\u597D\uFF1A",
         trial_first: "\u73B0\u5728\u662F\u7528 npx \u4E34\u65F6\u8DD1\u7684\uFF0C\u88C5\u597D\u624D\u80FD\u63A5\u5165\uFF1Anpm install -g cowait-cli",
@@ -1354,8 +1355,8 @@ var init_i18n = __esm({
         demo_tag: "\u6F14\u793A \xB7 q \u9000\u51FA",
         demo_tag_back: "\u6F14\u793A \xB7 q \u56DE\u5230 Cowait",
         tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1A\u770B\u5B8C Claude \u6539\u7684\u6587\u4EF6\uFF0C\u6CA1\u95EE\u9898\u6309 y\uFF0C\u6709\u8BDD\u6309 n \u544A\u8BC9 Claude\uFF0C\u4E0D\u60F3\u8981\u6309 x \u64A4\u6389\uFF08\u5E95\u680F\u7684\u6309\u952E\u4E5F\u80FD\u70B9\uFF09\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
-        tip_game: "\u7528 \u26A1 \u73A9\u3002\u5468\u4E94\u4E0A\u7EBF\u6BCF\u5929\u7B2C\u4E00\u73ED\u514D\u8D39\uFF0C\u6BCF\u65E5\u8C1C\u9898\u4E5F\u514D\u8D39\u3002\u70B9\u6E38\u620F\u540D\u5C31\u80FD\u5F00\u59CB\u3002",
-        tip_learn: "\u62BD\u8BA4\u5361\uFF1A\u5148\u81EA\u5DF1\u60F3\u7B54\u6848\uFF0C\u518D\u6309\u7A7A\u683C\u7FFB\u9762\uFF0C\u6309\u8BB0\u4F4F\u4E86\u591A\u5C11\u6253\u5206\u3002",
+        tip_game: "\u7528 \u26A1 \u73A9\u3002\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u6BCF\u5929\u7B2C\u4E00\u73ED\u514D\u8D39\uFF0C\u6BCF\u65E5\u8C1C\u9898\u4E5F\u514D\u8D39\u3002\u70B9\u6E38\u620F\u540D\u5F00\u59CB\u3002",
+        tip_learn: "\u62BD\u8BA4\u5361\uFF1A\u5148\u81EA\u5DF1\u60F3\u7B54\u6848\uFF0C\u6309\u7A7A\u683C\u7FFB\u9762\uFF0C\u518D\u7ED9\u81EA\u5DF1\u6253\u5206\u3002",
         tip_me: "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u90FD\u5728\u8FD9\uFF1B\u6309 s\uFF08\u6216\u70B9\u5E95\u680F\u7684 s\uFF09\u6253\u5F00\u8BBE\u7F6E\u3002",
         tip_close: "\u77E5\u9053\u4E86 \u2715",
         stopped: "\u26A0 Claude \u51FA\u9519\u505C\u4E0B\u4E86\uFF1A{msg}",
@@ -1382,10 +1383,10 @@ var init_i18n = __esm({
         rv_wait: "\u5DF2\u63A5\u5165\uFF0C\u7B49 Claude Code \u7684\u7B2C\u4E00\u4E2A\u4E8B\u4EF6",
         rv_wait_d: "\u7ED9 Claude \u53D1\u6761\u6D88\u606F\uFF0C\u8FD9\u91CC\u5C31\u4F1A\u6709\u53CD\u5E94\u3002\u8FD8\u662F\u6CA1\u52A8\u9759\u7684\u8BDD\uFF0C\u65B0\u5F00\u4E00\u4E2A Claude Code \u4F1A\u8BDD\u3002",
         ai_try_cli: "Claude Code \u80FD\u7528\u7684\u8BDD\uFF0C\u6539\u8D70 claude \u547D\u4EE4\uFF1Acowait config llm claude-cli",
-        ai_cut: "\u56DE\u7B54\u5199\u5230\u4E00\u534A\u88AB\u622A\u65AD\u4E86\uFF0C\u4E00\u5F20\u5B8C\u6574\u7684\u5361\u90FD\u6CA1\u6709\u3002\u5C11\u8981\u51E0\u5F20\u518D\u8BD5\u8BD5\u3002",
+        ai_cut: "\u56DE\u7B54\u5199\u5230\u4E00\u534A\u88AB\u622A\u65AD\u4E86\uFF0C\u4E00\u5F20\u5B8C\u6574\u7684\u5361\u90FD\u6CA1\u6709\u3002\u8FC7\u4F1A\u513F\u518D\u8BD5\u4E00\u6B21\u3002",
         ai_refusal: "\u6A21\u578B\u62D2\u7EDD\u5199\u8FD9\u7EC4\u5361\u3002\u6362\u4E2A\u4E3B\u9898\u8BD5\u8BD5\u3002",
-        fr_fixed_restart: "\u5468\u4E94\u4E0A\u7EBF\u66F4\u65B0\u4E86\uFF1A\u4ECA\u5929\u8FD9\u4E00\u73ED\u91CD\u65B0\u5F00\u59CB\uFF0C\u4E0D\u6263\u26A1",
-        fr_fixed_dropped: "\u5468\u4E94\u4E0A\u7EBF\u66F4\u65B0\u4E86\uFF0C\u65E7\u7684\u8FD9\u4E00\u5468\u6CA1\u6CD5\u63A5\u7740\u73A9\u4E86",
+        fr_fixed_restart: "\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u66F4\u65B0\u4E86\uFF1A\u4ECA\u5929\u8FD9\u73ED\u91CD\u65B0\u5F00\u59CB\uFF0C\u4E0D\u6263 \u26A1",
+        fr_fixed_dropped: "\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u66F4\u65B0\u4E86\uFF0C\u65E7\u7684\u8FD9\u5468\u6CA1\u6CD5\u63A5\u7740\u73A9\u4E86",
         gm_crashed: "\u8FD9\u4E2A\u6E38\u620F\u51FA\u4E86\u70B9\u95EE\u9898\uFF0C\u8FDB\u5EA6\u6CA1\u6CD5\u663E\u793A\u3002",
         gm_crashed_keys: "Esc \u56DE\u6E38\u620F\u5217\u8868",
         ai_timeout: "AI \u51FA\u9898\u8017\u65F6\u592A\u4E45\uFF0C\u5DF2\u7ECF\u505C\u6389\u4E86\u3002\u8FC7\u4F1A\u513F\u518D\u8BD5\u3002",
@@ -1423,7 +1424,7 @@ var init_i18n = __esm({
         mode_learn: "Learn",
         mode_me: "Me",
         auto: "auto",
-        auto_on: "Auto-switch on (changes first, short waits learn, long waits play)",
+        auto_on: "Auto-switch on (changes first; then cards, or a game if long)",
         auto_off: "Auto-switch off",
         help_key: "? help",
         on: "on",
@@ -1440,7 +1441,7 @@ var init_i18n = __esm({
         alert_review: "Enter review \xB7 any key closes",
         alert_review_short: "Enter review",
         anykey: "press any key",
-        attention: "\u26A0 Claude is waiting for you: {msg}",
+        attention: "\u26A0 Claude needs you: {msg}",
         daily: "\u2600 First open today +{n}\u26A1",
         daily_streak: "\u2600 First open today +{n}\u26A1 \xB7 \u{1F525} {d}-day streak, keep it going",
         help_close: "press any key to close help",
@@ -1449,7 +1450,7 @@ var init_i18n = __esm({
         note_hint: "Enter send \xB7 Esc cancel",
         note_sent_busy: "\u270E Noted: Claude sees it on its very next step",
         note_unsent: "Not saved ({e}). Your text is kept: Enter tries again",
-        cfg_unsaved: "Setting not saved ({e}): it is back when you reopen",
+        cfg_unsaved: "Setting not saved ({e}): it reverts when you reopen",
         note_sent_idle: "\u270E Noted: it goes along with your next message to Claude",
         note_off: "Relaying notes is off (turn it on in Me \u2192 Settings)",
         delivered_one: "\u2713 Claude got your note",
@@ -1478,7 +1479,7 @@ var init_i18n = __esm({
         rc_days: "Active days {n}/7 \xB7 {xp} XP earned",
         rc_hi: "Careful reviewing: Claude's code had a human looking at it.",
         rc_mid: "Not bad. One more look at the important files goes a long way.",
-        rc_lo: "Most changes went unread last week. Even the key files are worth a look.",
+        rc_lo: "Most changes went unread last week. Reading just the key files helps.",
         rc_none: "No code changes from Claude last week; you kept learning anyway.",
         rv_turn: "turn {i}/{n}",
         rv_untitled: "A Claude turn",
@@ -1514,13 +1515,13 @@ var init_i18n = __esm({
         rv_queued_busy: "\u270E Noted +{n}\u26A1: Claude sees it on its very next step",
         rv_queued_idle: "\u270E Noted +{n}\u26A1: it goes along with your next message to Claude",
         rv_queued_one: "\u270E Noted for Claude; the rest still waits for you",
-        rv_queued_more: "\u270E Noted. It changed meanwhile: the new part still waits",
+        rv_queued_more: "\u270E Noted. The file changed: its new part still waits",
         rv_ok: "\u2713 +{n}\u26A1",
         rv_skim: "\u2713 approved (not read yet, so it doesn't count as reviewed)",
         rv_unseen: "\u2713 approved, not counted: {n} {n:change|changes} never on screen",
         rv_unread: "\u2713 approved, not counted as reviewed: only names here",
-        rv_unopened: "\u2713 approved, not counted: the rest is in the file (o)",
-        rv_opened_later: "\u2713 approved, not counted: the file you opened is a later one",
+        rv_unopened: "\u2713 approved, not counted: not all of it fits here (o)",
+        rv_opened_later: "\u2713 approved, not counted: you opened a later version",
         rv_said: "\u270E You wrote: {s}",
         rv_skip: "Skipped",
         rv_turn_all: "\u2713 Turn approved \xB7 {n} read +{e}\u26A1",
@@ -1543,12 +1544,12 @@ var init_i18n = __esm({
         rv_undo_which_keys: "{k} that one \xB7 Enter whole file \xB7 Esc",
         rv_undo_why: "\u2717 Undo it. Why? (optional) ",
         rv_undo_keys: "Enter undo, tell Claude \xB7 Esc cancel",
-        rv_undo_keys_local: "Enter undo (relay off: not told) \xB7 Esc cancel",
-        rv_undo_commit: "Back to the last commit, your own edits too",
-        rv_undo_before: "Back to before the command, your own edits too",
-        rv_undo_part: "That part as committed, your own edits too",
+        rv_undo_keys_local: "Enter undo (Claude is not told) \xB7 Esc cancel",
+        rv_undo_commit: "Back to the last commit: your edits go too",
+        rv_undo_before: "Back to before the command: your edits go too",
+        rv_undo_part: "That part as committed: your edits go too",
         rv_undo_created: "Enter delete this new file \xB7 Esc cancel",
-        rv_undo_ask: "\u270E Claude has to undo it. Why? (optional) ",
+        rv_undo_ask: "\u270E Ask Claude to undo it. Why? (optional) ",
         rv_undo_changed: "The file changed since \xB7 Enter ask Claude \xB7 Esc cancel",
         rv_undo_partial: "Can't tell what was there \xB7 Enter ask Claude \xB7 Esc cancel",
         rv_undo_off: "Can't undo it here, and relay to Claude is off: press o and edit it",
@@ -1561,13 +1562,13 @@ var init_i18n = __esm({
         rv_undone_quick: "\u2717 Undone (not all read: not counted) \xB7 u puts it back",
         rv_undone_unsent: "\u2717 Undone, but Claude wasn't told ({e}) \xB7 u puts it back",
         rv_back: "\u21A9 Back as it was",
-        rv_back_changed: "Not put back: the file changed since. How it was: {path}",
-        rv_back_fail: "Not put back ({e}). How it was: {path}",
+        rv_back_changed: "Not put back: the file changed since. Saved copy: {path}",
+        rv_back_fail: "Not put back ({e}). Saved copy: {path}",
         rv_back_none: "u puts back what you just undid: nothing right now",
-        rv_back_copy: "u only puts back what you just undid. The file before the last one: {path}",
+        rv_back_copy: "u only puts back what you just undid. File before your last undo: {path}",
         rv_open_ok: "Opened in {name} at line {line}",
         rv_open_later: "Opened in {name}, but the file has changed since this card",
-        rv_open_fail: "{name} did not open: try another command with cowait config editor",
+        rv_open_fail: '{name} did not open. Try: cowait config editor "command"',
         rv_open_none: 'No editor found to open it in. Name yours: cowait config editor "code -g {file}:{line}"',
         rv_open_gone: "This file is gone (deleted or renamed since)",
         rv_only_names: "Only names here: open them one by one, or tell Claude with n",
@@ -1581,8 +1582,8 @@ var init_i18n = __esm({
         rv_empty_keys: "Tab play or learn \xB7 m note to Claude",
         rv_setup: "Cowait is not hooked into Claude Code yet.",
         rv_setup_cmd: "Press i to hook up this project, or run {cmd} --project",
-        rv_setup_then: "Running Claude Code sessions pick it up by themselves. Just looking? Try: cowait demo",
-        rv_setup_then_d: "Running Claude Code sessions pick it up by themselves.",
+        rv_setup_then: "Sessions already running pick it up by themselves. Just looking? Try: cowait demo",
+        rv_setup_then_d: "Sessions already running pick it up by themselves.",
         rv_demo: "Just looking? d shows the demo: a made-up Claude at work, every tab to try; q comes back here.",
         me_level: "Lv.{l} {title}",
         me_streak: "\u{1F525} {n}-day streak",
@@ -1601,7 +1602,7 @@ var init_i18n = __esm({
         set_lang: "Language",
         set_lang_v: "English",
         set_bell: "Ring when Claude finishes",
-        set_auto: "Switch modes automatically",
+        set_auto: "Switch tabs automatically",
         set_feedback: "Relay notes to Claude",
         set_titles: "Keep turn titles",
         set_update: "Check for updates",
@@ -1614,6 +1615,7 @@ var init_i18n = __esm({
         ln_all: "All decks",
         ln_due: "{n} due",
         ln_new: "new",
+        ln_unseen: "{n} new",
         ln_review: "review",
         ln_q: "Q",
         ln_a: "A",
@@ -1652,7 +1654,7 @@ var init_i18n = __esm({
         fr_name: "Friday Ship",
         fr_desc: "pixel visual novel \xB7 a shift a day \xB7 3 min",
         fr_title: "Friday Ship",
-        fr_pitch: "Welcome to Lighthouse! You're the new engineer, and on Friday we go live for our first customer. People will bring you things all week. What you choose may come back days later.",
+        fr_pitch: "Welcome to Lighthouse! You're the new engineer, and on Friday our first customer goes live. People will bring you problems all week. What you choose may come back days later.",
         fr_start: "Enter start a new week",
         fr_start_key: "Enter start",
         fr_free: "today's shift is free",
@@ -1799,15 +1801,15 @@ var init_i18n = __esm({
         ph_tip_pane: "In the phone window: click to tap, drag to swipe, right-click for Home. When you are done, press x to close it rather than hiding it: while Pane runs, a local service that can operate the phone stays up.",
         ph_tip_pane_dock: "Click to tap, drag to swipe, the wheel scrolls, right-click is Home; click the picture and type to use the phone keyboard. Press x when you are done: Pane closes too.",
         ph_pane_wait: "Press Start mirroring in Pane (keep the phone unlocked) and the picture comes up.",
-        ph_pane_own: "This Pane does not let other programs show its picture, so the phone stays in Pane's own window, with its buttons in Pane's toolbar.",
+        ph_pane_own: "Pane does not let other programs show its picture, so the phone stays in Pane's own window, with its buttons in Pane's toolbar.",
         ph_tip_scrcpy: "In the phone window: click to tap, drag to swipe, the wheel scrolls, right-click for Back. Sound plays on the computer too (Android 11 and later). Press x to close it and disconnect.",
         ph_tip_mirroring: "Click, drag and scroll in the phone window. Close it to disconnect.",
-        ph_third: "{tool} is separate open-source software; Cowait only opens it and places its window (on the phone tab, or beside the panel). The picture never passes through Cowait.",
+        ph_third: "{tool} is a separate program; Cowait only opens it and places its window (on the Phone tab, or beside the panel). The picture never passes through Cowait.",
         ph_third_pane: "Pane is separate open-source software (GPL) that you download yourself. The phone's picture stays on this computer.",
         ph_untested: "This combination has not been tried on a real device yet; please open a GitHub issue if it misbehaves.",
         ph_emulator_only: "This combination has only been tried with an Android emulator; please open a GitHub issue if a real phone misbehaves.",
         ph_err_missing: "Cannot find {tool} yet: finish the steps above first.",
-        ph_err_nowindow: "No phone window after 25 seconds. Is the phone plugged in and unlocked?",
+        ph_err_nowindow: "No phone window after 25 seconds. Is the iPhone locked and nearby?",
         ph_err_spawn: "{tool} would not start.",
         ph_path_prompt: "Path to Pane.exe (you can drop the file here): ",
         ph_path_bad: "No file at that path",
@@ -1842,15 +1844,15 @@ var init_i18n = __esm({
         wl_s1: "Read",
         wl_s1_d: "each file: y is fine, n tells Claude",
         wl_s2: "Play",
-        wl_s2_d: "games and cards, on \u26A1 from reading",
+        wl_s2_d: "games cost \u26A1, reading earns it",
         wl_s3: "Back",
         wl_s3_d: "I ring when Claude is done",
         wl_mouse: "Press a key or click a line",
         wl_demo: "See a demo first (made-up data, q comes back here)",
         wl_here_d: "Only {files}, easy to undo",
         wl_tool: "Hook up {tools} instead",
-        wl_files: "the settings of each",
-        trust_codex: "Codex runs new hooks only once you trust them: open codex, type /hooks and trust Cowait\u2019s.",
+        wl_files: "each tool's settings",
+        trust_codex: "Codex skips new hooks until you trust them: open codex, type /hooks and trust Cowait\u2019s.",
         trust_qwen: "Qwen Code lists these hooks the next time it starts: approve them there.",
         trust_antigravity: "Antigravity runs a project\u2019s hooks only in a folder you trust.",
         i_shared: "{file} is committed to git and shared with your team, so Cowait keeps this machine\u2019s paths out of it. For all your projects instead: {cmd}",
@@ -1890,7 +1892,7 @@ var init_i18n = __esm({
         rv_wait: "Hooked up: waiting for Claude Code\u2019s first event",
         rv_wait_d: "Send Claude a message and it shows up here. Nothing after that? Open a new Claude Code session.",
         ai_try_cli: "if Claude Code works here, try: cowait config llm claude-cli",
-        ai_cut: "The answer was cut off before a single card was complete. Try fewer cards.",
+        ai_cut: "The answer was cut off before a single card was complete. Try again.",
         ai_refusal: "The model declined to write these cards. Try another topic.",
         fr_fixed_restart: "Friday Ship was updated: today's shift starts over, free",
         fr_fixed_dropped: "Friday Ship was updated: this week can't go on, start anew",
@@ -1904,7 +1906,7 @@ var init_i18n = __esm({
         ph_err_x11: "Cowait moves windows through X11, and this session has none (Wayland?). Log in with an Xorg session, or open {tool} yourself.",
         ph_err_mac: "macOS won't let Cowait move windows. In System Settings \u2192 Privacy & Security \u2192 Automation, let your terminal control System Events and Finder (and allow it under Accessibility), then press Enter.",
         ph_err_helper: "Cowait can't move windows here: Windows PowerShell would not start (blocked by a policy?).",
-        ph_err_exited: "{tool} quit right after starting. Is the phone plugged in, unlocked and allowed?",
+        ph_err_exited: "{tool} quit at once. Phone plugged in, unlocked, this computer allowed?",
         ph_err_running: "{tool} is running, but Cowait can't find its window. Close {tool} (in Task Manager or Activity Monitor if you can't see it), then press Enter.",
         ph_s_xdotool: "Install xdotool (Cowait moves the phone window with it)",
         ph_s_x11: "An X11 session: Cowait can't move windows on Wayland",
@@ -28625,9 +28627,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
         " \xB7 ",
         t(lang, "ln_due", { n: due }),
         " \xB7 ",
-        t(lang, "ln_new"),
-        " ",
-        unseen2
+        t(lang, "ln_unseen", { n: unseen2 })
       ] })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
@@ -29417,7 +29417,7 @@ var init_fridayScript = __esm({
 day 1 周一 · 入职第一天 | Monday · Day one
 day 2 周二 · 冲刺 | Tuesday · The push
 day 3 周三 · 出事了 | Wednesday · Things break
-day 4 周四 · 冻结前夜 | Thursday · Before the freeze
+day 4 周四 · 上线前夜 | Thursday · Before the freeze
 day 5 周五 · 上线 | Friday · Ship it
 
 # ================================================================= Monday
@@ -29433,7 +29433,7 @@ fx q+1 p-1
 say zhou smile ……总算来了个读代码的人。 | ...Finally, someone who reads code.
 opt 马上开工 | Start shipping now
 fx p+1 q-1
-say jay smile 这就对了！我已经开始喜欢你了。 | That's the spirit! I like you already.
+say jay smile 这就对了！我就喜欢你这样的。 | That's the spirit! I like you already.
 
 card automerge day=1 fixed
 say pip smile 提个建议：我的 PR 我自己合并，能快三倍！ | Suggestion: I merge my own pull requests. Three times faster!
@@ -29447,7 +29447,7 @@ say pip 收到。我会把改动拆小，方便你看。 | Got it. I'll keep my 
 
 card alerts day=1-2
 say mia 新人，提醒一句：我们还没有监控告警。 | Hey, new kid. Heads up: we have no alerting.
-say mia 出了事，我们会是从客户那里听说的。 | If something breaks, we'll hear it from the customer.
+say mia 出了事，得等客户打电话来，我们才知道。 | If something breaks, we'll hear it from the customer.
 opt 今天就把告警配上 | Set up alerts today
 fx q+1 p-1 +alerts
 say mia smile 你是我这周最喜欢的人。 | You are my favorite person this week.
@@ -29486,7 +29486,7 @@ fx q-1 m+1
 say pip smile 太好了，那全都没问题！ | Great, so they're all fine!
 
 card lunch day=1-2
-say lin smile 一起吃午饭吗？聊聊你这几天的感觉。 | Lunch? Tell me how your week is going.
+say lin smile 一起吃午饭吗？聊聊你刚来的感觉。 | Lunch? Tell me how your week is going.
 opt 好啊，一起去 | Sure, let's go
 fx m+2 p-1
 say lin smile 楼下那家面馆，你会喜欢的。 | The noodle place downstairs. You'll like it.
@@ -29496,7 +29496,7 @@ say lin 好。别把汤洒在键盘上。 | Okay. Don't spill soup on the keyboa
 
 card tests100 day=1-3
 say pip smile 好消息！我给每个函数都生成了测试，覆盖率 100%！ | Good news! I wrote tests for every function. 100% coverage!
-say zhou frown 它断言的是 expect(true).toBe(true)。 | It asserts expect(true).toBe(true).
+say zhou frown 它断言的是 expect(true).toBe(true)。 | They all say expect(true).toBe(true).
 opt 改成真正的测试 | Rewrite them as real tests
 fx q+2 p-1 +pipgrows
 say pip 原来测试是要测点什么的！ | Oh, tests are supposed to test something!
@@ -29639,7 +29639,7 @@ say zhou frown 删掉。 | Delete it.
 opt 让阿杰删掉 | Make Jay delete it
 fx t+1 m-1
 say jay frown 好吧……它有 12 个赞呢。 | Fine... it had twelve likes.
-opt 随它去，营销嘛 | Let it go, it's marketing
+opt 随它去，营销嘛 | Leave it up, it's marketing
 fx m+1 +tweet
 say pip smile 我从来不出错！这句话本身没有错。 | I never make mistakes! That sentence has no mistakes.
 
@@ -29662,7 +29662,7 @@ say pip 好的。我们……什么也没发生过。 | Okay. Nothing... ever ha
 card coverupfound later
 say lin frown 何总的客户在问，周三的订单怎么没了。 | Ms Ho's customers are asking where Wednesday's orders went.
 say lin frown 你知道这件事吗？ | Did you know about this?
-opt 全部说出来 | Tell her everything
+opt 全部说出来 | Tell Lin everything
 fx t-1 m+1 -coverup
 say lin 谢谢你说实话。我们一起去跟何总解释。 | Thank you for telling me. We'll explain it to Ms Ho together.
 opt “可能是网络问题” | "Probably a network glitch."
@@ -29695,15 +29695,15 @@ fx t+1 p-1
 say jay smile 他们会爱上这些大按钮的。 | They're going to love those big buttons.
 opt 他们会习惯的 | They'll get used to it
 fx p+1 t-1
-say mia “他们会习惯的”，著名遗言。 | "They'll get used to it." Famous last words.
+say mia “他们会习惯的”，好大一个 flag。 | "They'll get used to it." Famous last words.
 
 card visit day=3 fixed pm
 say ho 我正好路过，来看看进展。 | I was in the area. Thought I'd see how it's going.
 say ho 我的调度员每天手工排 300 辆车。周五真能帮上他们吗？ | My dispatchers plan 300 trucks a day by hand. Will Friday really help them?
 opt 照实给她看，包括问题 | Show her everything, bugs and all
 fx t+2 p-1
-say ho smile 我喜欢看到真实的东西。 | I like seeing the real thing.
-opt 只演示准备好的部分 | Show only the polished path
+say ho smile 我就想看真实的样子。 | I like seeing the real thing.
+opt 只演示准备好的部分 | Show only the parts that work
 fx t+1 p+1
 say jay smile 看，每辆车都排得整整齐齐！ | Look, every truck perfectly scheduled!
 
@@ -29714,7 +29714,7 @@ say jay frown 那个……深色模式还没开始做。 | So... dark mode hasn'
 say pip smile 我今晚可以通宵！我不用睡觉，只要很多 token。 | I can pull an all-nighter! I don't sleep. I just need lots of tokens.
 opt 让 Pip 今晚做完 | Pip builds it tonight
 fx p-1 q-1 +darkdone
-say pip smile 明早见！它会非常……深。 | See you tomorrow! It'll be very... dark.
+say pip smile 明早见！保证黑得……什么都看不清。 | See you tomorrow! It'll be very... dark.
 opt 跟何总说要推迟 | Tell Ms Ho it slips
 fx t-2 m+1 -darkmode
 say jay frown 这个电话我来打。你欠我一杯咖啡。 | I'll make the call. You owe me a coffee.
@@ -29727,7 +29727,7 @@ fx q+1 p-1
 say lin smile 很好。 | Good.
 opt 再给半天 | Give it another half day
 fx p+2 q-1 m-1
-say mia frown 每次“再给半天”，我都会失去半个晚上的觉。 | Every "half day more" costs me half a night's sleep.
+say mia frown 每次“再给半天”，我就少睡半宿。 | Every "another half day" costs me half a night's sleep.
 
 card dinner day=4 fixed pm
 say jay smile 今晚团队聚餐，我请客！ | Team dinner tonight. My treat!
@@ -29746,12 +29746,12 @@ say lin 怎么上？ | How do we roll it out?
 opt 先放 5% 流量，盯着看 | 5% of traffic first, and watch
 fx q+1 p-1
 fx q+1 if=alerts
-say mia smile if=alerts 告警一片绿。我可以喝咖啡了。 | Alerts all green. I may drink my coffee.
+say mia smile if=alerts 告警一片绿。我可以喝咖啡了。 | All green. I can finally have my coffee.
 say mia if=!alerts 我会一直盯着日志。用肉眼。 | I'll watch the logs. With my eyes.
 opt 一次全量 | Everything, all at once
 fx p+1
 fx q-2 if=skiptests
-say jay smile 大胆！我喜欢！ | Bold! I love it!
+say jay smile 有魄力！我喜欢！ | Bold! I love it!
 
 card skipbite later if=skiptests
 say mia frown 还记得周二跳过的那些测试吗？ | Remember the tests we skipped on Tuesday?
@@ -29799,7 +29799,7 @@ opt “准备好了。” | "It's ready."
 fx t+2 if=q>=6
 fx t-2 if=q<6
 say ho smile if=q>=6 那我们就上线。 | Then let's go live.
-say ho if=q<6 我们走着瞧。 | We'll see.
+say ho if=q<6 是吗？那就看看再说。 | We'll see.
 opt “核心好了，还差这些……” | "The core is. Here's what isn't."
 fx t+1 +honest
 say ho smile 我更愿意听实话。 | I'd rather hear the truth.
@@ -29823,7 +29823,7 @@ say pip 大家都走了，只剩下我。 | Everyone left. It's just me now.
 say pip 我给每个人都留了一份交接文档。 | I left each of you a handover document.
 
 ending walk over=t
-title 何总走了 | Ms Ho Walks
+title 客户跑了 | Ms Ho Walks
 say ho 我需要一个能信任的团队。 | I need a team I can trust.
 say ho 祝你们好运。 | Good luck to you.
 
@@ -29836,7 +29836,7 @@ say pip smile 下周我们还一起干吧！ | Let's do it again next week!
 ending perfect if=q>=7,p>=6,m>=6,t>=7
 title 完美上线 | Ship It
 say ho smile 我的调度员今天提前一小时下班了。 | My dispatchers went home an hour early today.
-say lin smile 这就是我们做这件事的原因。 | That's why we do this.
+say lin smile 忙这一周，图的就是这个。 | That's why we do this.
 say jay smile 下周，十家客户！ | Next week: ten customers!
 say mia frown …… | ...
 
@@ -29857,7 +29857,7 @@ say jay frown 何总说，下周再来看看。 | Ms Ho says she'll look again n
 
 ending fine
 title 上线了，大概 | Shipped, More or Less
-say lin 上线了。有些地方能用，有些地方……大部分能用。 | We shipped. Some parts work. Some parts mostly work.
+say lin 上线了。有的功能能用，有的……基本能用。 | We shipped. Some parts work. Some parts mostly work.
 say pip smile 下周会更好的！ | Next week will be better!
 `;
   }

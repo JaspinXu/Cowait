@@ -43,12 +43,12 @@ cowait split                  # 在右边分屏打开面板
 
 欢迎页上按 **Enter** 接入当前项目，然后给 Claude Code 派个活，面板就动起来了。已经开着的会话会自己用上 hook；哪个会话一直没动静，就新开一个。
 
-- **会改什么：** 在这个项目的 `.claude/settings.local.json` 里加上 hook，在 git 仓库里还会让 git 忽略这个文件。项目以外的东西都不动；只有在欢迎页按 **g**（接入所有项目）才会改 `~/.claude/settings.json`，改之前先备份。数据都在 `~/.cowait`。
+- **会改什么：** 在这个项目的 `.claude/settings.local.json` 里加上 hook，在 git 仓库里还会让 git 忽略这个文件。项目以外的东西都不动，除非你选择接入所有项目（欢迎页按 **g**，或者直接运行 `cowait install`）：那会改 `~/.claude/settings.json`，改之前先备份。数据都在 `~/.cowait`。
 - **怎么撤销：** `cowait uninstall`，再 `npm rm -g cowait-cli`。你自己的 hook 一个都不会动。
 - **会不会拖慢 Claude？** hook 每个事件约 50 毫秒（shell 命令之后要问 git 改了什么，会多一点），永远以 0 退出，有 4 秒硬超时。
-- **代码会不会传出去？** 不会。所有东西都在你的电脑上；唯一的联网是每天一次可以关掉的版本检查，以及你主动让 AI 出抽认卡的时候。见[隐私](#隐私)。
+- **代码会不会传出去？** 不会。所有东西都在你的电脑上；只有两件事会联网：每天一次的版本检查（可以关掉），以及你主动让 AI 出题时，把主题或几处改动发给模型。见[隐私](#隐私)。
 - **用的是 Codex、Antigravity、Gemini CLI 或 Qwen Code？** 在欢迎页按 **a** 改为接入它，或者运行 `cowait install codex`（Cowait 1.5 起）。见[支持哪些工具和终端](#支持哪些工具和终端)。
-- **终端不能自动分屏？** `cowait split` 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 和 macOS 上的 Ghostty 里直接分屏。别的地方（VS Code 的终端、JetBrains IDE、macOS 自带的“终端”）它会告诉你在那里怎么分屏，分好后在新窗格里运行 `cowait`。面板按 60 列以上设计，最少要 40 列。
+- **终端不能自动分屏？** `cowait split` 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 和 macOS 上的 Ghostty 里直接分屏。别的地方（VS Code 的终端、JetBrains IDE）它会告诉你怎么手动分屏；macOS 自带的“终端”不能分屏，要另开一个窗口摆在旁边。然后在那里运行 `cowait`。面板按 60 列以上设计，最少要 40 列。
 - **其他装法：** 不用 Node 的独立可执行文件、Claude Code 里的 `/cowait` 命令、从源码装。见[更多安装方式](#更多安装方式)。
 
 ## 为什么做它
@@ -91,13 +91,13 @@ cowait split                  # 在右边分屏打开面板
 
 ## 等待的时候
 
-看完 Claude 的改动，面板帮你填满剩下的等待。自动模式（默认开，`a` 开关）等得短就开抽认卡，等得长就开游戏；还有改动没看、或者 Claude 在等你的时候，留在审阅页。每个游戏都是一个键一步，Claude 一干完就能放下。这些都是可选的：只用审阅也完全没问题。
+看完 Claude 的改动，面板帮你填满剩下的等待。自动切换（默认开，`a` 开关）等得短就开抽认卡，等得长就开游戏；还有改动没看、或者 Claude 在等你的时候，留在审阅页。每个游戏都是一个键一步，Claude 一干完就能放下。这些都是可选的：只用审阅也完全没问题。
 
 ### 游戏
 
 <img src="docs/media/friday-zh.png" alt="周五上线：周三上午，AI 编程搭档 Pip 承认它找到的 API 并不存在；两个选项，各自标着会让四个指标升还是降" width="80%">
 
-- **周五上线**（一班 3 分钟，一天一班）：像素风视觉小说。你是五人创业公司新来的工程师，这周五要给第一家客户上线。一周里，CTO、CEO、值班运维、什么都见过的老后端、客户，还有**热情过头的 AI 编程搭档 Pip**，会轮流带着事来找你；你要让四个指标（质量、进度、士气、信任）都撑住不归零。选择会过几天才回来找你：周一让 Pip 自己合并 PR，周三你就知道它对数据库做了什么。10 个结局。每天第一班免费；当天认真看过 3 个 Claude 真实的改动，就会开启**洞察**：每个选项都标出会让指标升还是降。
+- **周五上线**（一班 3 分钟，一天一班）：像素风视觉小说。你是五人创业公司新来的工程师，这周五要给第一家客户上线。一周里，CTO、CEO、值班运维、什么都见过的老后端、客户，还有**热情过头的 AI 编程搭档 Pip**，会轮流带着事来找你；你要让四个指标（质量、进度、士气、信任）都撑住不归零。选择会过几天才回来找你：周一让 Pip 自己合并 PR，周三你就知道它对数据库做了什么。10 个结局。每天第一班免费；当天认真看过 Claude 改的 3 个文件，就会开启**洞察**：每个选项都标出会让指标升还是降。
 - **捉虫地牢**（一局 10–20 分钟）：回合制卡牌闯关，往下打穿 6 层 Bug。**海森堡虫**没被 `console.log` 观测时会躲开你的第一下；手牌是**小黄鸭**、**git bisect**、**结对编程**、**周五发版**……想更难就按 `o` 开加班模式，通关奖励翻倍。
 - **栈机谜题**（2–5 分钟）：一台只有栈的老机器，按按钮让栈正好变成目标的样子。**每天一道，所有人同一题**，解出来可以复制一行不剧透的战绩分享出去。
 - **代码速打**（1 分钟）：照着打 5 行真实的代码，常常就是 Claude 刚写的代码，顺便又看了一遍。
@@ -112,7 +112,7 @@ AI 出题是 Cowait 唯一用到模型的地方：用便宜的小模型（Haiku�
 
 ### 手机
 
-反正都要拿起手机？「手机」页把安卓的画面放到页面上（在 Windows Terminal 里；别的终端里放在终端旁边），iPhone 摆在终端旁边，Claude 一干完手机就让开，“回来看看”这一刻还能叫到你。Cowait 自己不投屏：它启动 [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（Windows 上的 iPhone）、iPhone 镜像（macOS）或 [scrcpy](https://github.com/Genymobile/scrcpy)（安卓），再摆放它们的窗口。需要准备什么、实测过哪些、接入 Pane 之前我们查过什么：[docs/phone.zh-CN.md](docs/phone.zh-CN.md)。
+反正都要拿起手机？「手机」页把安卓的画面放到页面上（在 Windows Terminal 里；别的终端里放在终端旁边），iPhone 摆在终端旁边，Claude 一干完手机就让开，把你叫回来看改动。Cowait 自己不投屏：它启动 [Pane](https://github.com/teyboxv1/pane-iphone-mirror-windows)（Windows 上的 iPhone）、iPhone 镜像（macOS）或 [scrcpy](https://github.com/Genymobile/scrcpy)（安卓），再摆放它们的窗口。需要准备什么、实测过哪些、接入 Pane 之前我们查过什么：[docs/phone.zh-CN.md](docs/phone.zh-CN.md)。
 
 ### 我，以及每天回来的理由
 
@@ -131,7 +131,7 @@ AI 出题是 Cowait 唯一用到模型的地方：用便宜的小模型（Haiku�
 | ⚡ **能量** | **靠你自己**：认真审过一个文件 +1，看过的文件给 Claude 写一句话 +2，刷一张卡 +1，今日任务 +2，成就 +3，每天第一次打开 +5，通关地牢或撑到周五 +5，第一次看到的结局再 +3。没看就过、一眨眼就打分的不算 | 当天再上一班「周五上线」（2⚡）、开一局捉虫地牢（3⚡）、代码速打（1⚡）、练习谜题（1⚡）。每天第一班和每日谜题免费 |
 | 💰 **金币** | **只看 Claude 的成果**：真正干活的一轮 +3，这一轮测试通过再 +10。只聊天不干活的一轮，等多久都是 0 | 捉虫地牢的永久装备 |
 
-到处通用：`Tab`（或直接点页签）切换页面，`m` 给 Claude 留言，`a` 开关自动模式，`?` 看所有按键，`q` 退出。鼠标也到处能用：点按钮、点卡片、点底栏的按键提示，滚轮翻页，右键返回。开着鼠标时想选中文字，按住 Shift 再拖（iTerm2 是 Option，macOS 自带的“终端”是 Fn），或者在「我 → 设置」里关掉鼠标。
+到处通用：`Tab`（或直接点页签）切换页面，`m` 给 Claude 留言，`a` 开关自动切换，`?` 看帮助，`q` 退出。鼠标也到处能用：点按钮、点卡片、点底栏的按键提示，滚轮翻页，右键返回。开着鼠标时想选中文字，按住 Shift 再拖（iTerm2 是 Option，macOS 自带的“终端”是 Fn），或者在「我 → 设置」里关掉鼠标。
 
 ## 更多安装方式
 
@@ -140,7 +140,7 @@ AI 出题是 Cowait 唯一用到模型的地方：用便宜的小模型（Haiku�
 <details>
 <summary>从源码安装</summary>
 
-`dist/` 已经打包好并提交在仓库里，不需要 `npm install`，也不用下载任何依赖：
+`dist/` 已经打包好并提交在仓库里，不用构建，也不用下载任何依赖：
 
 ```bash
 git clone https://github.com/JaspinXu/Cowait.git
@@ -159,7 +159,7 @@ curl -fsSL https://github.com/JaspinXu/Cowait/releases/latest/download/install.s
 irm https://github.com/JaspinXu/Cowait/releases/latest/download/install.ps1 | iex             # Windows PowerShell
 ```
 
-安装脚本会校验 SHA-256，装到用户目录（不需要管理员权限），重复运行就是升级。也可以在 [Releases](https://github.com/JaspinXu/Cowait/releases/latest) 下载文件，再用它运行 `cowait install`。macOS 上下载的文件要先运行 `chmod +x cowait-darwin-arm64` 和 `xattr -d com.apple.quarantine cowait-darwin-arm64`（文件签了名但没有经过苹果公证，带隔离标记的会被 Gatekeeper 拦下；用安装脚本不需要这两步）。手动下载的文件要升级时，下载新的，再用它运行一次 `cowait install`。
+安装脚本会校验 SHA-256，装到用户目录（不需要管理员权限），重复运行就是升级。也可以在 [Releases](https://github.com/JaspinXu/Cowait/releases/latest) 下载文件，再带上 `install` 参数运行它，比如 `./cowait-darwin-arm64 install`。macOS 上下载的文件要先运行 `chmod +x cowait-darwin-arm64` 和 `xattr -d com.apple.quarantine cowait-darwin-arm64`（文件签了名但没有经过苹果公证，带隔离标记的会被 Gatekeeper 拦下；用安装脚本不需要这两步）。手动下载的文件要升级时，下载新的，再带 `install` 运行一次。
 
 ### 在 Claude Code 里用 `/cowait`
 
@@ -216,7 +216,7 @@ npm rm -g cowait-cli          # 或者删掉独立可执行文件（见下）
 | `cowait split` | 在右侧分屏打开面板（Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2、macOS 上的 Ghostty） |
 | `cowait close` | 关掉正在运行的面板，和在面板里按 `q` 一样（在哪个终端里运行都行；Claude Code 里是 `/cowait close`） |
 | `cowait install [工具…] [--project] [--statusline] [--yes]` | 先列出会改哪些东西，问你确认后才动手。默认装到 `~/.claude/settings.json`，`--project` 只装当前项目；工具可以是 `codex`、`antigravity`、`gemini`、`qwen` 或 `all`（见[支持哪些工具和终端](#支持哪些工具和终端)）；`--statusline` 同时启用状态栏（模型 · 目录 · 🔥⚡💰 · 待审数） |
-| `cowait uninstall [工具…] [--global \| --project]` | 从每个工具的用户配置和当前项目移除 Cowait 的 hooks（或只处理你写出来的），其他配置原样保留 |
+| `cowait uninstall [工具…] [--global \| --project]` | 从每个工具的用户配置和当前项目移除 Cowait 的 hooks（写了工具名就只处理那几个），其他配置原样保留 |
 | `cowait doctor` | 自检：hook 程序、每个工具的配置，并真的执行一次 hook |
 | `cowait demo [--fast]` | 在临时数据目录里模拟一个 Claude 会话 |
 | `cowait stats` | 统计：等级、连续天数、轮次、审阅覆盖率、游戏战绩 |
@@ -286,7 +286,7 @@ flowchart LR
 ## 已知限制
 
 - **需要第二个窗格。** Claude Code 占着自己的终端，Cowait 只能待在旁边。
-- **在一轮快结束时留的话，会让 Claude 多跑一轮。** Stop hook 就是这样让它处理你的意见的。不想要可以在设置里关掉留言转达。
+- **在一轮快结束时留的话，会让 Claude 多走一步。** Stop hook 就是这样让它处理留言的。不想这样，可以在设置里关掉留言转达。
 - **有自动格式化的项目，撤改动多半要靠 Claude 动手。** 比如装了 hook，Claude 每改完一个文件就跑一遍 prettier：文件已经不是 Claude 改完的样子，Cowait 不敢自己写，按 `x` 会改成请 Claude 撤。
 - **命令改的文件，有几种看不到。** 命令删掉、改名，或者恢复成上次提交的（`git restore`）没有卡片，带着旧修改时间放进来的（`cp -p`、解压）也没有；一条命令改了超过 40 个文件时，多出来的只列名字。
 - **别的工具给的信息少一些。** Codex 和 Antigravity 的改动不带行号，卡片上就只有改动本身。

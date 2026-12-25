@@ -51,7 +51,7 @@
   "url": "https://jaspinxu.github.io/Cowait/",
   "downloadUrl": "https://www.npmjs.com/package/cowait-cli",
   "installUrl": "https://www.npmjs.com/package/cowait-cli",
-  "softwareVersion": "1.6.0",
+  "softwareVersion": "1.6.1",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -360,7 +360,7 @@ footer .grow { flex: 1; }
     <div>
       <h1 lang="zh-CN"><span class="line">等 Claude 的时候，</span><span class="line">看看它在写什么<span class="cursor" aria-hidden="true"></span></span></h1>
       <h1 lang="en">While Claude works, read what it writes<span class="cursor" aria-hidden="true"></span></h1>
-      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>它改了哪些文件，一轮一轮摆给你看；写一句话，它下一步就看到；不想要的，一个键撤掉。都不用打断它。</strong></p>
+      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>Claude 改了哪些文件，一轮一轮摆给你看；写一句话，它下一步就看到；不想要的，一个键撤掉。都不用打断它。</strong></p>
       <p class="lede" lang="en">Cowait is a small panel next to Claude Code. <strong>It lays out the files Claude changed, turn by turn. One line from you reaches Claude on its next step, and one key takes a change back out of the file.</strong></p>
     </div>
     <div id="get">
@@ -401,8 +401,8 @@ footer .grow { flex: 1; }
 <section class="band">
   <div class="wrap">
     <h2><span lang="zh-CN">一次两分钟的等待</span><span lang="en">One two-minute wait</span></h2>
-    <p class="intro" lang="zh-CN">这是 Claude Code 一天要来回几十次的那段时间。别的工具让你在这段时间里走开，Cowait 让你留在工作里。</p>
-    <p class="intro" lang="en">The stretch of time you sit through dozens of times a day. Other tools pull you away from it; Cowait keeps you in the work.</p>
+    <p class="intro" lang="zh-CN">这样的等待，一天有几十次。别的工具让你走开，Cowait 让你留在工作里。</p>
+    <p class="intro" lang="en">The stretch of time you sit through dozens of times a day. Other tools pull you away from your work; Cowait keeps you in it.</p>
     <ol class="timeline">
       <li class="tick"><i class="scene" style="--n:0" aria-hidden="true"></i><time datetime="PT0S">0:00</time>
         <p lang="zh-CN">你给 Claude 派了个活。面板开了新的一轮，<b>标题就是你说的那句话</b>。</p>
@@ -417,7 +417,7 @@ footer .grow { flex: 1; }
         <p lang="zh-CN">Claude 干完了，<b>面板响铃</b>：改了 3 个文件、测试通过。按 Enter 看剩下的。</p>
         <p lang="en">Claude is done and <b>the panel rings</b>: 3 files, tests passed. Enter shows the rest.</p></li>
       <li class="tick"><i class="scene" style="--n:4" aria-hidden="true"></i><time datetime="PT2M10S">2:10</time>
-        <p lang="zh-CN">都看过了。<b>上一班「周五上线」</b>：AI 搭档 Pip 想自己合并 PR，你答应吗？顺便想想下一句话。</p>
+        <p lang="zh-CN">都看过了。<b>玩一班「周五上线」</b>：AI 搭档 Pip 想自己合并 PR，你答应吗？顺便想想接下来让 Claude 干什么。</p>
         <p lang="en">All read. <b>Work a Friday Ship shift</b>: Pip, the AI coding agent, wants to merge its own pull requests. Do you let it? Meanwhile, think of your next message.</p></li>
     </ol>
   </div>
@@ -467,7 +467,7 @@ footer .grow { flex: 1; }
       <div class="tabtext" role="tabpanel" id="panel-phone" aria-labelledby="tab-phone" data-panel="phone" hidden="until-found">
         <h3 lang="zh-CN">反正要刷手机，就刷屏幕上这台</h3>
         <h3 lang="en">Reaching for your phone? Use this one</h3>
-        <p lang="zh-CN">等 Claude 时很多人会拿起手机。手机页把 iPhone 或 Android 的画面投到电脑上：在 Windows Terminal 里，安卓直接放进面板；其他终端和 iPhone 摆在旁边。打开“跟着 Claude”：Claude 开工时手机弹出来，<b>干完了手机自动让开、面板叫你回来审</b>。</p>
+        <p lang="zh-CN">等 Claude 时很多人会拿起手机。手机页把 iPhone 或 Android 的画面投到电脑上：在 Windows Terminal 里，安卓直接放进面板；换了别的终端，或者用的是 iPhone，就摆在旁边。打开“跟着 Claude”：Claude 开工时手机弹出来，<b>干完了手机自动让开、面板叫你回来审</b>。</p>
         <p lang="en">Plenty of people pick up their phone while Claude works. The Phone tab mirrors your phone onto the screen: Android right in the panel in Windows Terminal; beside it in other terminals, and for an iPhone. With Follow Claude on, it shows up when Claude starts and <b>steps aside when Claude is done</b>, so the panel can call you back to review.</p>
         <p lang="zh-CN">Windows + iPhone 用开源的 Pane，Mac + iPhone 用系统自带的 iPhone 镜像，Android 用 scrcpy。页面上有一份清单，能自己检查的会自动打勾。用鼠标点就是点、拖就是滑、右键返回或回主屏幕；Windows 上 iPhone 留在 Pane 自己的窗口里，其他按键在它的工具栏上。</p>
         <p lang="en">Windows with an iPhone uses the open-source Pane, a Mac uses its built-in iPhone Mirroring, and Android uses scrcpy. The tab shows a checklist and ticks off what it can check by itself. Click to tap, drag to swipe, right-click for Back or Home; on Windows the iPhone stays in Pane's own window, with its buttons in Pane's toolbar.</p>
@@ -493,7 +493,7 @@ footer .grow { flex: 1; }
       <ul>
         <li><b lang="zh-CN">连续天数</b><b lang="en">Streak</b>
           <span lang="zh-CN">审过一个文件、刷 5 张卡或解出每日谜题，这一天就算数。只玩游戏不算。</span>
-          <span lang="en">Read one change, study 5 cards or solve the daily puzzle and the day counts. Playing alone does not.</span></li>
+          <span lang="en">Read one change, study 5 cards or solve the daily puzzle and the day counts. Just playing does not.</span></li>
         <li><b lang="zh-CN">今日任务</b><b lang="en">Daily quests</b>
           <span lang="zh-CN">每天三个：审阅、学习、游戏各一个。</span>
           <span lang="en">Three a day: one each for reviewing, learning and playing.</span></li>
@@ -571,23 +571,23 @@ footer .grow { flex: 1; }
     </details>
     <details>
       <summary><span lang="zh-CN">支持哪些终端和系统？</span><span lang="en">Which terminals and systems?</span></summary>
-      <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏（1.5 起还有 macOS 上的 Ghostty）；在别的终端里（VS Code 和 JetBrains 的终端、macOS 自带的“终端”），它会告诉你那里怎么分屏，分好后在新窗格里运行 <code translate="no">cowait</code> 就行。</p>
-      <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2 (from 1.5 also in Ghostty on macOS); elsewhere (VS Code's or a JetBrains terminal, macOS Terminal) it tells you how to split that one, then run <code translate="no">cowait</code> in the new pane.</p>
+      <p lang="zh-CN">Windows、macOS、Linux。<code translate="no">cowait split</code> 能在 Windows Terminal、tmux、zellij、WezTerm、kitty、iTerm2 里自动分屏（1.5 起还有 macOS 上的 Ghostty）；在别的终端里（VS Code 和 JetBrains 的终端），它会告诉你怎么手动分屏；macOS 自带的“终端”不能分屏，就另开一个窗口摆在旁边。然后在那里运行 <code translate="no">cowait</code> 就行。</p>
+      <p lang="en">Windows, macOS and Linux. <code translate="no">cowait split</code> opens the pane for you in Windows Terminal, tmux, zellij, WezTerm, kitty and iTerm2 (from 1.5 also in Ghostty on macOS); elsewhere it tells you what to do by hand: split VS Code's or a JetBrains terminal, or open a second window in macOS Terminal, which has no panes; then run <code translate="no">cowait</code> there.</p>
     </details>
     <details>
       <summary><span lang="zh-CN">只能配 Claude Code 用吗？</span><span lang="en">Does it only work with Claude Code?</span></summary>
       <p lang="zh-CN">1.5 起不是。Codex、Antigravity、Gemini CLI、Qwen Code 也能接入：<code translate="no">cowait install codex</code>，或者在欢迎页按 <code translate="no">a</code> 换。几个可以同时用，面板会说清是谁干完了。<a href="https://github.com/JaspinXu/Cowait/blob/main/README.zh-CN.md#支持哪些工具和终端">完整的对照表</a>里写了每一个的区别。</p>
-      <p lang="en">Not from 1.5 on. Codex, Antigravity, Gemini CLI and Qwen Code can be hooked up too: <code translate="no">cowait install codex</code>, or press <code translate="no">a</code> on the welcome screen. Several can run at once, and the panel says which one finished. What differs between them is in <a href="https://github.com/JaspinXu/Cowait#works-with">this table</a>.</p>
+      <p lang="en">Not since 1.5. Codex, Antigravity, Gemini CLI and Qwen Code can be hooked up too: <code translate="no">cowait install codex</code>, or press <code translate="no">a</code> on the welcome screen. Several can run at once, and the panel says which one finished. What differs between them is in <a href="https://github.com/JaspinXu/Cowait#works-with">this table</a>.</p>
     </details>
     <details>
       <summary><span lang="zh-CN">能在 Claude Code 里用斜杠命令打开吗？</span><span lang="en">Can I open it with a slash command in Claude Code?</span></summary>
       <p lang="zh-CN">能。在 Claude Code 里装一次插件：<code translate="no">/plugin install cowait --marketplace JaspinXu/Cowait</code>，之后输入 <code translate="no">/cowait</code> 就在旁边分屏打开面板，<code translate="no">/cowait close</code> 关掉它。它直接运行你装的 <code translate="no">cowait</code> 命令，不经过模型、不花 token，Claude 正在干活时也能用。</p>
-      <p lang="en">Yes. Add the plugin once, in Claude Code: <code translate="no">/plugin install cowait --marketplace JaspinXu/Cowait</code>. Then <code translate="no">/cowait</code> opens the panel in a split beside it and <code translate="no">/cowait close</code> quits it. It runs your <code translate="no">cowait</code> command directly: no turn of the model, no tokens, and it works while Claude is busy.</p>
+      <p lang="en">Yes. Add the plugin once, in Claude Code: <code translate="no">/plugin install cowait --marketplace JaspinXu/Cowait</code>. Then <code translate="no">/cowait</code> opens the panel in a split beside it and <code translate="no">/cowait close</code> quits it. It runs your <code translate="no">cowait</code> command directly: no model call, no tokens, and it works while Claude is busy.</p>
     </details>
     <details>
       <summary><span lang="zh-CN">怎么卸载？</span><span lang="en">How do I uninstall it?</span></summary>
-      <p lang="zh-CN"><code translate="no">cowait uninstall</code> 只删 Cowait 自己加的 hooks，其他配置原样保留；安装时也会先备份 <code translate="no">settings.json</code>。</p>
-      <p lang="en"><code translate="no">cowait uninstall</code> removes only the hooks Cowait added and leaves everything else alone; installing backs up <code translate="no">settings.json</code> first, too.</p>
+      <p lang="zh-CN">先运行 <code translate="no">cowait uninstall</code>：它只删 Cowait 自己加的 hooks，其他配置原样保留；接入过几个项目，就在每个项目里各运行一次。再运行 <code translate="no">npm rm -g cowait-cli</code>（装的是独立可执行文件，就把它删掉）。</p>
+      <p lang="en">Run <code translate="no">cowait uninstall</code> first: it removes only the hooks Cowait added and leaves everything else alone; run it in each project you hooked up. Then <code translate="no">npm rm -g cowait-cli</code> (or delete the standalone binary).</p>
     </details>
     </div>
   </div>
@@ -738,14 +738,14 @@ footer .grow { flex: 1; }
   var T = {
     zh: {
       ask: '给下单接口加上参数校验，支付重试别重复扣款', plan: '先看支付服务和订单路由。', busy: 'Claude 工作中', idle: 'Claude 干完了', tabs: ['审阅', '游戏', '学习', '手机', '我'],
-      ok: '没问题', say: '写句话给 Claude', undo: '撤掉', send: '发送', stop: '算了', note: '返回 201 会打断前端，保持 200', got: '旁边来了一句话：', fix: '明白，成功时还是返回 200。', tests: '改好了，测试全过。',
+      ok: '没问题', say: '写句话给 Claude', undo: '撤掉', send: '发送', stop: '算了', note: '返回 201 前端会出错，保持 200', got: '旁边来了一句话：', fix: '明白，成功时还是返回 200。', tests: '改好了，测试全过。',
       hi: '我是 Pip。Claude 在干活，它改的文件，我摆出来给你看。', one: '支付重试加了幂等键，看着没问题？按 <b>y</b>。', two: '等等，它把 200 改成了 201，前端会出错。按 <b>n</b> 告诉它。', three: '它顺手把连接池也调小了，没人让它改。按 <b>x</b> 撤掉。', gone: '撤掉了，文件回到原样。Claude 也知道了，不会再改回去。', took: '旁边撤掉了这处改动', okx: '好，这处我不再改。', write: '话替你写好了，按 <b>Enter</b> 发出去。不用打断它。', sent: '发出去了。看 Claude 那边，它下一步就会看到。', read: '看到了，正在改。你一次都没有按 Esc。',
       okay: '放过它也行，你说了算。', end: '一轮审完！今天算打卡了。', done: '✓ 都审完了', sum: ['看过 3 个文件', '，写了 1 句话', '，撤掉 1 处'], days: '四五六日一二三', mine: '在你自己的终端里试：', copy: '复制', again: '再来一次', input: '想对 Claude 说的话'
     },
     en: {
       ask: 'Validate the order input, and make payment retries safe', plan: 'Looking at the payment service and the orders route.', busy: 'Claude working', idle: 'Claude is done', tabs: ['Review', 'Play', 'Learn', 'Phone', 'Me'],
       ok: 'fine', say: 'tell Claude', undo: 'undo it', send: 'Send', stop: 'Never mind', note: '201 breaks the frontend, keep 200', got: 'A note from the panel: ', fix: 'Right: success returns 200 again.', tests: 'Done, and all tests pass.',
-      hi: 'I’m Pip. While Claude works, I lay out what it changes.', one: 'Retries now reuse one key per order. Looks fine? Press <b>y</b>.', two: 'Wait: it turned 200 into 201, and the frontend expects 200. Press <b>n</b> to say so.', three: 'It shrank the connection pool too. Nobody asked for that. Press <b>x</b> to take it back.', gone: 'Gone. The file is as it was, and Claude knows not to redo it.', took: 'Undone from the panel', okx: 'Right, I will leave that alone.', write: 'I wrote the line for you. <b>Enter</b> sends it, without stopping Claude.', sent: 'Sent. Watch Claude’s side: it sees the note on its next step.', read: 'It got the note and is fixing it. You never had to press Esc.',
+      hi: 'I’m Pip. While Claude works, I lay out what it changes.', one: 'Retries can’t charge twice now. Looks fine? Press <b>y</b>.', two: 'Wait: it turned 200 into 201, and the frontend expects 200. Press <b>n</b> to say so.', three: 'It shrank the connection pool too. Nobody asked for that. Press <b>x</b> to take it back.', gone: 'Gone. The file is as it was, and Claude knows not to redo it.', took: 'Undone from the panel', okx: 'Right, I will leave that alone.', write: 'I wrote the line for you. <b>Enter</b> sends it, without stopping Claude.', sent: 'Sent. Watch Claude’s side: it sees the note on its next step.', read: 'It got the note and is fixing it. You never had to press Esc.',
       okay: 'Letting it pass is fine too. It is your call.', end: 'A whole turn read! That keeps your streak.', done: '✓ All caught up', sum: ['3 files read', ', 1 note to Claude', ', 1 change undone'], days: ['Th', 'Fr', 'Sa', 'Su', 'Mo', 'Tu', 'We'], mine: 'Try it in your own terminal:', copy: 'Copy', again: 'Once more', input: 'Your note to Claude'
     }
   };

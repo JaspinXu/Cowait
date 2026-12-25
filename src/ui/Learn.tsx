@@ -211,7 +211,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
         <Text bold>{t(lang, 'ln_title')}</Text>
         <Text color="gray">
           {'  '}
-          {deckTitle} · {t(lang, 'ln_due', { n: due })} · {t(lang, 'ln_new')} {unseen}
+          {deckTitle} · {t(lang, 'ln_due', { n: due })} · {t(lang, 'ln_unseen', { n: unseen })}
         </Text>
       </Text>
       <Text> </Text>

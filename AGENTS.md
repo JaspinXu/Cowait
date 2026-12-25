@@ -29,7 +29,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.6.0**（2026-12-25；npm `cowait-cli`、GitHub Release 五个平台、官网）：审阅页按 `x` 撤掉 Claude 的改动、`u` 放回去，看过之后又改的先看新的，标出一行里改了哪几个词，经过见 `docs/history/2026-12-25-take-back.md`。1.5.1–1.5.4（2026-12-24）只有修复；老用户要再跑一次 `cowait install` 才能看到失败的命令改的文件（1.5.3 起）。各版内容见 `CHANGELOG.md`，之后的改动写进它的 `## Unreleased` |
+| 版本 | **1.6.1**（2026-12-25；npm `cowait-cli`、GitHub Release 五个平台、官网；只校过文字）。1.6.0（同一天）：审阅页按 `x` 撤掉 Claude 的改动、`u` 放回去，看过之后又改的先看新的，标出一行里改了哪几个词，经过见 `docs/history/2026-12-25-take-back.md`。1.5.1–1.5.4（2026-12-24）只有修复；老用户要再跑一次 `cowait install` 才能看到失败的命令改的文件（1.5.3 起）。各版内容见 `CHANGELOG.md`，之后的改动写进它的 `## Unreleased` |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
 | 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n`/`x` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）；`agents.yml` 用真的 Gemini CLI、Qwen Code 加假模型跑一轮（改了相关代码跑，每周也跑）；`phone.yml` 在 Linux 和 Mac 上用安卓模拟器 + 真的 scrcpy 测手机页（改了 `phone.ts` / `winctl.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
