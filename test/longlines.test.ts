@@ -113,7 +113,8 @@ describe('a line too long to show whole', () => {
     expect(write(`${line}\ntwo\n`)).toEqual([2, ['', 1]]);
     expect(write('x'.repeat(20_000))).toEqual([1]);
     expect(write('line\n'.repeat(9000))).toEqual([9000, ['', 9000 - 4800]]);
-    expect(write(`${'line\n'.repeat(4800)}\n`)).toEqual([4801]); // only the last line break does not fit
+    expect(write(`${'line\n'.repeat(4799)}lines\n`)).toEqual([4800]); // only the last line break does not fit
+    expect(write(`${'line\n'.repeat(4800)}\n`)).toEqual([4801, ['', 1]]); // an empty line is a line
   });
 
   it('built again past what is shown of it, is new again', () => {
