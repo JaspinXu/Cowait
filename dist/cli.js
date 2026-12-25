@@ -124,7 +124,7 @@ function isCompiled() {
   return [typeof main3 === "string" ? main3 : "", import.meta.url, process.argv[1] ?? ""].some((p) => p && isBunfsPath(p));
 }
 function appVersion() {
-  if ("1.6.1") return "1.6.1";
+  if ("1.6.2") return "1.6.2";
   try {
     return JSON.parse(fs2.readFileSync(path2.join(packageRoot(), "package.json"), "utf8")).version;
   } catch {
@@ -5382,15 +5382,18 @@ function editsIn(ctx, root, nestedMax, inner = false) {
     } catch {
     }
   };
+  const lookUntil = () => Math.max(ctx.end - READ_MS, Date.now() + LOOK_MS);
   const before = headBefore(root, ctx.commits);
   const inIt = /* @__PURE__ */ new Set();
   if (before) {
     const r = run(["diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "--diff-filter=AM", before, "HEAD"]);
     if (r.status === 0) for (const rel2 of r.stdout.split("\0").filter(Boolean)) inIt.add(rel2);
-    for (const rel2 of inIt) if (Date.now() < ctx.end - READ_MS) consider({ rel: rel2, untracked: false }, true);
+    const until2 = lookUntil();
+    for (const rel2 of inIt) if (Date.now() < until2) consider({ rel: rel2, untracked: false }, true);
   }
+  const until = lookUntil();
   for (const s of parseStatus(st.stdout)) {
-    if (Date.now() > ctx.end - READ_MS) break;
+    if (Date.now() > until) break;
     if (s.untracked && s.rel.endsWith("/")) {
       if (nested.length < nestedMax && plainRepo(path11.join(root, s.rel))) nested.push(path11.join(root, s.rel));
       continue;
@@ -5478,7 +5481,7 @@ function withPatch(base, hunks, now) {
   }
   return info2;
 }
-var MAX_SHELL_FILES, MAX_NAMES, SLACK_MS, GIT_TIMEOUT_MS, GIT_BUDGET_MS, SLOW_WINDOW_MS, MAX_NESTED, READ_MS, COMMIT_SLACK_MS, COMMITS, NOTHING, MAX_NEW_BYTES, MAX_HASHED, MAX_HASHED_ALL, MAX_READ, READERS, GIT_READERS, PLAIN_SED, operands, WRITES_WITH, HARMLESS_REDIRECT, unquote, SNIFF_BYTES, isSlow, overflowed;
+var MAX_SHELL_FILES, MAX_NAMES, SLACK_MS, GIT_TIMEOUT_MS, GIT_BUDGET_MS, SLOW_WINDOW_MS, MAX_NESTED, READ_MS, LOOK_MS, COMMIT_SLACK_MS, COMMITS, NOTHING, MAX_NEW_BYTES, MAX_HASHED, MAX_HASHED_ALL, MAX_READ, READERS, GIT_READERS, PLAIN_SED, operands, WRITES_WITH, HARMLESS_REDIRECT, unquote, SNIFF_BYTES, isSlow, overflowed;
 var init_shelledits = __esm({
   "src/shelledits.ts"() {
     "use strict";
@@ -5494,6 +5497,7 @@ var init_shelledits = __esm({
     SLOW_WINDOW_MS = 36e5;
     MAX_NESTED = 3;
     READ_MS = 1e3;
+    LOOK_MS = 300;
     COMMIT_SLACK_MS = 300;
     COMMITS = /(?<!(?:^|\s)-[\w-]*)\b(commit|revert|cherry-pick|version|release|publish)\b/i;
     NOTHING = { 40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", 64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321" };

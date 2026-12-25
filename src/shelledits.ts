@@ -39,6 +39,8 @@ const SLOW_WINDOW_MS = 3600_000;
 const MAX_NESTED = 3;
 /** Time kept for reading and comparing the files, when git lists so many that looking at each takes long. */
 const READ_MS = 1000;
+/** Time to look at them in any case: a git that took nearly all of its 2.5 s must not lose what it then said. */
+const LOOK_MS = 300;
 /**
  * How long before the command was timed a commit of its can have been made: the log has the end of the command,
  * its length, and not how long the hook took to start. One that says it commits is given more.
@@ -419,15 +421,19 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Foun
       /* gone again */
     }
   };
+  /** Until when the files git named are looked at, from now on. */
+  const lookUntil = () => Math.max(ctx.end - READ_MS, Date.now() + LOOK_MS);
   const before = headBefore(root, ctx.commits);
   const inIt = new Set<string>();
   if (before) {
     const r = run(['diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', '--diff-filter=AM', before, 'HEAD']);
     if (r.status === 0) for (const rel of r.stdout.split('\0').filter(Boolean)) inIt.add(rel);
-    for (const rel of inIt) if (Date.now() < ctx.end - READ_MS) consider({ rel, untracked: false }, true);
+    const until = lookUntil();
+    for (const rel of inIt) if (Date.now() < until) consider({ rel, untracked: false }, true);
   }
+  const until = lookUntil();
   for (const s of parseStatus(st.stdout)) {
-    if (Date.now() > ctx.end - READ_MS) break; // tens of thousands of files never committed: show what was found
+    if (Date.now() > until) break; // tens of thousands of files never committed: show what was found
     // A repository inside this one shows as one untracked folder: git does not look into it.
     if (s.untracked && s.rel.endsWith('/')) {
       if (nested.length < nestedMax && plainRepo(path.join(root, s.rel))) nested.push(path.join(root, s.rel));

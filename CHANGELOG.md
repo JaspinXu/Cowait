@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2 · 2026-12-25
+
+- **Fixed: what a command changed could be missing from the panel when git was slow.** If `git status` took between 2.2 and 2.5 seconds (a very large repository, a busy machine), the files a command had written were left out without a word. New in 1.6.0; if you are on 1.6.0 or 1.6.1, update.
+
 ## 1.6.1 · 2026-12-25
 
 - **Clearer wording, in both languages.** Lines that were wrong or confusing (how ⚡ is earned, splitting in macOS Terminal, what goes on the network, the warnings around undo) now say what Cowait does.

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -416,6 +416,30 @@ describe.skipIf(!hasGit)('a repository where git is too slow', () => {
     expect(shellEdits(dir, 500, now + 3000, 'node x.js')).toBeNull();
     // An hour after the first timeout it is tried again.
     expect(shellEdits(dir, 500, now + 3600_000 + 1500, 'node x.js')).not.toBeNull();
+  });
+
+  it('that answered just in time still has its files looked at', async () => {
+    // 2.25 s of the 2.5 it may take: the time kept back for reading them had begun by then, and none was.
+    vi.resetModules();
+    vi.doMock('node:child_process', async (original) => {
+      const real = await original<typeof import('node:child_process')>();
+      const spawnSync = ((cmd: string, args: string[], options: object) => {
+        const r = real.spawnSync(cmd, args, options);
+        if (args.includes('status')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2250);
+        return r;
+      }) as typeof real.spawnSync;
+      return { ...real, spawnSync, default: { ...real, spawnSync } };
+    });
+    try {
+      const { shellEdits } = await import('../src/shelledits.js');
+      const dir = tempDir('cowait-late-');
+      spawnSync('git', ['init', '-q'], { cwd: dir });
+      fs.writeFileSync(path.join(dir, 'a.txt'), 'new\n');
+      expect(shellEdits(dir, 500, Date.now(), 'node x.js')?.map((e) => path.basename(e.file))).toEqual(['a.txt']);
+    } finally {
+      vi.doUnmock('node:child_process');
+      vi.resetModules();
+    }
   });
 });
 

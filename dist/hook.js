@@ -1001,6 +1001,7 @@ var GIT_BUDGET_MS = 3200;
 var SLOW_WINDOW_MS = 36e5;
 var MAX_NESTED = 3;
 var READ_MS = 1e3;
+var LOOK_MS = 300;
 var COMMIT_SLACK_MS = 300;
 var COMMITS = /(?<!(?:^|\s)-[\w-]*)\b(commit|revert|cherry-pick|version|release|publish)\b/i;
 var NOTHING = { 40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", 64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321" };
@@ -1347,15 +1348,18 @@ function editsIn(ctx, root, nestedMax, inner = false) {
     } catch {
     }
   };
+  const lookUntil = () => Math.max(ctx.end - READ_MS, Date.now() + LOOK_MS);
   const before = headBefore(root, ctx.commits);
   const inIt = /* @__PURE__ */ new Set();
   if (before) {
     const r = run(["diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "--diff-filter=AM", before, "HEAD"]);
     if (r.status === 0) for (const rel of r.stdout.split("\0").filter(Boolean)) inIt.add(rel);
-    for (const rel of inIt) if (Date.now() < ctx.end - READ_MS) consider({ rel, untracked: false }, true);
+    const until2 = lookUntil();
+    for (const rel of inIt) if (Date.now() < until2) consider({ rel, untracked: false }, true);
   }
+  const until = lookUntil();
   for (const s of parseStatus(st.stdout)) {
-    if (Date.now() > ctx.end - READ_MS) break;
+    if (Date.now() > until) break;
     if (s.untracked && s.rel.endsWith("/")) {
       if (nested.length < nestedMax && plainRepo(path6.join(root, s.rel))) nested.push(path6.join(root, s.rel));
       continue;
