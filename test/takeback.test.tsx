@@ -787,20 +787,22 @@ describe('only what was on screen counts as read', () => {
     }
   };
   const long = (c: string) => Array.from({ length: 450 }, (_, i) => `${c} ${i}\n`).join('') + lines(20);
+  /** Pages down to the end of what the card has, some 44 screens: by time, since a busy machine loses keys. */
+  const toTheEnd = async (app: Panel) => {
+    const end = 'more lines not shown (o opens the file)';
+    for (const until = Date.now() + 8000; !app.lastFrame().includes(end) && Date.now() < until; ) {
+      app.stdin.write(' ');
+      await sleep(40);
+    }
+    expect(app.lastFrame()).toContain(end);
+  };
 
   it('a note on what a card does show does not make the rest of it read', async () => {
     const [v0, v1] = [`${long('a')}admin=false\n`, `${long('b')}admin=true\n`];
     claude('a.ts', v0, v1);
     const app = open();
     await shows(app, 'a.ts  edit');
-    const page = async (until: string) => {
-      for (let i = 0; i < 60 && !app.lastFrame().includes(until); i++) {
-        app.stdin.write(' ');
-        await sleep(40);
-      }
-      expect(app.lastFrame()).toContain(until);
-    };
-    await page('more lines not shown (o opens the file)');
+    await toTheEnd(app);
     await sleep(4200); // 800 lines and more: long enough to have read what is there
     await press(app, 'n', 'Enter send');
     await type(app, 'start at 1');
@@ -826,19 +828,17 @@ describe('only what was on screen counts as read', () => {
       const app = open();
       const look = async (name: string, opened: string, decided: string) => {
         await shows(app, `${name}  edit`);
+        const since = Date.now();
         await press(app, 'o', opened);
-        for (const end = Date.now() + 8000; !app.lastFrame().includes('more lines not shown') && Date.now() < end; ) {
-          app.stdin.write(' '); // 44 screens down, or a few more: a busy machine loses some
-          await sleep(40);
-        }
-        await sleep(1500);
+        await toTheEnd(app);
+        await sleep(Math.max(500, since + 4500 - Date.now())); // that many lines count as read after four seconds
         await press(app, 'y', decided);
       };
       await look('a.ts', 'Opened in ed, but the file has changed since this card', 'not counted: the file you opened is a later one');
       await look('b.ts', 'Opened in ed at line', '✓ +1⚡');
       await look('c.ts', 'Opened in ed at line', '✓ +1⚡');
       expect(loadState().totals).toMatchObject({ reviewed: 2, skimmed: 1 });
-    }), 30_000);
+    }), 45_000);
 
   it('nor when Claude wrote over the file in its next turn, however soon', async () =>
     withEditor(async () => {
