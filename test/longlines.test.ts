@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { readPatch, type PatchHunk } from '../src/events.js';
-import { cardDiff } from '../src/engine/diff.js';
+import { cardDiff, diffStats } from '../src/engine/diff.js';
 import { applyVerdict } from '../src/engine/economy.js';
 import { applyEvents } from '../src/engine/reducer.js';
 import { newState, type ReviewCard } from '../src/engine/state.js';
@@ -104,11 +104,16 @@ describe('a line too long to show whole', () => {
     const write = (content: string) => {
       const s = newState();
       applyEvents(s, [edited(dir, 'data.json', null, content)]);
-      return cardDiff(s.review[0]).filter((l) => l.type === 'cut').map((l) => l.no);
+      const [card] = s.review;
+      return [diffStats(cardDiff(card)).add, ...cardDiff(card).filter((l) => l.type === 'cut').map((l) => [l.text, l.no])];
     };
-    expect(write('x'.repeat(30_000))).toEqual([1]);
-    expect(write(`${'x'.repeat(30_000)}\n`)).toEqual([1]);
-    expect(write('x'.repeat(20_000))).toEqual([]);
+    const line = 'x'.repeat(30_000);
+    expect(write(line)).toEqual([1, ['long', 1]]);
+    expect(write(`${line}\n`)).toEqual([1, ['long', 1]]);
+    expect(write(`${line}\ntwo\n`)).toEqual([2, ['', 1]]);
+    expect(write('x'.repeat(20_000))).toEqual([1]);
+    expect(write('line\n'.repeat(9000))).toEqual([9000, ['', 9000 - 4800]]);
+    expect(write(`${'line\n'.repeat(4800)}\n`)).toEqual([4801]); // only the last line break does not fit
   });
 
   it('built again past what is shown of it, is new again', () => {

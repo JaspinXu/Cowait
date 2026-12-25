@@ -576,13 +576,14 @@ function clip(s, max = MAX_TEXT) {
   const str3 = typeof s === "string" ? s : "";
   return str3.length > max ? str3.slice(0, max) + "\n\u2026" : str3;
 }
-var lineCount = (s) => s ? s.split("\n").length : 0;
+var lineCount = (s) => s ? s.split("\n").length - (s.endsWith("\n") ? 1 : 0) : 0;
 function body(s, max = MAX_TEXT) {
   const full = str2(s);
-  if (full.length <= max) return { text: safeText(full, true), cut: 0 };
+  if (full.length <= max) return { text: safeText(full, true) };
   const end = full.lastIndexOf("\n", max);
   const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
-  return { text: safeText(kept, true), cut: Math.max(1, lineCount(full) - lineCount(kept)) };
+  const left = lineCount(full) - lineCount(kept);
+  return { text: safeText(kept, true), cut: left || end <= 0 ? left : void 0 };
 }
 function str2(v) {
   return typeof v === "string" ? v : "";
@@ -853,8 +854,9 @@ function readPatch(resp, cut, asIs = resp?.asIs === true) {
 function hunk({ old_string: old, new_string: next, under }, cut, max = MAX_TEXT, full = false) {
   const o = body(old, max);
   const n = body(next, max);
-  cut.del += o.cut;
-  cut.add += n.cut;
+  cut.del += o.cut ?? 0;
+  cut.add += n.cut ?? 0;
+  cut.any ||= o.cut !== void 0 || n.cut !== void 0;
   const same = (given, kept) => str2(given).replace(/\r\n?/g, "\n") === kept && !kept.includes("\uFFFD");
   const exact = !under && o.text && same(old, o.text) && same(next, n.text);
   return { old: o.text, new: n.text, ...exact ? { exact: true, ...full ? { full: true } : {} } : {} };
@@ -904,7 +906,7 @@ function editInfo(tool, input, resp) {
     default:
       return void 0;
   }
-  if (cut.add || cut.del) info.clip = cut;
+  if (cut.add || cut.del || cut.any) info.clip = { add: cut.add, del: cut.del };
   if (after) {
     info.left = digest(after.join("\n"));
     if (info.patch) info.from = textDigest(resp.originalFile);

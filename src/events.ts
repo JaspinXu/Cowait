@@ -181,18 +181,20 @@ function clip(s: unknown, max = MAX_TEXT): string {
   return str.length > max ? str.slice(0, max) + '\n…' : str;
 }
 
-const lineCount = (s: string) => (s ? s.split('\n').length : 0);
+/** A break at the end ends the last line; it does not start one more. */
+const lineCount = (s: string) => (s ? s.split('\n').length - (s.endsWith('\n') ? 1 : 0) : 0);
 
 /**
  * File content or an edit's old or new string, made safe and cut to `max` characters at a line end;
- * `cut`: how many of its lines were left out.
+ * `cut`: how many of its lines were left out, 0 when that is only the rest of the last one.
  */
-function body(s: unknown, max = MAX_TEXT): { text: string; cut: number } {
+function body(s: unknown, max = MAX_TEXT): { text: string; cut?: number } {
   const full = str(s);
-  if (full.length <= max) return { text: safeText(full, true), cut: 0 };
+  if (full.length <= max) return { text: safeText(full, true) };
   const end = full.lastIndexOf('\n', max);
   const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + '…';
-  return { text: safeText(kept, true), cut: Math.max(1, lineCount(full) - lineCount(kept)) }; // half a line is one too
+  const left = lineCount(full) - lineCount(kept);
+  return { text: safeText(kept, true), cut: left || end <= 0 ? left : undefined };
 }
 
 function str(v: unknown): string {
@@ -220,7 +222,7 @@ export function promptTitle(prompt: unknown): string | undefined {
   return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join('') + '…' : line;
 }
 
-type Cut = { add: number; del: number };
+type Cut = { add: number; del: number; /** Something was left out, if only the rest of a line. */ any?: boolean };
 
 /** Enough of a hash to tell one text from another. */
 export const digest = (s: string): string => createHash('sha1').update(s).digest('hex').slice(0, 16);
@@ -564,8 +566,9 @@ export function readPatch(resp: any, cut: Cut, asIs = resp?.asIs === true): Patc
 function hunk({ old_string: old, new_string: next, under }: { old_string?: unknown; new_string?: unknown; under?: boolean }, cut: Cut, max = MAX_TEXT, full = false): Hunk {
   const o = body(old, max);
   const n = body(next, max);
-  cut.del += o.cut;
-  cut.add += n.cut;
+  cut.del += o.cut ?? 0;
+  cut.add += n.cut ?? 0;
+  cut.any ||= o.cut !== undefined || n.cut !== undefined;
   const same = (given: unknown, kept: string) => str(given).replace(/\r\n?/g, '\n') === kept && !kept.includes('\ufffd');
   // Nothing before: that can also mean it is not known what was.
   const exact = !under && o.text && same(old, o.text) && same(next, n.text);
@@ -622,7 +625,7 @@ function editInfo(tool: string, input: any, resp: any): EditInfo | undefined {
     default:
       return undefined;
   }
-  if (cut.add || cut.del) info.clip = cut;
+  if (cut.add || cut.del || cut.any) info.clip = { add: cut.add, del: cut.del };
   if (after) {
     info.left = digest(after.join('\n'));
     if (info.patch) info.from = textDigest(resp.originalFile);

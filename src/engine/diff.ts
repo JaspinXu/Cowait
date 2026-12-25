@@ -81,7 +81,7 @@ export function editDiff(card: EditInfo): DiffLine[] {
   for (const text of card.rest?.files ?? []) out.push({ type: 'ctx', text });
   if (card.rest && card.rest.n > card.rest.files.length) out.push({ type: 'notext', text: 'more', no: card.rest.n - card.rest.files.length });
   const c = card.clip;
-  if (c && c.add + c.del > 0) out.push({ type: 'cut', text: '', no: c.add + c.del, hidden: { add: c.add, del: c.del } });
+  if (c) out.push(c.add + c.del > 0 ? { type: 'cut', text: '', no: c.add + c.del, hidden: { add: c.add, del: c.del } } : { type: 'cut', text: 'long', no: 1 });
   return out;
 }
 

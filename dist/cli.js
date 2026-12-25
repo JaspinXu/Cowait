@@ -2659,10 +2659,11 @@ function clip(s, max = MAX_TEXT) {
 }
 function body(s, max = MAX_TEXT) {
   const full = str2(s);
-  if (full.length <= max) return { text: safeText(full, true), cut: 0 };
+  if (full.length <= max) return { text: safeText(full, true) };
   const end = full.lastIndexOf("\n", max);
   const kept2 = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
-  return { text: safeText(kept2, true), cut: Math.max(1, lineCount(full) - lineCount(kept2)) };
+  const left = lineCount(full) - lineCount(kept2);
+  return { text: safeText(kept2, true), cut: left || end <= 0 ? left : void 0 };
 }
 function str2(v) {
   return typeof v === "string" ? v : "";
@@ -2921,8 +2922,9 @@ function readPatch(resp, cut, asIs = resp?.asIs === true) {
 function hunk({ old_string: old, new_string: next, under }, cut, max = MAX_TEXT, full = false) {
   const o = body(old, max);
   const n = body(next, max);
-  cut.del += o.cut;
-  cut.add += n.cut;
+  cut.del += o.cut ?? 0;
+  cut.add += n.cut ?? 0;
+  cut.any ||= o.cut !== void 0 || n.cut !== void 0;
   const same2 = (given, kept2) => str2(given).replace(/\r\n?/g, "\n") === kept2 && !kept2.includes("\uFFFD");
   const exact = !under && o.text && same2(old, o.text) && same2(next, n.text);
   return { old: o.text, new: n.text, ...exact ? { exact: true, ...full ? { full: true } : {} } : {} };
@@ -2972,7 +2974,7 @@ function editInfo(tool, input, resp) {
     default:
       return void 0;
   }
-  if (cut.add || cut.del) info2.clip = cut;
+  if (cut.add || cut.del || cut.any) info2.clip = { add: cut.add, del: cut.del };
   if (after) {
     info2.left = digest(after.join("\n"));
     if (info2.patch) info2.from = textDigest(resp.originalFile);
@@ -3074,7 +3076,7 @@ var init_events = __esm({
     ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
     CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
     BIDI = /[\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
-    lineCount = (s) => s ? s.split("\n").length : 0;
+    lineCount = (s) => s ? s.split("\n").length - (s.endsWith("\n") ? 1 : 0) : 0;
     TITLE_MAX = 60;
     MACHINE = /^\s*<(agent-message|task-notification|cross-session-message|teammate-message)[\s>]/;
     digest = (s) => createHash("sha1").update(s).digest("hex").slice(0, 16);
@@ -25938,7 +25940,7 @@ function editDiff(card2) {
   for (const text of card2.rest?.files ?? []) out.push({ type: "ctx", text });
   if (card2.rest && card2.rest.n > card2.rest.files.length) out.push({ type: "notext", text: "more", no: card2.rest.n - card2.rest.files.length });
   const c = card2.clip;
-  if (c && c.add + c.del > 0) out.push({ type: "cut", text: "", no: c.add + c.del, hidden: { add: c.add, del: c.del } });
+  if (c) out.push(c.add + c.del > 0 ? { type: "cut", text: "", no: c.add + c.del, hidden: { add: c.add, del: c.del } } : { type: "cut", text: "long", no: 1 });
   return out;
 }
 function shownDiff(card2) {
