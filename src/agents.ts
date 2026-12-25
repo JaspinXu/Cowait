@@ -81,20 +81,22 @@ const MAX_PATCH_FILES = 40;
  *   *** Delete File: src/d.ts
  *   *** End Patch
  *
- * There are no line numbers, so each @@ section becomes a before/after pair. A deleted file has
- * nothing left to show, the same as one a shell command removed.
+ * There are no line numbers, so each @@ section becomes a before/after pair; one with a heading is `under`
+ * it, since its own lines come more than once in the file. "Add File" also writes over a file that is
+ * there, without a word (`unsure`). A deleted file has nothing left to show, the same as one a shell
+ * command removed.
  */
 export function parsePatch(patch: string, cwd = ''): FileEdit[] {
   const out: FileEdit[] = [];
   let file = '';
   let added: string[] | null = null;
-  let edits: { old: string[]; new: string[] }[] | null = null;
+  let edits: { old: string[]; new: string[]; under: boolean }[] | null = null;
   const flush = () => {
-    if (file && added) out.push({ tool_name: 'Write', tool_input: { file_path: file, content: added.join('\n') }, tool_response: { type: 'create' } });
+    if (file && added) out.push({ tool_name: 'Write', tool_input: { file_path: file, content: added.map((l) => `${l}\n`).join('') }, tool_response: { type: 'create', unsure: true } });
     else if (file && edits) {
-      const changed = edits.map((e) => ({ old_string: e.old.join('\n'), new_string: e.new.join('\n') })).filter((e) => e.old_string !== e.new_string);
-      if (changed.length === 1) out.push({ tool_name: 'Edit', tool_input: { file_path: file, ...changed[0] } });
-      else if (changed.length) out.push({ tool_name: 'MultiEdit', tool_input: { file_path: file, edits: changed } });
+      const changed = edits.map((e) => ({ old_string: e.old.join('\n'), new_string: e.new.join('\n'), ...(e.under ? { under: true } : {}) })).filter((e) => e.old_string !== e.new_string);
+      if (changed.length === 1) out.push({ tool_name: 'Edit', tool_input: { file_path: file, ...changed[0], whole_lines: true } });
+      else if (changed.length) out.push({ tool_name: 'MultiEdit', tool_input: { file_path: file, edits: changed, whole_lines: true } });
     }
     file = '';
     added = null;
@@ -123,14 +125,17 @@ export function parsePatch(patch: string, cwd = ''): FileEdit[] {
       continue;
     }
     if (!edits) continue;
-    const list = edits as { old: string[]; new: string[] }[];
+    const list = edits as { old: string[]; new: string[]; under: boolean }[];
     if (line.startsWith('@@')) {
-      list.push({ old: [], new: [] });
+      // Several headings lead to one section: a class, then its method.
+      const last = list[list.length - 1];
+      const under = !!line.slice(2).trim() || (!!last?.under && !last.old.length && !last.new.length);
+      list.push({ old: [], new: [], under });
       continue;
     }
     if (line.startsWith('*** End of File')) continue;
     // The first section may come without its @@ line.
-    if (!list.length) list.push({ old: [], new: [] });
+    if (!list.length) list.push({ old: [], new: [], under: false });
     const cur = list[list.length - 1];
     if (line.startsWith('-')) cur.old.push(line.slice(1));
     else if (line.startsWith('+')) cur.new.push(line.slice(1));
@@ -166,7 +171,7 @@ export function readUnified(diff: string): { oldStart: number; newStart: number;
   for (const line of diff.split('\n')) {
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
     if (h) out.push({ oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] });
-    else if (out.length && /^[ +-]/.test(line)) out[out.length - 1].lines.push(line.endsWith('\r') ? line.slice(0, -1) : line);
+    else if (out.length && /^[ +\-\\]/.test(line)) out[out.length - 1].lines.push(line.endsWith('\r') ? line.slice(0, -1) : line);
   }
   return out.filter((h) => h.lines.length);
 }
@@ -193,7 +198,7 @@ function fromGeminiTool(p: any): Payload {
       const file = absolute(str(input.file_path) || str(shown.filePath), str(p.cwd));
       const created = shown.isNewFile === true || (p.tool_name !== 'write_file' && !str(input.old_string) && !!str(input.new_string) && !str(shown.originalContent));
       const patch = typeof shown.fileDiff === 'string' ? readUnified(shown.fileDiff) : [];
-      const tool_response = { type: created ? 'create' : 'update', structuredPatch: patch };
+      const tool_response = { type: created ? 'create' : 'update', structuredPatch: patch, asIs: true, originalFile: shown.originalContent, newFile: shown.newContent };
       if (p.tool_name === 'write_file' || created)
         return { ...base, tool_response: undefined, edits: [{ tool_name: 'Write', tool_input: { file_path: file, content: str(input.content) || str(input.new_string) }, tool_response }] };
       return { ...base, tool_response: undefined, edits: [{ tool_name: 'Edit', tool_input: { file_path: file, old_string: str(input.old_string), new_string: str(input.new_string) }, tool_response }] };

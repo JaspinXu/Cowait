@@ -12,6 +12,17 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const CLOSE = new Set(Array.from('，。、；：？！）》」』】〕〉…’”.,;:!?)]}%'));
 const OPEN = new Set(Array.from('（《「『【〔〈‘“'));
 
+const widths = new Map<string, number>();
+/** How wide one character is, remembered: `stringWidth` takes microseconds, and a long line of Chinese has thousands. */
+function widthOf(g: string): number {
+  let w = widths.get(g);
+  if (w === undefined) {
+    if (widths.size >= 5000) widths.clear();
+    widths.set(g, (w = stringWidth(g)));
+  }
+  return w;
+}
+
 const first = (s: string) => Array.from(s)[0] ?? '';
 const last = (s: string) => Array.from(s).at(-1) ?? '';
 
@@ -22,7 +33,7 @@ export function splitByWidth(text: string, width: number): string[] {
   let chunk = '';
   let used = 0;
   for (const { segment: g } of graphemes.segment(text)) {
-    const gw = stringWidth(g);
+    const gw = widthOf(g);
     if (used + gw > w && used > 0) {
       out.push(chunk);
       chunk = '';
@@ -47,7 +58,7 @@ function units(text: string): string[] {
     if (g === ' ') {
       flush();
       raw.push(' ');
-    } else if (stringWidth(g) >= 2) {
+    } else if (widthOf(g) >= 2) {
       flush();
       raw.push(g);
     } else word += g;

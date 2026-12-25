@@ -123,8 +123,9 @@ describe('reading git diff output', () => {
 const hasGit = spawnSync('git', ['--version']).status === 0;
 
 describe.skipIf(!hasGit)('a shell command that changed files', () => {
+  /** What it commits is from long ago, or the next command would seem to have made it. */
   const git = (cwd: string, ...args: string[]) => {
-    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z' } });
     if (r.status !== 0) throw new Error(r.stderr);
   };
   const repo = () => {
@@ -205,7 +206,7 @@ describe.skipIf(!hasGit)('a shell command that changed files', () => {
     const st = newState();
     applyEvents(st, readEvents(home) as IEvent[]);
     const card = pendingCards(st).find((c) => c.file.endsWith('logo.png'))!;
-    expect(cardDiff(card)).toEqual([{ type: 'notext', text: 'binary' }]);
+    expect(cardDiff(card)).toMatchObject([{ type: 'notext', text: 'binary' }]);
   });
 
   it('looks into a repository inside the one Claude works in', () => {
@@ -344,7 +345,7 @@ describe('review cards from a shell command', () => {
     // whole new file twice (the command looks a little before its start for coarse file times).
     const s = newState();
     const write = { t: 2000, k: 'tool' as const, sid: 's', cwd: '/p', tool: 'Write', edit: { file: '/p/t.js', kind: 'write' as const, created: true, hunks: [{ old: '', new: 'x\n' }] } };
-    applyEvents(s, [{ t: 1, k: 'prompt', sid: 's', cwd: '/p' }, write, ev(3000, [{ ...shell('/p/t.js', 'x'), created: true, mtime: 1990 }])]);
+    applyEvents(s, [{ t: 1, k: 'prompt', sid: 's', cwd: '/p' }, write, ev(3000, [{ file: '/p/t.js', kind: 'shell', created: true, mtime: 1990, patch: [{ oldStart: 0, newStart: 1, lines: ['+x'] }] }])]);
     let card = pendingCards(s)[0];
     expect(card.kind).toBe('write');
     expect(card.more ?? []).toHaveLength(0);
@@ -377,7 +378,8 @@ describe('the review tab', () => {
     const s = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] };
     applyEvents(s, [
       { t, k: 'prompt', sid: 's', cwd: '/p', p: 'add a discount' },
-      { t: t + 1000, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash', edits: [{ file: '/p/src/cart.js', kind: 'shell', patch: [{ oldStart: 4, newStart: 4, lines: [' }', '+export const applyDiscount = 1;'] }] }] },
+      { t: t + 1000, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash', edits: [{ file: '/p/src/cart.js', kind: 'shell', base: 'abc', patch: [{ oldStart: 4, newStart: 4, lines: [' }', '+export const applyDiscount = 1;'] }] }] },
+      { t: t + 1500, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash', edits: [{ file: '/p/notes.md', kind: 'shell', created: true, patch: [{ oldStart: 0, newStart: 1, lines: ["+mine, or the command's"] }] }] },
       { t: t + 2000, k: 'stop', sid: 's', cwd: '/p' },
     ]);
     const app = render(React.createElement(App, { cfg: { ...DEFAULT_CONFIG, bell: false, lang: 'en' }, lang: 'en', initial: s, daily: 0, pollMs: 30 }));
@@ -389,6 +391,11 @@ describe('the review tab', () => {
     expect(f).toContain('src/cart.js');
     expect(f).toContain('by a command · vs last commit');
     expect(f).toContain('+1');
+    // In git it is not: it can have been there before, so it is not called new.
+    app.stdin.write('l');
+    await until(() => (app.lastFrame() ?? '').includes('not in git'));
+    expect(app.lastFrame()).toContain('notes.md  by a command · not in git');
+    expect(app.lastFrame()).not.toContain('new file');
     app.unmount();
   });
 });
@@ -442,6 +449,12 @@ describe('changes that used to go missing', () => {
     const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
   };
+  /** Commits all there is, long ago: a new one would seem to be the next command's. */
+  const before = (dir: string) => {
+    git(dir, 'add', '-A');
+    const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'before'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z' } });
+    expect(r.status, r.stderr).toBe(0);
+  };
   const repo = (files: Record<string, string>) => {
     const dir = tempDir('shell-gone-');
     git(dir, 'init', '-q');
@@ -450,8 +463,7 @@ describe('changes that used to go missing', () => {
       fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
       fs.writeFileSync(path.join(dir, f), text);
     }
-    git(dir, 'add', '-A');
-    git(dir, 'commit', '-qm', 'start');
+    before(dir);
     return dir;
   };
   const edits = async (dir: string) => {
@@ -479,6 +491,18 @@ describe('changes that used to go missing', () => {
     expect(found.find((e) => e.file === 'data.json')).toMatchObject({ noText: 'large' });
   }, 20_000);
 
+  it('nor do videos it made as well: the source file is still shown', async () => {
+    const dir = repo({ 'a.ts': 'one\n' });
+    fs.writeFileSync(path.join(dir, 'made.ts'), 'x\n');
+    for (let i = 0; i < 5; i++) {
+      fs.writeFileSync(path.join(dir, `clip${i}.mp4`), '');
+      fs.truncateSync(path.join(dir, `clip${i}.mp4`), 16 << 20);
+    }
+    const found = await edits(dir);
+    expect(found).toHaveLength(6);
+    expect(found.find((e) => e.file === 'made.ts')?.patch?.[0].lines).toEqual(['+x']);
+  }, 20_000);
+
   it('a commit between two commands keeps the change made before it on the card', async () => {
     const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
     const dir = repo({ 'a.ts': lines.join('\n') + '\n' });
@@ -494,10 +518,138 @@ describe('changes that used to go missing', () => {
     await step(2000, 2, 'FIRST');
     await step(3000, 3, 'SECOND');
     expect(shown()).toEqual(['FIRST', 'SECOND']); // the same base: once each, not FIRST twice
-    git(dir, 'commit', '-qam', 'half way');
+    before(dir);
     await step(4000, 20, 'THIRD');
     await step(5000, 21, 'FOURTH');
     expect(pendingCards(s)).toHaveLength(1);
     expect(shown()).toEqual(['FIRST', 'SECOND', 'THIRD', 'FOURTH']);
+  });
+
+  it('what a command changed and committed in one go is shown, against the commit before', async () => {
+    const dir = repo({ 'a.ts': 'one\n', 'b.ts': 'one\n', 'old.ts': 'one\n' });
+    const write = (f: string, text: string) => fs.writeFileSync(path.join(dir, f), text);
+    write('a.ts', 'two\n');
+    git(dir, 'commit', '-qam', 'first half');
+    write('b.ts', 'two\n');
+    write('new.ts', 'made\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'second half');
+    write('b.ts', 'three\n'); // and on after that
+    const found = await edits(dir);
+    const by = Object.fromEntries(found.map((e) => [e.file, e]));
+    expect(Object.keys(by).sort()).toEqual(['a.ts', 'b.ts', 'new.ts']);
+    expect(['a.ts', 'b.ts', 'new.ts'].map((f) => by[f].patch!.flatMap((h) => h.lines))).toEqual([['-one', '+two'], ['-one', '+three'], ['+made']]);
+    expect(found.every((e) => e.committed)).toBe(true);
+    expect(cardDiff(by['new.ts'])[0].text).toBe('@@ new file @@'); // git knows it by now
+    // Nothing is shown of the same commits to a command that ran later.
+    const { shellEdits } = await import('../src/shelledits.js');
+    expect(shellEdits(dir, 10, Date.now() + 60_000, 'node gen.js')).toEqual([]);
+  });
+
+  it('but not what came from another branch, or was committed before the command', async () => {
+    const dir = repo({ 'a.ts': 'one\n' });
+    git(dir, 'branch', '-M', 'main');
+    git(dir, 'checkout', '-qb', 'theirs');
+    fs.writeFileSync(path.join(dir, 'a.ts'), 'theirs\n');
+    git(dir, 'commit', '-qam', 'theirs');
+    git(dir, 'checkout', '-q', 'main');
+    git(dir, 'merge', '-q', 'theirs'); // writes a.ts, just now
+    expect(await edits(dir)).toEqual([]);
+    fs.writeFileSync(path.join(dir, 'a.ts'), 'yours\n');
+    before(dir);
+    expect(await edits(dir)).toEqual([]);
+  });
+
+  it('nor one of yours from just before it: the log has only the second, the commit itself the moment', async () => {
+    const dir = repo({ 'a.ts': `owner=old\n${'pad\n'.repeat(10)}theme=light\n` });
+    const { shellEdits } = await import('../src/shelledits.js');
+    const write = (from: string, to: string) => fs.writeFileSync(path.join(dir, 'a.ts'), fs.readFileSync(path.join(dir, 'a.ts'), 'utf8').replace(from, to));
+    write('old', 'mine');
+    git(dir, 'commit', '-qam', 'yours');
+    await new Promise((r) => setTimeout(r, 700));
+    write('light', 'dark');
+    const now = Date.now();
+    const lines = (command: string) => shellEdits(dir, 50, now, command)!.flatMap((e) => e.patch!.flatMap((h) => h.lines.filter((l) => l[0] !== ' ')));
+    expect(lines('node theme.js')).toEqual(['-theme=light', '+theme=dark']);
+    // One that commits may be slow to be heard of: that comes first.
+    expect(lines('sed -i s/light/dark/ a.ts && git commit -am dark')).toEqual(['-owner=old', '+owner=mine', '-theme=light', '+theme=dark']);
+    // An option is not that word, whatever it is called.
+    for (const asks of ['node --version && node theme.js', 'node theme.js --release', 'node theme.js -version', 'node theme.js --no-commit']) expect(lines(asks), asks).toEqual(['-theme=light', '+theme=dark']);
+    for (const does of ['npm version patch', 'npm run release', 'git -C . commit -am x', 'git revert HEAD']) expect(lines(does), does).toHaveLength(4);
+  });
+
+  it('a commit it made and then went back on: what differs from that is shown', async () => {
+    const dir = repo({ 'a.ts': 'allow=true\n' });
+    fs.writeFileSync(path.join(dir, 'a.ts'), 'allow=false\n');
+    git(dir, 'commit', '-qam', 'off');
+    fs.writeFileSync(path.join(dir, 'a.ts'), 'allow=true\n');
+    const [e] = await edits(dir);
+    expect([e.patch![0].lines, e.committed]).toEqual([['-allow=false', '+allow=true'], undefined]);
+  });
+
+  it('the first commit of all, made by the command that wrote the files', async () => {
+    const dir = tempDir('shell-first-');
+    git(dir, 'init', '-q');
+    fs.writeFileSync(path.join(dir, 'a.ts'), 'admin=true\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'initial');
+    const [e] = await edits(dir);
+    expect([e.file, e.committed, e.patch![0].lines]).toEqual(['a.ts', true, ['+admin=true']]);
+  });
+
+  it('an empty file it made and committed is a new file, not one too large to show', async () => {
+    const dir = repo({ 'a.ts': 'one\n' });
+    fs.writeFileSync(path.join(dir, '__init__.py'), '');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'made');
+    const [e] = await edits(dir);
+    expect([e.file, e.noText]).toEqual(['__init__.py', undefined]);
+    expect(cardDiff(e).map((l) => l.text)).toEqual(['@@ new file @@', 'empty']);
+  });
+
+  it('no file goes missing for the number or the size of the others', async () => {
+    const dir = repo({ 'a.ts': 'one\n' });
+    // Old output nobody ignored, and one new file among it.
+    fs.mkdirSync(path.join(dir, 'build'));
+    const old = new Date(Date.now() - 3600_000);
+    for (let i = 0; i < 2100; i++) {
+      fs.writeFileSync(path.join(dir, 'build', `${i}.txt`), 'x');
+      fs.utimesSync(path.join(dir, 'build', `${i}.txt`), old, old);
+    }
+    fs.writeFileSync(path.join(dir, 'server.ts'), 'export const allow = true;\n');
+    expect((await edits(dir)).map((e) => e.file)).toEqual(['server.ts']);
+    // More text than is read line by line: some of them come without it.
+    for (let i = 0; i < 40; i++) fs.writeFileSync(path.join(dir, `part${i}.txt`), 'let on = true;\n' + 'a'.repeat(230_000));
+    const found = await edits(dir);
+    expect(found.flatMap((e) => (e.rest ? e.rest.files : [e.file])).sort()).toEqual([...Array.from({ length: 40 }, (_, i) => `part${i}.txt`), 'server.ts'].sort());
+    expect(found.filter((e) => e.noText === 'large').length).toBeGreaterThan(0);
+  }, 20_000);
+
+  it('in a worktree too, whose log is elsewhere', async () => {
+    const dir = repo({ 'a.ts': 'one\n' });
+    const tree = path.join(tempDir('shell-tree-'), 'w');
+    git(dir, 'worktree', 'add', '-q', tree);
+    fs.writeFileSync(path.join(tree, 'a.ts'), 'two\n');
+    git(tree, 'commit', '-qam', 'two');
+    expect((await edits(tree)).map((e) => [e.file, e.committed])).toEqual([['a.ts', true]]);
+  });
+
+  it('a command that changed more files than get a card says which the others are', async () => {
+    const dir = repo({ 'config.ts': 'auth=off\n' });
+    const long = new Date(Date.now() - 1000);
+    fs.writeFileSync(path.join(dir, 'config.ts'), 'auth=on\n');
+    fs.utimesSync(path.join(dir, 'config.ts'), long, long);
+    for (let i = 0; i < 42; i++) fs.writeFileSync(path.join(dir, `made${i}.txt`), 'x\n');
+    const found = await edits(dir);
+    expect(found).toHaveLength(41);
+    expect(found[40]).toMatchObject({ file: '…', noText: 'rest', rest: { n: 3 } });
+    expect(found[40].rest!.files.at(-1)).toBe('config.ts');
+    const s = newState();
+    applyEvents(s, [{ t: 1000, k: 'tool', sid: 's', cwd: dir, tool: 'Bash', edits: found } as IEvent]);
+    const card = s.review.at(-1)!;
+    expect(cardDiff(card).map((l) => l.text)).toEqual(['rest', ...found[40].rest!.files]);
+    // The next command has its own names, which do not take the place of these.
+    applyEvents(s, [{ t: 2000, k: 'tool', sid: 's', cwd: dir, tool: 'Bash', edits: [{ ...found[40], rest: { n: 200, files: ['z.ts'] } }] } as IEvent]);
+    expect(cardDiff(s.review.at(-1)!).map((l) => l.text)).toEqual(['rest', ...found[40].rest!.files, '', 'rest', 'z.ts', 'more']);
   });
 });

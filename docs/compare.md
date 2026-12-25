@@ -8,7 +8,7 @@ Waiting on Claude Code has attracted a lot of tools. This page puts Cowait for C
 
 | | What it is for | How it relates to Cowait |
 |---|---|---|
-| **Claude Code `/diff` panel** (built in) | Shows uncommitted changes in a panel beside the conversation, in fullscreen mode | The simplest way to glance at diffs. Cowait groups changes by turn, sends your notes to Claude, and tracks what you actually read |
+| **Claude Code `/diff` panel** (built in) | Shows uncommitted changes in a panel beside the conversation, in fullscreen mode | The simplest way to glance at diffs. Cowait groups changes by turn, sends your notes to Claude, takes back a single change with one key, and tracks what you actually read |
 | **Session monitors** ([ccglance](https://www.hunted.space/product/ccglance), [Crystl](https://crystl-web.pages.dev/blog/reviewing-agent-work)) | Watching several sessions, permission prompts and finished tasks | Cowait also rings when Claude finishes or needs approval, but it is built around reading the changes, not a dashboard of sessions |
 | **Review in an editor** ([Wing IDE's review button](https://wingware.com/doc/claudecode/tool)), **kizu** | Reviewing Claude's diffs in an IDE or a review TUI | Closest in spirit. Cowait adds one-line notes Claude sees on its next step, honest review coverage, and something to do once you are through |
 | **Games** ([claudemon](https://www.producthunt.com/posts/claudemon), [Claude Code Arcade](https://www.everydev.ai/tools/claude-code-arcade), ClaudeLab) | Something fun while Claude works | Cowait's games are paid for with energy earned by reviewing, and its rewards come from Claude's results, never from time spent waiting |
@@ -23,6 +23,7 @@ Cowait works at a different level:
 
 - **By turn, not by working tree.** Each turn is titled with what you asked for, with how long it took and whether its tests passed; several edits to one file in a turn are read together.
 - **Notes without interrupting.** Write one line about a file (or anything) and Claude receives it after its next tool call, routed to the right session and project.
+- **Undo one change, not the whole turn.** Claude Code's `/rewind` [goes back to the start of a prompt](https://code.claude.com/docs/en/checkpointing), and leaves files that only shell commands changed as they are. `x` in Cowait takes back one file, or one change in it, while Claude works on; it covers files changed by commands too, and Claude is told so that it does not redo it.
 - **Honest coverage.** A file counts as reviewed only if it stayed on screen long enough; `cowait report` turns that into a per-day, per-project report.
 - **A separate pane.** It lives next to Claude Code in any terminal, not inside its fullscreen view.
 
@@ -36,7 +37,7 @@ If you run many sessions in parallel and mostly need to know which one wants you
 
 Wing IDE shows a review button that opens a diff view once Claude is idle with changes ready ([docs](https://wingware.com/doc/claudecode/tool)). kizu is a terminal tool for watching diffs live with inline review.
 
-These are the closest to what Cowait does first. The differences: Cowait reviews while Claude is still working, file by file as they arrive; your notes reach Claude through Claude Code's hooks (as `additionalContext`, or by holding back the end of a turn once) instead of a new prompt; and it keeps a coverage number that skims cannot inflate.
+These are the closest to what Cowait does first. The differences: Cowait reviews while Claude is still working, file by file as they arrive; your notes reach Claude through Claude Code's hooks (as `additionalContext`, or by holding back the end of a turn once) instead of a new prompt; a change you take back is gone from the file and Claude hears why; and it keeps a coverage number that skims cannot inflate.
 
 ## Games while waiting
 

@@ -124,7 +124,7 @@ function isCompiled() {
   return [typeof main3 === "string" ? main3 : "", import.meta.url, process.argv[1] ?? ""].some((p) => p && isBunfsPath(p));
 }
 function appVersion() {
-  if ("1.5.4") return "1.5.4";
+  if ("1.6.0") return "1.6.0";
   try {
     return JSON.parse(fs2.readFileSync(path2.join(packageRoot(), "package.json"), "utf8")).version;
   } catch {
@@ -191,9 +191,9 @@ function manualSplit(env2, platform2, zh) {
     [!!env2.TERMINATOR_UUID, "Terminator", "Ctrl+Shift+E"],
     [!!env2.TILIX_ID, "Tilix", "Ctrl+Alt+R"]
   ];
-  const split = own.find(([here]) => here);
-  if (split) {
-    const [, name, key2] = split;
+  const split2 = own.find(([here]) => here);
+  if (split2) {
+    const [, name, key2] = split2;
     return zh ? `\u5728 ${name} \u91CC\u6309 ${key2} \u5411\u53F3\u5206\u51FA\u4E00\u4E2A\u7A97\u683C\uFF0C\u5728\u91CC\u9762\u8FD0\u884C\uFF1Acowait` : `Press ${key2} to split this ${name} window to the right, then run this in the new pane: cowait`;
   }
   const single = env2.GNOME_TERMINAL_SCREEN ? "GNOME Terminal" : env2.ALACRITTY_WINDOW_ID ? "Alacritty" : "";
@@ -402,11 +402,43 @@ function writeJsonAtomic(file, data, pretty = false, opts = {}) {
     throw e;
   }
 }
+function forgetCopies(folder, more, now) {
+  const dir = path4.join(dataDir(), folder);
+  let room = MAX_COPIES - more;
+  for (const f2 of fs3.existsSync(dir) ? fs3.readdirSync(dir).sort().reverse() : []) {
+    try {
+      const st = fs3.statSync(path4.join(dir, f2));
+      room -= st.size;
+      if (room < 0 || now - st.mtimeMs > KEEP_DAYS[folder] * 24 * 60 * 60 * 1e3) fs3.unlinkSync(path4.join(dir, f2));
+    } catch {
+    }
+  }
+}
+function forgetOldCopies(now = Date.now()) {
+  for (const folder of Object.keys(KEEP_DAYS)) forgetCopies(folder, 0, now);
+}
+function keepCopy(folder, name, bytes, now = Date.now()) {
+  const dir = path4.join(dataDir(), folder);
+  ensureDir(dir);
+  forgetCopies(folder, bytes.length, now);
+  const copy = path4.join(dir, `${now}-${Math.random().toString(36).slice(2, 6)}-${name.replace(/[^\p{L}\p{N}._-]/gu, "_").slice(-80)}`);
+  fs3.writeFileSync(copy, bytes, { mode: privateMode(copy, "file"), flag: "wx" });
+  return copy;
+}
+function lastCopy(folder) {
+  const dir = path4.join(dataDir(), folder);
+  try {
+    const [name] = fs3.readdirSync(dir).sort().reverse();
+    return name ? path4.join(dir, name) : null;
+  } catch {
+    return null;
+  }
+}
 function appendLine(file, line) {
   ensureDir(path4.dirname(file));
   fs3.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
 }
-var BUSY, isBusy, RENAME_TRIES_MS, errorCode;
+var BUSY, isBusy, RENAME_TRIES_MS, errorCode, MAX_COPIES, KEEP_DAYS;
 var init_fsutil = __esm({
   "src/fsutil.ts"() {
     "use strict";
@@ -415,6 +447,8 @@ var init_fsutil = __esm({
     isBusy = (e) => BUSY.has(e?.code ?? "");
     RENAME_TRIES_MS = 1e3;
     errorCode = (e) => e?.code ?? String(e?.message ?? e).slice(0, 60);
+    MAX_COPIES = 100 * 1024 * 1024;
+    KEEP_DAYS = { before: 2, undone: 7 };
   }
 });
 
@@ -531,23 +565,24 @@ function absolute(file, cwd2) {
   if (!file || path5.isAbsolute(file) || /^[a-z]:[\\/]/i.test(file) || !cwd2) return file;
   return path5.join(cwd2, file);
 }
-function parsePatch(patch, cwd2 = "") {
+function parsePatch(patch2, cwd2 = "") {
   const out = [];
   let file = "";
   let added = null;
   let edits = null;
   const flush = () => {
-    if (file && added) out.push({ tool_name: "Write", tool_input: { file_path: file, content: added.join("\n") }, tool_response: { type: "create" } });
+    if (file && added) out.push({ tool_name: "Write", tool_input: { file_path: file, content: added.map((l5) => `${l5}
+`).join("") }, tool_response: { type: "create", unsure: true } });
     else if (file && edits) {
-      const changed = edits.map((e) => ({ old_string: e.old.join("\n"), new_string: e.new.join("\n") })).filter((e) => e.old_string !== e.new_string);
-      if (changed.length === 1) out.push({ tool_name: "Edit", tool_input: { file_path: file, ...changed[0] } });
-      else if (changed.length) out.push({ tool_name: "MultiEdit", tool_input: { file_path: file, edits: changed } });
+      const changed = edits.map((e) => ({ old_string: e.old.join("\n"), new_string: e.new.join("\n"), ...e.under ? { under: true } : {} })).filter((e) => e.old_string !== e.new_string);
+      if (changed.length === 1) out.push({ tool_name: "Edit", tool_input: { file_path: file, ...changed[0], whole_lines: true } });
+      else if (changed.length) out.push({ tool_name: "MultiEdit", tool_input: { file_path: file, edits: changed, whole_lines: true } });
     }
     file = "";
     added = null;
     edits = null;
   };
-  for (const raw of patch.split("\n")) {
+  for (const raw of patch2.split("\n")) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
     const head = /^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$/.exec(line);
     if (head) {
@@ -572,11 +607,13 @@ function parsePatch(patch, cwd2 = "") {
     if (!edits) continue;
     const list = edits;
     if (line.startsWith("@@")) {
-      list.push({ old: [], new: [] });
+      const last2 = list[list.length - 1];
+      const under = !!line.slice(2).trim() || !!last2?.under && !last2.old.length && !last2.new.length;
+      list.push({ old: [], new: [], under });
       continue;
     }
     if (line.startsWith("*** End of File")) continue;
-    if (!list.length) list.push({ old: [], new: [] });
+    if (!list.length) list.push({ old: [], new: [], under: false });
     const cur = list[list.length - 1];
     if (line.startsWith("-")) cur.old.push(line.slice(1));
     else if (line.startsWith("+")) cur.new.push(line.slice(1));
@@ -602,7 +639,7 @@ function readUnified(diff2) {
   for (const line of diff2.split("\n")) {
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
     if (h) out.push({ oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] });
-    else if (out.length && /^[ +-]/.test(line)) out[out.length - 1].lines.push(line.endsWith("\r") ? line.slice(0, -1) : line);
+    else if (out.length && /^[ +\-\\]/.test(line)) out[out.length - 1].lines.push(line.endsWith("\r") ? line.slice(0, -1) : line);
   }
   return out.filter((h) => h.lines.length);
 }
@@ -625,8 +662,8 @@ function fromGeminiTool(p) {
       const shown = obj(resp.returnDisplay);
       const file = absolute(str(input.file_path) || str(shown.filePath), str(p.cwd));
       const created = shown.isNewFile === true || p.tool_name !== "write_file" && !str(input.old_string) && !!str(input.new_string) && !str(shown.originalContent);
-      const patch = typeof shown.fileDiff === "string" ? readUnified(shown.fileDiff) : [];
-      const tool_response = { type: created ? "create" : "update", structuredPatch: patch };
+      const patch2 = typeof shown.fileDiff === "string" ? readUnified(shown.fileDiff) : [];
+      const tool_response = { type: created ? "create" : "update", structuredPatch: patch2, asIs: true, originalFile: shown.originalContent, newFile: shown.newContent };
       if (p.tool_name === "write_file" || created)
         return { ...base, tool_response: void 0, edits: [{ tool_name: "Write", tool_input: { file_path: file, content: str(input.content) || str(input.new_string) }, tool_response }] };
       return { ...base, tool_response: void 0, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: str(input.old_string), new_string: str(input.new_string) }, tool_response }] };
@@ -774,7 +811,7 @@ function helpText(lang, env2) {
         {
           title: "\u4E94\u4E2A\u9875\u9762\uFF08Tab \u5207\u6362\uFF0C\u6216\u76F4\u63A5\u70B9\uFF09",
           rows: [
-            ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0CY \u6574\u8F6E\u901A\u8FC7\uFF0Co \u5728\u7F16\u8F91\u5668\u91CC\u6253\u5F00\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
+            ["\u5BA1\u9605", "\u6BCF\u8F6E\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002y \u6CA1\u95EE\u9898\uFF0Cn \u5199\u4E00\u53E5\u7ED9 Claude\uFF08\u5B83\u4E0B\u4E00\u6B65\u5C31\u770B\u5230\uFF09\uFF0Cx \u64A4\u6389\uFF0CY \u6574\u8F6E\u901A\u8FC7\uFF0Co \u5728\u7F16\u8F91\u5668\u91CC\u6253\u5F00\u3002\u770B\u8FC7\u624D\u7B97\u6570\u3002"],
             ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
             ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
             ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002"],
@@ -803,7 +840,7 @@ function helpText(lang, env2) {
       {
         title: "Five tabs (Tab or click to switch)",
         rows: [
-          ["Review", "Each turn's files. y fine, n write Claude a line, Y whole turn, o open in your editor. Only what you read counts."],
+          ["Review", "Each turn's files. y fine, n write Claude a line, x undo it, Y whole turn, o open in your editor. Only what you read counts."],
           ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
           ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
           ["Phone", "Your phone on (or beside) the panel while Claude works."],
@@ -937,8 +974,12 @@ var init_i18n = __esm({
         rv_files: "{n} \u4E2A\u6587\u4EF6",
         rv_ago: "{t}\u524D",
         rv_new_file: "\u65B0\u6587\u4EF6",
-        rv_binary: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6253\u5F00\u6587\u4EF6\u770B\uFF09",
-        rv_large: "\u6587\u4EF6\u592A\u5927\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6253\u5F00\u6587\u4EF6\u770B\uFF09",
+        rv_binary: "\u4E8C\u8FDB\u5236\u6587\u4EF6\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6309 o \u6253\u5F00\u770B\uFF09",
+        rv_empty_file: "\u7A7A\u6587\u4EF6",
+        rv_large: "\u6587\u4EF6\u592A\u5927\uFF0C\u4E0D\u663E\u793A\u5185\u5BB9\uFF08\u6309 o \u6253\u5F00\u770B\uFF09",
+        rv_rest: "\u8FD9\u6761\u547D\u4EE4\u6539\u7684\u6587\u4EF6\u592A\u591A\uFF0C\u8FD9 {n} \u4E2A\u6CA1\u6709\u5355\u72EC\u5217\u51FA\u6765\uFF1A",
+        rv_rest_more: "\u2026 \u8FD8\u6709 {n} \u4E2A",
+        rv_rest_file: "\u53E6\u5916 {n} \u4E2A\u6587\u4EF6",
         rv_parts: "{n} \u5904\u4FEE\u6539",
         rv_part: "\u2500\u2500 \u7B2C {n} \u5904 \u2500\u2500",
         kind_edit: "\u4FEE\u6539",
@@ -946,25 +987,75 @@ var init_i18n = __esm({
         kind_multiedit: "\u591A\u5904\u4FEE\u6539",
         kind_notebook: "\u7B14\u8BB0\u672C",
         kind_shell: "\u547D\u4EE4\u6539\u7684 \xB7 \u5BF9\u6BD4\u4E0A\u6B21\u63D0\u4EA4",
+        kind_shell_done: "\u547D\u4EE4\u6539\u7684 \xB7 \u5DF2\u63D0\u4EA4",
+        rv_folded: "\u4FEE\u6539 + \u547D\u4EE4 \xB7 \u5BF9\u6BD4\u4E0A\u6B21\u63D0\u4EA4",
+        rv_folded_done: "\u4FEE\u6539 + \u547D\u4EE4 \xB7 \u5DF2\u63D0\u4EA4",
+        rv_not_in_git: "\u547D\u4EE4\u5199\u7684 \xB7 \u4E0D\u5728 git \u91CC",
+        rv_by_command: "\u547D\u4EE4\u6539\u7684",
         rv_more: "\u2026 \u8FD8\u6709 {n} \u884C\uFF08\u2193\uFF09",
         rv_note: "\u270E \u60F3\u5BF9 Claude \u8BF4\uFF1A",
         rv_note_hint: "Enter \u53D1\u9001 \xB7 Esc \u53D6\u6D88",
+        rv_note_hint_at: "Enter \u53D1\u9001\uFF08\u7B2C {l} \u884C\uFF09\xB7 Esc \u53D6\u6D88",
         rv_queued_busy: "\u270E \u5DF2\u8BB0\u4E0B +{n}\u26A1\uFF0CClaude \u4E0B\u4E00\u6B65\u64CD\u4F5C\u65F6\u5C31\u4F1A\u770B\u5230",
         rv_queued_idle: "\u270E \u5DF2\u8BB0\u4E0B +{n}\u26A1\uFF0C\u4F60\u4E0B\u6B21\u7ED9 Claude \u53D1\u6D88\u606F\u65F6\u4F1A\u4E00\u8D77\u5E26\u8FC7\u53BB",
+        rv_queued_one: "\u270E \u5DF2\u8BB0\u4E0B\uFF0C\u4F1A\u8F6C\u7ED9 Claude\uFF1B\u5176\u4F59\u7684\u6539\u52A8\u8FD8\u7B49\u4F60\u770B",
+        rv_queued_more: "\u270E \u5DF2\u8BB0\u4E0B\u3002\u4F60\u5199\u7684\u65F6\u5019\u8FD9\u4E2A\u6587\u4EF6\u53C8\u6539\u4E86\uFF0C\u65B0\u7684\u8FD8\u7B49\u4F60\u770B",
         rv_ok: "\u2713 +{n}\u26A1",
         rv_skim: "\u2713 \u5DF2\u901A\u8FC7\uFF08\u8FD8\u6CA1\u6765\u5F97\u53CA\u770B\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
+        rv_unseen: "\u2713 \u5DF2\u901A\u8FC7\uFF08\u8FD8\u6709 {n} \u5904\u6CA1\u7FFB\u5230\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
+        rv_unread: "\u2713 \u5DF2\u901A\u8FC7\uFF08\u8FD9\u91CC\u53EA\u6709\u6587\u4EF6\u540D\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
+        rv_unopened: "\u2713 \u5DF2\u901A\u8FC7\uFF08\u6709\u5185\u5BB9\u8FD9\u91CC\u653E\u4E0D\u4E0B\uFF0C\u6CA1\u6309 o \u770B\u8FC7\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
+        rv_opened_later: "\u2713 \u5DF2\u901A\u8FC7\uFF08\u6253\u5F00\u65F6\u6587\u4EF6\u5DF2\u7ECF\u4E0D\u662F\u8FD9\u4E00\u7248\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
+        rv_said: "\u270E \u4F60\u4E0A\u6B21\u5199\u7684\uFF1A{s}",
         rv_skip: "\u5DF2\u8DF3\u8FC7",
         rv_turn_all: "\u2713 \u6574\u8F6E\u901A\u8FC7 \xB7 \u770B\u8FC7 {n} \u4E2A\u6587\u4EF6 +{e}\u26A1",
         rv_turn_some: "\u2713 \u6574\u8F6E\u901A\u8FC7 \xB7 \u770B\u8FC7 {r} \u4E2A +{e}\u26A1\uFF0C{q} \u4E2A\u6CA1\u770B\uFF08\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
         rv_turn_none: "\u2713 \u6574\u8F6E\u901A\u8FC7 \xB7 {n} \u4E2A\u6587\u4EF6\u8FD8\u6CA1\u770B\uFF08\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
         rv_skip_all_ask: "\u518D\u6309\u4E00\u6B21 S \u8DF3\u8FC7\u5168\u90E8 {n} \u4E2A\uFF08\u7B97\u8DF3\u8FC7\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09",
         rv_skip_all_done: "\u5DF2\u8DF3\u8FC7 {n} \u4E2A",
-        rv_keys: "y \u6CA1\u95EE\u9898 \xB7 n \u544A\u8BC9 Claude \xB7 Y \u6574\u8F6E\u901A\u8FC7 \xB7 o \u5728\u7F16\u8F91\u5668\u91CC\u770B \xB7 \u2190\u2192 \u6362\u6587\u4EF6 \xB7 \u2191\u2193",
-        rv_keys_short: "y \u901A\u8FC7 \xB7 n \u7559\u8A00 \xB7 Y \u6574\u8F6E \xB7 o \u6253\u5F00 \xB7 \u2190\u2192 \xB7 \u2191\u2193",
+        rv_keys: "y \u6CA1\u95EE\u9898 \xB7 n \u544A\u8BC9 Claude \xB7 x \u64A4\u6389 \xB7 Y \u6574\u8F6E\u901A\u8FC7 \xB7 o \u5728\u7F16\u8F91\u5668\u91CC\u770B \xB7 \u2190\u2192 \u6362\u6587\u4EF6 \xB7 \u2191\u2193",
+        rv_keys_short: "y \u901A\u8FC7 \xB7 n \u7559\u8A00 \xB7 x \u64A4\u6389 \xB7 Y \u6574\u8F6E \xB7 o \u6253\u5F00 \xB7 \u2190\u2192",
+        rv_keys_min: "y \u901A\u8FC7 \xB7 n \u7559\u8A00 \xB7 x \u64A4\u6389 \xB7 \u2190\u2192",
+        rv_ok_paid: "\u2713 \u5DF2\u901A\u8FC7",
+        rv_undone_paid: "\u2717 \u5DF2\u64A4\u6389 \xB7 \u6309 u \u653E\u56DE\u53BB",
+        rv_new_since: "\u2500\u2500 \u4F60\u770B\u8FC7\u4E4B\u540E\u53C8\u6539\u7684 \u2500\u2500",
+        rv_seen: "\u2500\u2500 \u524D\u9762\u770B\u8FC7\u7684 \u2500\u2500",
+        rv_same: "\u2500\u2500 \u547D\u4EE4\u53C8\u52A8\u8FC7\u5B83\uFF0C\u6CA1\u6709\u65B0\u5185\u5BB9 \u2500\u2500",
+        rv_gone: "\u2500\u2500 \u547D\u4EE4\u53BB\u6389\u4E86\u4F60\u770B\u8FC7\u7684 {n} \u5904 \u2500\u2500",
+        rv_out: "\u5DF2\u4E0D\u5728\u6539\u52A8\u91CC",
+        rv_again: "\u53C8\u6539\u4E86",
+        rv_undo_which: "\u64A4\u6389\u54EA\u4E00\u5904\uFF1F",
+        rv_undo_which_keys: "{k} \u64A4\u90A3\u5904 \xB7 Enter \u6574\u4E2A\u6587\u4EF6 \xB7 Esc \u53D6\u6D88",
+        rv_undo_why: "\u2717 \u64A4\u6389\u7684\u539F\u56E0\uFF08\u53EF\u4E0D\u586B\uFF09\uFF1A",
+        rv_undo_keys: "Enter \u64A4\u6389\u5E76\u544A\u8BC9 Claude \xB7 Esc \u53D6\u6D88",
+        rv_undo_keys_local: "Enter \u64A4\u6389\uFF08\u8F6C\u8FBE\u5DF2\u5173\uFF0CClaude \u4E0D\u77E5\u9053\uFF09\xB7 Esc \u53D6\u6D88",
+        rv_undo_commit: "\u4F1A\u56DE\u5230\u4E0A\u6B21\u63D0\u4EA4\uFF0C\u4F60\u81EA\u5DF1\u6CA1\u63D0\u4EA4\u7684\u4E5F\u4F1A\u64A4",
+        rv_undo_before: "\u4F1A\u56DE\u5230\u547D\u4EE4\u6539\u4E4B\u524D\uFF0C\u4F60\u81EA\u5DF1\u6CA1\u63D0\u4EA4\u7684\u4E5F\u4F1A\u64A4",
+        rv_undo_part: "\u8FD9\u4E00\u5904\u4F1A\u56DE\u5230\u4E0A\u6B21\u63D0\u4EA4\uFF0C\u4F60\u81EA\u5DF1\u6CA1\u63D0\u4EA4\u7684\u4E5F\u4F1A\u64A4",
+        rv_undo_created: "Enter \u5220\u6389\u8FD9\u4E2A\u65B0\u6587\u4EF6 \xB7 Esc \u53D6\u6D88",
+        rv_undo_ask: "\u270E \u8BA9 Claude \u64A4\uFF0C\u539F\u56E0\uFF08\u53EF\u4E0D\u586B\uFF09\uFF1A",
+        rv_undo_changed: "\u6587\u4EF6\u540E\u6765\u53C8\u53D8\u8FC7\uFF0C\u8FD9\u91CC\u4E0D\u64A4 \xB7 Enter \u8BA9 Claude \u64A4 \xB7 Esc",
+        rv_undo_partial: "\u8BF4\u4E0D\u51C6\u539F\u6765\u662F\u4EC0\u4E48\u6837\uFF0C\u8FD9\u91CC\u4E0D\u64A4 \xB7 Enter \u8BA9 Claude \u64A4 \xB7 Esc",
+        rv_undo_off: "\u8FD9\u91CC\u64A4\u4E0D\u4E86\uFF0C\u7559\u8A00\u8F6C\u8FBE\u53C8\u5173\u7740\uFF1A\u6309 o \u6253\u5F00\uFF0C\u81EA\u5DF1\u6539",
+        rv_undo_fail: "\u6CA1\u64A4\u6210\uFF08{e}\uFF09\uFF0C\u6587\u4EF6\u8FD8\u662F\u539F\u6837",
+        rv_undo_again: "Claude \u521A\u53C8\u6539\u4E86\u8FD9\u4E2A\u6587\u4EF6\uFF1A\u770B\u4E00\u773C\uFF0C\u518D\u6309 Enter",
+        rv_undo_lost: "Claude \u521A\u628A\u8FD9\u4E00\u5904\u53C8\u6539\u4E86\uFF1A\u770B\u4E00\u773C\uFF0C\u518D\u6309 x",
+        rv_undone: "\u2717 \u5DF2\u64A4\u6389 +{n}\u26A1 \xB7 \u6309 u \u653E\u56DE\u53BB",
+        rv_undone_one: "\u2717 \u64A4\u6389\u4E86\u8FD9\u4E00\u5904 \xB7 \u6309 u \u653E\u56DE\u53BB",
+        rv_undone_still: "\u2717 \u6587\u4EF6\u91CC\u64A4\u6389\u4E86\uFF0C\u63D0\u4EA4\u91CC\u8FD8\u6709\u5B83 \xB7 \u6309 u \u653E\u56DE\u53BB",
+        rv_undone_quick: "\u2717 \u5DF2\u64A4\u6389\uFF08\u6CA1\u770B\u5B8C\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF09\xB7 \u6309 u \u653E\u56DE\u53BB",
+        rv_undone_unsent: "\u2717 \u5DF2\u64A4\u6389\uFF0C\u4F46\u6CA1\u80FD\u544A\u8BC9 Claude\uFF08{e}\uFF09\xB7 \u6309 u \u653E\u56DE\u53BB",
+        rv_back: "\u21A9 \u653E\u56DE\u53BB\u4E86",
+        rv_back_changed: "\u6CA1\u653E\u56DE\u53BB\uFF1A\u6587\u4EF6\u540E\u6765\u53C8\u53D8\u4E86\u3002\u64A4\u4E4B\u524D\u7684\u6837\u5B50\u5B58\u5728 {path}",
+        rv_back_fail: "\u6CA1\u653E\u56DE\u53BB\uFF08{e}\uFF09\u3002\u64A4\u4E4B\u524D\u7684\u6837\u5B50\u5B58\u5728 {path}",
+        rv_back_none: "u \u653E\u56DE\u521A\u64A4\u6389\u7684\u90A3\u4E00\u5904\uFF0C\u73B0\u5728\u6CA1\u6709",
+        rv_back_copy: "u \u53EA\u653E\u56DE\u521A\u64A4\u6389\u7684\u3002\u66F4\u65E9\u90A3\u6B21\uFF0C\u64A4\u4E4B\u524D\u7684\u6837\u5B50\u5728 {path}",
         rv_open_ok: "\u5DF2\u5728 {name} \u6253\u5F00\uFF0C\u7B2C {line} \u884C",
+        rv_open_later: "\u5DF2\u5728 {name} \u6253\u5F00\uFF0C\u4F46\u6587\u4EF6\u540E\u6765\u53C8\u53D8\u4E86\uFF1A\u4E0D\u662F\u8FD9\u5F20\u5361\u4E0A\u7684\u6837\u5B50",
         rv_open_fail: "{name} \u6CA1\u6253\u5F00\uFF1A\u7528 cowait config editor \u6362\u4E00\u4E2A\u547D\u4EE4\u8BD5\u8BD5",
         rv_open_none: '\u6CA1\u627E\u5230\u80FD\u6253\u5F00\u5B83\u7684\u7F16\u8F91\u5668\u3002\u6307\u5B9A\u4E00\u4E2A\uFF1Acowait config editor "code -g {file}:{line}"',
         rv_open_gone: "\u8FD9\u4E2A\u6587\u4EF6\u5DF2\u7ECF\u4E0D\u5728\u4E86\uFF08\u88AB\u5220\u6389\u6216\u6539\u540D\u4E86\uFF09",
+        rv_only_names: "\u8FD9\u91CC\u53EA\u6709\u6587\u4EF6\u540D\uFF1A\u8981\u9010\u4E2A\u6253\u5F00\u770B\uFF0C\u8981\u64A4\u5C31\u6309 n \u544A\u8BC9 Claude",
         rv_empty: "\u2713 \u90FD\u5BA1\u5B8C\u4E86",
         rv_empty_first: "\u8FD8\u6CA1\u6709\u8981\u5BA1\u7684\u6539\u52A8",
         rv_empty_working: "Claude \u6B63\u5728\u5E72\u6D3B",
@@ -1262,13 +1353,14 @@ var init_i18n = __esm({
         me_weekdays: "\u65E5 \u4E00 \u4E8C \u4E09 \u56DB \u4E94 \u516D",
         demo_tag: "\u6F14\u793A \xB7 q \u9000\u51FA",
         demo_tag_back: "\u6F14\u793A \xB7 q \u56DE\u5230 Cowait",
-        tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1A\u770B\u5B8C Claude \u6539\u7684\u6587\u4EF6\uFF0C\u6CA1\u95EE\u9898\u6309 y\uFF0C\u6709\u8BDD\u6309 n \u544A\u8BC9 Claude\uFF08\u5E95\u680F\u7684\u6309\u952E\u4E5F\u80FD\u70B9\uFF09\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
+        tip_review: "\u7B2C\u4E00\u6B21\u6765\uFF1A\u770B\u5B8C Claude \u6539\u7684\u6587\u4EF6\uFF0C\u6CA1\u95EE\u9898\u6309 y\uFF0C\u6709\u8BDD\u6309 n \u544A\u8BC9 Claude\uFF0C\u4E0D\u60F3\u8981\u6309 x \u64A4\u6389\uFF08\u5E95\u680F\u7684\u6309\u952E\u4E5F\u80FD\u70B9\uFF09\u3002\u8BA4\u771F\u770B\u4E86\u624D\u6709 \u26A1\u3002",
         tip_game: "\u7528 \u26A1 \u73A9\u3002\u5468\u4E94\u4E0A\u7EBF\u6BCF\u5929\u7B2C\u4E00\u73ED\u514D\u8D39\uFF0C\u6BCF\u65E5\u8C1C\u9898\u4E5F\u514D\u8D39\u3002\u70B9\u6E38\u620F\u540D\u5C31\u80FD\u5F00\u59CB\u3002",
         tip_learn: "\u62BD\u8BA4\u5361\uFF1A\u5148\u81EA\u5DF1\u60F3\u7B54\u6848\uFF0C\u518D\u6309\u7A7A\u683C\u7FFB\u9762\uFF0C\u6309\u8BB0\u4F4F\u4E86\u591A\u5C11\u6253\u5206\u3002",
         tip_me: "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u90FD\u5728\u8FD9\uFF1B\u6309 s\uFF08\u6216\u70B9\u5E95\u680F\u7684 s\uFF09\u6253\u5F00\u8BBE\u7F6E\u3002",
         tip_close: "\u77E5\u9053\u4E86 \u2715",
         stopped: "\u26A0 Claude \u51FA\u9519\u505C\u4E0B\u4E86\uFF1A{msg}",
-        rv_cut: "\u2026 \u8FD8\u6709 {n} \u884C\u6539\u52A8\u6CA1\u663E\u793A\uFF08\u53BB\u6587\u4EF6\u91CC\u770B\uFF09",
+        rv_cut: "\u2026 \u8FD8\u6709 {n} \u884C\u6539\u52A8\u6CA1\u663E\u793A\uFF08\u6309 o \u6253\u5F00\u770B\uFF09",
+        rv_long: "\u2026 \u6709 {n} \u884C\u6539\u5F97\u592A\u957F\uFF0C\u6CA1\u663E\u793A\u5B8C\uFF08\u6309 o \u6253\u5F00\u770B\uFF09",
         not_tty: "Cowait \u9762\u677F\u8981\u5728\u4EA4\u4E92\u5F0F\u7EC8\u7AEF\u91CC\u8FD0\u884C\uFF08\u5B83\u8981\u8BFB\u5355\u4E2A\u6309\u952E\uFF09\uFF0C\u8FD9\u91CC\u4E0D\u662F\u3002\n\u5728 Claude Code \u65C1\u8FB9\u5F00\u4E00\u4E2A\u7EC8\u7AEF\u5206\u5C4F\u8FD0\u884C cowait\uFF0C\u6216\u8005\u8FD0\u884C cowait split \u81EA\u52A8\u5206\u5C4F\u3002",
         not_tty_win: "Git Bash \u81EA\u5E26\u7684\u7A97\u53E3\uFF08mintty\uFF09\u4E0D\u7B97\uFF1A\u8BF7\u5728 Windows Terminal \u91CC\u6253\u5F00\u3002",
         crashed: "Cowait \u9762\u677F\u51FA\u9519\u9000\u51FA\u4E86\u3002\u8BF7\u628A\u4E0A\u9762\u7684\u5185\u5BB9\u62A5\u544A\u5230 https://github.com/JaspinXu/Cowait/issues",
@@ -1277,12 +1369,12 @@ var init_i18n = __esm({
         state_restored: "\u8FDB\u5EA6\u6587\u4EF6\u635F\u574F\uFF0C\u5DF2\u4ECE\u4E0A\u6B21\u7684\u5907\u4EFD\u6062\u590D\uFF08\u574F\u6587\u4EF6\u5DF2\u53E6\u5B58\uFF09",
         state_reset: "\u8FDB\u5EA6\u6587\u4EF6\u635F\u574F\u4E14\u6CA1\u6709\u5907\u4EFD\uFF0C\u53EA\u80FD\u4ECE\u5934\u5F00\u59CB\uFF08\u574F\u6587\u4EF6\u5DF2\u53E6\u5B58\uFF09",
         dropped: "\u5F85\u5BA1\u961F\u5217\u6EE1\u4E86\uFF1A{n} \u4E2A\u8F83\u65E9\u7684\u6539\u52A8\u6CA1\u770B\u5C31\u5F52\u6863\u4E86",
-        rv_queued_quick: "\u270E \u5DF2\u8BB0\u4E0B\uFF0C\u4F1A\u8F6C\u7ED9 Claude\uFF08\u592A\u5FEB\u4E86\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF0C\u6CA1\u6709 \u26A1\uFF09",
+        rv_queued_quick: "\u270E \u5DF2\u8BB0\u4E0B\uFF0C\u4F1A\u8F6C\u7ED9 Claude\uFF08\u6CA1\u770B\u5B8C\uFF0C\u4E0D\u7B97\u5BA1\u8FC7\uFF0C\u6CA1\u6709 \u26A1\uFF09",
         deck_ready: "\u65B0\u5361\u7EC4\u597D\u4E86\uFF0C\u5DF2\u8BBE\u4E3A\u5F53\u524D\u5361\u7EC4\uFF08\u5728\u300C\u5B66\u4E60\u300D\u9875\uFF09",
         rc_quiet: "\u4E0A\u5468 Claude \u6CA1\u6539\u4EE3\u7801\u3002",
         ph_path_keys: "Enter \u4FDD\u5B58 \xB7 Esc \u53D6\u6D88",
         rv_flag_local: "\u270E \u5DF2\u6807\u51FA +{n}\u26A1\uFF0C\u6CA1\u8F6C\u8FBE\uFF1A\u7559\u8A00\u8F6C\u8FBE\u5DF2\u5173\uFF08\u6211 \u2192 \u8BBE\u7F6E\uFF09",
-        rv_flag_local_quick: "\u270E \u5DF2\u6807\u51FA\uFF0C\u6CA1\u8F6C\u8FBE\uFF08\u7559\u8A00\u8F6C\u8FBE\u5DF2\u5173\uFF09\u3002\u592A\u5FEB\u4E86\uFF0C\u4E0D\u7B97\u5BA1\u8FC7",
+        rv_flag_local_quick: "\u270E \u5DF2\u6807\u51FA\uFF0C\u6CA1\u8F6C\u8FBE\uFF08\u7559\u8A00\u8F6C\u8FBE\u5DF2\u5173\uFF09\u3002\u6CA1\u770B\u5B8C\uFF0C\u4E0D\u7B97\u5BA1\u8FC7",
         rv_note_local: "\u270E \u5907\u6CE8\uFF08\u8F6C\u8FBE\u5DF2\u5173\uFF0C\u53EA\u7559\u5728\u8FD9\u91CC\uFF09\uFF1A",
         wl_home: "\u8FD9\u91CC\u662F\u7528\u6237\u4E3B\u76EE\u5F55\uFF0C\u4E0D\u662F\u9879\u76EE\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait\uFF0C\u6216\u8005\u6309 g \u4E3A\u6240\u6709\u9879\u76EE\u63A5\u5165\u3002",
         i_home: "\u7528\u6237\u4E3B\u76EE\u5F55\u4E0D\u662F\u9879\u76EE\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait",
@@ -1397,8 +1489,12 @@ var init_i18n = __esm({
         rv_files: "{n} {n:file|files}",
         rv_ago: "{t} ago",
         rv_new_file: "new file",
-        rv_binary: "binary file: contents not shown (open the file)",
-        rv_large: "too large to show here (open the file)",
+        rv_binary: "binary file: contents not shown (o opens it)",
+        rv_empty_file: "empty file",
+        rv_large: "too large to show here (o opens it)",
+        rv_rest: "One command changed too many files to show. {n} more:",
+        rv_rest_more: "\u2026 and {n} more",
+        rv_rest_file: "{n} more {n:file|files}",
         rv_parts: "{n} edits",
         rv_part: "\u2500\u2500 edit {n} \u2500\u2500",
         kind_edit: "edit",
@@ -1406,25 +1502,75 @@ var init_i18n = __esm({
         kind_multiedit: "multi-edit",
         kind_notebook: "notebook",
         kind_shell: "by a command \xB7 vs last commit",
+        kind_shell_done: "by a command \xB7 committed",
+        rv_folded: "edits + a command \xB7 vs last commit",
+        rv_folded_done: "edits + a command \xB7 committed",
+        rv_not_in_git: "by a command \xB7 not in git",
+        rv_by_command: "by a command",
         rv_more: "\u2026 {n} more {n:line|lines} (\u2193)",
         rv_note: "\u270E Tell Claude: ",
         rv_note_hint: "Enter send \xB7 Esc cancel",
+        rv_note_hint_at: "Enter send ({at}) \xB7 Esc cancel",
         rv_queued_busy: "\u270E Noted +{n}\u26A1: Claude sees it on its very next step",
         rv_queued_idle: "\u270E Noted +{n}\u26A1: it goes along with your next message to Claude",
+        rv_queued_one: "\u270E Noted for Claude; the rest still waits for you",
+        rv_queued_more: "\u270E Noted. It changed meanwhile: the new part still waits",
         rv_ok: "\u2713 +{n}\u26A1",
         rv_skim: "\u2713 approved (not read yet, so it doesn't count as reviewed)",
+        rv_unseen: "\u2713 approved, not counted: {n} {n:change|changes} never on screen",
+        rv_unread: "\u2713 approved, not counted as reviewed: only names here",
+        rv_unopened: "\u2713 approved, not counted: the rest is in the file (o)",
+        rv_opened_later: "\u2713 approved, not counted: the file you opened is a later one",
+        rv_said: "\u270E You wrote: {s}",
         rv_skip: "Skipped",
         rv_turn_all: "\u2713 Turn approved \xB7 {n} read +{e}\u26A1",
         rv_turn_some: "\u2713 Turn approved \xB7 {r} read +{e}\u26A1, {q} unread (not counted)",
         rv_turn_none: "\u2713 Turn approved \xB7 {n} {n:file|files} unread (not counted as reviewed)",
         rv_skip_all_ask: "Press S again to skip all {n} (counted as skipped, not reviewed)",
         rv_skip_all_done: "Skipped {n}",
-        rv_keys: "y fine \xB7 n tell Claude \xB7 Y whole turn \xB7 o editor \xB7 \u2190\u2192 files \xB7 \u2191\u2193",
-        rv_keys_short: "y ok \xB7 n note \xB7 Y turn \xB7 o open \xB7 \u2190\u2192 \xB7 \u2191\u2193",
+        rv_keys: "y fine \xB7 n tell Claude \xB7 x undo it \xB7 Y whole turn \xB7 o editor \xB7 \u2190\u2192 files \xB7 \u2191\u2193",
+        rv_keys_short: "y ok \xB7 n note \xB7 x undo \xB7 Y turn \xB7 o open \xB7 \u2190\u2192",
+        rv_keys_min: "y ok \xB7 n note \xB7 x undo \xB7 \u2190\u2192",
+        rv_ok_paid: "\u2713 Approved",
+        rv_undone_paid: "\u2717 Undone \xB7 u puts it back",
+        rv_new_since: "\u2500\u2500 changed since you read it \u2500\u2500",
+        rv_seen: "\u2500\u2500 already read \u2500\u2500",
+        rv_same: "\u2500\u2500 a command changed it again: nothing new in it \u2500\u2500",
+        rv_gone: "\u2500\u2500 a command took out {n} {n:change|changes} you had read \u2500\u2500",
+        rv_out: "no longer part of the change",
+        rv_again: "changed again",
+        rv_undo_which: "Undo which change?",
+        rv_undo_which_keys: "{k} that one \xB7 Enter whole file \xB7 Esc",
+        rv_undo_why: "\u2717 Undo it. Why? (optional) ",
+        rv_undo_keys: "Enter undo, tell Claude \xB7 Esc cancel",
+        rv_undo_keys_local: "Enter undo (relay off: not told) \xB7 Esc cancel",
+        rv_undo_commit: "Back to the last commit, your own edits too",
+        rv_undo_before: "Back to before the command, your own edits too",
+        rv_undo_part: "That part as committed, your own edits too",
+        rv_undo_created: "Enter delete this new file \xB7 Esc cancel",
+        rv_undo_ask: "\u270E Claude has to undo it. Why? (optional) ",
+        rv_undo_changed: "The file changed since \xB7 Enter ask Claude \xB7 Esc cancel",
+        rv_undo_partial: "Can't tell what was there \xB7 Enter ask Claude \xB7 Esc cancel",
+        rv_undo_off: "Can't undo it here, and relay to Claude is off: press o and edit it",
+        rv_undo_fail: "Not undone ({e}): the file is as it was",
+        rv_undo_again: "Claude just changed this file again: look, then press Enter",
+        rv_undo_lost: "Claude just changed that part again: look, then press x",
+        rv_undone: "\u2717 Undone +{n}\u26A1 \xB7 u puts it back",
+        rv_undone_one: "\u2717 Undone, just that one \xB7 u puts it back",
+        rv_undone_still: "\u2717 Undone on disk, still in your commit \xB7 u puts it back",
+        rv_undone_quick: "\u2717 Undone (not all read: not counted) \xB7 u puts it back",
+        rv_undone_unsent: "\u2717 Undone, but Claude wasn't told ({e}) \xB7 u puts it back",
+        rv_back: "\u21A9 Back as it was",
+        rv_back_changed: "Not put back: the file changed since. How it was: {path}",
+        rv_back_fail: "Not put back ({e}). How it was: {path}",
+        rv_back_none: "u puts back what you just undid: nothing right now",
+        rv_back_copy: "u only puts back what you just undid. The file before the last one: {path}",
         rv_open_ok: "Opened in {name} at line {line}",
+        rv_open_later: "Opened in {name}, but the file has changed since this card",
         rv_open_fail: "{name} did not open: try another command with cowait config editor",
         rv_open_none: 'No editor found to open it in. Name yours: cowait config editor "code -g {file}:{line}"',
         rv_open_gone: "This file is gone (deleted or renamed since)",
+        rv_only_names: "Only names here: open them one by one, or tell Claude with n",
         rv_empty: "\u2713 All caught up",
         rv_empty_first: "Nothing to review yet",
         rv_empty_working: "Claude is working",
@@ -1715,13 +1861,14 @@ var init_i18n = __esm({
         me_weekdays: "Su Mo Tu We Th Fr Sa",
         demo_tag: "demo \xB7 q quits",
         demo_tag_back: "demo \xB7 q back to Cowait",
-        tip_review: "New here? Read each file Claude changed, then y if it's fine or n to tell Claude (the keys below are clickable too). Only what you really read earns \u26A1.",
+        tip_review: "New here? Read each file Claude changed, then y if it's fine, n to tell Claude, x to undo it (the keys below are clickable too). Only what you really read earns \u26A1.",
         tip_game: "Spend \u26A1 here. The first Friday Ship shift each day is free, and so is the daily puzzle. Click a game to start.",
         tip_learn: "Flashcards: think of the answer, press Space to flip, then grade how well you knew it.",
         tip_me: "Your level, streak and daily quests. Press s (or click it in the footer) for settings.",
         tip_close: "Got it \u2715",
         stopped: "\u26A0 Claude stopped on an error: {msg}",
-        rv_cut: "\u2026 {n} more lines not shown (open the file)",
+        rv_cut: "\u2026 {n} more {n:line|lines} not shown (o opens the file)",
+        rv_long: "\u2026 {n:1 line is|{n} lines are} too long to show whole (o opens the file)",
         not_tty: "The Cowait panel needs an interactive terminal (it reads single keys), and this is not one.\nRun cowait in a terminal pane next to Claude Code, or run cowait split to open that pane.",
         not_tty_win: "Git Bash in its own window (mintty) does not count: open it in Windows Terminal.",
         crashed: "The Cowait panel crashed. Please report the text above at https://github.com/JaspinXu/Cowait/issues",
@@ -1730,12 +1877,12 @@ var init_i18n = __esm({
         state_restored: "State file was damaged: restored the last backup",
         state_reset: "State file was damaged, no backup: starting over",
         dropped: "Queue full: {n} older changes were archived unread",
-        rv_queued_quick: "\u270E Noted for Claude (too quick to count as read: no \u26A1)",
+        rv_queued_quick: "\u270E Noted for Claude (not all read, so not counted: no \u26A1)",
         deck_ready: "New deck ready: now the current one (Learn tab)",
         rc_quiet: "No code changes from Claude last week.",
         ph_path_keys: "Enter save \xB7 Esc cancel",
         rv_flag_local: "\u270E Flagged +{n}\u26A1, not sent: relay is off (Me \u2192 Settings)",
-        rv_flag_local_quick: "\u270E Flagged, not sent (relay is off). Too quick to count as read",
+        rv_flag_local_quick: "\u270E Flagged, not sent (relay is off). Not all read: not counted",
         rv_note_local: "\u270E Note (relay is off, it stays here): ",
         wl_home: "This is your home folder, not a project: run cowait in your project folder, or press g to hook up every project.",
         i_home: "Home folder, not a project: run cowait in your project folder",
@@ -2046,13 +2193,21 @@ var init_string_width = __esm({
 });
 
 // src/text.ts
+function widthOf(g) {
+  let w = widths.get(g);
+  if (w === void 0) {
+    if (widths.size >= 5e3) widths.clear();
+    widths.set(g, w = stringWidth(g));
+  }
+  return w;
+}
 function splitByWidth(text, width) {
   const w = Math.max(1, Math.floor(width));
   const out = [];
   let chunk = "";
   let used = 0;
   for (const { segment: g } of graphemes.segment(text)) {
-    const gw = stringWidth(g);
+    const gw = widthOf(g);
     if (used + gw > w && used > 0) {
       out.push(chunk);
       chunk = "";
@@ -2075,7 +2230,7 @@ function units(text) {
     if (g === " ") {
       flush();
       raw.push(" ");
-    } else if (stringWidth(g) >= 2) {
+    } else if (widthOf(g) >= 2) {
       flush();
       raw.push(g);
     } else word += g;
@@ -2130,7 +2285,7 @@ function colorAllowed(env2 = process.env) {
   if ("NO_COLOR" in env2 && !env2.FORCE_COLOR) return false;
   return env2.TERM !== "dumb";
 }
-var graphemes, CLOSE, OPEN, first, last;
+var graphemes, CLOSE, OPEN, widths, first, last;
 var init_text = __esm({
   "src/text.ts"() {
     "use strict";
@@ -2138,6 +2293,7 @@ var init_text = __esm({
     graphemes = new Intl.Segmenter(void 0, { granularity: "grapheme" });
     CLOSE = new Set(Array.from("\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF1F\uFF01\uFF09\u300B\u300D\u300F\u3011\u3015\u3009\u2026\u2019\u201D.,;:!?)]}%"));
     OPEN = new Set(Array.from("\uFF08\u300A\u300C\u300E\u3010\u3014\u3008\u2018\u201C"));
+    widths = /* @__PURE__ */ new Map();
     first = (s) => Array.from(s)[0] ?? "";
     last = (s) => Array.from(s).at(-1) ?? "";
   }
@@ -2198,8 +2354,16 @@ function newState() {
     achievements: {},
     lastRecap: "",
     onboarded: false,
-    tips: []
+    tips: [],
+    wrote: {}
   };
+}
+function editOf(e) {
+  const its = Object.entries(e).filter(([k, v]) => k in NONE && v !== void 0);
+  return { file: e.file, kind: e.kind, ...Object.fromEntries(its) };
+}
+function setFirstEdit(card2, edit) {
+  Object.assign(card2, NONE, editOf(edit), { file: card2.file });
 }
 function groupLegacyCards(s) {
   const loose = s.review.filter((c) => !c.turn).sort((a, b) => a.t - b.t);
@@ -2265,7 +2429,8 @@ function normalizeState(raw) {
     // Anyone upgrading already knows the panel: no welcome screen for them.
     onboarded: raw.onboarded ?? (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0,
     // Same for the first-visit tips: whoever used an earlier version has seen these tabs.
-    tips: raw.tips ?? (raw.onboarded || (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0 ? ["review", "game", "learn", "me"] : [])
+    tips: raw.tips ?? (raw.onboarded || (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0 ? ["review", "game", "learn", "me"] : []),
+    wrote: raw.wrote ?? {}
   });
 }
 function backfillXp(t2) {
@@ -2329,13 +2494,31 @@ function dayOf(s, now) {
 function turnByKey(s, key2) {
   return key2 ? s.turns.find((x) => x.key === key2) : void 0;
 }
-var MAX_NOTES, MAX_TURNS, MAX_DAYS;
+var MAX_NOTES, MAX_TURNS, MAX_DAYS, partsOf, keyOf, NONE;
 var init_state = __esm({
   "src/engine/state.ts"() {
     "use strict";
     MAX_NOTES = 30;
     MAX_TURNS = 60;
     MAX_DAYS = 120;
+    partsOf = (c) => [c, ...c.more ?? []];
+    keyOf = (e, h) => JSON.stringify([e.kind === "shell" ? e.base : e.left, "lines" in h ? [h.oldStart, h.lines, h.ids] : [h.at, h.old, h.new], h.sum]);
+    NONE = {
+      hunks: void 0,
+      patch: void 0,
+      created: void 0,
+      clip: void 0,
+      noText: void 0,
+      rest: void 0,
+      mtime: void 0,
+      base: void 0,
+      committed: void 0,
+      seen: void 0,
+      whole: void 0,
+      odd: void 0,
+      from: void 0,
+      left: void 0
+    };
   }
 });
 
@@ -2465,6 +2648,7 @@ var init_testdetect = __esm({
 });
 
 // src/events.ts
+import { createHash } from "node:crypto";
 function safeText(s, multiline = false) {
   const out = s.replace(ESC_SEQ, "\u241B");
   return (multiline ? out.replace(/\r\n?/g, "\n") : out.replace(/\r?\n/g, " ")).replace(CONTROLS, "").replace(BIDI, "\u2047");
@@ -2477,8 +2661,8 @@ function body(s, max = MAX_TEXT) {
   const full = str2(s);
   if (full.length <= max) return { text: safeText(full, true), cut: 0 };
   const end = full.lastIndexOf("\n", max);
-  const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
-  return { text: safeText(kept, true), cut: lineCount(full) - lineCount(kept) };
+  const kept2 = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
+  return { text: safeText(kept2, true), cut: Math.max(1, lineCount(full) - lineCount(kept2)) };
 }
 function str2(v) {
   return typeof v === "string" ? v : "";
@@ -2492,68 +2676,311 @@ function promptTitle(prompt) {
   const chars = Array.from(line);
   return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join("") + "\u2026" : line;
 }
-function readPatch(resp, cut) {
+function keepExact(h, given, before, asIs, room) {
+  if (!before && !asIs || room < 0) return room;
+  const raw = {};
+  let no = h.oldStart;
+  for (const [i, l5] of given.entries()) {
+    if (l5[0] === "+" || l5[0] === "\\") continue;
+    const shown = l5.slice(1);
+    const was = before ? before[no - 1] : shown;
+    if (was === void 0 || (asIs ? was !== shown : untab(was) !== untab(shown)) || was.includes("\uFFFD")) return room;
+    if (l5[0] === "-" && was !== h.lines[i].slice(1)) {
+      room -= was.length;
+      if (room < 0) return room;
+      raw[i] = was;
+    }
+    no++;
+  }
+  const without2 = (tag) => given.flatMap((l5, i) => l5[0] === tag || l5[0] === "\\" ? [] : [l5.slice(1) + (given[i + 1]?.[0] === "\\" ? "\0" : "")]).join("\n");
+  if (without2("+") === without2("-")) return room;
+  h.exact = true;
+  if (Object.keys(raw).length) h.raw = raw;
+  const stays = given.flatMap((l5) => l5[0] === "-" || l5[0] === "\\" ? [] : [untab(l5.slice(1))]);
+  if (given.some((l5, i) => l5[0] !== "-" && l5[0] !== "\\" && l5 !== h.lines[i])) h.sum = digest(stays.join("\n"));
+  return room;
+}
+function beforePatch(now, hunks) {
+  const out = [];
+  let at = 0;
+  const copyTo = (n) => {
+    while (at < Math.min(n, now.length)) out.push(now[at++]);
+  };
+  let ends = 0;
+  for (const h of hunks) {
+    const n = h.lines.filter((l5) => l5[0] !== "-" && l5[0] !== "\\").length;
+    copyTo(n ? h.newStart - 1 : h.newStart);
+    h.lines.forEach((l5, k) => {
+      if (l5[0] === "\\") ends += h.lines[k - 1]?.[0] === "+" ? 1 : h.lines[k - 1]?.[0] === "-" ? -1 : 0;
+      else if (l5[0] !== "+") out.push(plain(l5.slice(1)));
+    });
+    at += n;
+  }
+  copyTo(now.length);
+  return ends > 0 ? [...out, ""] : ends < 0 ? out.slice(0, -1) : out;
+}
+function leaves(tool, input, resp, was, whole = false) {
+  if (typeof resp?.newFile === "string") return resp.newFile;
+  if (tool === "Write") return typeof input?.content === "string" ? input.content : null;
+  if (tool === "NotebookEdit") return typeof resp?.updated_file === "string" ? resp.updated_file : null;
+  let text = was;
+  for (const e of tool === "MultiEdit" && Array.isArray(input?.edits) ? input.edits : [input]) {
+    let old = resp?.oldString ?? e?.old_string;
+    const next = resp?.newString ?? e?.new_string;
+    if (typeof old !== "string" || typeof next !== "string" || !text.includes(old) || !old && text) return null;
+    if (whole && !next && !old.endsWith("\n") && text.includes(`${old}
+`)) old += "\n";
+    text = e?.replace_all ? text.split(old).join(next) : text.replace(old, () => next);
+  }
+  return text;
+}
+function leftBy(tool, input, resp) {
+  if (typeof resp?.originalFile !== "string" || !Array.isArray(resp.structuredPatch)) return void 0;
+  const before = linesOf(resp.originalFile);
+  const ops = [];
+  let i = 0;
+  const copyTo = (n) => {
+    while (i < n) ops.push({ tag: " ", text: before[i++] });
+  };
+  let ends = 0;
+  for (const h of resp.structuredPatch) {
+    const lines = (Array.isArray(h?.lines) ? h.lines : []).filter((l5) => typeof l5 === "string").map(noBom);
+    const was = lines.filter((l5) => l5[0] !== "+" && l5[0] !== "\\").length;
+    const at = Number(h?.oldStart) - (was || !resp.asIs ? 1 : 0);
+    if (!(at >= i && at + was <= before.length)) return void 0;
+    copyTo(at);
+    lines.forEach((l5, k) => {
+      if (l5[0] === "\\") {
+        ends += lines[k - 1]?.[0] === "-" ? 1 : lines[k - 1]?.[0] === "+" ? -1 : 0;
+        if (ops.length) ops[ops.length - 1].bare = true;
+      } else if (l5[0] === "+") ops.push({ tag: "+", text: l5.slice(1) });
+      else if (l5[0] === "-") {
+        ops.push({ tag: "-", text: l5.slice(1) });
+        i++;
+      } else copyTo(i + 1);
+    });
+  }
+  copyTo(before.length);
+  const end = before[before.length - 1] === "" && ops[ops.length - 1]?.tag === " " ? ops.pop() : void 0;
+  const left = ops.filter((o) => o.tag !== "-");
+  if (ends > 0 || end && !(ends < 0)) left.push({ tag: " ", text: "" });
+  const alike2 = (a, b) => a === b || a.replace(/\s+/g, "") === b.replace(/\s+/g, "");
+  for (const whole of [false, true]) {
+    const said = leaves(tool, input, resp, resp.originalFile, whole);
+    const after = said === null ? [] : linesOf(said);
+    if (after.length !== left.length || !after.every((l5, k) => left[k].tag === "+" ? untab(l5) === untab(left[k].text) : alike2(l5, left[k].text))) continue;
+    const missed = /* @__PURE__ */ new Map();
+    after.forEach((l5, k) => left[k].tag === " " && l5 !== left[k].text && missed.set(left[k], l5));
+    return { after, patch: missed.size ? patchOf(ops, missed, !!resp.asIs, !end) : resp.structuredPatch };
+  }
+  return void 0;
+}
+function patchOf(ops, now, asIs, bare) {
+  const all = [];
+  for (let k = 0; k < ops.length; ) {
+    const from = k;
+    while (k < ops.length && now.has(ops[k])) k++;
+    const run = ops.slice(from, k);
+    if (!run.length) all.push(ops[k++]);
+    else for (const [tag, text] of [["-", (o) => o.text], ["+", (o) => now.get(o)]]) all.push(...run.map((o) => ({ tag, text: text(o), bare: bare && o === ops[ops.length - 1] })));
+  }
+  const near = new Uint8Array(all.length);
+  all.forEach((o, k) => o.tag !== " " && near.fill(1, Math.max(0, k - 3), k + 4));
+  const out = [];
+  let [was, is] = [0, 0];
+  all.forEach((o, k) => {
+    if (near[k]) {
+      if (!near[k - 1]) out.push({ oldStart: was + 1, newStart: is + 1, lines: [] });
+      out[out.length - 1].lines.push(o.tag + o.text, ...o.bare ? ["\\ No newline at end of file"] : []);
+    }
+    if (o.tag !== "+") was++;
+    if (o.tag !== "-") is++;
+  });
+  if (asIs)
+    for (const h of out) {
+      if (!h.lines.some((l5) => l5[0] === "-" || l5[0] === " ")) h.oldStart--;
+      if (!h.lines.some((l5) => l5[0] === "+" || l5[0] === " ")) h.newStart--;
+    }
+  return out;
+}
+function onlyPlace(text, h) {
+  if (!h.new) return null;
+  let found = null;
+  for (let at = text.indexOf(h.new); at >= 0; at = text.indexOf(h.new, at + 1)) {
+    const end = at + h.new.length;
+    if (h.full && (at > 0 && text[at - 1] !== "\n" || end < text.length && text[end] !== "\n")) continue;
+    if (found !== null) return null;
+    found = at;
+  }
+  return found;
+}
+function pinDown(e, text, asFound) {
+  if (e.created) return;
+  const file = text === null ? "" : plain(text);
+  for (const h of e.hunks ?? []) {
+    const from = h.exact ? onlyPlace(file, h) : null;
+    const [old, next] = [h.old.split("\n"), h.new.split("\n")];
+    const known2 = !asFound || (from === 0 || old[0] === next[0]) && (!file.slice((from ?? 0) + h.new.length).trim() || old[old.length - 1] === next[next.length - 1]);
+    if (from === null || !known2) {
+      delete h.exact;
+      continue;
+    }
+    h.at = file.slice(0, from).split("\n").length;
+    h.sum = digest(file.split("\n").slice(h.at - 1, h.at - 1 + next.length).join("\n"));
+  }
+}
+function lineKey(line) {
+  const s = untab(line);
+  return s.length > LONG_LINE ? `\0${digest(s)}` : s;
+}
+function piece(s, from, to) {
+  if (from > 0) from += s.slice(from, from + 20).search(/\s/) + 1 || (/[\udc00-\udfff]/.test(s[from] ?? "") ? 1 : 0);
+  if (to < s.length) {
+    const near = s.slice(Math.max(0, to - 20), to);
+    const gap = near.search(/\s\S*$/);
+    to -= gap >= 0 ? near.length - gap : /[\ud800-\udbff]/.test(s[to - 1] ?? "") ? 1 : 0;
+  }
+  return `${from > 0 ? "\u2026 " : ""}${s.slice(from, to)}${to < s.length ? " \u2026" : ""}`;
+}
+function common(a, b) {
+  const n = Math.min(a.length, b.length);
+  let [head, tail] = [0, 0];
+  while (head < n && a.charCodeAt(head) === b.charCodeAt(head)) head++;
+  while (tail < n - head && a.charCodeAt(a.length - 1 - tail) === b.charCodeAt(b.length - 1 - tail)) tail++;
+  return [head, tail];
+}
+function counterparts(del, add) {
+  const out = /* @__PURE__ */ new Map();
+  const inAll = del.length * add.length <= MAX_LINE_PAIRS;
+  const pairs = del.flatMap(
+    (d, i) => (inAll ? add : del.length === add.length ? [add[i]] : []).flatMap((a) => isLong(d) || isLong(a) ? [{ d, a, both: common(d.slice(1), a.slice(1)) }] : [])
+  );
+  for (const { d, a, both } of pairs.sort((x, y) => y.both[0] + y.both[1] - x.both[0] - x.both[1])) if (!out.has(d) && !out.has(a)) out.set(d, both).set(a, both);
+  return out;
+}
+function fitLines(lines, room = { left: Infinity }, max = Infinity) {
+  const out = lines.slice();
+  const ids = {};
+  let long = 0;
+  const stayed = (l5) => !l5 || !/^[-+\\]/.test(l5);
+  for (let k = 0; k < lines.length; k++) {
+    if (stayed(lines[k])) {
+      const text = lines[k].slice(1);
+      const tabs = untab(text).length - text.length;
+      if (text.length + tabs > STAYED + 40) out[k] = lines[k][0] + piece(text, 0, STAYED - tabs);
+      continue;
+    }
+    const from = k;
+    while (k + 1 < lines.length && !stayed(lines[k + 1])) k++;
+    const block = lines.slice(from, k + 1);
+    if (!block.some((l5) => l5[0] !== "\\" && isLong(l5))) continue;
+    const shares = counterparts(block.filter((l5) => l5[0] === "-"), block.filter((l5) => l5[0] === "+"));
+    block.forEach((l5, i) => {
+      if (l5[0] === "\\" || !isLong(l5)) return;
+      const text = l5.slice(1);
+      const [head, tail] = shares.get(l5) ?? [0, 0];
+      const most = room.left > 0 ? max : LONG_LINE;
+      const all = text.length - tail - head <= most;
+      if (!all) long++;
+      const shown = piece(text, Math.max(0, head - BESIDE), all ? Math.min(text.length, text.length - tail + BESIDE) : head + most);
+      room.left -= Math.max(0, shown.length - LONG_LINE);
+      out[from + i] = l5[0] + shown;
+      ids[from + i] = lineKey(text);
+    });
+  }
+  return { lines: out, ...Object.keys(ids).length ? { ids } : {}, ...long ? { long } : {} };
+}
+function readPatch(resp, cut, asIs = resp?.asIs === true) {
   const sp = resp?.structuredPatch;
   if (!Array.isArray(sp) || sp.length === 0) return void 0;
   const out = [];
   let budget = MAX_PATCH_LINES;
+  const more = { left: MAX_LONG };
+  const before = typeof resp.originalFile === "string" ? noBom(resp.originalFile).split(/\r?\n/) : null;
+  let room = before?.some((l5) => l5.includes("\uFFFD")) ? -1 : MAX_RAW;
   for (const h of sp) {
     if (!h || !Array.isArray(h.lines)) continue;
-    const all = h.lines.filter((l5) => typeof l5 === "string");
+    const given = h.lines.filter((l5) => typeof l5 === "string");
+    const all = given.map(noBom);
     const lines = all.slice(0, Math.max(0, budget));
     budget -= lines.length;
     for (const l5 of all.slice(lines.length)) {
       if (l5[0] === "+") cut.add++;
       else if (l5[0] === "-") cut.del++;
     }
-    if (lines.length) out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l5) => safeText(clip(l5, 400))) });
+    if (!lines.length) continue;
+    const { lines: shown, ...about } = fitLines(lines, more, MAX_CHANGED);
+    const kept2 = { oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: shown.map((l5) => safeText(l5)), ...about };
+    if (asIs && lines.some((l5, k) => l5 !== shown[k])) kept2.tabs = tabsIn(newSide({ lines }));
+    const marked = (tag) => given.some((l5) => l5.startsWith(`${tag}\uFEFF`));
+    if (lines.length === all.length && marked("-") === marked("+")) room = keepExact(kept2, lines, before, asIs, room);
+    out.push(kept2);
   }
   return out.length ? out : void 0;
 }
-function hunk(old, next, cut, max = MAX_TEXT) {
+function hunk({ old_string: old, new_string: next, under }, cut, max = MAX_TEXT, full = false) {
   const o = body(old, max);
   const n = body(next, max);
   cut.del += o.cut;
   cut.add += n.cut;
-  return { old: o.text, new: n.text };
+  const same2 = (given, kept2) => str2(given).replace(/\r\n?/g, "\n") === kept2 && !kept2.includes("\uFFFD");
+  const exact = !under && o.text && same2(old, o.text) && same2(next, n.text);
+  return { old: o.text, new: n.text, ...exact ? { exact: true, ...full ? { full: true } : {} } : {} };
 }
 function editInfo(tool, input, resp) {
-  const file = safeText(str2(input?.file_path) || str2(input?.notebook_path) || str2(resp?.filePath));
-  if (!file) return void 0;
+  const given = str2(input?.file_path) || str2(input?.notebook_path) || str2(resp?.filePath);
+  if (!given) return void 0;
+  const file = safeText(given);
   const cut = { add: 0, del: 0 };
-  const patch = readPatch(resp, cut);
+  let told;
+  try {
+    told = leftBy(tool, input, resp);
+  } catch {
+  }
+  const patch2 = readPatch(told ? { ...resp, structuredPatch: told.patch } : resp, cut);
+  let after = patch2 && told?.after;
   let info2;
   switch (tool) {
     case "Edit":
-      info2 = { file, kind: "edit", patch, hunks: patch ? void 0 : [hunk(input?.old_string, input?.new_string, cut)] };
+      info2 = { file, kind: "edit", patch: patch2, hunks: patch2 ? void 0 : [hunk(input ?? {}, cut, MAX_TEXT, input?.whole_lines)] };
+      if (patch2 && input?.old_string === "" && resp?.originalFile === "") info2.created = true;
       break;
     case "MultiEdit": {
       const edits = Array.isArray(input?.edits) ? input.edits : [];
-      if (!patch)
+      if (!patch2)
         for (const e of edits.slice(12)) {
           cut.del += lineCount(str2(e?.old_string));
           cut.add += lineCount(str2(e?.new_string));
         }
-      info2 = { file, kind: "multiedit", patch, hunks: patch ? void 0 : edits.slice(0, 12).map((e) => hunk(e?.old_string, e?.new_string, cut, 1500)) };
+      info2 = { file, kind: "multiedit", patch: patch2, hunks: patch2 ? void 0 : edits.slice(0, 12).map((e) => hunk(e ?? {}, cut, 1500, input?.whole_lines)) };
       break;
     }
     case "Write": {
       const created = resp?.type === "create";
-      if (patch && !created) info2 = { file, kind: "write", patch };
+      if (patch2 && !created) info2 = { file, kind: "write", patch: patch2 };
       else {
         cut.add = cut.del = 0;
-        info2 = { file, kind: "write", created, hunks: [hunk("", input?.content, cut)] };
+        info2 = { file, kind: "write", created, hunks: [hunk({ new_string: input?.content }, cut)] };
+        after = created && !resp.unsure && typeof input?.content === "string" ? linesOf(input.content) : void 0;
       }
       break;
     }
     case "NotebookEdit":
       cut.add = cut.del = 0;
-      info2 = { file, kind: "notebook", hunks: [hunk("", input?.new_source, cut)] };
+      info2 = { file, kind: "notebook", hunks: [{ ...hunk({ old_string: input?.edit_mode === "insert" ? "" : resp?.old_source, new_string: input?.new_source }, cut), exact: void 0 }] };
       break;
     default:
       return void 0;
   }
   if (cut.add || cut.del) info2.clip = cut;
+  if (after) {
+    info2.left = digest(after.join("\n"));
+    if (info2.patch) info2.from = textDigest(resp.originalFile);
+    for (const h of info2.patch ?? []) h.tabs = tabsIn(after.slice(h.newStart - 1, h.newStart - 1 + newSide(h).length));
+  } else if (info2.patch && typeof resp?.originalFile === "string") {
+    for (const h of info2.patch) delete h.exact;
+  }
+  if (file !== given) info2.odd = true;
   return info2;
 }
 function bashInfo(input, resp) {
@@ -2628,19 +3055,38 @@ function toEvent(p, now, opts = {}) {
       return null;
   }
 }
-var MAX_TEXT, MAX_PATCH_LINES, ESC_SEQ, CONTROLS, BIDI, lineCount, TITLE_MAX, MACHINE, ASKS, SHELL_TOOLS;
+var isExact, hunksOf, isUntold, MAX_TEXT, MAX_PATCH_LINES, LONG_LINE, BESIDE, STAYED, MAX_CHANGED, MAX_LONG, MAX_LINE_PAIRS, ESC_SEQ, CONTROLS, BIDI, lineCount, TITLE_MAX, MACHINE, digest, plain, MAX_RAW, untab, linesOf, newSide, tabsIn, textDigest, noBom, isLong, ASKS, SHELL_TOOLS;
 var init_events = __esm({
   "src/events.ts"() {
     "use strict";
     init_testdetect();
-    MAX_TEXT = 4e3;
-    MAX_PATCH_LINES = 240;
+    isExact = (e) => !e.clip && !e.noText && !!(e.patch ?? e.hunks)?.every((h) => h.exact);
+    hunksOf = (e) => e.patch ?? e.hunks ?? [];
+    isUntold = (e) => e.kind === "shell" && !e.base;
+    MAX_TEXT = 24e3;
+    MAX_PATCH_LINES = 800;
+    LONG_LINE = 400;
+    BESIDE = 100;
+    STAYED = 200;
+    MAX_CHANGED = 4e3;
+    MAX_LONG = 64 * 1024;
+    MAX_LINE_PAIRS = 400;
     ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
     CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
     BIDI = /[\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
     lineCount = (s) => s ? s.split("\n").length : 0;
     TITLE_MAX = 60;
     MACHINE = /^\s*<(agent-message|task-notification|cross-session-message|teammate-message)[\s>]/;
+    digest = (s) => createHash("sha1").update(s).digest("hex").slice(0, 16);
+    plain = (s) => s.replace(/^\ufeff/, "").replace(/\r\n/g, "\n");
+    MAX_RAW = 64 * 1024;
+    untab = (s) => s.replace(/^\t+/, (tabs) => "  ".repeat(tabs.length));
+    linesOf = (text) => plain(text).split("\n");
+    newSide = (h) => h.lines.filter((l5) => l5[0] !== "-" && l5[0] !== "\\").map((l5) => l5.slice(1));
+    tabsIn = (lines) => lines.some((l5) => l5[0] === "	") ? digest(lines.join("\n")) : void 0;
+    textDigest = (text) => digest(plain(text));
+    noBom = (s) => s.replace(/^([ +-]?)\ufeff/, "$1");
+    isLong = (line) => untab(line.slice(1)).length > LONG_LINE;
     ASKS = /* @__PURE__ */ new Set(["permission_prompt", "idle_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input", "quota_auto_resume_stale"]);
     SHELL_TOOLS = /* @__PURE__ */ new Set(["Bash", "PowerShell"]);
   }
@@ -2944,6 +3390,7 @@ function applyVerdict(s, cardId, verdict, opts = {}) {
   const now = opts.now ?? Date.now();
   card2.status = verdict;
   let gain = 0;
+  const xp = [s.xp, dayOf(s, now).xp];
   if (verdict === "ok" && opts.quick) {
     card2.quick = true;
     s.totals.skimmed++;
@@ -2955,6 +3402,7 @@ function applyVerdict(s, cardId, verdict, opts = {}) {
   } else if (verdict === "flag") {
     card2.note = opts.note;
     card2.noteId = opts.noteId;
+    card2.undone = opts.undone || void 0;
     if (opts.quick) {
       card2.quick = true;
       s.totals.skimmed++;
@@ -2969,6 +3417,15 @@ function applyVerdict(s, cardId, verdict, opts = {}) {
   } else {
     s.totals.skipped++;
     track(s, "skipped", now);
+  }
+  card2.gone = void 0;
+  if (verdict !== "skip" && !opts.quick) {
+    card2.missed = void 0;
+    for (const e of [card2, ...card2.more ?? []]) e.seen = true;
+  }
+  if (card2.paid) {
+    gain = 0;
+    [s.xp, dayOf(s, now).xp] = xp;
   }
   s.energy += gain;
   checkFullTurn(s, card2.turn, now);
@@ -2999,6 +3456,7 @@ function reopenCard(s, card2, now) {
   card2.status = "new";
   card2.quick = void 0;
   card2.expired = void 0;
+  card2.undone = void 0;
 }
 function expireOld(s, now) {
   let n = 0;
@@ -3051,6 +3509,104 @@ var init_economy = __esm({
   }
 });
 
+// src/engine/follow.ts
+function spansOf(e) {
+  if (e.clip || e.noText || !e.patch && !e.hunks?.every((h) => h.at)) return null;
+  const out = [];
+  for (const h of e.patch ?? []) {
+    let [old, now] = [Math.max(0, h.oldStart - 1), Math.max(0, h.newStart - 1)];
+    let open;
+    for (const l5 of h.lines) {
+      if (l5[0] === "\\") continue;
+      if (l5[0] !== "+" && l5[0] !== "-") {
+        open = void 0;
+        old++;
+        now++;
+        continue;
+      }
+      if (!open) out.push(open = { old, m: 0, now, n: 0 });
+      if (l5[0] === "+") {
+        open.n++;
+        now++;
+      } else {
+        open.m++;
+        old++;
+      }
+    }
+  }
+  let by = 0;
+  for (const h of e.patch ? [] : [...e.hunks].sort((a, b) => a.at - b.at)) {
+    const [now, n, m] = [h.at - 1, h.new.split("\n").length, h.old.split("\n").length];
+    out.push({ old: now - by, m, now, n });
+    by += n - m;
+  }
+  return out;
+}
+function movedBy(edits, from, to, back = false) {
+  let by = 0;
+  for (const e of edits) {
+    const spans = spansOf(e);
+    if (!spans) return null;
+    let here = 0;
+    for (const s of spans) {
+      const [at, len] = back ? [s.now, s.n] : [s.old, s.m];
+      if (at > to + by) break;
+      if (at + len > from + by) return null;
+      here += back ? s.m - s.n : s.n - s.m;
+    }
+    by += here;
+  }
+  return by;
+}
+function reach(lines, first2) {
+  const left = lines.filter((l5) => l5[0] !== "\\");
+  const above = left.findIndex((l5) => l5[0] !== " ");
+  const below = [...left].reverse().findIndex((l5) => l5[0] !== " ");
+  const n = left.filter((l5) => l5[0] !== "-").length;
+  const [at, end] = [first2 + above, first2 + n - below];
+  return { at, end, from: at - AROUND, to: end - 1 + AROUND };
+}
+function firstSince(version2, edits, start) {
+  if (!version2) return -1;
+  if (start === version2) return 0;
+  const p = edits.findIndex((e) => e.from === version2 || e.left === version2);
+  return p < 0 || edits[p].from === version2 ? p : p + 1;
+}
+function tellingLines(h, tag) {
+  let lines;
+  if ("lines" in h) lines = h.lines.flatMap((l5, k) => l5[0] === tag ? [h.ids?.[k] ?? lineKey(l5.slice(1))] : []);
+  else {
+    const [its, other] = (tag === "+" ? [h.new, h.old] : [h.old, h.new]).map((x) => x.split("\n"));
+    lines = its.filter((l5) => !other.includes(l5)).map(lineKey);
+  }
+  return lines.filter((l5) => /[^\s()[\]{},;]/.test(l5));
+}
+function tookYours(edits, version2, whole) {
+  let alone = 0;
+  for (let at = version2; alone < edits.length && at && edits[alone].kind !== "shell" && edits[alone].from === at; alone++) at = edits[alone].left;
+  const left = /* @__PURE__ */ new Map();
+  const count = (e, tag, by) => {
+    for (const h of hunksOf(e)) for (const l5 of tellingLines(h, tag)) left.set(l5, (left.get(l5) ?? 0) + by);
+  };
+  for (const e of edits) {
+    if (e.kind === "shell") continue;
+    count(e, "-", 1);
+    count(e, "+", -1);
+  }
+  count(whole, "-", -1);
+  count(whole, "+", 1);
+  const took = (h) => tellingLines(h, "-").some((l5) => left.get(l5) > 0);
+  return new Set(edits.flatMap((e, p) => e.kind === "shell" ? [] : hunksOf(e).filter((h) => h.yours || p >= alone && took(h))));
+}
+var AROUND;
+var init_follow = __esm({
+  "src/engine/follow.ts"() {
+    "use strict";
+    init_events();
+    AROUND = 3;
+  }
+});
+
 // src/engine/reducer.ts
 function session(s, sid, cwd2, t2, agent) {
   if (!s.agents.includes(agent ?? "claude")) s.agents.push(agent ?? "claude");
@@ -3092,19 +3648,90 @@ function closeTurn(s, sid, x) {
   checkFullTurn(s, m.key, x.lastAt);
 }
 function addPart(card2, edit) {
+  const parts2 = partsOf(card2);
   if (edit.kind === "shell") {
-    if (card2.more) card2.more = card2.more.filter((p) => p.kind !== "shell" || p.base !== edit.base);
-    if (card2.kind === "shell" && card2.base === edit.base) {
-      Object.assign(card2, { hunks: void 0, patch: void 0, created: void 0, clip: void 0, noText: void 0 }, edit, { file: card2.file });
-      return;
-    }
+    edit = { ...edit, patch: edit.patch?.map((h) => ({ ...h })) };
+    standIn(card2, parts2, edit);
   }
-  const more = card2.more ??= [];
-  more.push(edit);
-  if (more.length < MAX_PARTS) return;
-  const next = more.shift();
-  Object.assign(card2, { hunks: void 0, patch: void 0, created: void 0, clip: void 0, noText: void 0, base: void 0 }, next, { file: card2.file });
-  card2.older = (card2.older ?? 0) + 1;
+  parts2.push(edit);
+  if (parts2.length > MAX_PARTS) {
+    if (!parts2.shift().seen) card2.missed = true;
+    card2.older = (card2.older ?? 0) + 1;
+  }
+  if (parts2[0] !== card2) setFirstEdit(card2, parts2[0]);
+  card2.more = parts2.length > 1 ? parts2.slice(1) : void 0;
+}
+function standIn(card2, parts2, edit) {
+  if (edit.rest) return;
+  const same2 = markRead(parts2, edit);
+  const first2 = edit.patch?.length && !edit.clip ? firstSince(edit.from, parts2, card2.start) : -1;
+  const yours = first2 < 0 ? /* @__PURE__ */ new Set() : tookYours(parts2.slice(first2), edit.from, edit);
+  const words2 = (h) => tellingLines(h, "+").filter((l5) => /[\p{L}\p{N}]/u.test(l5));
+  const now = new Set(edit.patch?.flatMap(words2));
+  const isOut = (h) => {
+    const added = words2(h);
+    return !!edit.base && !edit.clip && !edit.noText && added.length > 0 && !added.some((l5) => now.has(l5));
+  };
+  let [folded, gone] = [0, 0];
+  const read3 = (e, h) => !!e.seen || "seen" in h && !!h.seen;
+  const marked = (e, all) => all?.map((h) => {
+    const out = isOut(h) || void 0;
+    if (out && !h.out && read3(e, h)) gone++;
+    return { ...h, out };
+  });
+  const left = parts2.flatMap((e, p) => {
+    if (p < first2) return [e];
+    if (first2 < 0 && (e.kind !== "shell" || e.base !== edit.base)) return e.kind === "shell" ? [e] : [{ ...editOf(e), patch: marked(e, e.patch), hunks: marked(e, e.hunks) }];
+    gone += hunksOf(e).filter((h) => read3(e, h) && !same2.has(h) && !yours.has(h)).length;
+    if (e.kind !== "shell") folded++;
+    const keep = (all) => marked(e, all?.filter((h) => yours.has(h)))?.map((h) => ({ ...h, yours: true }));
+    return hunksOf(e).some((h) => yours.has(h)) ? [{ ...editOf(e), patch: keep(e.patch), hunks: keep(e.hunks), left: void 0, whole: void 0 }] : [];
+  });
+  parts2.splice(0, parts2.length, ...left);
+  if (folded) card2.folded = (card2.folded ?? 0) + folded;
+  if (gone) card2.gone = (card2.gone ?? 0) + gone;
+  if (!first2 && card2.start === edit.from) card2.older = card2.missed = void 0;
+}
+function markRead(parts2, edit) {
+  const same2 = /* @__PURE__ */ new Set();
+  let first2 = parts2.length - 1;
+  while (first2 > 0 && parts2[first2].from && parts2[first2].from !== edit.from && parts2[first2].from === parts2[first2 - 1].left) first2--;
+  if (!edit.from || !edit.patch || parts2[first2].from !== edit.from) return same2;
+  const since = parts2.slice(first2);
+  const id = (h, at, kind) => JSON.stringify([at, kind === "shell" ? h.lines : h.lines.map((l5) => l5[0] + untab(l5.slice(1))), h.ids, h.sum]);
+  const its = Object.fromEntries(["shell", "edit"].map((kind) => [kind, new Map(edit.patch.map((h) => [id(h, h.oldStart, kind), h]))]));
+  since.forEach((e, p) => {
+    for (const h of e.patch ?? []) {
+      if (!e.seen && !h.seen) continue;
+      const { from, to } = reach(h.lines, h.newStart - 1);
+      if (movedBy(since.slice(p + 1), from, to) === null) continue;
+      const n = h.lines.filter((l5) => l5[0] === "-" || l5[0] === " ").length;
+      const by = movedBy(since.slice(0, p).reverse(), h.oldStart - 1, h.oldStart + n - 2, true);
+      const kind = e.kind === "shell" ? "shell" : "edit";
+      const now = by === null ? void 0 : its[kind].get(id(h, h.oldStart + by, kind));
+      if (!now || kind === "edit" && tabsOf(now) !== h.tabs) continue;
+      now.seen = true;
+      same2.add(h);
+    }
+  });
+  return same2;
+}
+function untouched(card2, edit) {
+  if (card2.now && edit.whole) return edit.whole.now === card2.now;
+  if (!(typeof edit.mtime === "number" && edit.mtime <= (card2.last ?? card2.t))) return false;
+  const ids = (e) => {
+    const made = (e.created ? e.hunks ?? [] : []).map((h) => linesOf(h.new.replace(/\n$/, "")));
+    return [
+      ...(e.patch ?? []).map((h) => ({ lines: h.lines, ids: h.ids, tabs: e.kind === "shell" ? tabsOf(h) : h.tabs })),
+      ...made.map((lines) => ({ lines: lines.map((l5) => `+${l5}`), ids: void 0, tabs: tabsIn(lines) }))
+    ].map((h) => JSON.stringify([h.lines.map((l5) => l5[0] + untab(l5.slice(1))), h.ids, h.tabs]));
+  };
+  const shown = partsOf(card2).flatMap(ids);
+  return ids(edit).every((h) => {
+    const at = shown.indexOf(h);
+    if (at >= 0) shown.splice(at, 1);
+    return at >= 0;
+  });
 }
 function trimCards(s) {
   if (s.review.length <= ECON.maxCards) return 0;
@@ -3161,17 +3788,28 @@ function applyEvents(s, events) {
           const turn = turnOf(s, e.sid, x, e.t);
           let card2;
           for (let i = s.review.length - 1; i >= 0 && !card2; i--) if (s.review[i].turn === turn.key && normPath(s.review[i].file) === file) card2 = s.review[i];
-          if (edit.kind === "shell" && card2 && typeof edit.mtime === "number" && edit.mtime <= (card2.last ?? card2.t)) continue;
+          if (edit.kind === "shell") {
+            if (edit.whole && s.wrote[file]?.now === edit.whole.now && s.wrote[file].mtime === edit.mtime) continue;
+            if (card2 && untouched(card2, edit)) continue;
+          }
+          delete s.wrote[file];
           x.edits++;
           newCards++;
           lastEdit = e.t;
           if (card2) {
+            const undone = card2.undone;
             reopenCard(s, card2, e.t);
-            addPart(card2, edit);
+            card2.paid = void 0;
+            if (undone) {
+              setFirstEdit(card2, edit);
+              card2.more = card2.older = card2.missed = card2.folded = card2.gone = void 0;
+              card2.start = edit.from;
+            } else addPart(card2, edit);
+            card2.now = edit.whole?.now;
             card2.last = e.t;
           } else {
             s.seq++;
-            s.review.push({ ...edit, id: e.t.toString(36) + "-" + s.seq, t: e.t, sid: e.sid, cwd: x.cwd, turn: turn.key, status: "new" });
+            s.review.push({ ...edit, start: edit.from, now: edit.whole?.now, id: e.t.toString(36) + "-" + s.seq, t: e.t, sid: e.sid, cwd: x.cwd, turn: turn.key, status: "new" });
             s.totals.cards++;
             turn.files++;
             dayOf(s, e.t).files++;
@@ -3254,22 +3892,24 @@ function sweep(s, now) {
   }
   return changed;
 }
-var STALE_BUSY_MS, FORGET_IDLE_MS, MAX_PARTS;
+var STALE_BUSY_MS, FORGET_IDLE_MS, MAX_PARTS, tabsOf;
 var init_reducer = __esm({
   "src/engine/reducer.ts"() {
     "use strict";
     init_events();
     init_paths();
     init_economy();
+    init_follow();
     init_state();
     STALE_BUSY_MS = 15 * 60 * 1e3;
     FORGET_IDLE_MS = 24 * 60 * 60 * 1e3;
     MAX_PARTS = 20;
+    tabsOf = (h) => h.tabs ?? tabsIn(newSide(h));
   }
 });
 
 // src/engine/store.ts
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 import fs5 from "node:fs";
 import path6 from "node:path";
 function readStateFile(file) {
@@ -3340,19 +3980,19 @@ function openState(now = Date.now()) {
   if (raw === "missing") return { state: normalizeState(null) };
   if (typeof raw === "object") return { state: normalizeState(raw) };
   if (raw === "locked") throw new Error(`${file} is open in another program. Wait a moment and start the panel again.`);
-  let kept = `${file}.corrupt-${stamp(now)}`;
+  let kept2 = `${file}.corrupt-${stamp(now)}`;
   try {
-    fs5.renameSync(file, kept);
+    fs5.renameSync(file, kept2);
   } catch {
     try {
-      fs5.copyFileSync(file, kept);
+      fs5.copyFileSync(file, kept2);
     } catch {
-      kept = null;
+      kept2 = null;
     }
   }
   const bak = readStateFile(backupOf(file));
-  if (typeof bak === "object") return { state: normalizeState(bak), recovered: { from: "backup", kept } };
-  return { state: normalizeState(null), recovered: { from: "none", kept } };
+  if (typeof bak === "object") return { state: normalizeState(bak), recovered: { from: "backup", kept: kept2 } };
+  return { state: normalizeState(null), recovered: { from: "none", kept: kept2 } };
 }
 function saveState(s) {
   writeJsonAtomic(paths.state(), s, false, { backup: backupOf(paths.state()) });
@@ -3419,7 +4059,7 @@ function headOf(file) {
       const n = fs5.readSync(fd, b, 0, HEAD_BYTES, 0);
       const nl = b.subarray(0, n).indexOf(10);
       if (nl < 0 && n < HEAD_BYTES) return "";
-      return createHash("sha1").update(b.subarray(0, nl < 0 ? n : nl)).digest("hex").slice(0, 16);
+      return createHash2("sha1").update(b.subarray(0, nl < 0 ? n : nl)).digest("hex").slice(0, 16);
     } finally {
       fs5.closeSync(fd);
     }
@@ -3695,10 +4335,10 @@ function removeHooks(settings) {
   for (const ev of Object.keys(s.hooks)) {
     const arr = s.hooks[ev];
     if (!Array.isArray(arr)) continue;
-    const kept = arr.map(
+    const kept2 = arr.map(
       (entry) => entry && typeof entry === "object" && Array.isArray(entry.hooks) ? { ...entry, hooks: entry.hooks.filter((h) => !ours(h, HOOK_MARK)) } : entry
     ).filter((entry) => !Array.isArray(entry?.hooks) || entry.hooks.length > 0);
-    if (kept.length) s.hooks[ev] = kept;
+    if (kept2.length) s.hooks[ev] = kept2;
     else delete s.hooks[ev];
   }
   if (Object.keys(s.hooks).length === 0) delete s.hooks;
@@ -3873,13 +4513,13 @@ function claudeVersion() {
 function refreshHooks(scope, cwd2, opts = {}) {
   const platform2 = opts.platform ?? process.platform;
   const file = claudeSettingsPath(scope, cwd2);
-  let read2;
+  let read3;
   try {
-    read2 = readSettings(file);
+    read3 = readSettings(file);
   } catch {
     return null;
   }
-  const { settings, existed } = read2;
+  const { settings, existed } = read3;
   if (!existed) return null;
   const exec3 = ourHook(settings);
   const dead = !!exec3 && missingFile(exec3) !== null;
@@ -3924,9 +4564,9 @@ function hooksOff(cwd2 = process.cwd(), managedDir = managedSettingsDir()) {
     dropIns = fs6.readdirSync(path7.join(managedDir, "managed-settings.d")).filter((f2) => f2.endsWith(".json") && !f2.startsWith(".")).sort().map((f2) => path7.join(managedDir, "managed-settings.d", f2));
   } catch {
   }
-  const read2 = (file) => ({ file, s: readQuiet(file) });
-  const managed = [path7.join(managedDir, "managed-settings.json"), ...dropIns].reverse().map(read2);
-  const mine = [claudeSettingsPath("project", cwd2), path7.join(cwd2, ".claude", "settings.json"), claudeSettingsPath("user", cwd2)].map(read2);
+  const read3 = (file) => ({ file, s: readQuiet(file) });
+  const managed = [path7.join(managedDir, "managed-settings.json"), ...dropIns].reverse().map(read3);
+  const mine = [claudeSettingsPath("project", cwd2), path7.join(cwd2, ".claude", "settings.json"), claudeSettingsPath("user", cwd2)].map(read3);
   const only = managed.find((m) => typeof m.s?.allowManagedHooksOnly === "boolean");
   if (only?.s?.allowManagedHooksOnly === true) return { key: "allowManagedHooksOnly", file: only.file };
   const off = [...managed, ...mine].find((m) => typeof m.s?.disableAllHooks === "boolean");
@@ -4032,10 +4672,10 @@ function trustStep(id, scope) {
 }
 function shellLine(e, platform2 = process.platform) {
   if (platform2 !== "win32") return [e.command, ...e.args].map(shQuote).join(" ");
-  const plain = /^[\w.:\\/+=~-]+$/;
+  const plain2 = /^[\w.:\\/+=~-]+$/;
   const back = (p) => /^[a-z]:[\\/]/i.test(p) ? p.replace(/\//g, "\\") : p;
   const program = back(e.command);
-  return [plain.test(program) ? program : isCompiled() ? "cowait" : "node", ...e.args.map(back).map((a) => plain.test(a) ? a : `"${a}"`)].join(" ");
+  return [plain2.test(program) ? program : isCompiled() ? "cowait" : "node", ...e.args.map(back).map((a) => plain2.test(a) ? a : `"${a}"`)].join(" ");
 }
 function toolExec(id) {
   const e = hookExec();
@@ -4526,6 +5166,473 @@ var init_llm = __esm({
   }
 });
 
+// src/shelledits.ts
+import fs9 from "node:fs";
+import path11 from "node:path";
+import { spawnSync as spawnSync3 } from "node:child_process";
+import { createHash as createHash3 } from "node:crypto";
+function readOnlyCommand(command) {
+  const cmd = command.replace(HARMLESS_REDIRECT, " ");
+  if (!cmd.trim() || /[>`{]|\$\(/.test(cmd)) return false;
+  for (const part of cmd.split(/&&|\|\||[;|&\n]/)) {
+    const words2 = part.trim().split(/\s+/).filter(Boolean);
+    while (words2.length && /^(?:\w+=.*|command|time|env|-i|--ignore-environment)$/.test(words2[0])) words2.shift();
+    if (!words2.length) continue;
+    const [w0, ...rest] = words2;
+    const name = w0.toLowerCase().replace(/^.*[\\/]/, "").replace(/\.exe$/, "");
+    if (!READERS.has(name) || WRITES_WITH[name]?.(rest)) return false;
+  }
+  return true;
+}
+function gitRoot(dir) {
+  let d = path11.resolve(dir);
+  for (; ; ) {
+    if (fs9.existsSync(path11.join(d, ".git"))) return d;
+    const up = path11.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+}
+function gitCommand() {
+  if (process.platform !== "win32") return "git";
+  const exe = onPath("git");
+  return exe && /\.(exe|com)$/i.test(exe) ? exe : null;
+}
+function parseStatus(out) {
+  const list = [];
+  for (const e of out.split("\0")) {
+    if (e.length < 4) continue;
+    const xy = e.slice(0, 2);
+    if (xy.includes("D")) continue;
+    list.push({ rel: e.slice(3), untracked: xy === "??" });
+  }
+  return list;
+}
+function diffPath(line) {
+  let p = line.slice(4).trim();
+  if (p.startsWith('"') && p.endsWith('"')) p = unquote(p.slice(1, -1));
+  return p.replace(/^b\//, "");
+}
+function parseDiff(out, bases = /* @__PURE__ */ new Map()) {
+  const files = /* @__PURE__ */ new Map();
+  let hunks = null;
+  let cur = null;
+  let base = "";
+  let name = "";
+  const add = (file, what) => {
+    files.set(file, what);
+    if (base) bases.set(file, base);
+  };
+  for (const raw of out.split("\n")) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    if (line.startsWith("diff --git ")) {
+      hunks = null;
+      cur = null;
+      base = "";
+      name = line.slice(11);
+      continue;
+    }
+    if (!hunks && line.startsWith("new file mode ")) add(diffPath(`+++ ${name.slice((name.length + 1) / 2)}`), []);
+    const index = !hunks && /^index ([0-9a-f]+)\.\./.exec(line);
+    if (index) {
+      base = /^0+$/.test(index[1]) ? "" : index[1].slice(0, 12);
+      continue;
+    }
+    const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
+    if (bin && !hunks) {
+      add(unquote(bin[1]), "binary");
+      continue;
+    }
+    if (!cur && line.startsWith("+++ ")) {
+      if (line.startsWith("+++ /dev/null")) continue;
+      hunks = [];
+      add(diffPath(line), hunks);
+      continue;
+    }
+    const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (h && hunks) {
+      cur = { oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] };
+      hunks.push(cur);
+      continue;
+    }
+    if (cur && /^[ +\-\\]/.test(line)) cur.lines.push(line);
+  }
+  return files;
+}
+function looksBinary(buf) {
+  if (buf.includes(0)) return true;
+  const text = new TextDecoder("utf-8").decode(buf, { stream: true });
+  let chars = 0;
+  let bad2 = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0);
+    chars++;
+    if (c === 65533 || c === 127 || c < 32 && c !== 9 && c !== 10 && c !== 13) bad2++;
+  }
+  return bad2 > chars * 0.3;
+}
+function headIsBinary(file) {
+  let fd;
+  try {
+    fd = fs9.openSync(file, "r");
+    const buf = Buffer.alloc(SNIFF_BYTES);
+    return looksBinary(buf.subarray(0, fs9.readSync(fd, buf, 0, buf.length, 0)));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== void 0) fs9.closeSync(fd);
+  }
+}
+function slowMarker(root) {
+  return path11.join(dataDir(), "slowgit", createHash3("sha1").update(path11.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+}
+function recentTimeouts(root, now) {
+  const times = readJson(slowMarker(root), []);
+  return Array.isArray(times) ? times.filter((t2) => typeof t2 === "number" && now - t2 < SLOW_WINDOW_MS) : [];
+}
+function recordTimeout(root, now) {
+  try {
+    writeJsonAtomic(slowMarker(root), [...recentTimeouts(root, now), now]);
+  } catch {
+  }
+}
+function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_MS) {
+  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return null;
+  if (readOnlyCommand(command)) return [];
+  const root = gitRoot(cwd2);
+  const git = root && gitCommand();
+  if (!root || !git) return null;
+  const ctx = {
+    git,
+    since: now - durationMs - SLACK_MS,
+    commits: now - durationMs - (COMMITS.test(command) ? SLACK_MS : COMMIT_SLACK_MS),
+    now,
+    timeoutMs,
+    end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs)
+  };
+  const found = editsIn(ctx, root, MAX_NESTED);
+  if (!found) return null;
+  const edits = found.edits.slice(0, MAX_SHELL_FILES);
+  const rest = [...found.edits.slice(MAX_SHELL_FILES).map((e) => e.file), ...found.rest];
+  if (rest.length) edits.push({ file: path11.join(root, "\u2026"), kind: "shell", noText: "rest", rest: { n: rest.length, files: rest.slice(0, MAX_NAMES).map((f2) => safeText(path11.relative(root, f2)).replace(/\\/g, "/")) } });
+  return edits;
+}
+function plainRepo(dir) {
+  try {
+    const gitDir = path11.join(dir, ".git");
+    if (!fs9.lstatSync(gitDir).isDirectory()) return false;
+    return !/fsmonitor|filter|include|worktree\s*=|worktreeconfig/i.test(fs9.readFileSync(path11.join(gitDir, "config"), "utf8"));
+  } catch {
+    return false;
+  }
+}
+function headBefore(root, since) {
+  let fd;
+  try {
+    let dir = path11.join(root, ".git");
+    if (fs9.statSync(dir).isFile()) dir = path11.resolve(root, /^gitdir: (.+)$/m.exec(fs9.readFileSync(dir, "utf8"))[1].trim());
+    const shared = path11.join(dir, "commondir");
+    const objects = path11.join(fs9.existsSync(shared) ? path11.resolve(dir, fs9.readFileSync(shared, "utf8").trim()) : dir, "objects");
+    const made = (id, seconds) => Math.min(Number(seconds) * 1e3 + 999, fs9.statSync(path11.join(objects, id.slice(0, 2), id.slice(2)), { throwIfNoEntry: false })?.mtimeMs ?? Infinity);
+    fd = fs9.openSync(path11.join(dir, "logs", "HEAD"), "r");
+    const { size } = fs9.fstatSync(fd);
+    const end = Buffer.alloc(Math.min(size, 16 * 1024));
+    fs9.readSync(fd, end, 0, end.length, size - end.length);
+    let before = null;
+    for (const line of end.toString("utf8").trimEnd().split("\n").reverse()) {
+      const [, was, is, at] = /^([0-9a-f]{40,}) ([0-9a-f]{40,}) .*> (\d+) [+-]\d{4}\t(?:commit(?: \((?:amend|initial)\))?|revert|cherry-pick): /.exec(line) ?? [];
+      if (!was || made(is, at) < since) break;
+      before = /^0+$/.test(was) ? NOTHING[was.length] : was;
+    }
+    return before;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== void 0) fs9.closeSync(fd);
+  }
+}
+function editsIn(ctx, root, nestedMax, inner = false) {
+  if (isSlow(root, ctx.now)) return null;
+  const run = (args) => spawnSync3(ctx.git, ["-c", "core.quotepath=off", ...inner ? ["-c", "core.fsmonitor=false"] : [], ...args], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
+    windowsHide: true,
+    maxBuffer: 16 << 20,
+    // Never take index.lock: Claude may be running git at the same moment.
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" }
+  });
+  if (ctx.end - Date.now() < 100) return null;
+  const st = run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
+  if (st.error || st.signal) {
+    recordTimeout(root, ctx.now);
+    return null;
+  }
+  if (st.status !== 0 || typeof st.stdout !== "string") return null;
+  const changed = [];
+  const nested = [];
+  const consider = (s, committed2 = false) => {
+    try {
+      const m = fs9.lstatSync(path11.join(root, s.rel));
+      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, committed: committed2, mtime: m.mtimeMs, size: m.size, born: m.birthtimeMs });
+    } catch {
+    }
+  };
+  const before = headBefore(root, ctx.commits);
+  const inIt = /* @__PURE__ */ new Set();
+  if (before) {
+    const r = run(["diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "--diff-filter=AM", before, "HEAD"]);
+    if (r.status === 0) for (const rel2 of r.stdout.split("\0").filter(Boolean)) inIt.add(rel2);
+    for (const rel2 of inIt) if (Date.now() < ctx.end - READ_MS) consider({ rel: rel2, untracked: false }, true);
+  }
+  for (const s of parseStatus(st.stdout)) {
+    if (Date.now() > ctx.end - READ_MS) break;
+    if (s.untracked && s.rel.endsWith("/")) {
+      if (nested.length < nestedMax && plainRepo(path11.join(root, s.rel))) nested.push(path11.join(root, s.rel));
+      continue;
+    }
+    if (!inIt.has(s.rel)) consider(s);
+  }
+  changed.sort((a, b) => b.mtime - a.mtime);
+  const shown = changed.slice(0, MAX_SHELL_FILES);
+  let [room, toRead2] = [MAX_HASHED_ALL, MAX_READ];
+  for (const c of [...shown].sort((a, b) => a.size - b.size)) {
+    if (c.size > Math.min(room, MAX_HASHED)) continue;
+    room -= c.size;
+    try {
+      const bytes = fs9.readFileSync(path11.join(root, c.rel));
+      c.now = createHash3("sha1").update(bytes).digest("hex");
+      toRead2 -= c.size;
+      if (toRead2 >= 0) c.bytes = bytes;
+    } catch {
+    }
+  }
+  const tooLarge = /* @__PURE__ */ new Set();
+  const compare3 = (commit, files) => {
+    const bases = /* @__PURE__ */ new Map();
+    if (!files.length) return { diffs: /* @__PURE__ */ new Map(), bases };
+    const diff2 = (some) => run(["-c", "diff.suppressBlankEmpty=false", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--full-index", "--src-prefix=a/", "--dst-prefix=b/", "-U3", commit, "--", ...some.map((c) => c.rel)]);
+    let d = diff2(files);
+    if (overflowed(d)) {
+      for (const c of files) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
+      const others = files.filter((c) => !tooLarge.has(c.rel));
+      if (others.length && others.length < files.length) d = diff2(others);
+      if (overflowed(d)) {
+        for (const c of others) tooLarge.add(c.rel);
+        return { diffs: /* @__PURE__ */ new Map(), bases };
+      }
+    }
+    return d.status === 0 && typeof d.stdout === "string" ? { diffs: parseDiff(d.stdout, bases), bases } : null;
+  };
+  const tracked = shown.filter((c) => !c.untracked);
+  const last2 = compare3("HEAD", tracked);
+  const past = compare3(before ?? "HEAD", tracked.filter((c) => c.committed));
+  for (const c of tracked) if (c.committed && past && !past.diffs.has(c.rel) && last2?.diffs.has(c.rel)) c.committed = false;
+  const noHead = !last2 && run(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1;
+  const edits = [];
+  for (const c of shown) {
+    const those = c.committed ? past : last2;
+    const info2 = c.untracked || noHead ? newFileEdit(root, c, ctx.since) : tooLarge.has(c.rel) ? { ...cardBase(root, c), noText: "large" } : those ? those.diffs.get(c.rel)?.length === 0 ? newFileEdit(root, c, ctx.since) : changedFileEdit(root, c, those.diffs.get(c.rel), those.bases.get(c.rel)) : null;
+    if (info2) edits.push(info2);
+  }
+  const rest = changed.slice(MAX_SHELL_FILES).map((c) => path11.join(root, c.rel));
+  for (const dir of nested) {
+    const inside = editsIn(ctx, dir, 0, true);
+    edits.push(...inside?.edits ?? []);
+    rest.push(...inside?.rest ?? []);
+  }
+  return { edits, rest };
+}
+function cardBase(root, c) {
+  const name = path11.join(root, c.rel);
+  const file = safeText(name);
+  return { file, kind: "shell", mtime: Math.floor(c.mtime), ...c.now ? { whole: { now: c.now } } : {}, ...file === name ? {} : { odd: true }, ...c.committed ? { committed: true } : {} };
+}
+function newFileEdit(root, c, since) {
+  const base = { ...cardBase(root, c), ...c.born >= since ? { created: true } : {} };
+  if (c.size > MAX_NEW_BYTES || c.now && !c.bytes) return { ...base, noText: "large" };
+  if (!c.bytes) return null;
+  if (looksBinary(c.bytes.subarray(0, SNIFF_BYTES))) return { ...base, noText: "binary" };
+  const now = linesOf(c.bytes.toString("utf8"));
+  const lines = now[now.length - 1] === "" ? now.slice(0, -1) : now;
+  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }], now);
+}
+function changedFileEdit(root, c, hunks, against) {
+  const base = { ...cardBase(root, c), ...against ? { base: against } : {} };
+  if (hunks === "binary" || hunks?.length && headIsBinary(path11.join(root, c.rel))) return { ...base, noText: "binary" };
+  if (!hunks?.length) return null;
+  return withPatch(base, hunks, c.bytes && linesOf(c.bytes.toString("utf8")));
+}
+function withPatch(base, hunks, now) {
+  const cut = { add: 0, del: 0 };
+  const info2 = { ...base, patch: readPatch({ structuredPatch: hunks, asIs: true }, cut) };
+  if (cut.add || cut.del) info2.clip = cut;
+  const holds2 = (h) => h.lines.filter((l5) => l5[0] !== "-" && l5[0] !== "\\").every((l5, k) => now?.[h.newStart - 1 + k] === plain(l5.slice(1)));
+  if (now && hunks.every(holds2)) {
+    info2.left = digest(now.join("\n"));
+    if (base.base) info2.from = digest(beforePatch(now, hunks).join("\n"));
+  }
+  return info2;
+}
+var MAX_SHELL_FILES, MAX_NAMES, SLACK_MS, GIT_TIMEOUT_MS, GIT_BUDGET_MS, SLOW_WINDOW_MS, MAX_NESTED, READ_MS, COMMIT_SLACK_MS, COMMITS, NOTHING, MAX_NEW_BYTES, MAX_HASHED, MAX_HASHED_ALL, MAX_READ, READERS, GIT_READERS, PLAIN_SED, operands, WRITES_WITH, HARMLESS_REDIRECT, unquote, SNIFF_BYTES, isSlow, overflowed;
+var init_shelledits = __esm({
+  "src/shelledits.ts"() {
+    "use strict";
+    init_exepath();
+    init_events();
+    init_paths();
+    init_fsutil();
+    MAX_SHELL_FILES = 40;
+    MAX_NAMES = 100;
+    SLACK_MS = 1500;
+    GIT_TIMEOUT_MS = 2500;
+    GIT_BUDGET_MS = 3200;
+    SLOW_WINDOW_MS = 36e5;
+    MAX_NESTED = 3;
+    READ_MS = 1e3;
+    COMMIT_SLACK_MS = 300;
+    COMMITS = /(?<!(?:^|\s)-[\w-]*)\b(commit|revert|cherry-pick|version|release|publish)\b/i;
+    NOTHING = { 40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", 64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321" };
+    MAX_NEW_BYTES = 256 * 1024;
+    MAX_HASHED = 16 << 20;
+    MAX_HASHED_ALL = 64 << 20;
+    MAX_READ = 8 << 20;
+    READERS = new Set(
+      [
+        "ls",
+        "dir",
+        "cat",
+        "type",
+        "head",
+        "tail",
+        "less",
+        "more",
+        "grep",
+        "egrep",
+        "fgrep",
+        "rg",
+        "ag",
+        "ack",
+        "fd",
+        "wc",
+        "echo",
+        "printf",
+        "pwd",
+        "cd",
+        "pushd",
+        "popd",
+        "which",
+        "where",
+        "whoami",
+        "hostname",
+        "date",
+        "env",
+        "printenv",
+        "tree",
+        "stat",
+        "file",
+        "du",
+        "df",
+        "sort",
+        "uniq",
+        "cut",
+        "tr",
+        "jq",
+        "diff",
+        "cmp",
+        "sleep",
+        "true",
+        "false",
+        "test",
+        "[",
+        "basename",
+        "dirname",
+        "realpath",
+        "readlink",
+        "nl",
+        "column",
+        "od",
+        "xxd",
+        "hexdump",
+        "md5sum",
+        "sha1sum",
+        "sha256sum",
+        "ps",
+        "tasklist",
+        "uname",
+        "id",
+        "exit",
+        "sed",
+        "find",
+        "git",
+        // PowerShell (not ForEach-Object / %: `% Delete` calls a method on every file)
+        "get-childitem",
+        "gci",
+        "get-content",
+        "gc",
+        "select-string",
+        "sls",
+        "test-path",
+        "get-item",
+        "gi",
+        "get-location",
+        "gl",
+        "write-output",
+        "write-host",
+        "measure-object",
+        "select-object",
+        "where-object",
+        "sort-object",
+        "format-table",
+        "format-list",
+        "out-string",
+        "resolve-path",
+        "get-command",
+        "gcm",
+        "get-process",
+        "gps",
+        "get-date",
+        "set-location",
+        "sl",
+        "get-filehash",
+        "get-itemproperty",
+        "split-path",
+        "join-path",
+        "out-null",
+        "out-host",
+        "?"
+      ].map((x) => x.toLowerCase())
+    );
+    GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
+    PLAIN_SED = /^(['"]?)(?:(?:(?:\d+|\$)(?:,(?:\d+|\$))?|\/[^/\\]*\/)?[pdq=]|s\/(?:[^/\\]|\\.)*\/(?:[^/\\]|\\.)*\/[gpI\d]*)\1$/;
+    operands = (args) => args.filter((w) => !w.startsWith("-"));
+    WRITES_WITH = {
+      fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)),
+      // -x, -X: a command for every file found
+      git: (args) => {
+        const sub = operands(args)[0] ?? "";
+        if (!GIT_READERS.has(sub) || args.some((w) => w.startsWith("--output"))) return true;
+        if (sub === "config" && args.some((w) => w === "-f" || w === "--file" || w.startsWith("--file="))) return true;
+        return false;
+      },
+      // `w out.txt`, `s/a/b/w out.txt` and GNU's `e` hide in the script itself: only the plain forms are sure to read.
+      sed: (args) => args.some((w) => w.startsWith("-") && !/^-[nEru]+$/.test(w)) || !PLAIN_SED.test(operands(args)[0] ?? ""),
+      find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
+      sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
+      tree: (args) => args.includes("-o"),
+      uniq: (args) => operands(args).length > 1,
+      // uniq IN OUT
+      xxd: (args) => operands(args).length > 1
+      // xxd IN OUT
+    };
+    HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
+    unquote = (p) => p.replace(/\\(["\\])/g, "$1");
+    SNIFF_BYTES = 8192;
+    isSlow = (root, now) => recentTimeouts(root, now).length >= 2;
+    overflowed = (r) => r.error?.code === "ENOBUFS";
+  }
+});
+
 // src/feedback.ts
 import fs10 from "node:fs";
 import path12 from "node:path";
@@ -4594,6 +5701,13 @@ function removeNote(dir, f2) {
   fs10.rmSync(path12.join(dir, f2), { force: true });
   for (const x of fs10.readdirSync(dir)) if (x.startsWith(`${f2}.claim`)) fs10.rmSync(path12.join(dir, x), { force: true });
 }
+function withdrawNote(id) {
+  const f2 = noteFiles().find((x) => x.endsWith(`-${id}.json`));
+  if (!f2 || !takeClaim(path12.join(paths.feedback(), f2))) return false;
+  const waiting = fs10.existsSync(path12.join(paths.feedback(), f2));
+  removeNote(paths.feedback(), f2);
+  return waiting;
+}
 function takeNotes(cwd2, sid, now = Date.now()) {
   const dir = paths.feedback();
   const notes = [];
@@ -4654,16 +5768,31 @@ function claimNotes(cwd2, sid, now = Date.now()) {
   c.done();
   return c.notes;
 }
+function undoText(what, why = "") {
+  const { did, one, created, commit, still, shell, untold } = what;
+  const only = still ? `Only in the file on disk: the last commit still has ${one ? "it" : "them"}.` : "Nothing else in the file was touched.";
+  const stale = "It is not as you last read it, and they do not want";
+  let said;
+  if (did === "back") {
+    const it = one ? `${shell ? "that part of" : "one of your changes to"} this file (${one})` : created ? "this new file" : "your changes to this file";
+    said = `the user put ${it} back after all: ${shell ? "it is as you had left it" : created ? "it is there" : one ? "it is in the file" : "they are in the file"} again.`;
+  } else if (did === "ask") {
+    said = one ? `the user undid one of your changes to this file (${one} when you made it). The panel could not take it out itself, so it is still in the file on disk. The user wants it gone, and the rest of the file left as it is.` : untold ? "the user undid what you did to this file, what your commands did to it included. The panel could not take it out itself: it cannot tell what the file held before, or whether it was there. The user wants what you wrote or changed gone, and what the file held before left as it is. The file itself goes only if you created it." : created ? "the user does not want this file, which you created. It has changed since, so the panel did not remove it, and it is still on disk. The user wants it gone, unless something in it is not yours: then only what you wrote." : "the user undid your changes to this file. The panel could not take them out itself, so they are still in the file on disk. The user wants them gone, and everything that is not yours left as it is.";
+    said += " This is about the file on disk: every commit stays as it is.";
+  } else if (created) said = "the user removed this file, which you had created. They do not want it created again unless they ask for it.";
+  else if (one && shell) said = `the user put one part of this file back to how ${commit ? "the last commit" : "an earlier commit"} has it (${one}). Nothing else in the file was touched. ${stale} that part changed again unless they ask for it.`;
+  else if (one) said = `the user undid one of your changes to this file (${one}). ${only} ${stale} that change made again unless they ask for it.`;
+  else said = `the user undid your changes to this file. ${commit ? "It is now as in the last commit." : only} ${stale} those changes made again unless they ask for it.`;
+  const reason2 = why.replace(/\s+/g, " ").trim();
+  return reason2 ? `${said} Their reason: "${reason2}"` : said;
+}
 function formatNotes(notes, when = "working") {
-  const lines = notes.map((n) => `- ${n.file ? `${n.file}: ` : ""}"${n.text.replace(/\s+/g, " ").trim()}"`);
-  const head = when === "working" ? [
-    "[Cowait] While you were working, the user reviewed your recent changes in a side panel and left these notes.",
-    "Take them into account now: fix what they point out, or briefly explain why not."
-  ] : [
-    "[Cowait] Before sending this message, the user reviewed your recent changes in a side panel and left these notes.",
-    "Take them into account along with the message: fix what they point out, or briefly explain why not. Where a note conflicts with the message, follow the message: it is newer."
-  ];
-  return [...head, ...lines].join("\n");
+  const lines = notes.map((n) => {
+    const text = n.text.replace(/\s+/g, " ").trim();
+    return `- ${n.file ? `${n.file}${n.at ? ` (${n.at})` : ""}: ` : ""}${n.panel ? text : `the user wrote: "${text}"`}`;
+  });
+  const head = when === "working" ? "[Cowait] The user reviews your changes in a side panel while you work. What they did there just now, after the message you are working on:" : "[Cowait] The user reviews your changes in a side panel. What they did there before sending this message (where the two differ, the message is newer):";
+  return [head, ...lines].join("\n");
 }
 var NOTE_WAIT_MS, STALE_CLAIM_MS, ENDED_KEEP_MS, endedDir, endedFile;
 var init_feedback = __esm({
@@ -5551,8 +6680,8 @@ var require_react_production = __commonJS({
     }
     function escape3(key2) {
       var escaperLookup = { "=": "=0", ":": "=2" };
-      return "$" + key2.replace(/[=:]/g, function(match) {
-        return escaperLookup[match];
+      return "$" + key2.replace(/[=:]/g, function(match2) {
+        return escaperLookup[match2];
       });
     }
     var userProvidedKeyEscapeRegex = /\/+/g;
@@ -5839,11 +6968,11 @@ var require_react_production = __commonJS({
         _init: lazyInitializer
       };
     };
-    exports.memo = function(type, compare2) {
+    exports.memo = function(type, compare3) {
       return {
         $$typeof: REACT_MEMO_TYPE,
         type,
-        compare: void 0 === compare2 ? null : compare2
+        compare: void 0 === compare3 ? null : compare3
       };
     };
     exports.startTransition = startTransition;
@@ -6277,12 +7406,12 @@ var init_is_in_ci = __esm({
 // node_modules/auto-bind/index.js
 function autoBind(self, { include, exclude } = {}) {
   const filter = (key2) => {
-    const match = (pattern) => typeof pattern === "string" ? key2 === pattern : pattern.test(key2);
+    const match2 = (pattern) => typeof pattern === "string" ? key2 === pattern : pattern.test(key2);
     if (include) {
-      return include.some(match);
+      return include.some(match2);
     }
     if (exclude) {
-      return !exclude.some(match);
+      return !exclude.some(match2);
     }
     return true;
   };
@@ -8031,7 +9160,7 @@ var init_YGEnums = __esm({
 
 // node_modules/yoga-layout/dist/src/wrapAssembly.js
 function wrapAssembly(lib) {
-  function patch(prototype, name, fn) {
+  function patch2(prototype, name, fn) {
     const original = prototype[name];
     prototype[name] = function() {
       for (var _len = arguments.length, args = new Array(_len), _key = 0; _key < _len; _key++) {
@@ -8046,7 +9175,7 @@ function wrapAssembly(lib) {
       [Unit.Percent]: lib.Node.prototype[`${fnName}Percent`],
       [Unit.Auto]: lib.Node.prototype[`${fnName}Auto`]
     };
-    patch(lib.Node.prototype, fnName, function(original) {
+    patch2(lib.Node.prototype, fnName, function(original) {
       for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++) {
         args[_key2 - 1] = arguments[_key2];
       }
@@ -8087,7 +9216,7 @@ function wrapAssembly(lib) {
       }
     });
   }
-  patch(lib.Node.prototype, "setMeasureFunc", function(original, measureFunc) {
+  patch2(lib.Node.prototype, "setMeasureFunc", function(original, measureFunc) {
     if (measureFunc) {
       return original.call(this, wrapMeasureFunction(measureFunc));
     } else {
@@ -8099,25 +9228,25 @@ function wrapAssembly(lib) {
       dirtied: dirtiedFunction
     });
   }
-  patch(lib.Node.prototype, "setDirtiedFunc", function(original, dirtiedFunc) {
+  patch2(lib.Node.prototype, "setDirtiedFunc", function(original, dirtiedFunc) {
     original.call(this, wrapDirtiedFunc(dirtiedFunc));
   });
-  patch(lib.Config.prototype, "free", function() {
+  patch2(lib.Config.prototype, "free", function() {
     lib.Config.destroy(this);
   });
-  patch(lib.Node, "create", (_, config) => {
+  patch2(lib.Node, "create", (_, config) => {
     return config ? lib.Node.createWithConfig(config) : lib.Node.createDefault();
   });
-  patch(lib.Node.prototype, "free", function() {
+  patch2(lib.Node.prototype, "free", function() {
     lib.Node.destroy(this);
   });
-  patch(lib.Node.prototype, "freeRecursive", function() {
+  patch2(lib.Node.prototype, "freeRecursive", function() {
     for (let t2 = 0, T2 = this.getChildCount(); t2 < T2; ++t2) {
       this.getChild(0).freeRecursive();
     }
     this.free();
   });
-  patch(lib.Node.prototype, "calculateLayout", function(original) {
+  patch2(lib.Node.prototype, "calculateLayout", function(original) {
     let width = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : NaN;
     let height = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : NaN;
     let direction = arguments.length > 3 && arguments[3] !== void 0 ? arguments[3] : Direction.LTR;
@@ -8696,7 +9825,7 @@ var require_scheduler_production = __commonJS({
       heap.push(node);
       a: for (; 0 < index; ) {
         var parentIndex = index - 1 >>> 1, parent = heap[parentIndex];
-        if (0 < compare2(parent, node))
+        if (0 < compare3(parent, node))
           heap[parentIndex] = node, heap[index] = parent, index = parentIndex;
         else break a;
       }
@@ -8711,16 +9840,16 @@ var require_scheduler_production = __commonJS({
         heap[0] = last2;
         a: for (var index = 0, length = heap.length, halfLength = length >>> 1; index < halfLength; ) {
           var leftIndex = 2 * (index + 1) - 1, left = heap[leftIndex], rightIndex = leftIndex + 1, right = heap[rightIndex];
-          if (0 > compare2(left, last2))
-            rightIndex < length && 0 > compare2(right, left) ? (heap[index] = right, heap[rightIndex] = last2, index = rightIndex) : (heap[index] = left, heap[leftIndex] = last2, index = leftIndex);
-          else if (rightIndex < length && 0 > compare2(right, last2))
+          if (0 > compare3(left, last2))
+            rightIndex < length && 0 > compare3(right, left) ? (heap[index] = right, heap[rightIndex] = last2, index = rightIndex) : (heap[index] = left, heap[leftIndex] = last2, index = leftIndex);
+          else if (rightIndex < length && 0 > compare3(right, last2))
             heap[index] = right, heap[rightIndex] = last2, index = rightIndex;
           else break a;
         }
       }
       return first2;
     }
-    function compare2(a, b) {
+    function compare3(a, b) {
       var diff2 = a.sortIndex - b.sortIndex;
       return 0 !== diff2 ? diff2 : a.id - b.id;
     }
@@ -9386,8 +10515,8 @@ var require_react_reconciler_production = __commonJS({
           try {
             throw Error();
           } catch (x) {
-            var match = x.stack.trim().match(/\n( *(at )?)/);
-            prefix = match && match[1] || "";
+            var match2 = x.stack.trim().match(/\n( *(at )?)/);
+            prefix = match2 && match2[1] || "";
             suffix = -1 < x.stack.indexOf("\n    at") ? " (<anonymous>)" : -1 < x.stack.indexOf("@") ? "@unknown:0:0" : "";
           }
         return "\n" + prefix + name + suffix;
@@ -18945,8 +20074,8 @@ var init_ink_devtools = __esm({
 
 // node_modules/ink/build/reconciler.js
 async function loadPackageJson() {
-  const fs20 = await import("node:fs");
-  const content = fs20.readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  const fs21 = await import("node:fs");
+  const content = fs21.readFileSync(new URL("../package.json", import.meta.url), "utf8");
   return JSON.parse(content);
 }
 var import_react_reconciler, import_constants, Scheduler, import_react, diff, cleanupYogaNode, currentUpdatePriority, currentRootNode, packageJson, reconciler_default;
@@ -21525,21 +22654,21 @@ var require_stack_utils = __commonJS({
         return res;
       }
       parseLine(line) {
-        const match = line && line.match(re);
-        if (!match) {
+        const match2 = line && line.match(re);
+        if (!match2) {
           return null;
         }
-        const ctor = match[1] === "new";
-        let fname = match[2];
-        const evalOrigin = match[3];
-        const evalFile = match[4];
-        const evalLine = Number(match[5]);
-        const evalCol = Number(match[6]);
-        let file = match[7];
-        const lnum = match[8];
-        const col = match[9];
-        const native = match[10] === "native";
-        const closeParen = match[11] === ")";
+        const ctor = match2[1] === "new";
+        let fname = match2[2];
+        const evalOrigin = match2[3];
+        const evalFile = match2[4];
+        const evalLine = Number(match2[5]);
+        const evalCol = Number(match2[6]);
+        let file = match2[7];
+        const lnum = match2[8];
+        const col = match2[9];
+        const native = match2[10] === "native";
+        const closeParen = match2[11] === ")";
         let method;
         const res = {};
         if (lnum) {
@@ -21883,8 +23012,8 @@ var init_ErrorOverview = __esm({
     init_dist3();
     init_Box();
     init_Text();
-    cleanupPath = (path23) => {
-      return path23?.replace(`file://${cwd()}/`, "");
+    cleanupPath = (path24) => {
+      return path24?.replace(`file://${cwd()}/`, "");
     };
     stackUtils = new import_stack_utils.default({
       cwd: cwd(),
@@ -22359,8 +23488,8 @@ var init_ink = __esm({
     };
     hasCompleteKittyQueryResponse = (buffer) => {
       for (let index = 0; index < buffer.length; index++) {
-        const match = matchKittyQueryResponse(buffer, index);
-        if (match?.state === "complete") {
+        const match2 = matchKittyQueryResponse(buffer, index);
+        if (match2?.state === "complete") {
           return true;
         }
       }
@@ -22370,12 +23499,12 @@ var init_ink = __esm({
       const keptBytes = [];
       let index = 0;
       while (index < buffer.length) {
-        const match = matchKittyQueryResponse(buffer, index);
-        if (match?.state === "complete") {
-          index = match.endIndex + 1;
+        const match2 = matchKittyQueryResponse(buffer, index);
+        if (match2?.state === "complete") {
+          index = match2.endIndex + 1;
           continue;
         }
-        if (match?.state === "partial") {
+        if (match2?.state === "partial") {
           break;
         }
         keptBytes.push(buffer[index]);
@@ -23325,13 +24454,13 @@ var init_parse_keypress = __esm({
     isValidCodepoint = (cp) => cp >= 0 && cp <= 1114111 && !(cp >= 55296 && cp <= 57343);
     safeFromCodePoint = (cp) => isValidCodepoint(cp) ? String.fromCodePoint(cp) : "?";
     parseKittyKeypress = (s) => {
-      const match = kittyKeyRe.exec(s);
-      if (!match)
+      const match2 = kittyKeyRe.exec(s);
+      if (!match2)
         return null;
-      const codepoint = parseInt(match[1], 10);
-      const modifiers = match[2] ? Math.max(0, parseInt(match[2], 10) - 1) : 0;
-      const eventType = match[3] ? parseInt(match[3], 10) : 1;
-      const textField = match[4];
+      const codepoint = parseInt(match2[1], 10);
+      const modifiers = match2[2] ? Math.max(0, parseInt(match2[2], 10) - 1) : 0;
+      const eventType = match2[3] ? parseInt(match2[3], 10) : 1;
+      const textField = match2[4];
       if (!isValidCodepoint(codepoint)) {
         return null;
       }
@@ -23372,13 +24501,13 @@ var init_parse_keypress = __esm({
       };
     };
     parseKittySpecialKey = (s) => {
-      const match = kittySpecialKeyRe.exec(s);
-      if (!match)
+      const match2 = kittySpecialKeyRe.exec(s);
+      if (!match2)
         return null;
-      const number = parseInt(match[1], 10);
-      const modifiers = Math.max(0, parseInt(match[2], 10) - 1);
-      const eventType = parseInt(match[3], 10);
-      const terminator = match[4];
+      const number = parseInt(match2[1], 10);
+      const modifiers = Math.max(0, parseInt(match2[2], 10) - 1);
+      const eventType = parseInt(match2[3], 10);
+      const terminator = match2[4];
       const name = terminator === "~" ? kittySpecialNumberKeys[number] : kittySpecialLetterKeys[terminator];
       if (!name)
         return null;
@@ -24184,18 +25313,18 @@ function shrinkRows(rows, freq, ox, oy) {
   return out;
 }
 function miniPlan(s) {
-  let plan = minis.get(s);
-  if (plan) return plan;
+  let plan2 = minis.get(s);
+  if (plan2) return plan2;
   const freq = /* @__PURE__ */ new Map();
   for (const row of s.base) for (const k of row) if (k !== ".") freq.set(k, (freq.get(k) ?? 0) + 1);
   let bestScore = -1;
   for (const oy of [0, 1])
     for (const ox of [0, 1]) {
       const score = shrinkRows(s.base, freq, ox, oy).join("").split("").reduce((a, k) => k === "." ? a : a + 1 / Math.sqrt(freq.get(k)), 0);
-      if (score > bestScore) [bestScore, plan] = [score, { freq, ox, oy }];
+      if (score > bestScore) [bestScore, plan2] = [score, { freq, ox, oy }];
     }
-  minis.set(s, plan);
-  return plan;
+  minis.set(s, plan2);
+  return plan2;
 }
 function miniFrame(s, mood, talk, blink) {
   const { freq, ox, oy } = miniPlan(s);
@@ -24360,16 +25489,16 @@ var init_base2 = __esm({
           }
         }
       }
-      addToPath(path23, added, removed, oldPosInc, options) {
-        const last2 = path23.lastComponent;
+      addToPath(path24, added, removed, oldPosInc, options) {
+        const last2 = path24.lastComponent;
         if (last2 && !options.oneChangePerToken && last2.added === added && last2.removed === removed) {
           return {
-            oldPos: path23.oldPos + oldPosInc,
+            oldPos: path24.oldPos + oldPosInc,
             lastComponent: { count: last2.count + 1, added, removed, previousComponent: last2.previousComponent }
           };
         } else {
           return {
-            oldPos: path23.oldPos + oldPosInc,
+            oldPos: path24.oldPos + oldPosInc,
             lastComponent: { count: 1, added, removed, previousComponent: last2 }
           };
         }
@@ -24518,6 +25647,29 @@ var init_line = __esm({
   }
 });
 
+// node_modules/diff/libesm/diff/array.js
+function diffArrays(oldArr, newArr, options) {
+  return arrayDiff.diff(oldArr, newArr, options);
+}
+var ArrayDiff, arrayDiff;
+var init_array = __esm({
+  "node_modules/diff/libesm/diff/array.js"() {
+    init_base2();
+    ArrayDiff = class extends Diff {
+      tokenize(value) {
+        return value.slice();
+      }
+      join(value) {
+        return value;
+      }
+      removeEmpty(value) {
+        return value;
+      }
+    };
+    arrayDiff = new ArrayDiff();
+  }
+});
+
 // node_modules/diff/libesm/patch/create.js
 function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, newHeader, options) {
   let optionsObj;
@@ -24540,8 +25692,8 @@ function structuredPatch(oldFileName, newFileName, oldStr, newStr, oldHeader, ne
   } else {
     const { callback } = optionsObj;
     diffLines(oldStr, newStr, Object.assign(Object.assign({}, optionsObj), { callback: (diff2) => {
-      const patch = diffLinesResultToPatch(diff2);
-      callback(patch);
+      const patch2 = diffLinesResultToPatch(diff2);
+      callback(patch2);
     } }));
   }
   function diffLinesResultToPatch(diff2) {
@@ -24644,7 +25796,100 @@ var init_create = __esm({
 // node_modules/diff/libesm/index.js
 var init_libesm = __esm({
   "node_modules/diff/libesm/index.js"() {
+    init_array();
     init_create();
+  }
+});
+
+// src/engine/words.ts
+function read2(s) {
+  const words2 = [];
+  for (const m of s.matchAll(TOKEN)) {
+    const from = m.index + m[1].length;
+    if (m[0]) words2.push({ text: m[2], gap: m.index, from, to: from + m[2].length });
+  }
+  const pairs = /* @__PURE__ */ new Map();
+  const chars = Array.from(`\0${s.replace(/\s+/g, "")}\0`);
+  for (let i = 1; i < chars.length; i++) pairs.set(chars[i - 1] + chars[i], (pairs.get(chars[i - 1] + chars[i]) ?? 0) + 1);
+  return { text: s, words: words2, pairs, size: chars.length - 1 };
+}
+function sameLine(a, b) {
+  const [x, y] = [a.text, b.text];
+  return x.startsWith("\u2026 ") && x.slice(0, CONTEXT) === y.slice(0, CONTEXT) || x.endsWith(" \u2026") && x.slice(-CONTEXT) === y.slice(-CONTEXT);
+}
+function alike(a, b) {
+  let same2 = 0;
+  for (const [p, n] of a.pairs) same2 += Math.min(n, b.pairs.get(p) ?? 0);
+  return 2 * same2 / (a.size + b.size);
+}
+function match(del, add) {
+  if (del.length * add.length > MAX_PAIRS) return [];
+  const score = del.map((d) => add.map((a) => alike(d, a) + (sameLine(d, a) ? 1 : 0))).map((row) => row.map((x) => x >= ALIKE ? x : 0));
+  const best = Array.from({ length: del.length + 1 }, () => new Array(add.length + 1).fill(0));
+  for (let i = del.length - 1; i >= 0; i--) {
+    for (let j = add.length - 1; j >= 0; j--) best[i][j] = Math.max(best[i + 1][j], best[i][j + 1], score[i][j] ? score[i][j] + best[i + 1][j + 1] : 0);
+  }
+  const out = [];
+  for (let i = 0, j = 0; i < del.length && j < add.length; ) {
+    if (score[i][j] && best[i][j] === score[i][j] + best[i + 1][j + 1]) out.push([i++, j++]);
+    else if (best[i][j] === best[i + 1][j]) i++;
+    else j++;
+  }
+  return out;
+}
+function compare2(a, b) {
+  const del = [];
+  const add = [];
+  let [i, j, gone, come] = [0, 0, 0, 0];
+  for (const p of diffArrays(a.words, b.words, { comparator: (x, y) => x.text === y.text, maxEditLength: MAX_WORDS }) ?? []) {
+    const n = p.value.length;
+    if (p.removed) {
+      const run = a.words.slice(i, i + n);
+      gone += ink(run);
+      del.push(stretch(run));
+      i += n;
+    } else if (p.added) {
+      const run = b.words.slice(j, j + n);
+      come += ink(run);
+      add.push(stretch(run));
+      j += n;
+    } else
+      for (let k = 0; k < n; k++) {
+        const beside = k === 0 && i + j > 0;
+        const [x, y] = [a.words[i++], b.words[j++]];
+        if (beside) continue;
+        const [gx, gy] = [x.from - x.gap, y.from - y.gap];
+        if (gx > gy) del.push([x.gap + gy, x.from]);
+        else if (gy > gx) add.push([y.gap + gx, y.from]);
+      }
+  }
+  return !sameLine(a, b) && (gone > MOSTLY * ink(a.words) || come > MOSTLY * ink(b.words)) ? { del: [], add: [] } : { del, add };
+}
+function changedWords(del, add) {
+  const out = { del: del.map(() => []), add: add.map(() => []) };
+  if (!del.length || !add.length) return out;
+  const x = del.map(read2);
+  const y = add.map(read2);
+  for (const [i, j] of match(x, y)) {
+    const m = compare2(x[i], y[j]);
+    out.del[i] = m.del.filter((s) => s[1] > s[0]);
+    out.add[j] = m.add.filter((s) => s[1] > s[0]);
+  }
+  return out;
+}
+var TOKEN, ALIKE, MOSTLY, MAX_PAIRS, MAX_WORDS, CONTEXT, ink, stretch;
+var init_words = __esm({
+  "src/engine/words.ts"() {
+    "use strict";
+    init_libesm();
+    TOKEN = /(\s*)([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{M}\p{N}_$])+|\S|$)/gu;
+    ALIKE = 0.5;
+    MOSTLY = 0.8;
+    MAX_PAIRS = 2500;
+    MAX_WORDS = 300;
+    CONTEXT = 60;
+    ink = (words2) => words2.reduce((n, w) => n + w.to - w.from, 0);
+    stretch = (run) => [run[0].text ? run[0].from : run[0].gap, run[run.length - 1].to];
   }
 });
 
@@ -24667,56 +25912,98 @@ function fromPatchLines(oldStart, newStart, lines, out) {
 }
 function cardDiff(card2) {
   const skipped = card2.older ?? 0;
-  const out = skipped ? [{ type: "sep", text: "", no: skipped + 1 }] : [];
-  out.push(...editDiff(card2));
-  (card2.more ?? []).forEach((e, i) => {
-    out.push({ type: "sep", text: "", no: skipped + i + 2 });
-    out.push(...editDiff(e));
+  const fresh = [];
+  const read3 = [];
+  [card2, ...card2.more ?? []].forEach((e, part) => {
+    const seen2 = (d) => !!(e.seen || d.hunk !== void 0 && e.patch?.[d.hunk]?.seen);
+    const lines = editDiff(e).map((d) => ({ ...d, part }));
+    for (const [out, some] of [
+      [fresh, lines.filter((d) => !seen2(d))],
+      [read3, lines.filter(seen2)]
+    ]) {
+      if (some.length && (part || skipped)) out.push({ type: "sep", text: "", no: skipped + part + 1 });
+      out.push(...some);
+    }
   });
-  return out;
+  if (!read3.length && !card2.gone) return fresh;
+  if (fresh[0]?.type === "sep") fresh.shift();
+  const seen = read3.map((d) => ({ ...d, seen: true }));
+  const gone = card2.gone ? [{ type: "sep", text: "gone", no: card2.gone }] : [];
+  if (!fresh.length) return [...gone, { type: "sep", text: "same" }, ...seen];
+  return [...gone, { type: "sep", text: "new" }, ...fresh, ...seen.length ? [{ type: "sep", text: "seen" }, ...seen] : []];
 }
 function editDiff(card2) {
   const out = shownDiff(card2);
-  if (card2.noText) out.push({ type: "notext", text: card2.noText });
+  if (card2.noText) out.push({ type: "notext", text: card2.noText, no: card2.rest?.n });
+  for (const text of card2.rest?.files ?? []) out.push({ type: "ctx", text });
+  if (card2.rest && card2.rest.n > card2.rest.files.length) out.push({ type: "notext", text: "more", no: card2.rest.n - card2.rest.files.length });
   const c = card2.clip;
   if (c && c.add + c.del > 0) out.push({ type: "cut", text: "", no: c.add + c.del, hidden: { add: c.add, del: c.del } });
   return out;
 }
 function shownDiff(card2) {
-  const out = [];
-  if (card2.patch?.length) {
-    for (const h of card2.patch) fromPatchLines(h.oldStart, h.newStart, h.lines, out);
-    if (card2.created && out[0]?.type === "hunk") out[0] = { type: "hunk", text: "@@ new file @@" };
-    return out;
+  const made = isUntold(card2) && !card2.committed ? "@@ not in git @@" : "@@ new file @@";
+  if (card2.patch?.length)
+    return card2.patch.flatMap((h, hunk2) => {
+      const out = [];
+      fromPatchLines(h.oldStart, h.newStart, h.lines, out);
+      if (hunk2 === 0 && (card2.created || isUntold(card2))) out[0].text = made;
+      if (h.long) out.push({ type: "cut", text: "long", no: h.long });
+      return out.map((d) => ({ ...d, hunk: hunk2, ...h.out ? { out: h.out } : {} }));
+    });
+  if ((card2.created || isUntold(card2)) && !card2.noText && !card2.clip && !card2.hunks?.some((h) => h.old || h.new)) return [{ type: "hunk", text: made }, { type: "notext", text: "empty" }];
+  return (card2.hunks ?? []).flatMap((h, hunk2) => pairDiff(h, !!card2.created).map((d) => ({ ...d, hunk: hunk2, ...h.out ? { out: h.out } : {} })));
+}
+function pairDiff(h, created) {
+  if (!h.old) {
+    const added = h.new.split("\n").map((l5) => l5.endsWith("\r") ? l5.slice(0, -1) : l5);
+    if (added.length > 1 && added[added.length - 1] === "") added.pop();
+    return [{ type: "hunk", text: created ? "@@ new file @@" : "@@ written @@" }, ...added.map((text, i) => ({ type: "add", text, no: i + 1 }))];
   }
-  for (const h of card2.hunks ?? []) {
-    if (!h.old) {
-      out.push({ type: "hunk", text: card2.created ? "@@ new file @@" : "@@ written @@" });
-      const added = h.new.split("\n").map((l5) => l5.endsWith("\r") ? l5.slice(0, -1) : l5);
-      if (added.length > 1 && added[added.length - 1] === "") added.pop();
-      added.forEach((text, i) => out.push({ type: "add", text, no: i + 1 }));
-      continue;
+  const end = h.old.endsWith("\n") && h.new.endsWith("\n") ? "" : "\n";
+  const p = structuredPatch("a", "b", h.old + end, h.new + end, "", "", { context: 3 });
+  const out = [];
+  for (const hk of p.hunks) fromPatchLines(hk.oldStart, hk.newStart, fitLines(hk.lines).lines, out);
+  return out.map((d) => d.type === "hunk" ? { type: "hunk", text: "@@" } : { ...d, no: void 0 });
+}
+function marksOf(lines, texts) {
+  const out = /* @__PURE__ */ new Map();
+  for (let i = 0; i < lines.length; ) {
+    let d = i;
+    while (lines[d]?.type === "del") d++;
+    let a = d;
+    while (lines[a]?.type === "add") a++;
+    if (d > i && a > d) {
+      const its = new Set(texts.slice(i, d));
+      const both = new Set(texts.slice(d, a).filter((x) => its.has(x)));
+      for (let k = i; k < a; k++) if (both.has(texts[k]) && lines[k].text.includes("	")) texts[k] = safeText(lines[k].text).replace(/\t/g, "\u2192 ");
+      const m = changedWords(texts.slice(i, d), texts.slice(d, a));
+      [...m.del, ...m.add].forEach((spans, k) => spans.length && out.set(i + k, spans));
     }
-    const p = structuredPatch("a", "b", h.old.endsWith("\n") ? h.old : h.old + "\n", h.new.endsWith("\n") ? h.new : h.new + "\n", "", "", { context: 3 });
-    for (const hk of p.hunks) {
-      const tmp = [];
-      fromPatchLines(hk.oldStart, hk.newStart, hk.lines, tmp);
-      out.push(...tmp.map((d) => d.type === "hunk" ? { type: "hunk", text: "@@" } : { ...d, no: void 0 }));
-    }
+    i = Math.max(a, i + 1);
   }
   return out;
 }
 function diffRows(lines, width) {
   const out = [];
-  for (const d of lines) {
-    if (d.type === "hunk" || d.type === "sep" || d.type === "cut" || d.type === "notext") {
-      out.push({ type: d.type, text: d.text, no: d.no });
-      continue;
-    }
-    splitByWidth(safeText(d.text).replace(/\t/g, "  "), width).forEach(
-      (text, i) => out.push(i === 0 ? { type: d.type, text, no: d.no } : { type: d.type, text, cont: true })
-    );
-  }
+  const code = (d) => d.type === "add" || d.type === "del" || d.type === "ctx";
+  const texts = lines.map((d) => code(d) ? safeText(d.text).replace(/\t/g, "  ") : d.text);
+  const marks = marksOf(lines, texts);
+  lines.forEach((d, i) => {
+    const row = { type: d.type, line: i };
+    if (d.part !== void 0) row.part = d.part;
+    if (d.hunk !== void 0) row.hunk = d.hunk;
+    if (d.seen) row.seen = true;
+    if (d.out) row.out = true;
+    if (!code(d)) return void out.push({ ...row, text: texts[i], no: d.no });
+    let from = 0;
+    splitByWidth(texts[i], width).forEach((text, k) => {
+      const to = from + text.length;
+      const here = (marks.get(i) ?? []).filter(([a, b]) => a < to && b > from).map(([a, b]) => [Math.max(a, from) - from, Math.min(b, to) - from]);
+      out.push({ ...row, text, ...k ? { cont: true } : { no: d.no }, ...here.length ? { marks: here } : {} });
+      from = to;
+    });
+  });
   return out;
 }
 function diffStats(lines) {
@@ -24742,12 +26029,13 @@ function diffText(file, lines, maxChars) {
       continue;
     }
     if (d.type === "cut") {
-      s += `\u2026 ${d.no} more changed lines not shown
+      s += d.text === "long" ? `\u2026 ${d.no} long lines cut here
+` : `\u2026 ${d.no} more changed lines not shown
 `;
       continue;
     }
     if (d.type === "notext") {
-      s += `(${d.text === "binary" ? "binary file" : "file too large to show"})
+      s += `(${d.text === "binary" ? "binary file" : d.text === "empty" ? "empty file" : "file too large to show"})
 `;
       continue;
     }
@@ -24763,6 +26051,7 @@ var init_diff2 = __esm({
     init_libesm();
     init_events();
     init_text();
+    init_words();
   }
 });
 
@@ -24838,11 +26127,11 @@ function launchPlan(cmd, platform2 = process.platform) {
   return { exe: systemExe("cmd"), args: ["/d", "/s", "/c", `"${words2.map((w) => `"${w}"`).join(" ")}"`], verbatim: true };
 }
 function openInEditor(cmd) {
-  const plan = launchPlan(cmd);
-  if (!plan) return Promise.resolve("failed");
+  const plan2 = launchPlan(cmd);
+  if (!plan2) return Promise.resolve("failed");
   return new Promise((resolve) => {
     try {
-      const child = spawn3(plan.exe, plan.args, { detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: plan.verbatim });
+      const child = spawn3(plan2.exe, plan2.args, { detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: plan2.verbatim });
       child.once("error", () => resolve("failed"));
       child.once("spawn", () => {
         child.unref();
@@ -24879,6 +26168,469 @@ var init_editor = __esm({
     editor = {
       command: (file, line, setting) => editorCommand(file, line, setting),
       open: (cmd) => openInEditor(cmd)
+    };
+  }
+});
+
+// src/undo.ts
+import fs15 from "node:fs";
+import path16 from "node:path";
+import { spawnSync as spawnSync4 } from "node:child_process";
+import { createHash as createHash5 } from "node:crypto";
+function split(text) {
+  const out = text.split("\n").map((s, i, all) => {
+    if (i === all.length - 1) return { text: s, eol: "" };
+    return s.endsWith("\r") ? { text: s.slice(0, -1), eol: "\r\n" } : { text: s, eol: "\n" };
+  });
+  if (out[out.length - 1].text === "") out.pop();
+  return out;
+}
+function join(lines, eol) {
+  const out = lines.map((l5, i) => l5.text + (l5.eol || (i < lines.length - 1 ? eol : "")));
+  return out.some((l5) => l5.endsWith(UNKNOWN)) ? null : out.join("");
+}
+function looksLike(line, shown) {
+  const [a, b] = [safeText(untab(line)), untab(shown)];
+  return a === b || /^… | …$/.test(b) && a.includes(b.replace(/^… /, "").replace(/ …$/, ""));
+}
+function same(lines, want, sum) {
+  if (lines.length !== want.length) return false;
+  if (sum === void 0) return want.every((w, k) => untab(lines[k].text) === untab(w));
+  return want.every((w, k) => looksLike(lines[k].text, w)) && digest(lines.map((l5) => untab(l5.text)).join("\n")) === sum;
+}
+function windowOf(h) {
+  if ("lines" in h) {
+    const want = h.lines.flatMap((l5) => l5[0] === "\\" || l5[0] === "-" ? [] : [l5.slice(1)]);
+    return { first: Math.max(0, h.newStart - 1), n: want.length, is: (at) => same(at, want, h.sum) };
+  }
+  return { first: h.at - 1, n: h.new.split("\n").length, is: (at) => digest(at.map((l5) => l5.text).join("\n")) === h.sum };
+}
+function takeOutPatch(lines, h, at, eol) {
+  const out = [];
+  let i = at;
+  const near = () => lines[i]?.eol || out[out.length - 1]?.eol || lines[at - 1]?.eol || eol;
+  h.lines.forEach((l5, k) => {
+    if (l5[0] === "+") i++;
+    else if (l5[0] === "-") out.push({ text: h.raw?.[k] ?? l5.slice(1), eol: h.lines[k + 1]?.[0] === "\\" ? "" : near() });
+    else if (l5[0] !== "\\") out.push(lines[i++]);
+  });
+  return out;
+}
+function takeOutText(lines, h, at, eol) {
+  const { n } = windowOf(h);
+  const those = lines.slice(at, at + n);
+  const text = those.map((l5) => l5.text).join("\n");
+  const from = text.indexOf(h.new);
+  const now = text.slice(0, from) + h.old + text.slice(from + h.new.length);
+  const fresh = now.split("\n").map((t2) => ({ text: t2, eol: those[0].eol || lines[at - 1]?.eol || eol }));
+  fresh[fresh.length - 1].eol = those[n - 1].eol;
+  return fresh;
+}
+function takeOut(lines, hunks, eol, by = 0) {
+  for (const h of [...hunks].reverse().sort((a, b) => windowOf(b).first - windowOf(a).first)) {
+    const { first: first2, n, is } = windowOf(h);
+    const at = first2 + by;
+    const all = "lines" in h ? lines : withEnd(lines);
+    if (!is(all.slice(at, at + n))) return null;
+    lines = [...all.slice(0, at), ..."lines" in h ? takeOutPatch(all, h, at, eol) : takeOutText(all, h, at, eol), ...all.slice(at + n)];
+    if (lines.length && !lines[lines.length - 1].text && !lines[lines.length - 1].eol) lines.pop();
+  }
+  return lines;
+}
+function rewind(text, kept2) {
+  let bom = text.startsWith(BOM) ? BOM : "";
+  let lines = split(text.slice(bom.length));
+  const eol = lines.find((l5) => l5.eol)?.eol ?? UNKNOWN;
+  const now = () => {
+    const s = join(lines, eol);
+    return s === null ? null : bom + s;
+  };
+  return {
+    now,
+    lines: () => lines.map((l5) => l5.text),
+    /** Is it, byte for byte, what this change left? */
+    is(e) {
+      const text2 = e.whole?.now ? now() : null;
+      return text2 !== null && hash2(text2) === e.whole.now;
+    },
+    /** All of a change taken out. Null when that went well. */
+    back(e) {
+      if (isUntold(e) || e.created) return "partial";
+      if (e.whole?.was && !isExact(e)) {
+        const was = kept2(e.whole.was);
+        if (was === null || eol === UNKNOWN || lines.some((l5) => l5.eol && l5.eol !== eol)) return "partial";
+        bom = was.startsWith(BOM) ? BOM : "";
+        lines = split(was.slice(bom.length)).map((l5) => ({ ...l5, eol: l5.eol && eol }));
+        return null;
+      }
+      return isExact(e) ? this.drop(hunksOf(e)) : "partial";
+    },
+    /** Some of its changes taken out, which have moved by as many lines since. */
+    drop(hunks, by = 0) {
+      const left = takeOut(lines, hunks, eol, by);
+      if (!left) return "changed";
+      lines = left;
+      return null;
+    }
+  };
+}
+function trail(text, card2, pick3, kept2) {
+  const parts2 = partsOf(card2);
+  const file = rewind(text, kept2);
+  if (!file.is(parts2[parts2.length - 1])) return "changed";
+  for (let p = parts2.length - 1; p > pick3.part; p--) {
+    const no = isExact(parts2[p]) ? file.back(parts2[p]) : "changed";
+    if (no) return no;
+    if (!file.is(parts2[p - 1])) return "changed";
+  }
+  const h = hunksOf(parts2[pick3.part])[pick3.hunk];
+  const { first: first2, n } = windowOf(h);
+  const { at, end, from, to } = "lines" in h ? reach(h.lines, first2) : reach(h.new.split("\n").map((l5) => `+${l5}`), first2);
+  const by = [];
+  for (let p = pick3.part; p < parts2.length; p++) {
+    const moved = movedBy(parts2.slice(pick3.part + 1, p + 1), from, to);
+    const spans = (x) => windowOf(x).first < end + moved && at + moved < windowOf(x).first + windowOf(x).n;
+    if (moved === null || p > pick3.part && (!n || hunksOf(parts2[p]).some(spans))) return "changed";
+    by.push(moved);
+  }
+  return { first: first2, end, by };
+}
+function without(text, card2, pick3, kept2 = () => null) {
+  const parts2 = partsOf(card2);
+  const file = rewind(text, kept2);
+  if (pick3) {
+    const e = parts2[pick3.part];
+    const h = e && hunksOf(e)[pick3.hunk];
+    if (!h?.exact || e.created || isUntold(e)) return "partial";
+    const at = trail(text, card2, pick3, kept2);
+    if (typeof at === "string") return at;
+    const by = at.by[at.by.length - 1];
+    const no = file.drop([h], by);
+    const now2 = file.now();
+    return no ?? (now2 === null ? "partial" : { text: now2, line: at.first + by + 1 });
+  }
+  if (card2.older) return "partial";
+  const started = () => !!card2.start && digestOf(file.now()) === card2.start;
+  let last2;
+  for (let p = parts2.length - 1; p >= 0 && !started(); p--) {
+    while (p >= 0 && !file.is(parts2[p])) p--;
+    const e = parts2[p];
+    if (!e) return last2?.kind === "shell" ? "partial" : "changed";
+    if (!p && e.created && e.left && !isUntold(e)) return { text: null };
+    const no = file.back(e);
+    if (no) return no;
+    last2 = e;
+  }
+  const now = file.now();
+  return now === null ? "partial" : card2.start && !started() ? "changed" : { text: now };
+}
+function dropChange(card2, pick3, now) {
+  const parts2 = partsOf(card2);
+  const from = parts2[pick3.part];
+  const h = hunksOf(from)[pick3.hunk];
+  const at = now && trail(now.before, card2, pick3, kept);
+  for (const list of [from.patch, from.hunks]) list?.splice(pick3.hunk, 1);
+  if (now && typeof at === "object") {
+    const count = (tag) => "lines" in h ? h.lines.filter((l5) => l5[0] === tag).length : (tag === "-" ? h.old : h.new).split("\n").length;
+    const moved = (line, i) => line - 1 >= at.end + at.by[i] ? line + count("-") - count("+") : line;
+    parts2.slice(pick3.part).forEach((e, i) => {
+      for (const x of hunksOf(e)) {
+        if ("lines" in x) {
+          x.newStart = moved(x.newStart, i);
+          if (i) x.oldStart = moved(x.oldStart, i - 1);
+        } else if (x.at) x.at = moved(x.at, i);
+      }
+    });
+    card2.now = hash2(now.after);
+    const file = rewind(now.after, kept);
+    for (let p = parts2.length - 1; p >= pick3.part; p--) {
+      const text = file.now();
+      parts2[p].left = digestOf(text);
+      parts2[p].whole = text === null ? void 0 : { ...parts2[p].whole, now: hash2(text) };
+      if (p > pick3.part && !file.back(parts2[p])) parts2[p].from &&= digestOf(file.now());
+    }
+    const is = textDigest(now.after);
+    if (is === card2.start) {
+      const yours = tookYours(parts2, card2.start, { ...from, patch: [], hunks: void 0 });
+      for (const x of yours) x.yours = true;
+      const stays = (x) => yours.has(x) || saysNothing(x);
+      for (const e of parts2) [e.patch, e.hunks, e.clip, e.noText] = [e.patch?.filter(stays), e.hunks?.filter(stays), void 0, void 0];
+    } else if (from.kind !== "shell") {
+      const back = parts2.findIndex((e, p) => p <= pick3.part && e.from === is && parts2.slice(p).every((x) => x.kind !== "shell"));
+      if (back >= 0) parts2.length = back;
+    } else if (!file.back(from)) {
+      const its = new Set(file.lines().map(lineKey));
+      const before = parts2.slice(0, pick3.part);
+      const first2 = firstSince(from.from, before, card2.start);
+      const since = before.map((e) => e.kind).lastIndexOf("shell") + 1;
+      const yours = tookYours(before.slice(Math.max(0, first2)), from.from, { ...from, patch: [...from.patch ?? [], h] });
+      before.forEach((e, p) => {
+        const stays = (x) => {
+          if (p < Math.max(first2, since)) return true;
+          if (first2 >= 0) return yours.has(x);
+          const fresh = tellingLines(x, "+");
+          return yours.has(x) || !fresh.length || fresh.some((l5) => its.has(l5));
+        };
+        if (hunksOf(e).every(stays)) return;
+        e.patch = e.patch?.filter(stays);
+        e.hunks = e.hunks?.filter(stays);
+        e.left = e.whole = void 0;
+      });
+    }
+  }
+  const left = parts2.filter((e) => e.patch?.length || e.hunks?.length || e.noText || e.clip);
+  if (!left.length) return false;
+  if (left[0] !== card2) {
+    if (now && left[0].from) card2.start = left[0].from;
+    setFirstEdit(card2, left[0]);
+  }
+  card2.more = left.length > 1 ? left.slice(1) : void 0;
+  return true;
+}
+function nameOf(h, at) {
+  const quote = (s) => {
+    const text = s.replace(/^… | …$/g, "").trim();
+    return `\`${text.length > 60 ? `${text.slice(0, 59)}\u2026` : text}\``;
+  };
+  if (!("lines" in h)) {
+    const was = new Set(h.old.split("\n"));
+    const added2 = h.new.split("\n").filter((l5) => l5.trim() && !was.has(l5));
+    return `the one ${added2.length > 1 ? "that starts with" : "with"} ${quote(added2[0] ?? h.new)}`;
+  }
+  let no = at ?? h.newStart;
+  const added = [];
+  const gone = [];
+  h.lines.forEach((l5, k) => {
+    if (l5[0] === "+") added.push({ no: no++, text: l5.slice(1) });
+    else if (l5[0] === " ") no++;
+    else if (l5[0] === "-") {
+      if (h.lines[k - 1]?.[0] !== "-") gone.push({ no, lines: [] });
+      gone[gone.length - 1].lines.push(l5.slice(1));
+      const next = h.lines.slice(k + 1).find((x) => x[0] !== "\\");
+      if (next?.[0] === "+" || h.lines[k - 1]?.[0] === "+") gone.pop();
+    }
+  });
+  const first2 = added.find((l5) => l5.text.trim());
+  const [from, to] = [added[0]?.no, added[added.length - 1]?.no];
+  const said = [
+    ...first2 ? [from === to ? `line ${from}, ${quote(first2.text)}` : `lines ${from}\u2013${to}, from ${quote(first2.text)} on`] : [],
+    ...gone.map((g) => {
+      const what = quote(g.lines.find((l5) => l5.trim()) ?? "");
+      return `line ${g.no}, where ${g.lines.length > 1 ? `${g.lines.length} lines from ${what} on were` : `${what} was`} removed`;
+    })
+  ];
+  return said.slice(0, 3).join(", and ") || `line ${at ?? h.newStart}`;
+}
+function mtimeOf(file) {
+  try {
+    return Math.floor(fs15.statSync(file).mtimeMs);
+  } catch {
+    return void 0;
+  }
+}
+function stillHolds(card2, again = false) {
+  const file = fileOf(card2);
+  const [at, last2] = [mtimeOf(file), card2.last ?? card2.t];
+  if (at === void 0) return false;
+  const soon = !again && at <= last2 + FORMAT_MS;
+  if (!card2.now) return soon;
+  try {
+    return soon && at > last2 || hash2(fs15.readFileSync(file)) === card2.now;
+  } catch {
+    return false;
+  }
+}
+function askGit(file, cwd2, args) {
+  const root = gitRoot(path16.dirname(file));
+  const git = gitCommand();
+  const home2 = gitRoot(cwd2 || ".");
+  if (!root || !git || !home2 || normPath(root) !== normPath(home2)) return null;
+  const r = spawnSync4(git, args(path16.relative(root, file).replace(/\\/g, "/")), { cwd: root, windowsHide: true, timeout: 1e4, maxBuffer: 4 * MAX_BYTES });
+  return r.error ? null : r;
+}
+function gitOn(file, cwd2, args) {
+  const r = askGit(file, cwd2, args);
+  return r?.status === 0 ? r.stdout : null;
+}
+function committed(file, cwd2) {
+  if (!gitRoot(path16.dirname(file))) return "";
+  const r = askGit(file, cwd2, (rel2) => ["rev-parse", "--verify", "--quiet", `HEAD:${rel2}`]);
+  return r?.status === 0 ? r.stdout.toString().trim() : r?.status === 1 ? "" : null;
+}
+function normalizes(file, cwd2) {
+  const auto = gitOn(file, cwd2, () => ["config", "--get", "--default", "false", "core.autocrlf"])?.toString().trim();
+  const set = gitOn(file, cwd2, (rel2) => ["check-attr", "text", "eol", "--", rel2])?.toString() ?? "";
+  return auto !== "false" || set.split("\n").some((l5) => l5 && !/: (unspecified|unset)$/.test(l5));
+}
+function fromGit(file, cwd2, id) {
+  const stored = gitOn(file, cwd2, () => ["cat-file", "blob", id]);
+  const out = stored && gitOn(file, cwd2, (rel2) => ["cat-file", "--filters", `--path=${rel2}`, id]);
+  if (!stored || !out) return null;
+  if (stored.includes("\r\n") || !lf(out).equals(stored)) return out;
+  const [, blob, size] = /^\d+ ([0-9a-f]+) 0\t[^]*?^\s*size: (\d+)/m.exec(gitOn(file, cwd2, (rel2) => ["ls-files", "--stage", "--debug", "--", rel2])?.toString() ?? "") ?? [];
+  const was = blob?.startsWith(id) && [stored, crlf(stored)].find((b) => b.length === Number(size));
+  return was || (out.equals(stored) && !normalizes(file, cwd2) ? stored : null);
+}
+function withItsLineBreaks(next, file, card2) {
+  const parts2 = partsOf(card2);
+  const command = parts2.find((e) => e.kind === "shell");
+  if (!command && !parts2.some((e) => e.kind === "write")) return next;
+  const id = command ? command.base : committed(file, card2.cwd);
+  if (id === "") return next;
+  const was = id ? fromGit(file, card2.cwd, id) : null;
+  if (!was) return null;
+  if (command && plain(was.toString("utf8")) === plain(next.toString("utf8"))) return was;
+  const same2 = lf(was).equals(lf(next));
+  if (breaks(next) === breaks(was) || !breaks(next)) return next;
+  return same2 && normalizes(file, card2.cwd) ? was : null;
+}
+function headHas(file, cwd2, what) {
+  const last2 = gitOn(file, cwd2, (rel2) => ["cat-file", "blob", `HEAD:${rel2}`]);
+  return !!last2 && lf(last2).equals(lf(what));
+}
+function isCommitted(card2, pick3, next) {
+  const parts2 = partsOf(card2);
+  if (!next || !(pick3 ? [parts2[pick3.part]] : parts2).some((e) => e.kind === "shell")) return false;
+  const file = fileOf(card2);
+  return pick3 ? !!committed(file, card2.cwd)?.startsWith(parts2[pick3.part].base ?? "-") : headHas(file, card2.cwd, next);
+}
+function kept(name) {
+  try {
+    return fs15.readFileSync(path16.join(dataDir(), "before", path16.basename(name)), "utf8");
+  } catch {
+    return null;
+  }
+}
+function plan(card2, pick3) {
+  const file = fileOf(card2);
+  const parts2 = partsOf(card2);
+  if (parts2.some((e) => e.odd)) return "partial";
+  let bytes;
+  try {
+    const st = fs15.statSync(file);
+    if (!st.isFile()) return "gone";
+    if (st.size > MAX_BYTES) return "partial";
+    bytes = fs15.readFileSync(file);
+  } catch (e) {
+    if (errorCode(e) === "ENOENT") return "gone";
+    throw e;
+  }
+  if (!card2.now) return "partial";
+  if (card2.now !== hash2(bytes)) return "changed";
+  let text = null;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+  }
+  const last2 = parts2[parts2.length - 1];
+  const r = text === null ? "partial" : without(text, card2, pick3, kept);
+  if (typeof r === "string") {
+    if (pick3 || r !== "partial" || !last2.base) return r;
+    const was = fromGit(file, card2.cwd, last2.base);
+    const only = !card2.older && parts2.every((e) => e.kind === "shell" && e.base === last2.base);
+    return was && (only || textDigest(was.toString("utf8")) === card2.start) ? { bytes, next: was } : r;
+  }
+  if (r.text === null) {
+    const id = committed(file, card2.cwd);
+    if (id === "") return { bytes, next: null };
+    return id && gitOn(file, card2.cwd, () => ["cat-file", "blob", id])?.length === 0 ? { bytes, next: Buffer.alloc(0) } : "partial";
+  }
+  const next = Buffer.from(r.text, "utf8");
+  if (pick3) return { bytes, next, line: r.line };
+  const whole = withItsLineBreaks(next, file, card2);
+  return whole && !whole.equals(bytes) ? { bytes, next: whole } : "partial";
+}
+function overwrite(file, bytes, was) {
+  try {
+    fs15.writeFileSync(file, bytes);
+  } catch (e) {
+    try {
+      fs15.writeFileSync(file, was);
+    } catch {
+    }
+    throw e;
+  }
+}
+var UNKNOWN, withEnd, BOM, hash2, digestOf, saysNothing, FORMAT_MS, MAX_BYTES, fileOf, lf, crlf, breaks, undo;
+var init_undo2 = __esm({
+  "src/undo.ts"() {
+    "use strict";
+    init_events();
+    init_follow();
+    init_state();
+    init_fsutil();
+    init_paths();
+    init_shelledits();
+    UNKNOWN = "\uD800";
+    withEnd = (lines) => lines.length && lines[lines.length - 1].eol ? [...lines, { text: "", eol: "" }] : lines;
+    BOM = "\uFEFF";
+    hash2 = (s) => createHash5("sha1").update(s).digest("hex");
+    digestOf = (text) => text === null ? void 0 : textDigest(text);
+    saysNothing = (h) => {
+      if (!("lines" in h)) return h.old === h.new;
+      const [was, is] = ["-", "+"].map((tag) => h.lines.filter((l5) => l5[0] === tag).map((l5) => l5.slice(1)));
+      return was.length === is.length && was.every((l5, k) => l5 === is[k]);
+    };
+    FORMAT_MS = 1e4;
+    MAX_BYTES = 16 << 20;
+    fileOf = (c) => path16.isAbsolute(c.file) ? c.file : path16.resolve(c.cwd || ".", c.file);
+    lf = (b) => Buffer.from(b.toString("latin1").replace(/\r\n/g, "\n"), "latin1");
+    crlf = (b) => Buffer.from(lf(b).toString("latin1").replace(/\n/g, "\r\n"), "latin1");
+    breaks = (b) => [b.includes("\r\n") && "crlf", /(^|[^\r])\n/.test(b.toString("latin1")) && "lf"].filter(Boolean).join();
+    undo = {
+      /** Can it be taken back here, and if not, why? `commit`: that would leave it as the last commit has it. Changes nothing. */
+      look(card2, pick3) {
+        try {
+          const p = plan(card2, pick3);
+          if (typeof p === "string") return { no: p, commit: false };
+          return { no: null, commit: isCommitted(card2, pick3, p.next) };
+        } catch {
+          return { no: "changed", commit: false };
+        }
+      },
+      apply(card2, pick3) {
+        try {
+          const file = fileOf(card2);
+          const p = plan(card2, pick3);
+          if (typeof p === "string") return { ok: false, why: p };
+          const { bytes, next, line } = p;
+          const committed2 = isCommitted(card2, pick3, next);
+          const still = !committed2 && headHas(file, card2.cwd, bytes);
+          const copy = keepCopy("undone", path16.basename(file), bytes);
+          if (!fs15.readFileSync(file).equals(bytes)) {
+            fs15.rmSync(copy, { force: true });
+            return { ok: false, why: "changed" };
+          }
+          if (next === null) fs15.unlinkSync(file);
+          else overwrite(file, next, bytes);
+          return { ok: true, undone: { file, copy, was: hash2(bytes), now: next && hash2(next), mtime: mtimeOf(file) }, before: bytes.toString("utf8"), after: next && next.toString("utf8"), committed: committed2, still, line };
+        } catch (e) {
+          return errorCode(e) === "ENOENT" ? { ok: false, why: "gone" } : { ok: false, why: "error", code: errorCode(e) };
+        }
+      },
+      /** Where the file last taken back is kept as it was, also from before this panel was started. */
+      lastCopy: () => lastCopy("undone"),
+      /** Put it back, unless the file has changed since: then the copy is left to pick from by hand. */
+      putBack(u) {
+        try {
+          const was = fs15.readFileSync(u.copy);
+          if (hash2(was) !== u.was) return "changed";
+          let now = null;
+          try {
+            now = fs15.readFileSync(u.file);
+          } catch (e) {
+            if (errorCode(e) !== "ENOENT") throw e;
+          }
+          if ((now && hash2(now)) !== u.now) return "changed";
+          ensureDir(path16.dirname(u.file));
+          if (now) overwrite(u.file, was, now);
+          else fs15.writeFileSync(u.file, was, { flag: "wx" });
+          fs15.rmSync(u.copy, { force: true });
+          return "ok";
+        } catch (e) {
+          return { code: errorCode(e) };
+        }
+      }
     };
   }
 });
@@ -24969,6 +26721,11 @@ function useLine() {
       }
     }
   };
+}
+function useDoneTyping(open, setTyping) {
+  const latest = (0, import_react30.useRef)({ open, setTyping });
+  latest.current = { open, setTyping };
+  (0, import_react30.useEffect)(() => () => void (latest.current.open() && latest.current.setTyping(false)), []);
 }
 function InputLine({ prompt, value }) {
   return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Text, { wrap: "truncate-start", children: [
@@ -25149,14 +26906,14 @@ function splitMouse(chunk) {
   return { keys, events };
 }
 function installMouse(stdin, stdout) {
-  const read2 = stdin.read.bind(stdin);
+  const read3 = stdin.read.bind(stdin);
   const queue = [];
   let carry = "";
   let release;
   stdin.read = ((size) => {
     if (queue.length) return queue.shift();
     for (; ; ) {
-      const chunk = read2(size);
+      const chunk = read3(size);
       if (chunk === null) return null;
       clearTimeout(release);
       let text = carry + chunk.toString();
@@ -25194,7 +26951,7 @@ function installMouse(stdin, stdout) {
     clearTimeout(release);
     setMouseReporting(false);
     terminal = null;
-    stdin.read = read2;
+    stdin.read = read3;
     setInjector(null);
   };
 }
@@ -25336,8 +27093,8 @@ var init_Today = __esm({
 });
 
 // src/ui/Review.tsx
-import fs15 from "node:fs";
-import path16 from "node:path";
+import fs16 from "node:fs";
+import path17 from "node:path";
 function startDwell(key2) {
   stopDwell();
   showing = { key: key2, since: Date.now() };
@@ -25346,10 +27103,54 @@ function stopDwell() {
   if (!showing) return;
   dwell.set(showing.key, (dwell.get(showing.key) ?? 0) + Date.now() - showing.since);
   showing = null;
-  if (dwell.size > 500) dwell.delete(dwell.keys().next().value);
+  for (const all of [dwell, inSight, opened]) if (all.size > 500) all.delete(all.keys().next().value);
+}
+function restartDwell() {
+  if (!showing) return;
+  dwell.delete(showing.key);
+  showing.since = Date.now();
 }
 function shownMs(key2) {
   return (dwell.get(key2) ?? 0) + (showing?.key === key2 ? Date.now() - showing.since : 0);
+}
+function telling(lines) {
+  const puts = new Set(lines.filter((l5) => l5.type === "add").map(nameIn));
+  return (x) => x.hunk !== void 0 && (x.type === "add" || x.type === "del" && !puts.has(nameIn(x)));
+}
+function newIn(rows) {
+  const marked = new Set(rows.filter((r) => r.marks).map((r) => r.line));
+  return (r) => r.type !== "add" || !!r.marks || !marked.has(r.line);
+}
+function unseen(c) {
+  const seen = inSight.get(contentKey(c));
+  const lines = cardDiff(c);
+  return new Set(
+    lines.filter(telling(lines)).filter((l5) => !l5.seen).map(nameIn).filter((x) => !seen?.has(x))
+  );
+}
+function unreadBecause(c) {
+  if (c.rest) return { why: "rv_unread", n: 0 };
+  if (isSkim(changedLines(c), shownMs(contentKey(c)))) return { why: "rv_skim", n: 0 };
+  const n = unseen(c).size;
+  if (n) return { why: "rv_unseen", n };
+  const o = leavesOut(c) ? opened.get(contentKey(c)) : true;
+  return o ? null : { why: o === false ? "rv_opened_later" : "rv_unopened", n: 0 };
+}
+function readAlready(card2, was) {
+  if (isSkim(changedLines(was), shownMs(contentKey(was)))) return;
+  const not = unseen(was);
+  const inFile = !!opened.get(contentKey(was));
+  const read3 = new Set(partsOf(was).flatMap((e, part) => hunksOf(e).flatMap((h, hunk2) => not.has(nameIn({ part, hunk: hunk2 })) || "long" in h && h.long && !inFile ? [] : [keyOf(e, h)])));
+  for (const e of partsOf(card2)) {
+    for (const h of e.patch ?? []) if (read3.has(keyOf(e, h))) h.seen = true;
+    const all = !(e.clip || e.noText) || inFile;
+    if (all && hunksOf(e).length && hunksOf(e).every((h) => read3.has(keyOf(e, h)))) e.seen = true;
+  }
+}
+function undoWarnings(c, why) {
+  const command = why.pick ? partsOf(c)[why.pick.part].kind === "shell" : byCommand(c);
+  const scope = why.no || !command ? [] : [!why.commit ? "rv_undo_before" : why.pick ? "rv_undo_part" : "rv_undo_commit"];
+  return why.again ? ["rv_undo_again", ...scope] : scope;
 }
 function lineToOpen(rows, from) {
   const numbered = (r) => !r.cont && r.no !== void 0;
@@ -25369,17 +27170,17 @@ function reviewGroups(s) {
 }
 function rel(file, cwd2) {
   if (cwd2 && normPath(file).startsWith(normPath(cwd2) + "/")) {
-    const r = path16.relative(cwd2, file);
+    const r = path17.relative(cwd2, file);
     if (r && !r.startsWith("..")) return r.replace(/\\/g, "/");
   }
   return file.replace(/\\/g, "/");
 }
-function layoutChips(cards, width, maxLines) {
+function layoutChips(cards, width, maxLines, nameOf2) {
   const lines = [[]];
   let used = 0;
   let hidden = 0;
   for (const card2 of cards) {
-    const label = baseName(card2.file);
+    const label = nameOf2(card2);
     const w = stringWidth(label) + 4;
     if (used + w > width - 4 && lines[lines.length - 1].length) {
       if (lines.length >= maxLines) {
@@ -25397,7 +27198,7 @@ function layoutChips(cards, width, maxLines) {
 function Chips({ lines, hidden, current: current2, pick: pick3 }) {
   return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexDirection: "column", children: lines.map((row, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { height: 1, overflow: "hidden", children: [
     row.map(({ card: card2, label }) => {
-      const [mark, color] = MARK[card2.quick ? "quick" : card2.status];
+      const [mark, color] = MARK[card2.undone ? "undone" : card2.quick ? "quick" : card2.status];
       const on = card2.id === current2;
       return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, onClick: () => pick3(card2.id), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color, children: [
@@ -25429,8 +27230,23 @@ function turnLine(g, st, lang, now, manyProjects) {
   if (m?.pass) bits.push(t(lang, "rv_pass"));
   else if (m?.fail) bits.push(t(lang, "rv_fail"));
   bits.push(t(lang, "rv_files", { n: g.cards.length }));
-  if (manyProjects) bits.push(safeText(path16.basename(g.cards[0].cwd)));
+  if (manyProjects) bits.push(safeText(path17.basename(g.cards[0].cwd)));
   return bits.join(" \xB7 ");
+}
+function Words({ row }) {
+  if (!row.marks || row.seen) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(import_jsx_runtime6.Fragment, { children: row.text });
+  let at = 0;
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    row.marks.map(([from, to]) => {
+      const before = row.text.slice(at, from);
+      at = to;
+      return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_react32.default.Fragment, { children: [
+        before,
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { inverse: true, children: row.text.slice(from, to) })
+      ] }, from);
+    }),
+    row.text.slice(at)
+  ] });
 }
 function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, setupCmd = "cowait install", setupNotes, demoKey, toast, setHint, focusTurn, clearFocus }) {
   const groups = (0, import_react32.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
@@ -25439,6 +27255,8 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
   const [scroll, setScroll] = (0, import_react32.useState)(0);
   const line = useLine();
   const noteCard = (0, import_react32.useRef)(null);
+  const [undoing, setUndoing, undoingRef] = useRefState(null);
+  useDoneTyping(() => line.isOpen() || undoingRef.current !== null, setTyping);
   (0, import_react32.useEffect)(() => {
     if (!focusTurn) return;
     const g = groups.find((x) => x.key === focusTurn);
@@ -25460,14 +27278,36 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     return () => stopDwell();
   }, [ck]);
   const lines = (0, import_react32.useMemo)(() => card2 ? cardDiff(card2) : [], [ck]);
-  const stats = (0, import_react32.useMemo)(() => diffStats(lines), [lines]);
+  const stats = (0, import_react32.useMemo)(() => diffStats(toRead(lines)), [lines]);
   const textW = Math.max(10, width - 8);
   const rows = (0, import_react32.useMemo)(() => diffRows(lines, textW), [lines, textW]);
   const manyProjects = new Set(flat.map((c) => normPath(c.cwd))).size > 1;
-  const chips = group && group.cards.length > 1 ? layoutChips(group.cards, width - 1, height >= 18 ? 2 : 1) : null;
-  const view = Math.max(3, height - (3 + (chips?.lines.length ?? 0) + 1));
+  const restOf = (c) => c.rest ? t(lang, "rv_rest_file", { n: c.rest.n }) : "";
+  const under = height - 3 - (card2?.note ? 1 : 0);
+  const chips = group && group.cards.length > 1 && under >= 5 ? layoutChips(group.cards, width - 1, height >= 18 ? 2 : 1, (c) => restOf(c) || baseName(c.file)) : null;
+  const space = under - (chips?.lines.length ?? 0);
+  const warnings = undoing?.why ? undoWarnings(undoing.card, undoing.why) : [];
+  const view = Math.max(0, space - 1 - warnings.length);
   const maxScroll = Math.max(0, rows.length - view);
   const sc = Math.min(scroll, maxScroll);
+  const shownRows = rows.slice(sc, sc + view);
+  const before = (0, import_react32.useRef)({ lines });
+  const jumping = (0, import_react32.useRef)(false);
+  (0, import_react32.useEffect)(() => {
+    const was = before.current;
+    before.current = { id: card2?.id, lines };
+    if (!card2 || was.id !== card2.id || line.isOpen() && !undoingRef.current) return;
+    const same2 = (a, b) => a.type === b?.type && a.text === b.text && a.seen === b.seen;
+    const first2 = rows.findIndex((r) => !same2(lines[r.line], was.lines[r.line]));
+    if (first2 >= 0 && first2 < sc) {
+      jumping.current = true;
+      setScroll(first2);
+    }
+  }, [lines]);
+  (0, import_react32.useEffect)(() => {
+    if (jumping.current) return void (jumping.current = false);
+    if (ck) inSight.set(ck, /* @__PURE__ */ new Set([...inSight.get(ck) ?? [], ...shownRows.filter(telling(lines)).filter(newIn(rows)).map(nameIn)]));
+  }, [ck, rows, sc, view]);
   const neighbour = (id, list = flat) => {
     const i = list.findIndex((c) => c.id === id);
     if (i < 0) return list[0]?.id ?? null;
@@ -25489,12 +27329,19 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
   };
   const openFile = () => {
     if (!card2) return;
-    const file2 = path16.isAbsolute(card2.file) ? card2.file : path16.resolve(card2.cwd || ".", card2.file);
-    if (!fs15.existsSync(file2)) return toast(t(lang, "rv_open_gone"), "yellow");
+    const file2 = fileOf(card2);
+    if (card2.rest) return toast(t(lang, "rv_only_names"), "yellow");
+    if (card2.odd || !fs16.existsSync(file2)) return toast(t(lang, "rv_open_gone"), "yellow");
     const at = lineToOpen(rows, sc);
     const cmd = editor.command(file2, at, cfg.editor);
     if (!cmd) return toast(t(lang, "rv_open_none"), "yellow");
-    void editor.open(cmd).then((r) => toast(t(lang, r === "ok" ? "rv_open_ok" : "rv_open_fail", { name: cmd.name, line: at }), r === "ok" ? "cyan" : "yellow"));
+    void editor.open(cmd).then((r) => {
+      if (r !== "ok") return toast(t(lang, "rv_open_fail", { name: cmd.name, line: at }), "yellow");
+      const newer = st.review.some((c) => c.id !== card2.id && normPath(c.file) === normPath(card2.file) && (c.last ?? c.t) >= (card2.last ?? card2.t));
+      const same2 = !leavesOut(card2) || stillHolds(card2, newer);
+      opened.set(ck, same2);
+      toast(t(lang, same2 ? "rv_open_ok" : "rv_open_later", { name: cmd.name, line: at }), same2 ? "cyan" : "yellow");
+    });
   };
   const skipAllAsked = (0, import_react32.useRef)(0);
   const skipAll = () => {
@@ -25513,31 +27360,38 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
   };
   const verdict = (v) => {
     if (!card2) return;
-    const quick = v === "ok" && isSkim(stats.add + stats.del, shownMs(ck));
+    const unread = v === "ok" ? unreadBecause(card2) : null;
     let gain = 0;
     const next = neighbour(card2.id);
     update((s) => {
-      gain = applyVerdict(s, card2.id, v, { quick });
+      const c = s.review.find((x) => x.id === card2.id);
+      if (c && unread) readAlready(c, card2);
+      gain = applyVerdict(s, card2.id, v, { quick: !!unread });
     });
     setSel(next);
     if (v === "skip") toast(t(lang, "rv_skip"), "gray");
-    else toast(quick ? t(lang, "rv_skim") : t(lang, "rv_ok", { n: gain }), quick ? "yellow" : "green");
+    else if (unread) toast(t(lang, unread.why, { n: unread.n }), "yellow");
+    else toast(gain ? t(lang, "rv_ok", { n: gain }) : t(lang, "rv_ok_paid"), "green");
     setScroll(0);
   };
   const approveTurn = () => {
     if (!group) return;
-    const todo = group.pending.map((c) => ({ id: c.id, quick: isSkim(changedLines(c), shownMs(contentKey(c))) }));
+    const todo = group.pending.map((c) => ({ id: c.id, was: c, quick: !!unreadBecause(c) }));
     const rest = flat.filter((c) => !todo.some((x) => x.id === c.id));
     const after = groups.slice(groups.findIndex((g) => g.key === group.key) + 1).find((g) => g.pending.length)?.pending[0]?.id;
     let gain = 0;
     update((s) => {
-      for (const x of todo) gain += applyVerdict(s, x.id, "ok", { quick: x.quick });
+      for (const x of todo) {
+        const c = s.review.find((y) => y.id === x.id);
+        if (c && x.quick) readAlready(c, x.was);
+        gain += applyVerdict(s, x.id, "ok", { quick: x.quick });
+      }
     });
     setSel(after ?? rest[0]?.id ?? null);
     const unread = todo.filter((x) => x.quick).length;
-    const read2 = todo.length - unread;
+    const read3 = todo.length - unread;
     toast(
-      !unread ? t(lang, "rv_turn_all", { n: read2, e: gain }) : !read2 ? t(lang, "rv_turn_none", { n: unread }) : t(lang, "rv_turn_some", { r: read2, e: gain, q: unread }),
+      !unread ? t(lang, "rv_turn_all", { n: read3, e: gain }) : !read3 ? t(lang, "rv_turn_none", { n: unread }) : t(lang, "rv_turn_some", { r: read3, e: gain, q: unread }),
       unread ? "yellow" : "green"
     );
     setScroll(0);
@@ -25547,43 +27401,253 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     const target = noteCard.current;
     setTyping(false);
     if (!target || !text) return;
+    const { id, sid } = target.card;
+    const file2 = rel(target.card.file, target.card.cwd);
     const relay = cfg.feedback;
     const noteId = newNoteId();
     const at = Date.now();
-    const cwd2 = target.cwd || void 0;
+    const cwd2 = target.card.cwd || void 0;
     if (relay)
       try {
-        addNote({ id: noteId, t: at, text, file: target.file, cardId: target.id, cwd: cwd2, sid: target.sid });
+        addNote({ id: noteId, t: at, text, file: file2, at: target.at, cardId: id, cwd: cwd2, sid });
       } catch (e) {
         setTyping(true);
         toast(t(lang, "note_unsent", { e: errorCode(e) }), "red");
         return false;
       }
     let gain = 0;
-    let quick = false;
-    const next = neighbour(target.id);
+    let more = false;
+    const quick = !!unreadBecause(target.card);
+    const next = neighbour(id);
     update((s) => {
-      const c = s.review.find((x) => x.id === target.id);
-      quick = !!c && isSkim(changedLines(c), shownMs(contentKey(c)));
-      gain = applyVerdict(s, target.id, "flag", { note: text, noteId: relay ? noteId : void 0, quick });
-      if (relay) recordNote(s, { id: noteId, t: at, text, file: target.file, cwd: cwd2 });
+      if (relay) recordNote(s, { id: noteId, t: at, text, file: file2, cwd: cwd2 });
+      const c = s.review.find((x) => x.id === id);
+      more = !!c && c.status === "new" && contentKey(c) !== contentKey(target.card);
+      if (c) readAlready(c, target.card);
+      const kept2 = relay || !c?.note ? text : `${c.note} \xB7 ${text}`;
+      if (!more) gain = applyVerdict(s, id, "flag", { note: kept2, noteId: relay ? noteId : void 0, quick });
+      else c.note = kept2;
     });
-    if (selRef.current === target.id) setSel(next);
-    const owner = target.sid ? st.sessions[target.sid] : void 0;
+    setScroll(0);
+    if (more) {
+      restartDwell();
+      return toast(t(lang, "rv_queued_more"), "yellow");
+    }
+    if (selRef.current === id) setSel(next);
+    if (!relay) toast(t(lang, quick ? "rv_flag_local_quick" : "rv_flag_local", { n: gain }), "yellow");
+    else toastQueued(sid, quick, gain);
+  };
+  const toastQueued = (sid, quick, gain) => {
+    const owner = sid ? st.sessions[sid] : void 0;
     const soon = owner ? owner.status !== "idle" : busy;
     const whose = owner && (owner.agent ?? "claude");
-    if (!relay) toast(t(lang, quick ? "rv_flag_local_quick" : "rv_flag_local", { n: gain }), "yellow");
-    else if (quick) toast(t(lang, "rv_queued_quick", {}, whose), "yellow");
+    if (quick) toast(t(lang, "rv_queued_quick", {}, whose), "yellow");
     else toast(t(lang, soon ? "rv_queued_busy" : "rv_queued_idle", { n: gain }, whose), "cyan");
+  };
+  const onScreen = () => {
+    if (!card2 || rows.length <= view) return void 0;
+    const edits = partsOf(card2);
+    const spans = [];
+    for (const r of shownRows) {
+      if (r.no === void 0 || r.part === void 0 || r.type !== "add" && r.type !== "ctx") continue;
+      const later = edits.slice(r.part + 1);
+      const by = later.every((e, i) => e.from !== void 0 && e.from === edits[r.part + i].left) ? movedBy(later, r.no - 1, r.no - 1) : null;
+      if (by === null) return void 0;
+      const [of, no] = [`${r.part}/${r.hunk}`, r.no + by];
+      const last2 = spans[spans.length - 1];
+      if (last2?.of === of) last2.to = no;
+      else spans.push({ of, from: no, to: no });
+    }
+    if (!spans.length) return void 0;
+    const said = spans.map((s) => s.from === s.to ? `${s.from}` : `${s.from}-${s.to}`);
+    return `${said.length === 1 && !said[0].includes("-") ? "line" : "lines"} ${said.slice(0, 3).join(", ")}`;
+  };
+  const busyHere = () => undoingRef.current !== null || line.isOpen();
+  const endUndo = () => {
+    setUndoing(null);
+    setTyping(false);
+  };
+  const choices = [];
+  if (undoing && !undoing.why && card2?.id === undoing.card.id)
+    for (const r of shownRows) {
+      const e = r.part === void 0 ? void 0 : partsOf(card2)[r.part];
+      if (!e || r.part === void 0 || r.hunk === void 0 || e.created || isUntold(e) || choices.length === 9) continue;
+      if (!choices.some((c) => c.part === r.part && c.hunk === r.hunk)) choices.push({ part: r.part, hunk: r.hunk });
+    }
+  const startUndo = () => {
+    if (!card2) return;
+    if (card2.rest) return toast(t(lang, "rv_only_names"), "yellow");
+    if (partsOf(card2).reduce((n2, e) => n2 + (e.created ? 1 : hunksOf(e).length), 0) < 2) return askWhy(card2);
+    setUndoing({ card: card2 });
+    setTyping(true);
+  };
+  const askWhy = (c, pick3) => {
+    if (!goWhy(c, pick3)) return;
+    line.open();
+    setTyping(true);
+  };
+  const goWhy = (c, pick3, { no, commit } = undo.look(c, pick3), again = false) => {
+    if (no === "gone" || no && !cfg.feedback) {
+      endUndo();
+      toast(t(lang, no === "gone" ? "rv_open_gone" : "rv_undo_off"), "yellow");
+      return false;
+    }
+    setUndoing({ card: c, why: { pick: pick3, no, commit, again } });
+    return true;
+  };
+  const pickAgain = (was, c, pick3) => {
+    const from = partsOf(was)[pick3.part];
+    const key2 = keyOf(from, hunksOf(from)[pick3.hunk]);
+    const same2 = partsOf(c).flatMap((e, part) => hunksOf(e).flatMap((h, hunk2) => keyOf(e, h) === key2 ? [{ part, hunk: hunk2 }] : []));
+    return same2.length === 1 ? same2[0] : void 0;
+  };
+  const submitUndo = (raw) => {
+    const step2 = undoingRef.current;
+    const c = flat.find((x) => x.id === step2?.card.id);
+    if (!step2?.why || !c) return endUndo();
+    let { pick: pick3, no } = step2.why;
+    if (contentKey(c) !== contentKey(step2.card)) {
+      const now2 = pick3 && pickAgain(step2.card, c, pick3);
+      if (pick3 && !now2) {
+        toast(t(lang, "rv_undo_lost"), "yellow");
+        return endUndo();
+      }
+      return goWhy(c, now2, void 0, true) ? false : void 0;
+    }
+    const r = no ? null : undo.apply(c, pick3);
+    if (r && !r.ok) {
+      if (r.why === "error") toast(t(lang, "rv_undo_fail", { e: r.code }), "red");
+      else if (!goWhy(c, pick3, { no: r.why, commit: false })) return;
+      return false;
+    }
+    const why = raw.trim();
+    const edits = partsOf(c);
+    const what = {
+      did: r ? "done" : "ask",
+      one: pick3 && nameOf(hunksOf(edits[pick3.part])[pick3.hunk], r?.line),
+      created: !pick3 && !!c.created && !!c.left && !isUntold(c) && r?.after !== "",
+      commit: !!r?.committed,
+      still: !!r?.still,
+      shell: pick3 && edits[pick3.part].kind === "shell",
+      untold: !pick3 && (isUntold(c) || !!c.created && !c.left)
+    };
+    const at = Date.now();
+    let noteId;
+    let unsent = "";
+    if (cfg.feedback)
+      try {
+        noteId = tell(c, what, why, at);
+      } catch (e) {
+        unsent = errorCode(e);
+        if (!r) {
+          toast(t(lang, "note_unsent", { e: unsent }), "red");
+          return false;
+        }
+      }
+    const ms = shownMs(contentKey(c));
+    const quick = !!unreadBecause(c);
+    const notYet = unseen(c);
+    const next = neighbour(c.id);
+    let gain = 0;
+    let whole = true;
+    let said;
+    update((s) => {
+      if (noteId) recordNote(s, { id: noteId, t: at, text: why, file: rel(c.file, c.cwd), cwd: c.cwd || void 0 });
+      if (r) wrote(s, r.undone.file, r.undone.now, r.undone.mtime);
+      const x = s.review.find((y) => y.id === c.id);
+      if (!x) return;
+      const names = () => partsOf(x).flatMap((e, part) => hunksOf(e).map((h, hunk2) => ({ h, name: nameIn({ part, hunk: hunk2 }) })));
+      const left = names().filter((y) => notYet.has(y.name)).map((y) => y.h);
+      const note = noteId || !x.note ? why : [x.note, why].filter(Boolean).join(" \xB7 ");
+      if (pick3 && dropChange(x, pick3, r ? { before: r.before, after: r.after ?? "" } : void 0)) {
+        dwell.set(contentKey(x), ms);
+        inSight.set(contentKey(x), new Set(names().filter((y) => !left.includes(y.h)).map((y) => y.name)));
+        const o = opened.get(contentKey(c));
+        if (o !== void 0) opened.set(contentKey(x), o);
+        if (!noteId && why) x.note = note;
+        said = x.note;
+        whole = false;
+        return;
+      }
+      if (r) x.now = r.undone.now ?? void 0;
+      gain = applyVerdict(s, c.id, "flag", { note: note || void 0, noteId, quick, undone: !!r });
+      said = x.note;
+    });
+    if (r) taken = { card: c, undone: r.undone, what, noteId, note: said, t: at };
+    endUndo();
+    if (whole) {
+      if (selRef.current === c.id) setSel(next);
+      setScroll(0);
+    }
+    if (!r && whole) toastQueued(c.sid, quick, gain);
+    else if (!r) toast(t(lang, "rv_queued_one"), "cyan");
+    else if (unsent) toast(t(lang, "rv_undone_unsent", { e: unsent }), "red");
+    else toast(t(lang, r.still ? "rv_undone_still" : !whole ? "rv_undone_one" : quick ? "rv_undone_quick" : gain ? "rv_undone" : "rv_undone_paid", { n: gain }), whole && quick ? "yellow" : "green");
+  };
+  const tell = (c, what, why, at) => {
+    const id = newNoteId();
+    addNote({ id, t: at, text: undoText(what, why), panel: true, file: rel(c.file, c.cwd), cardId: c.id, cwd: c.cwd || void 0, sid: c.sid });
+    return id;
+  };
+  const wrote = (s, file2, now2, mtime) => {
+    const { [normPath(file2)]: _, ...rest } = s.wrote;
+    s.wrote = now2 && mtime ? Object.fromEntries([...Object.entries(rest), [normPath(file2), { now: now2, mtime }]].slice(-50)) : rest;
+  };
+  const putBack = () => {
+    if (!taken) {
+      const copy = undo.lastCopy();
+      return toast(t(lang, copy ? "rv_back_copy" : "rv_back_none", { path: copy ?? "" }), "yellow");
+    }
+    const { card: c, undone, what, noteId, note } = taken;
+    const r = undo.putBack(undone);
+    if (r !== "ok") {
+      if (r === "changed") taken = null;
+      return toast(t(lang, r === "changed" ? "rv_back_changed" : "rv_back_fail", { e: r === "changed" ? "" : r.code, path: undone.copy }), "yellow");
+    }
+    taken = null;
+    const untold = !!noteId && withdrawNote(noteId);
+    const at = Date.now();
+    let backId;
+    if (noteId && !untold && cfg.feedback)
+      try {
+        backId = tell(c, { ...what, did: "back" }, "", at);
+      } catch {
+      }
+    update((s) => {
+      wrote(s, undone.file, undone.was, mtimeOf(undone.file));
+      if (untold) s.notes = s.notes.filter((n2) => n2.id !== noteId);
+      if (backId) recordNote(s, { id: backId, t: at, text: "", file: rel(c.file, c.cwd), cwd: c.cwd || void 0 });
+      const i = s.review.findIndex((x2) => x2.id === c.id);
+      if (i < 0) return;
+      const x = s.review[i];
+      const paid = x.paid || (x.status === "ok" || x.status === "flag") && !x.quick;
+      const since = x.note === note ? {} : { note: x.note, noteId: x.noteId };
+      reopenCard(s, x, at);
+      s.review[i] = { ...structuredClone(c), ...since, paid: paid || c.paid };
+    });
+    setSel(c.id);
     setScroll(0);
+    toast(t(lang, "rv_back"), "green");
   };
   useKeys(
     (input, key2) => {
       if (blocked()) return;
       if (line.isOpen()) {
-        line.handle(input, key2, submitNote, () => setTyping(false));
+        if (undoingRef.current) line.handle(input, key2, submitUndo, endUndo);
+        else line.handle(input, key2, submitNote, () => setTyping(false));
         return;
       }
+      const scrolled = key2.downArrow || input === "j" ? sc + 1 : key2.upArrow || input === "k" ? sc - 1 : key2.pageDown || input === " " ? sc + view : key2.pageUp ? sc - view : null;
+      const step2 = undoingRef.current;
+      if (step2) {
+        const on = card2?.id === step2.card.id ? card2 : step2.card;
+        if (key2.return) askWhy(on);
+        else if (/^[1-9]$/.test(input) && choices[Number(input) - 1]) askWhy(on, choices[Number(input) - 1]);
+        else if (key2.escape || input === "x") endUndo();
+        else if (scrolled !== null) setScroll(Math.max(0, Math.min(maxScroll, scrolled)));
+        return;
+      }
+      if (input === "u") return putBack();
       if (!card2) return;
       if (input === "S") return skipAll();
       skipAllAsked.current = 0;
@@ -25591,22 +27655,26 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
       else if (input === "Y") approveTurn();
       else if (input === "s") verdict("skip");
       else if (input === "n") {
-        noteCard.current = { id: card2.id, file: rel(card2.file, card2.cwd), cwd: card2.cwd, sid: card2.sid };
+        noteCard.current = { card: card2, at: onScreen() };
         line.open();
         setTyping(true);
-      } else if (key2.rightArrow || input === "l") go(1);
+      } else if (input === "x") startUndo();
+      else if (key2.rightArrow || input === "l") go(1);
       else if (key2.leftArrow || input === "h") go(-1);
       else if (input === "o") openFile();
       else if (input === "]") goTurn(1);
       else if (input === "[") goTurn(-1);
-      else if (key2.downArrow || input === "j") setScroll(Math.min(maxScroll, sc + 1));
-      else if (key2.upArrow || input === "k") setScroll(Math.max(0, sc - 1));
-      else if (key2.pageDown || input === " ") setScroll(Math.min(maxScroll, sc + view));
-      else if (key2.pageUp) setScroll(Math.max(0, sc - view));
+      else if (scrolled !== null) setScroll(Math.max(0, Math.min(maxScroll, scrolled)));
     },
     { isActive: active }
   );
-  const hint2 = !card2 ? t(lang, "rv_empty_keys") : line.value !== null ? t(lang, "rv_note_hint") : fit([t(lang, "rv_keys"), t(lang, "rv_keys_short")], width - 12);
+  const undoHint = ({ card: c, why }) => {
+    if (!why) return "rv_undo_which_keys";
+    if (why.no) return why.no === "partial" ? "rv_undo_partial" : "rv_undo_changed";
+    if (!why.pick && c.created) return "rv_undo_created";
+    return cfg.feedback ? "rv_undo_keys" : "rv_undo_keys_local";
+  };
+  const hint2 = undoing ? t(lang, undoHint(undoing), { k: choices.length > 1 ? `1\u2013${choices.length}` : choices.length || "\u2013" }) : !card2 ? t(lang, "rv_empty_keys") : line.value !== null ? t(lang, cfg.feedback && noteCard.current?.at ? "rv_note_hint_at" : "rv_note_hint", { at: noteCard.current?.at ?? "", l: noteCard.current?.at?.replace(/^\D+/, "") ?? "" }) : fit([t(lang, "rv_keys"), t(lang, "rv_keys_short"), t(lang, "rv_keys_min")], width - 12);
   useHint(setHint, hint2, active);
   const paraW = width - 1;
   if (!card2 || !group) {
@@ -25650,15 +27718,23 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
   const gi = groups.findIndex((g) => g.key === group.key);
   const title = safeText(group.meta?.title ?? t(lang, "rv_untitled", {}, group.meta?.agent ?? "claude"));
   const pos = groups.length > 1 ? t(lang, "rv_turn", { i: gi + 1, n: groups.length }) : "";
-  const file = safeText(rel(card2.file, card2.cwd));
+  const file = restOf(card2) || safeText(rel(card2.file, card2.cwd));
   const n = parts(card2);
-  const kind = n > 1 ? t(lang, "rv_parts", { n }) : card2.created ? t(lang, "rv_new_file") : t(lang, `kind_${card2.kind}`);
-  const shownRows = rows.slice(sc, sc + view);
+  const tagOf = (r, k) => {
+    const is = (x) => x.part === r.part && x.hunk === r.hunk;
+    if (!undoing || r.part === void 0 || r.hunk === void 0 || shownRows.findIndex(is) !== k) return "";
+    if (undoing.why) return !undoing.why.pick || is(undoing.why.pick) ? "\u2717" : "";
+    const i = choices.findIndex(is);
+    return i < 0 ? "" : `[${i + 1}]`;
+  };
+  const says = card2.rest ? t(lang, "rv_by_command") : card2.gone || lines.some((l5) => l5.seen) ? t(lang, "rv_again") : n > 1 ? t(lang, "rv_parts", { n }) : isUntold(card2) && !card2.committed ? t(lang, "rv_not_in_git") : card2.created || isUntold(card2) ? t(lang, "rv_new_file") : t(lang, `${card2.folded ? "rv_folded" : `kind_${card2.kind}`}${card2.committed ? "_done" : ""}`);
+  const room = paraW - stringWidth(path17.basename(file)) - `   +${stats.add} -${stats.del} `.length;
+  const kind = stringWidth(says) > room ? says.split(" \xB7 ")[0] : says;
   const below = rows.length - sc - view;
   return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
     /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { width: paraW, children: [
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { bold: true, wrap: "truncate-end", children: title }) }),
-      pos ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => goTurn(gi + 1 < groups.length ? 1 : -(groups.length - 1)), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: pos }) }) : null
+      pos ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexShrink: 0, marginLeft: 1, onClick: () => busyHere() || goTurn(gi + 1 < groups.length ? 1 : -(groups.length - 1)), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: pos }) }) : null
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", wrap: "truncate-end", children: turnLine(group, st, lang, now, manyProjects) }),
     chips ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
@@ -25668,6 +27744,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         hidden: chips.hidden,
         current: card2.id,
         pick: (id) => {
+          if (busyHere()) return;
           setSel(id);
           setScroll(0);
         }
@@ -25692,34 +27769,50 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         ] })
       ] })
     ] }) }),
+    card2.note ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_said", { s: safeText(card2.note) }) }) : null,
     /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { flexDirection: "column", height: view, onScroll: (d) => setScroll(Math.max(0, Math.min(maxScroll, sc + d * 3))), children: shownRows.map((r, k) => {
+      const tag = tagOf(r, k);
+      const tagColor = tag === "\u2717" ? "red" : "yellow";
       if (r.type === "hunk")
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", dimColor: true, wrap: "truncate-end", children: r.text }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { height: 1, onClick: tag && !undoing?.why ? () => askWhy(card2, { part: r.part, hunk: r.hunk }) : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
+          tag ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: tagColor, bold: true, children: [
+            tag,
+            " "
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "cyan", dimColor: true, children: [
+            r.text,
+            r.out ? ` ${t(lang, "rv_out")}` : ""
+          ] })
+        ] }) }, k);
       if (r.type === "sep")
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "cyan", wrap: "truncate-end", children: t(lang, "rv_part", { n: r.no ?? 0 }) }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: r.seen || r.text === "seen" ? "gray" : "cyan", wrap: "truncate-end", children: t(lang, { "": "rv_part", new: "rv_new_since", gone: "rv_gone", same: "rv_same", seen: "rv_seen" }[r.text], { n: r.no ?? 0 }) }, k);
       if (r.type === "notext")
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, r.text === "binary" ? "rv_binary" : "rv_large") }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", wrap: "truncate-end", children: t(lang, { binary: "rv_binary", empty: "rv_empty_file", rest: "rv_rest", more: "rv_rest_more" }[r.text] ?? "rv_large", { n: r.no ?? 0 }) }, k);
       if (r.type === "cut")
-        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "yellow", wrap: "truncate-end", children: t(lang, "rv_cut", { n: r.no ?? 0 }) }, k);
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "yellow", wrap: "truncate-end", children: t(lang, r.text === "long" ? "rv_long" : "rv_cut", { n: r.no ?? 0 }) }, k);
       const color = r.type === "add" ? "green" : r.type === "del" ? "red" : void 0;
       const sign = r.cont ? " " : r.type === "add" ? "+" : r.type === "del" ? "-" : " ";
       const no = r.no !== void 0 ? String(r.no).padStart(4) : "    ";
       return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { wrap: "truncate-end", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
+        tag ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: tagColor, bold: true, children: [
+          tag.padStart(4),
+          " "
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color: "gray", children: [
           no,
           " "
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color, dimColor: r.type === "ctx", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Text, { color, dimColor: r.type === "ctx" || r.seen || r.out, children: [
           sign,
           " ",
-          r.text
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Words, { row: r })
         ] })
       ] }, k);
     }) }),
-    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InputLine, { prompt: t(lang, cfg.feedback ? "rv_note" : "rv_note_local"), value: line.value }) : below > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey(KEY.space), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "rv_more", { n: below }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " })
+    warnings.map((k) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "yellow", wrap: "truncate-end", children: t(lang, k) }, k)),
+    line.value !== null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InputLine, { prompt: t(lang, undoing ? undoing.why?.no ? "rv_undo_ask" : "rv_undo_why" : cfg.feedback ? "rv_note" : "rv_note_local"), value: line.value }) : undoing ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "yellow", children: t(lang, "rv_undo_which") }) : below > 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Click, { onClick: () => pressKey(KEY.space), children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { color: "gray", children: t(lang, "rv_more", { n: below }) }) }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " })
   ] });
 }
-var import_react32, import_jsx_runtime6, dwell, showing, parts, contentKey, changedLines, turnKeyOf, short, baseName, MARK;
+var import_react32, import_jsx_runtime6, dwell, inSight, opened, showing, parts, contentKey, toRead, LINE, changedLines, nameIn, leavesOut, taken, justUndone, byCommand, turnKeyOf, short, baseName, MARK;
 var init_Review = __esm({
   async "src/ui/Review.tsx"() {
     "use strict";
@@ -25727,10 +27820,12 @@ var init_Review = __esm({
     await init_build2();
     init_string_width();
     init_state();
+    init_follow();
     init_economy();
     init_diff2();
     init_feedback();
     init_editor();
+    init_undo2();
     init_events();
     init_paths();
     init_fsutil();
@@ -25742,13 +27837,27 @@ var init_Review = __esm({
     await init_Pip();
     import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
     dwell = /* @__PURE__ */ new Map();
+    inSight = /* @__PURE__ */ new Map();
+    opened = /* @__PURE__ */ new Map();
     showing = null;
     parts = (c) => 1 + (c.more?.length ?? 0) + (c.older ?? 0);
-    contentKey = (c) => `${c.id}:${parts(c)}:${c.last ?? c.t}`;
-    changedLines = (c) => {
-      const s = diffStats(cardDiff(c));
-      return s.add + s.del;
+    contentKey = (c) => {
+      const edits = partsOf(c);
+      const hunks = edits.flatMap(hunksOf);
+      const read3 = edits.filter((e) => e.seen).length + hunks.filter((h) => "seen" in h && h.seen).length;
+      return [c.id, parts(c), hunks.length, read3, c.last ?? c.t].join(":");
     };
+    toRead = (lines) => {
+      const fresh = lines.filter((l5) => !l5.seen && l5.type !== "sep");
+      return fresh.length ? fresh : lines;
+    };
+    LINE = 100;
+    changedLines = (c) => toRead(cardDiff(c)).reduce((n, l5) => n + (l5.hidden ? l5.hidden.add + l5.hidden.del : l5.type === "add" || l5.type === "del" ? Math.max(1, Math.ceil(l5.text.length / LINE)) : 0), 0);
+    nameIn = (x) => `${x.part}/${x.hunk}`;
+    leavesOut = (c) => !!c.missed || partsOf(c).some((e) => !e.seen && (e.clip || e.noText || e.patch?.some((h) => h.long && !h.seen)));
+    taken = null;
+    justUndone = (now = Date.now()) => !!taken && now - taken.t < 1e4;
+    byCommand = (c) => partsOf(c).some((e) => e.kind === "shell");
     turnKeyOf = (c) => c.turn ?? `legacy:${c.sid}`;
     short = (s, n) => Array.from(s).length > n ? Array.from(s).slice(0, n - 1).join("") + "\u2026" : s;
     baseName = (f2) => safeText(f2.replace(/\\/g, "/").split("/").pop() || f2);
@@ -25757,7 +27866,8 @@ var init_Review = __esm({
       ok: ["\u2713", "green"],
       flag: ["\u270E", "cyan"],
       skip: ["\u2013", "gray"],
-      quick: ["\xB7", "gray"]
+      quick: ["\xB7", "gray"],
+      undone: ["\u2717", "red"]
     };
   }
 });
@@ -25771,8 +27881,8 @@ __export(decks_exports, {
   saveDeck: () => saveDeck,
   tx: () => tx
 });
-import fs16 from "node:fs";
-import path17 from "node:path";
+import fs17 from "node:fs";
+import path18 from "node:path";
 function tx(t2, lang) {
   return typeof t2 === "string" ? t2 : t2[lang];
 }
@@ -25787,14 +27897,14 @@ function loadUserDecks() {
   const dir = paths.decks();
   let files = [];
   try {
-    files = fs16.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
+    files = fs17.readdirSync(dir).filter((f2) => f2.endsWith(".json"));
   } catch {
     return [];
   }
   const out = [];
   for (const f2 of files) {
     try {
-      const d = parseJson(fs16.readFileSync(path17.join(dir, f2), "utf8"));
+      const d = parseJson(fs17.readFileSync(path18.join(dir, f2), "utf8"));
       if (d && d.id && Array.isArray(d.cards) && d.cards.length) out.push(d);
     } catch {
     }
@@ -25806,7 +27916,7 @@ function allDecks() {
 }
 function saveDeck(d) {
   ensureDir(paths.decks());
-  writeJsonAtomic(path17.join(paths.decks(), `${d.id}.json`), d, true);
+  writeJsonAtomic(path18.join(paths.decks(), `${d.id}.json`), d, true);
 }
 var BUILTIN_DECKS;
 var init_decks = __esm({
@@ -26222,9 +28332,9 @@ function parseCards(text) {
 }
 function wholeCards(text) {
   const clean = fixControlChars(text);
-  const match = /\[\s*\{/.exec(clean);
-  if (!match) return [];
-  const start = match.index;
+  const match2 = /\[\s*\{/.exec(clean);
+  if (!match2) return [];
+  const start = match2.index;
   const found = [];
   let depth = 0;
   let from = -1;
@@ -26257,13 +28367,13 @@ function cardsFrom(reply) {
   return cards;
 }
 function tidy(cards, n) {
-  const plain = (x) => {
+  const plain2 = (x) => {
     const s = x.replace(/```[a-z]*\n?/g, "").replace(/\*\*([^*]+)\*\*/g, "$1");
     return (s.split("`").length % 2 === 1 ? s : s.replace(/`/g, "")).replace(/\s+/g, " ").trim();
   };
   const out = [];
   for (const c of cards) {
-    const card2 = { q: plain(c.q), a: plain(c.a) };
+    const card2 = { q: plain2(c.q), a: plain2(c.a) };
     if (card2.q && card2.a && !out.some((o) => similar(o.q, card2.q))) out.push(card2);
   }
   return out.slice(0, n);
@@ -26291,11 +28401,11 @@ async function generateTopicDeck(topic, n, lang, cfg) {
 function describeChanges(cards, budget) {
   let out = "";
   for (const c of [...cards].reverse()) {
-    const { more, ...base } = c;
-    for (const e of [base, ...more ?? []].reverse()) {
+    for (const e of [c, ...c.more ?? []].reverse()) {
+      if (e.rest) continue;
       const room = budget - out.length;
       if (room < 200) return out.trimEnd();
-      out += diffText(c.file, cardDiff(e), Math.min(1500, room - 5)) + "\n";
+      out += diffText(c.file, editDiff(e).filter((d) => !d.out), Math.min(1500, room - 5)) + "\n";
     }
   }
   return out.trimEnd();
@@ -26385,6 +28495,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
     if (fromWriter && !writing.busy) writing.seen = true;
   });
   const topic = useLine();
+  useDoneTyping(topic.isOpen, setTyping);
   const flippedAt = (0, import_react33.useRef)(0);
   (0, import_react33.useEffect)(() => {
     if (!cur || !cards.has(cur.id)) {
@@ -26470,15 +28581,15 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
         return;
       }
       if (input === "g") {
-        if (!st.review.length) return setMsg(t(lang, "ln_no_changes"));
-        const recent = st.review.slice(-8);
-        const same = !writing.busy && decks.find((d) => d.source === changesKey(recent));
-        if (same) {
+        const recent = st.review.filter((c) => !c.undone).slice(-8);
+        if (!recent.length) return setMsg(t(lang, "ln_no_changes"));
+        const same2 = !writing.busy && decks.find((d) => d.source === changesKey(recent));
+        if (same2) {
           update((s) => {
-            s.learnDeck = same.id;
+            s.learnDeck = same2.id;
           });
           setCur(null);
-          return setMsg(t(lang, "ln_same_changes", { t: tx(same.title, lang) }));
+          return setMsg(t(lang, "ln_same_changes", { t: tx(same2.title, lang) }));
         }
         return void run(() => generateCodebaseDeck(recent, 8, lang, cfg));
       }
@@ -26497,7 +28608,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
   );
   const deckTitle = deckId === "all" ? t(lang, "ln_all") : safeText(tx(decks.find((d) => d.id === deckId).title, lang));
   const due = dueCount(ids, st.srs, now);
-  const unseen = ids.filter((id) => !st.srs[id]).length;
+  const unseen2 = ids.filter((id) => !st.srs[id]).length;
   const item = cur ? cards.get(cur.id) : void 0;
   const hint2 = topic.value !== null ? t(lang, "note_hint") : item && flipped ? t(lang, "ln_rate") : item ? fit([t(lang, "ln_flip"), t(lang, "ln_flip_short")], width - 12) : fit([t(lang, "ln_keys"), t(lang, "ln_keys_short")], width - 12);
   useHint(setHint, hint2, active);
@@ -26514,7 +28625,7 @@ function Learn({ st, update, cfg, lang, active, blocked, width, now, setTyping, 
         " \xB7 ",
         t(lang, "ln_new"),
         " ",
-        unseen
+        unseen2
       ] })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Text, { children: " " }),
@@ -27034,9 +29145,9 @@ function solve(start, target, buttons, maxDepth = HINT_DEPTH, budget = HINT_BUDG
         if (parent.has(k)) continue;
         parent.set(k, [sk, i]);
         if (k === goal) {
-          const path23 = [];
-          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path23.push(at[1]);
-          return path23.reverse();
+          const path24 = [];
+          for (let at = parent.get(k); at[1] !== -1; at = parent.get(at[0])) path24.push(at[1]);
+          return path24.reverse();
         }
         if (left > 0 && Math.abs(r.length - target.length) <= left) next.push([r, k]);
       }
@@ -27177,7 +29288,7 @@ function replay(run) {
   }
   run.stack = s;
 }
-function undo(run) {
+function undo2(run) {
   if (run.solved || !run.prog.length) return false;
   run.prog.pop();
   replay(run);
@@ -27193,10 +29304,10 @@ function reset(run) {
 }
 function hint(run) {
   if (run.solved) return null;
-  const path23 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
-  if (!path23 || !path23.length) return null;
+  const path24 = solve(run.stack, run.puzzle.target, run.puzzle.buttons, HINT_DEPTH);
+  if (!path24 || !path24.length) return null;
   run.hints++;
-  return path23[0];
+  return path24[0];
 }
 function stars(puzzle, len, hints) {
   if (len <= puzzle.par && hints === 0) return 3;
@@ -28495,9 +30606,9 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
   const [resumed, setResumed] = (0, import_react35.useState)(null);
   const onScreen = (0, import_react35.useRef)(null);
   const leftover = run && run.mode === "daily" && !run.solved && run.day === dayBefore(today) ? run : null;
-  const kept = (r) => !!r?.day && (r.day === today || r.day === dayBefore(today) && (resumed === r.day || onScreen.current === r.day));
-  const live = run && !run.solved && (run.mode === "practice" || kept(run)) ? run : null;
-  const justSolved = run?.solved && (run.mode === "practice" || kept(run)) ? run : null;
+  const kept2 = (r) => !!r?.day && (r.day === today || r.day === dayBefore(today) && (resumed === r.day || onScreen.current === r.day));
+  const live = run && !run.solved && (run.mode === "practice" || kept2(run)) ? run : null;
+  const justSolved = run?.solved && (run.mode === "practice" || kept2(run)) ? run : null;
   onScreen.current = (live ?? justSolved)?.mode === "daily" ? (live ?? justSolved).day ?? null : null;
   const act = (fn) => update((s) => {
     const r = s.puzzle;
@@ -28545,7 +30656,7 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
           act((r) => void press(r, i));
           setMsg(null);
         } else if (key2.backspace || key2.delete) {
-          act((r) => void undo(r));
+          act((r) => void undo2(r));
           setMsg(null);
         } else if (input === "r") {
           act((r) => void reset(r));
@@ -29444,8 +31555,8 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const lastPick = run.today[run.today.length - 1];
   const moved = run.phase === "react" ? lastPick?.delta : run.shown;
   const baseRows = run.phase === "card" ? 1 + Math.max(nOpts, 1) : 3;
-  const [without, withHint] = [layoutFor(lines, baseRows), layoutFor(lines, baseRows + 1)];
-  const hintFits = !without.rows || without.size === withHint.size && without.place === withHint.place && without.rows === withHint.rows;
+  const [without2, withHint] = [layoutFor(lines, baseRows), layoutFor(lines, baseRows + 1)];
+  const hintFits = !without2.rows || without2.size === withHint.size && without2.place === withHint.place && without2.rows === withHint.rows;
   const hintInsight = run.phase === "card" && !insight && nOpts > 0 && hintFits;
   const belowRows = baseRows + (hintInsight ? 1 : 0);
   const below = run.phase === "card" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: allShown && card2 ? card2.options.map((o, i) => {
@@ -29762,8 +31873,8 @@ var init_Me = __esm({
 
 // src/phoneview.ts
 import http from "node:http";
-import fs17 from "node:fs";
-import path18 from "node:path";
+import fs18 from "node:fs";
+import path19 from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawn as spawn4 } from "node:child_process";
 function savePng(dir, png, now = /* @__PURE__ */ new Date()) {
@@ -29771,25 +31882,25 @@ function savePng(dir, png, now = /* @__PURE__ */ new Date()) {
   const two = (n) => String(n).padStart(2, "0");
   const stamp3 = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
   try {
-    fs17.mkdirSync(dir, { recursive: true });
-    let file = path18.join(dir, `iPhone-${stamp3}.png`);
-    for (let i = 2; fs17.existsSync(file); i++) file = path18.join(dir, `iPhone-${stamp3}-${i}.png`);
-    fs17.writeFileSync(file, png);
+    fs18.mkdirSync(dir, { recursive: true });
+    let file = path19.join(dir, `iPhone-${stamp3}.png`);
+    for (let i = 2; fs18.existsSync(file); i++) file = path19.join(dir, `iPhone-${stamp3}-${i}.png`);
+    fs18.writeFileSync(file, png);
     return file;
   } catch {
     return null;
   }
 }
-function findBrowser(env2 = process.env, exists2 = (p) => fs17.existsSync(p)) {
+function findBrowser(env2 = process.env, exists2 = (p) => fs18.existsSync(p)) {
   const pf = env2.ProgramFiles || "C:\\Program Files";
   const pf86 = env2["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
   const local = env2.LOCALAPPDATA || "";
   const list = [
-    path18.win32.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
-    path18.win32.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
-    local && path18.win32.join(local, "Google", "Chrome", "Application", "chrome.exe"),
-    path18.win32.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
-    path18.win32.join(pf, "Microsoft", "Edge", "Application", "msedge.exe")
+    path19.win32.join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+    path19.win32.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+    local && path19.win32.join(local, "Google", "Chrome", "Application", "chrome.exe"),
+    path19.win32.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+    path19.win32.join(pf, "Microsoft", "Edge", "Application", "msedge.exe")
   ];
   return list.find((p) => p && exists2(p)) || void 0;
 }
@@ -30026,22 +32137,22 @@ var init_phoneview = __esm({
         const prefix = `/${this.token}/`;
         if (!url.pathname.startsWith(prefix)) return refuse(404);
         const name = url.pathname.slice(prefix.length);
-        const common = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
+        const common2 = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
         if (req.method === "GET" && name === "") {
           res.writeHead(200, {
-            ...common,
+            ...common2,
             "Content-Type": "text/html; charset=utf-8",
             "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'"
           });
           return void res.end(PAGE_HTML);
         }
         if (req.method === "GET" && name === "view.js") {
-          res.writeHead(200, { ...common, "Content-Type": "text/javascript; charset=utf-8" });
+          res.writeHead(200, { ...common2, "Content-Type": "text/javascript; charset=utf-8" });
           return void res.end(PAGE_JS);
         }
         if (req.method === "GET" && GETS.has(name)) return this.pass(req, res, "GET", name);
         if (req.method === "GET" && name === "events") {
-          res.writeHead(200, { ...common, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
+          res.writeHead(200, { ...common2, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
           res.write(": cowait\n\n");
           this.pages.add(res);
           res.on("close", () => this.pages.delete(res));
@@ -30057,7 +32168,7 @@ var init_phoneview = __esm({
           });
           req.on("end", () => {
             this.shots.get(url.searchParams.get("id") ?? "")?.(size ? Buffer.concat(chunks) : null);
-            res.writeHead(204, common);
+            res.writeHead(204, common2);
             res.end();
           });
           return;
@@ -30081,7 +32192,7 @@ var init_phoneview = __esm({
               this.inset = inset;
               for (const w of this.waiters.splice(0)) w(inset);
             }
-            res.writeHead(204, common);
+            res.writeHead(204, common2);
             res.end();
           });
           return;
@@ -30558,10 +32669,10 @@ canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outlin
 });
 
 // src/phone.ts
-import fs18 from "node:fs";
+import fs19 from "node:fs";
 import net from "node:net";
 import os8 from "node:os";
-import path19 from "node:path";
+import path20 from "node:path";
 import { execFile as execFile2, spawn as spawn5 } from "node:child_process";
 function toolFor(kind, platform2 = process.platform) {
   if (kind === "android") return "scrcpy";
@@ -30580,16 +32691,16 @@ function findPane(given, home2 = os8.homedir(), folders2 = []) {
   if (given) return paneAt(given).path;
   return newestPane([
     ...folders2,
-    path19.join(home2, "Downloads"),
-    path19.join(home2, "Desktop"),
-    path19.join(process.env.LOCALAPPDATA ?? path19.join(home2, "AppData", "Local"), "Programs", "Pane")
+    path20.join(home2, "Downloads"),
+    path20.join(home2, "Desktop"),
+    path20.join(process.env.LOCALAPPDATA ?? path20.join(home2, "AppData", "Local"), "Programs", "Pane")
   ]);
 }
 function shellFolders(run) {
   if (!run) return folders ??= shellFolders(runCmd);
   const encoded = Buffer.from(FOLDERS_PS, "utf16le").toString("base64");
   return run(systemExe("powershell"), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], 1e4).then(
-    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path19.win32.isAbsolute(l5)) : []
+    (r) => r.ok ? r.out.split(/\r?\n/).map((l5) => l5.trim()).filter((l5) => path20.win32.isAbsolute(l5)) : []
   );
 }
 function newestPane(dirs) {
@@ -30597,15 +32708,15 @@ function newestPane(dirs) {
   for (const dir of dirs) {
     let names = [];
     try {
-      names = fs18.readdirSync(dir);
+      names = fs19.readdirSync(dir);
     } catch {
       continue;
     }
     for (const n of names) {
       if (!PANE_NAME.test(n)) continue;
-      const p = path19.join(dir, n);
+      const p = path20.join(dir, n);
       try {
-        const st = fs18.statSync(p);
+        const st = fs19.statSync(p);
         if (st.isFile() && (!best || st.mtimeMs > best.t)) best = { p, t: st.mtimeMs };
       } catch {
       }
@@ -30616,7 +32727,7 @@ function newestPane(dirs) {
 function paneAt(p) {
   let st;
   try {
-    st = fs18.statSync(p);
+    st = fs19.statSync(p);
   } catch {
     return { why: "none" };
   }
@@ -30629,27 +32740,27 @@ function paneAt(p) {
 function findBin(name) {
   const win = process.platform === "win32";
   const exe = win ? `${name}.exe` : name;
-  const extra = win ? [path19.join(process.env.LOCALAPPDATA ?? path19.join(os8.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links")] : ["/opt/homebrew/bin", "/usr/local/bin", "/snap/bin"];
+  const extra = win ? [path20.join(process.env.LOCALAPPDATA ?? path20.join(os8.homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Links")] : ["/opt/homebrew/bin", "/usr/local/bin", "/snap/bin"];
   const cur = process.env.PATH ?? process.env.Path ?? "";
-  const found = onPath(exe, { ...process.env, PATH: [cur, ...extra].filter(Boolean).join(path19.delimiter) });
+  const found = onPath(exe, { ...process.env, PATH: [cur, ...extra].filter(Boolean).join(path20.delimiter) });
   if (!found) return void 0;
   try {
-    return fs18.statSync(found).isFile() ? found : void 0;
+    return fs19.statSync(found).isFile() ? found : void 0;
   } catch (e) {
     return win && e?.code === "EACCES" ? found : void 0;
   }
 }
 function appleApp() {
-  const local = process.env.LOCALAPPDATA ?? path19.join(os8.homedir(), "AppData", "Local");
+  const local = process.env.LOCALAPPDATA ?? path20.join(os8.homedir(), "AppData", "Local");
   try {
-    const names = fs18.readdirSync(path19.join(local, "Packages"));
+    const names = fs19.readdirSync(path20.join(local, "Packages"));
     const devices = names.find((n) => /^AppleInc\.AppleDevices_[a-z0-9]+$/i.test(n));
     if (devices) return `shell:AppsFolder\\${devices}!App`;
     if (names.some((n) => /^AppleInc\.iTunes_/i.test(n))) return "";
   } catch {
   }
-  const common = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
-  if (exists(path19.join(common, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
+  const common2 = process.env.CommonProgramFiles ?? "C:\\Program Files\\Common Files";
+  if (exists(path20.join(common2, "Apple", "Mobile Device Support")) || exists("C:\\Program Files\\iTunes\\iTunes.exe")) return "";
   return void 0;
 }
 function appleService() {
@@ -30679,11 +32790,11 @@ function readAdb(out) {
 function findAdb(scrcpy, platform2 = process.platform, home2 = os8.homedir()) {
   const name = platform2 === "win32" ? "adb.exe" : "adb";
   try {
-    const sibling = scrcpy && path19.join(path19.dirname(fs18.realpathSync(scrcpy)), name);
+    const sibling = scrcpy && path20.join(path20.dirname(fs19.realpathSync(scrcpy)), name);
     if (sibling && exists(sibling)) return sibling;
   } catch {
   }
-  const sdk = path19.join(home2, "Library", "Android", "sdk", "platform-tools", name);
+  const sdk = path20.join(home2, "Library", "Android", "sdk", "platform-tools", name);
   if (platform2 === "darwin" && exists(sdk)) return sdk;
   return findBin("adb");
 }
@@ -30863,7 +32974,7 @@ var init_phone = __esm({
     XDOTOOL_COMMAND = "sudo apt install xdotool";
     exists = (p) => {
       try {
-        return fs18.existsSync(p);
+        return fs19.existsSync(p);
       } catch {
         return false;
       }
@@ -30918,7 +33029,7 @@ var init_phone = __esm({
       /** The panel's language, for the viewer's few words. */
       lang = "en";
       /** Windows + Pane: the window that shows just the iPhone's screen on the tab, once Pane mirrors it. */
-      paneViewer = () => process.platform === "win32" && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path19.join(dataDir(), "phone-window") }) : null;
+      paneViewer = () => process.platform === "win32" && findBrowser() ? new PhoneViewer({ lang: this.lang, profile: path20.join(dataDir(), "phone-window") }) : null;
       /** Whether Cowait can show the iPhone in its own window here (Windows, with Chrome or Edge). */
       viewable = () => process.platform === "win32" && !!findBrowser();
       /** Whether Pane mirrors the phone, and asking it to start. */
@@ -31059,8 +33170,8 @@ var init_phone = __esm({
       }
       /** Where screenshots go: Pictures/Cowait, or the data folder where there is no Pictures folder. */
       shotDir = () => {
-        const pics = path19.join(os8.homedir(), "Pictures");
-        return fs18.existsSync(pics) ? path19.join(pics, "Cowait") : path19.join(dataDir(), "screenshots");
+        const pics = path20.join(os8.homedir(), "Pictures");
+        return fs19.existsSync(pics) ? path20.join(pics, "Cowait") : path20.join(dataDir(), "screenshots");
       };
       /** The iPhone's screen as it shows now, saved as a PNG: the file, or null. */
       async shot(dir = this.shotDir()) {
@@ -31303,6 +33414,7 @@ function Phone({ cfg, lang, active, blocked, width, height, setHint, setCfg, set
   const [pick3, setPick] = (0, import_react40.useState)("iphone");
   const [env2, setEnv] = (0, import_react40.useState)(null);
   const line = useLine();
+  useDoneTyping(line.isOpen, setTyping);
   const tool = kind ? toolFor(kind) : null;
   const w = width - 1;
   (0, import_react40.useEffect)(() => {
@@ -31559,10 +33671,10 @@ __export(App_exports, {
   toastLines: () => toastLines
 });
 import os10 from "node:os";
-import path20 from "node:path";
+import path21 from "node:path";
 function projectFolder(cwd2, home2 = os10.homedir()) {
-  const dir = path20.resolve(cwd2);
-  return path20.parse(dir).root !== dir && normPath(dir) !== normPath(path20.resolve(home2));
+  const dir = path21.resolve(cwd2);
+  return path21.parse(dir).root !== dir && normPath(dir) !== normPath(path21.resolve(home2));
 }
 function shortPath(p, room) {
   const home2 = os10.homedir();
@@ -31577,22 +33689,22 @@ function shortPath(p, room) {
 function mergeRewards(first2, queue, width) {
   if (first2.kind !== "reward") return { toast: first2, taken: 0 };
   let text = first2.text;
-  let taken = 0;
+  let taken2 = 0;
   for (const q2 of queue) {
     if (q2.kind !== "reward" || q2.color !== first2.color) break;
     const joined = `${text} \xB7 ${q2.text}`;
     if (wrapText(joined, width).length > 2) break;
     text = joined;
-    taken++;
+    taken2++;
   }
-  return { toast: { ...first2, text }, taken };
+  return { toast: { ...first2, text }, taken: taken2 };
 }
 function toastLines(text, width) {
   const lines = wrapText(text, width);
   if (lines.length <= TOAST_LINES) return lines;
-  const kept = lines.slice(0, TOAST_LINES);
-  kept[TOAST_LINES - 1] = splitByWidth(kept[TOAST_LINES - 1], width - 1)[0] + "\u2026";
-  return kept;
+  const kept2 = lines.slice(0, TOAST_LINES);
+  kept2[TOAST_LINES - 1] = splitByWidth(kept2[TOAST_LINES - 1], width - 1)[0] + "\u2026";
+  return kept2;
 }
 function useSize() {
   const { stdout } = use_stdout_default();
@@ -31614,7 +33726,7 @@ function noteTarget(s, here = process.cwd()) {
   }
   const [sid, pick3] = [...all].sort(([, a], [, b]) => Number(b.status !== "idle") - Number(a.status !== "idle") || b.lastAt - a.lastAt)[0];
   const many = new Set(all.map(([, x]) => normPath(x.cwd))).size > 1;
-  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path20.basename(pick3.cwd) : void 0 };
+  return { sid, cwd: pick3.cwd || void 0, dir: many && pick3.cwd ? path21.basename(pick3.cwd) : void 0 };
 }
 function Help({ lang, width }) {
   const h = helpContent(lang);
@@ -31737,8 +33849,16 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   const typingRef = (0, import_react41.useRef)(false);
   typingRef.current = typing2;
   const setTypingNow = (v) => {
+    const opens = v && !typingRef.current;
     typingRef.current = v;
     setTyping(v);
+    if (opens) toastQueue.current = toastQueue.current.filter((x) => x.kind !== "feedback");
+    if (opens && toastTimer.current) {
+      clearTimeout(toastTimer.current);
+      toastTimer.current = void 0;
+      if (toastRef.current?.kind === "reward") toastQueue.current.unshift(toastRef.current);
+      pump();
+    } else if (!v) setTimeout(() => aliveRef.current && pump(), 0);
   };
   const [hint2, setHint] = (0, import_react41.useState)("");
   const [focusTurn, setFocusTurn] = (0, import_react41.useState)(null);
@@ -31749,20 +33869,21 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   modeRef.current = mode;
   const pump = () => {
     if (toastTimer.current) return;
-    const head = toastQueue.current.shift();
+    const at = typingRef.current ? toastQueue.current.findIndex((x) => x.kind === "feedback") : 0;
+    const [head] = at < 0 ? [] : toastQueue.current.splice(at, 1);
     if (!head) {
       setToast(null);
       return;
     }
-    const { toast: next, taken } = mergeRewards(head, toastQueue.current, widthRef.current - 1);
-    toastQueue.current.splice(0, taken);
+    const { toast: next, taken: taken2 } = mergeRewards(head, toastQueue.current, widthRef.current - 1);
+    toastQueue.current.splice(0, taken2);
     setToast(next);
     toastTimer.current = setTimeout(
       () => {
         toastTimer.current = void 0;
         pump();
       },
-      next.kind === "reward" ? REWARD_MS + taken * 1e3 : FEEDBACK_MS
+      next.kind === "reward" ? REWARD_MS + taken2 * 1e3 : FEEDBACK_MS
     );
   };
   const aliveRef = (0, import_react41.useRef)(true);
@@ -31847,7 +33968,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
         if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
-        const dir = sig.cwd ? path20.basename(sig.cwd) : "";
+        const dir = sig.cwd ? path21.basename(sig.cwd) : "";
         const multi = Object.keys(s.sessions).length > 1;
         const files = turnByKey(s, sig.turn)?.files ?? 0;
         const waiting = pendingCards(s).filter((c) => c.turn === sig.turn).length;
@@ -31877,7 +33998,8 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
         setAlert({ kind: "attention", text: t(lang, "attention", { msg: sig.msg }, sig.agent ?? "claude") });
         ring();
       } else if (sig.type === "delivered") {
-        showToast(t(lang, sig.count > 1 ? "delivered_n" : "delivered_one", { n: sig.count }, sig.agent ?? "claude"), "cyan");
+        const text = t(lang, sig.count > 1 ? "delivered_n" : "delivered_one", { n: sig.count }, sig.agent ?? "claude");
+        pushToast({ text, color: "cyan", kind: typingRef.current ? "reward" : "feedback" });
       }
     }
   };
@@ -31993,7 +34115,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
         const next = chooseMode(ref.current, cfgRef.current, predictWait(ref.current.history));
         modeRef.current = next;
         setMode(next);
-      }, 1500);
+      }, justUndone() ? 8e3 : 1500);
       return () => clearTimeout(id);
     }
   }, [pending]);
@@ -32212,9 +34334,10 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   const footerLines = noteOpen ? 2 : Math.max(1, toastRows.length);
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
   const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : void 0;
-  const tipText = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : "";
   const closeW = lang === "zh" ? 10 : 9;
-  const tipLines = tipText ? wrapText(tipText, width - 1 - closeW).length + 1 : 0;
+  const tip = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : "";
+  const tipLines = tip ? wrapText(tip, width - 1 - closeW).length + 1 : 0;
+  const tipText = bodyH - tipLines >= MIN_BODY ? tip : "";
   tipShown.current = tipText ? mode : null;
   const neverHeard = st.offset === 0 && Object.keys(st.sessions).length === 0 && st.totals.turns === 0 && st.totals.cards === 0;
   const setup = !neverHeard ? null : !hooked ? inProject ? "hook" : "home" : demo ? null : "wait";
@@ -32229,7 +34352,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     active: overlay === null && !noteOpen && (!alert || typing2),
     blocked: note.isOpen,
     width,
-    height: bodyH - tipLines,
+    height: tipText ? bodyH - tipLines : bodyH,
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,
@@ -32331,7 +34454,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     ] }) : toast ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: toast.color, children: toastRows.join("\n") }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(HintBar, { hint: footer || " ", width: width - 1 })
   ] });
 }
-var import_react41, import_jsx_runtime15, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, TOAST_LINES, TIPS, inFight;
+var import_react41, import_jsx_runtime15, SAVE_EVERY_MS, FEEDBACK_MS, REWARD_MS, STALE_MS, TOAST_LINES, MIN_BODY, TIPS, inFight;
 var init_App2 = __esm({
   async "src/ui/App.tsx"() {
     "use strict";
@@ -32366,6 +34489,7 @@ var init_App2 = __esm({
     REWARD_MS = 3500;
     STALE_MS = 15e3;
     TOAST_LINES = 3;
+    MIN_BODY = 8;
     TIPS = { review: "tip_review", game: "tip_game", learn: "tip_learn", me: "tip_me" };
     inFight = (m, s) => m === "game" && (s.arcade === "dungeon" && (s.game?.phase === "battle" || s.game?.phase === "reward") || s.arcade === "friday" && (s.friday?.phase === "card" || s.friday?.phase === "react" || s.friday?.phase === "ending"));
   }
@@ -32377,8 +34501,24 @@ __export(demo_exports, {
   CWD: () => CWD,
   EDITS: () => EDITS,
   TITLES: () => TITLES2,
+  fakeUndo: () => fakeUndo,
   startDemo: () => startDemo
 });
+function patch(start, before, after) {
+  const [a, b] = [before.split("\n"), after.split("\n")];
+  let head = 0;
+  while (head < a.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const mark = (tag, lines) => lines.map((l5) => tag + l5);
+  return [
+    {
+      oldStart: start,
+      newStart: start,
+      lines: [...mark(" ", a.slice(0, head)), ...mark("-", a.slice(head, a.length - tail)), ...mark("+", b.slice(head, b.length - tail)), ...mark(" ", a.slice(a.length - tail))]
+    }
+  ];
+}
 function startDemo(speed = 1, lang = resolveLang(loadConfig())) {
   const sid = "demo";
   let turn = 0;
@@ -32402,6 +34542,8 @@ function startDemo(speed = 1, lang = resolveLang(loadConfig())) {
       [9e3, () => null]
     ];
   };
+  const realUndo = { ...undo };
+  Object.assign(undo, fakeUndo);
   let steps2 = turnSteps(0);
   let i = 0;
   const next = () => {
@@ -32428,10 +34570,11 @@ function startDemo(speed = 1, lang = resolveLang(loadConfig())) {
   next();
   return () => {
     stopped = true;
+    Object.assign(undo, realUndo);
     if (timer) clearTimeout(timer);
   };
 }
-var TITLES2, CWD, f, EDITS;
+var TITLES2, CWD, f, EDITS, fakeUndo;
 var init_demo = __esm({
   "src/demo.ts"() {
     "use strict";
@@ -32440,6 +34583,7 @@ var init_demo = __esm({
     init_feedback();
     init_config();
     init_i18n();
+    init_undo2();
     TITLES2 = {
       zh: ["\u7ED9\u4E0B\u5355\u63A5\u53E3\u52A0\u4E0A\u53C2\u6570\u6821\u9A8C\uFF0C\u652F\u4ED8\u91CD\u8BD5\u522B\u91CD\u590D\u6263\u6B3E", "\u8865\u4E0A\u8BA2\u5355\u63A5\u53E3\u7684\u6D4B\u8BD5\uFF0C\u987A\u4FBF\u5904\u7406\u7F13\u5B58\u96EA\u5D29", "\u6570\u636E\u5E93\u8FDE\u63A5\u6C60\u8C03\u5C0F\u4E00\u70B9\uFF0C\u91CD\u8BD5\u52A0\u4E0A\u9000\u907F"],
       en: ["Validate the order input and make payment retries safe", "Add tests for the orders API and fix the cache avalanche", "Shrink the DB pool and add backoff to retries"]
@@ -32450,33 +34594,30 @@ var init_demo = __esm({
       {
         file: f("src/routes/orders.ts"),
         kind: "edit",
-        hunks: [
-          {
-            old: "router.post('/orders', async (req, res) => {\n  const order = await db.orders.create(req.body);\n  res.json(order);\n});",
-            new: "router.post('/orders', async (req, res) => {\n  const parsed = OrderInput.safeParse(req.body);\n  if (!parsed.success) {\n    return res.status(400).json({ error: parsed.error.flatten() });\n  }\n  const order = await db.orders.create(parsed.data);\n  res.status(201).json(order);\n});"
-          }
-        ]
+        patch: patch(
+          12,
+          "router.post('/orders', async (req, res) => {\n  const order = await db.orders.create(req.body);\n  res.json(order);\n});",
+          "router.post('/orders', async (req, res) => {\n  const parsed = OrderInput.safeParse(req.body);\n  if (!parsed.success) {\n    return res.status(400).json({ error: parsed.error.flatten() });\n  }\n  const order = await db.orders.create(parsed.data);\n  res.status(201).json(order);\n});"
+        )
       },
       {
         // A follow-up edit to the same file: the panel folds it into the open card.
         file: f("src/routes/orders.ts"),
         kind: "edit",
-        hunks: [
-          {
-            old: "import { Router } from 'express';",
-            new: "import { Router } from 'express';\nimport { OrderInput } from '../schemas/order';"
-          }
-        ]
+        patch: patch(
+          1,
+          "import { Router } from 'express';",
+          "import { Router } from 'express';\nimport { OrderInput } from '../schemas/order';"
+        )
       },
       {
         file: f("src/services/payment.ts"),
         kind: "edit",
-        hunks: [
-          {
-            old: 'export async function charge(orderId: string, amount: number) {\n  return stripe.paymentIntents.create({ amount, currency: "sgd" });\n}',
-            new: 'export async function charge(orderId: string, amount: number) {\n  // Retries must not double-charge: reuse one key per order.\n  return stripe.paymentIntents.create(\n    { amount, currency: "sgd", metadata: { orderId } },\n    { idempotencyKey: `charge-${orderId}` },\n  );\n}'
-          }
-        ]
+        patch: patch(
+          18,
+          'export async function charge(orderId: string, amount: number) {\n  return stripe.paymentIntents.create({ amount, currency: "sgd" });\n}',
+          'export async function charge(orderId: string, amount: number) {\n  // Retries must not double-charge: reuse one key per order.\n  return stripe.paymentIntents.create(\n    { amount, currency: "sgd", metadata: { orderId } },\n    { idempotencyKey: `charge-${orderId}` },\n  );\n}'
+        )
       },
       {
         file: f("tests/orders.test.ts"),
@@ -32492,34 +34633,37 @@ var init_demo = __esm({
       {
         file: f("src/lib/cache.ts"),
         kind: "edit",
-        hunks: [
-          {
-            old: 'await redis.set(key, JSON.stringify(value), "EX", ttl);',
-            new: '// Spread expiries so hot keys do not all expire at once (cache avalanche).\nconst jitter = Math.floor(Math.random() * ttl * 0.1);\nawait redis.set(key, JSON.stringify(value), "EX", ttl + jitter);'
-          }
-        ]
+        patch: patch(
+          31,
+          'await redis.set(key, JSON.stringify(value), "EX", ttl);',
+          '// Spread expiries so hot keys do not all expire at once (cache avalanche).\nconst jitter = Math.floor(Math.random() * ttl * 0.1);\nawait redis.set(key, JSON.stringify(value), "EX", ttl + jitter);'
+        )
       },
       {
         file: f("src/db/pool.ts"),
         kind: "edit",
-        hunks: [
-          {
-            old: "export const pool = new Pool({\n  connectionString: process.env.DATABASE_URL,\n  max: 50,\n});",
-            new: "export const pool = new Pool({\n  connectionString: process.env.DATABASE_URL,\n  max: 10,\n  idleTimeoutMillis: 30_000,\n  connectionTimeoutMillis: 5_000,\n});"
-          }
-        ]
+        patch: patch(
+          4,
+          "export const pool = new Pool({\n  connectionString: process.env.DATABASE_URL,\n  max: 50,\n});",
+          "export const pool = new Pool({\n  connectionString: process.env.DATABASE_URL,\n  max: 10,\n  idleTimeoutMillis: 30_000,\n  connectionTimeoutMillis: 5_000,\n});"
+        )
       },
       {
         file: f("src/utils/retry.ts"),
         kind: "edit",
-        hunks: [
-          {
-            old: "for (let i = 0; i < tries; i++) {\n  try { return await fn(); } catch (e) { last = e; }\n}",
-            new: "for (let i = 0; i < tries; i++) {\n  try {\n    return await fn();\n  } catch (e) {\n    last = e;\n    await sleep(2 ** i * 100 + Math.random() * 100); // exponential backoff + jitter\n  }\n}"
-          }
-        ]
+        patch: patch(
+          7,
+          "for (let i = 0; i < tries; i++) {\n  try { return await fn(); } catch (e) { last = e; }\n}",
+          "for (let i = 0; i < tries; i++) {\n  try {\n    return await fn();\n  } catch (e) {\n    last = e;\n    await sleep(2 ** i * 100 + Math.random() * 100); // exponential backoff + jitter\n  }\n}"
+        )
       }
     ];
+    fakeUndo = {
+      look: () => ({ no: null, commit: true }),
+      apply: (card2) => ({ ok: true, undone: { file: fileOf(card2), copy: "", was: "", now: null }, before: "", after: null, committed: false }),
+      putBack: () => "ok",
+      lastCopy: () => null
+    };
   }
 });
 
@@ -32530,7 +34674,7 @@ __export(report_exports, {
   reportHtml: () => reportHtml,
   reportMarkdown: () => reportMarkdown
 });
-import path21 from "node:path";
+import path22 from "node:path";
 function buildReport(s, days, now = Date.now()) {
   const list = [];
   const end = new Date(now);
@@ -32545,7 +34689,7 @@ function buildReport(s, days, now = Date.now()) {
   const row = (dir) => {
     let r = byDir.get(dir);
     if (!r) {
-      r = { name: path21.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
+      r = { name: path22.basename(dir.replace(/\\/g, "/")) || dir, dir, turns: 0, files: 0, read: 0, flagged: 0, unread: 0, pending: 0 };
       byDir.set(dir, r);
     }
     return r;
@@ -32563,23 +34707,23 @@ function buildReport(s, days, now = Date.now()) {
     else r.unread++;
   }
   const files = sum((d) => d.files);
-  const read2 = sum((d) => d.reviewed + d.flagged);
+  const read3 = sum((d) => d.reviewed + d.flagged);
   const projects = [...byDir.values()].filter((p) => p.files > 0).sort((a, b) => b.files - a.files);
-  const kept = projects.reduce((n, p) => n + p.files, 0);
+  const kept2 = projects.reduce((n, p) => n + p.files, 0);
   return {
     from,
     to: list[list.length - 1].day,
     days: list,
     turns: sum((d) => d.turns),
     files,
-    read: read2,
+    read: read3,
     flagged: sum((d) => d.flagged),
     notes: sum((d) => d.notes),
     learned: sum((d) => d.learned),
     activeDays: list.filter((d) => d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0).length,
-    coverage: files > 0 ? Math.min(1, read2 / files) : null,
+    coverage: files > 0 ? Math.min(1, read3 / files) : null,
     projects,
-    projectsKept: kept < files ? { kept, of: files } : null,
+    projectsKept: kept2 < files ? { kept: kept2, of: files } : null,
     level: levelInfo(s.xp).level,
     bestStreak: s.bestStreak
   };
@@ -32627,10 +34771,10 @@ function dailyChart(r, x) {
   const every = Math.ceil(r.days.length / MAX_DATES);
   const ticks = [0, top / 2, top].map((v) => `<div class="tick${v ? "" : " base"}" style="top:${PLOT_PX - px(v)}px"><span>${v}</span></div>`).join("");
   const cols = r.days.map((d, i) => {
-    const read2 = Math.min(d.reviewed + d.flagged, d.files);
+    const read3 = Math.min(d.reviewed + d.flagged, d.files);
     const seg = (n, cls) => n ? `<div class="bar ${cls}" style="height:${px(n)}px"></div>` : "";
     const date = (r.days.length - 1 - i) % every === 0 ? d.day.slice(5).replace("-", "/") : "";
-    return `<div class="col" title="${esc(x.tip(d.day, d.files, d.reviewed + d.flagged))}"><div class="stack">${seg(d.files - read2, "unread")}${seg(read2, "read")}</div><span class="x">${date}</span></div>`;
+    return `<div class="col" title="${esc(x.tip(d.day, d.files, d.reviewed + d.flagged))}"><div class="stack">${seg(d.files - read3, "unread")}${seg(read3, "read")}</div><span class="x">${date}</span></div>`;
   }).join("");
   return `<figure class="chart" role="img" aria-label="${esc(x.chart)}"><div class="plot">${ticks}<div class="cols">${cols}</div></div></figure>
 <div class="legend"><i style="background:var(--read)"></i>${esc(x.read)}<i style="background:var(--files)"></i>${esc(x.unreadPart)}</div>
@@ -32711,7 +34855,7 @@ var init_report = __esm({
         kept: (n, m) => `\u53EA\u7EDF\u8BA1\u8FD8\u4FDD\u7559\u7740\u7684\u6700\u8FD1 ${n} \u4E2A\u6539\u52A8\uFF08\u8FD9\u6BB5\u65F6\u95F4\u5171 ${m} \u4E2A\uFF09`,
         learned: "\u5237\u5361",
         active: "\u6709\u6548\u5929\u6570",
-        tip: (day, files, read2) => `${day}\uFF1A\u6539\u4E86 ${files} \u4E2A\u6587\u4EF6\uFF0C\u8BA4\u771F\u770B\u8FC7 ${read2} \u4E2A`,
+        tip: (day, files, read3) => `${day}\uFF1A\u6539\u4E86 ${files} \u4E2A\u6587\u4EF6\uFF0C\u8BA4\u771F\u770B\u8FC7 ${read3} \u4E2A`,
         chart: "\u6BCF\u5929 Claude \u6539\u4E86\u591A\u5C11\u6587\u4EF6\uFF0C\u5176\u4E2D\u4F60\u8BA4\u771F\u770B\u8FC7\u591A\u5C11\uFF1B\u5177\u4F53\u6570\u5B57\u5728\u4E0B\u9762\u7684\u8868\u91CC",
         table: "\u6309\u5929\u770B\u6570\u5B57",
         unreadPart: "\u6CA1\u8BA4\u771F\u770B",
@@ -32736,7 +34880,7 @@ var init_report = __esm({
         kept: (n, m) => `Based on the latest ${n} changes still kept (${m} in this period)`,
         learned: "Flashcards",
         active: "Active days",
-        tip: (day, files, read2) => `${day}: ${files} files changed, ${read2} read`,
+        tip: (day, files, read3) => `${day}: ${files} files changed, ${read3} read`,
         chart: "Files Claude changed each day, and how many of them you read; the numbers are in the table below",
         table: "The numbers, day by day",
         unreadPart: "Not read",
@@ -32765,10 +34909,10 @@ init_economy();
 init_install();
 init_agents();
 init_tools();
-import fs19 from "node:fs";
+import fs20 from "node:fs";
 import os11 from "node:os";
-import path22 from "node:path";
-import { spawn as spawn6, spawnSync as spawnSync4 } from "node:child_process";
+import path23 from "node:path";
+import { spawn as spawn6, spawnSync as spawnSync5 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 
 // src/statusline.ts
@@ -32799,404 +34943,36 @@ init_paths();
 init_fsutil();
 init_agents();
 init_events();
+init_shelledits();
+init_feedback();
 import fs11 from "node:fs";
 import { pathToFileURL } from "node:url";
 import path13 from "node:path";
-
-// src/shelledits.ts
-init_exepath();
-init_events();
-init_paths();
-init_fsutil();
-import fs9 from "node:fs";
-import path11 from "node:path";
-import { spawnSync as spawnSync3 } from "node:child_process";
-import { createHash as createHash2 } from "node:crypto";
-var MAX_SHELL_FILES = 40;
-var SLACK_MS = 1500;
-var GIT_TIMEOUT_MS = 2500;
-var GIT_BUDGET_MS = 3200;
-var SLOW_WINDOW_MS = 36e5;
-var MAX_NESTED = 3;
-var MAX_STATUS = 2e3;
-var MAX_NEW_BYTES = 256 * 1024;
-var READERS = new Set(
-  [
-    "ls",
-    "dir",
-    "cat",
-    "type",
-    "head",
-    "tail",
-    "less",
-    "more",
-    "grep",
-    "egrep",
-    "fgrep",
-    "rg",
-    "ag",
-    "ack",
-    "fd",
-    "wc",
-    "echo",
-    "printf",
-    "pwd",
-    "cd",
-    "pushd",
-    "popd",
-    "which",
-    "where",
-    "whoami",
-    "hostname",
-    "date",
-    "env",
-    "printenv",
-    "tree",
-    "stat",
-    "file",
-    "du",
-    "df",
-    "sort",
-    "uniq",
-    "cut",
-    "tr",
-    "jq",
-    "diff",
-    "cmp",
-    "sleep",
-    "true",
-    "false",
-    "test",
-    "[",
-    "basename",
-    "dirname",
-    "realpath",
-    "readlink",
-    "nl",
-    "column",
-    "od",
-    "xxd",
-    "hexdump",
-    "md5sum",
-    "sha1sum",
-    "sha256sum",
-    "ps",
-    "tasklist",
-    "uname",
-    "id",
-    "exit",
-    "sed",
-    "find",
-    "git",
-    // PowerShell (not ForEach-Object / %: `% Delete` calls a method on every file)
-    "get-childitem",
-    "gci",
-    "get-content",
-    "gc",
-    "select-string",
-    "sls",
-    "test-path",
-    "get-item",
-    "gi",
-    "get-location",
-    "gl",
-    "write-output",
-    "write-host",
-    "measure-object",
-    "select-object",
-    "where-object",
-    "sort-object",
-    "format-table",
-    "format-list",
-    "out-string",
-    "resolve-path",
-    "get-command",
-    "gcm",
-    "get-process",
-    "gps",
-    "get-date",
-    "set-location",
-    "sl",
-    "get-filehash",
-    "get-itemproperty",
-    "split-path",
-    "join-path",
-    "out-null",
-    "out-host",
-    "?"
-  ].map((x) => x.toLowerCase())
-);
-var GIT_READERS = /* @__PURE__ */ new Set(["status", "log", "diff", "show", "rev-parse", "ls-files", "ls-tree", "blame", "grep", "describe", "shortlog", "reflog", "remote", "fetch", "branch", "tag", "cat-file", "rev-list", "merge-base", "config", "help", "version", "whatchanged"]);
-var PLAIN_SED = /^(['"]?)(?:(?:(?:\d+|\$)(?:,(?:\d+|\$))?|\/[^/\\]*\/)?[pdq=]|s\/(?:[^/\\]|\\.)*\/(?:[^/\\]|\\.)*\/[gpI\d]*)\1$/;
-var operands = (args) => args.filter((w) => !w.startsWith("-"));
-var WRITES_WITH = {
-  fd: (args) => args.some((w) => /^-[a-z]*x|^--exec/i.test(w)),
-  // -x, -X: a command for every file found
-  git: (args) => {
-    const sub = operands(args)[0] ?? "";
-    if (!GIT_READERS.has(sub) || args.some((w) => w.startsWith("--output"))) return true;
-    if (sub === "config" && args.some((w) => w === "-f" || w === "--file" || w.startsWith("--file="))) return true;
-    return false;
-  },
-  // `w out.txt`, `s/a/b/w out.txt` and GNU's `e` hide in the script itself: only the plain forms are sure to read.
-  sed: (args) => args.some((w) => w.startsWith("-") && !/^-[nEru]+$/.test(w)) || !PLAIN_SED.test(operands(args)[0] ?? ""),
-  find: (args) => args.some((w) => /^-(delete|exec|execdir|ok|fprint|fls)/.test(w)),
-  sort: (args) => args.some((w) => /^-[a-z]*o|^--output/i.test(w)),
-  tree: (args) => args.includes("-o"),
-  uniq: (args) => operands(args).length > 1,
-  // uniq IN OUT
-  xxd: (args) => operands(args).length > 1
-  // xxd IN OUT
-};
-var HARMLESS_REDIRECT = /\d?>\s*(?:&\s*\d|\/dev\/null|\$null|nul\b)/gi;
-function readOnlyCommand(command) {
-  const cmd = command.replace(HARMLESS_REDIRECT, " ");
-  if (!cmd.trim() || /[>`{]|\$\(/.test(cmd)) return false;
-  for (const part of cmd.split(/&&|\|\||[;|&\n]/)) {
-    const words2 = part.trim().split(/\s+/).filter(Boolean);
-    while (words2.length && /^(?:\w+=.*|command|time|env|-i|--ignore-environment)$/.test(words2[0])) words2.shift();
-    if (!words2.length) continue;
-    const [w0, ...rest] = words2;
-    const name = w0.toLowerCase().replace(/^.*[\\/]/, "").replace(/\.exe$/, "");
-    if (!READERS.has(name) || WRITES_WITH[name]?.(rest)) return false;
-  }
-  return true;
-}
-function gitRoot(dir) {
-  let d = path11.resolve(dir);
-  for (; ; ) {
-    if (fs9.existsSync(path11.join(d, ".git"))) return d;
-    const up = path11.dirname(d);
-    if (up === d) return null;
-    d = up;
-  }
-}
-function gitCommand() {
-  if (process.platform !== "win32") return "git";
-  const exe = onPath("git");
-  return exe && /\.(exe|com)$/i.test(exe) ? exe : null;
-}
-function parseStatus(out) {
-  const list = [];
-  for (const e of out.split("\0")) {
-    if (e.length < 4) continue;
-    const xy = e.slice(0, 2);
-    if (xy.includes("D")) continue;
-    list.push({ rel: e.slice(3), untracked: xy === "??" });
-  }
-  return list;
-}
-var unquote = (p) => p.replace(/\\(["\\])/g, "$1");
-function diffPath(line) {
-  let p = line.slice(4).trim();
-  if (p.startsWith('"') && p.endsWith('"')) p = unquote(p.slice(1, -1));
-  return p.replace(/^b\//, "");
-}
-function parseDiff(out, bases = /* @__PURE__ */ new Map()) {
-  const files = /* @__PURE__ */ new Map();
-  let hunks = null;
-  let cur = null;
-  let base = "";
-  const add = (file, what) => {
-    files.set(file, what);
-    if (base) bases.set(file, base);
-  };
-  for (const raw of out.split("\n")) {
-    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
-    if (line.startsWith("diff --git ")) {
-      hunks = null;
-      cur = null;
-      base = "";
-      continue;
-    }
-    const index = !hunks && /^index ([0-9a-f]+)\.\./.exec(line);
-    if (index) {
-      base = /^0+$/.test(index[1]) ? "" : index[1].slice(0, 12);
-      continue;
-    }
-    const bin = /^Binary files (?:"?a\/.*|\/dev\/null) and "?b\/(.*?)"? differ$/.exec(line);
-    if (bin && !hunks) {
-      add(unquote(bin[1]), "binary");
-      continue;
-    }
-    if (!cur && line.startsWith("+++ ")) {
-      if (line.startsWith("+++ /dev/null")) continue;
-      hunks = [];
-      add(diffPath(line), hunks);
-      continue;
-    }
-    const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-    if (h && hunks) {
-      cur = { oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] };
-      hunks.push(cur);
-      continue;
-    }
-    if (cur && /^[ +\-\\]/.test(line)) cur.lines.push(line);
-  }
-  return files;
-}
-var SNIFF_BYTES = 8192;
-function looksBinary(buf) {
-  if (buf.includes(0)) return true;
-  const text = new TextDecoder("utf-8").decode(buf, { stream: true });
-  let chars = 0;
-  let bad2 = 0;
-  for (const ch of text) {
-    const c = ch.codePointAt(0);
-    chars++;
-    if (c === 65533 || c === 127 || c < 32 && c !== 9 && c !== 10 && c !== 13) bad2++;
-  }
-  return bad2 > chars * 0.3;
-}
-function headIsBinary(file) {
-  let fd;
-  try {
-    fd = fs9.openSync(file, "r");
-    const buf = Buffer.alloc(SNIFF_BYTES);
-    return looksBinary(buf.subarray(0, fs9.readSync(fd, buf, 0, buf.length, 0)));
-  } catch {
-    return false;
-  } finally {
-    if (fd !== void 0) fs9.closeSync(fd);
-  }
-}
-function slowMarker(root) {
-  return path11.join(dataDir(), "slowgit", createHash2("sha1").update(path11.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
-}
-function recentTimeouts(root, now) {
-  const times = readJson(slowMarker(root), []);
-  return Array.isArray(times) ? times.filter((t2) => typeof t2 === "number" && now - t2 < SLOW_WINDOW_MS) : [];
-}
-var isSlow = (root, now) => recentTimeouts(root, now).length >= 2;
-function recordTimeout(root, now) {
-  try {
-    writeJsonAtomic(slowMarker(root), [...recentTimeouts(root, now), now]);
-  } catch {
-  }
-}
-function shellEdits(cwd2, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_MS) {
-  if (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0) return null;
-  if (readOnlyCommand(command)) return [];
-  const root = gitRoot(cwd2);
-  const git = root && gitCommand();
-  if (!root || !git) return null;
-  const ctx = { git, since: now - durationMs - SLACK_MS, now, timeoutMs, end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs) };
-  const found = editsIn(ctx, root, MAX_NESTED);
-  return found && found.slice(0, MAX_SHELL_FILES);
-}
-function plainRepo(dir) {
-  try {
-    const gitDir = path11.join(dir, ".git");
-    if (!fs9.lstatSync(gitDir).isDirectory()) return false;
-    return !/fsmonitor|filter|include|worktree\s*=|worktreeconfig/i.test(fs9.readFileSync(path11.join(gitDir, "config"), "utf8"));
-  } catch {
-    return false;
-  }
-}
-function editsIn(ctx, root, nestedMax, inner = false) {
-  if (isSlow(root, ctx.now)) return null;
-  const run = (args) => spawnSync3(ctx.git, ["-c", "core.quotepath=off", ...inner ? ["-c", "core.fsmonitor=false"] : [], ...args], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: Math.max(1, Math.min(ctx.timeoutMs, ctx.end - Date.now())),
-    windowsHide: true,
-    maxBuffer: 16 << 20,
-    // Never take index.lock: Claude may be running git at the same moment.
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" }
-  });
-  if (ctx.end - Date.now() < 100) return null;
-  const st = run(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
-  if (st.error || st.signal) {
-    recordTimeout(root, ctx.now);
-    return null;
-  }
-  if (st.status !== 0 || typeof st.stdout !== "string") return null;
-  const changed = [];
-  const nested = [];
-  for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
-    if (Date.now() > ctx.end) break;
-    if (s.untracked && s.rel.endsWith("/")) {
-      if (nested.length < nestedMax && plainRepo(path11.join(root, s.rel))) nested.push(path11.join(root, s.rel));
-      continue;
-    }
-    try {
-      const m = fs9.lstatSync(path11.join(root, s.rel));
-      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
-    } catch {
-    }
-  }
-  changed.sort((a, b) => b.mtime - a.mtime);
-  const shown = changed.slice(0, MAX_SHELL_FILES);
-  const tracked = shown.filter((c) => !c.untracked);
-  let diffs = /* @__PURE__ */ new Map();
-  const bases = /* @__PURE__ */ new Map();
-  const tooLarge = /* @__PURE__ */ new Set();
-  let noHead = false;
-  if (tracked.length) {
-    const diff2 = (files) => run(["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index", "--src-prefix=a/", "--dst-prefix=b/", "-U3", "HEAD", "--", ...files.map((c) => c.rel)]);
-    let d = diff2(tracked);
-    if (overflowed(d)) {
-      for (const c of tracked) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
-      const rest = tracked.filter((c) => !tooLarge.has(c.rel));
-      if (tooLarge.size > 0 && rest.length > 0) d = diff2(rest);
-      if (!tooLarge.size || !rest.length || overflowed(d)) {
-        for (const c of rest) tooLarge.add(c.rel);
-        d = { ...d, status: 0, stdout: "", error: void 0, signal: null };
-      }
-    }
-    if (d.status === 0 && typeof d.stdout === "string") diffs = parseDiff(d.stdout, bases);
-    else if (!d.error && !d.signal && run(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1) noHead = true;
-    else diffs = null;
-  }
-  const edits = [];
-  for (const c of shown) {
-    const info2 = c.untracked || noHead ? newFileEdit(root, c) : tooLarge.has(c.rel) ? { ...cardBase(root, c), noText: "large" } : diffs ? changedFileEdit(root, c, diffs.get(c.rel), bases.get(c.rel)) : null;
-    if (info2) edits.push(info2);
-  }
-  for (const dir of nested) {
-    if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...editsIn(ctx, dir, 0, true) ?? []);
-  }
-  return edits;
-}
-var overflowed = (r) => r.error?.code === "ENOBUFS";
-var cardBase = (root, c) => ({ file: safeText(path11.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) });
-function newFileEdit(root, c) {
-  const base = { ...cardBase(root, c), created: true };
-  if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
-  let buf;
-  try {
-    buf = fs9.readFileSync(path11.join(root, c.rel));
-  } catch {
-    return null;
-  }
-  if (looksBinary(buf.subarray(0, SNIFF_BYTES))) return { ...base, noText: "binary" };
-  const lines = buf.toString("utf8").split(/\r?\n/);
-  if (lines.length && lines[lines.length - 1] === "") lines.pop();
-  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l5) => "+" + l5) }]);
-}
-function changedFileEdit(root, c, hunks, against) {
-  const base = { ...cardBase(root, c), ...against ? { base: against } : {} };
-  if (hunks === "binary" || hunks?.length && headIsBinary(path11.join(root, c.rel))) return { ...base, noText: "binary" };
-  return hunks?.length ? withPatch(base, hunks) : null;
-}
-function withPatch(base, hunks) {
-  const cut = { add: 0, del: 0 };
-  const info2 = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
-  if (cut.add || cut.del) info2.clip = cut;
-  return info2;
-}
-
-// src/hook.ts
-init_feedback();
+import { createHash as createHash4 } from "node:crypto";
 var LOG_CAP = 8 * 1024 * 1024;
 function log(ev) {
   try {
     const file = paths.events();
-    appendLine(file, JSON.stringify(ev));
+    for (const e of inLines(ev)) appendLine(file, JSON.stringify(e));
     if (fs11.statSync(file).size > LOG_CAP) fs11.renameSync(file, paths.eventsPrev());
   } catch {
   }
+}
+var LINE_MAX = 1024 * 1024;
+function inLines(ev) {
+  if (ev.k !== "tool" || !ev.edits) return [ev];
+  const out = [{ ...ev, edits: [] }];
+  let size = 0;
+  for (const e of ev.edits) {
+    const more = JSON.stringify(e).length;
+    if (size && size + more > LINE_MAX) {
+      out.push({ ...ev, bash: void 0, edits: [] });
+      size = 0;
+    }
+    out[out.length - 1].edits.push(e);
+    size += more;
+  }
+  return out;
 }
 function tryTo(fn) {
   try {
@@ -33229,6 +35005,38 @@ function forgetMarks(now) {
     }
   });
 }
+var MAX_BEFORE = 4 * 1024 * 1024;
+var NEW_MS = 6e4;
+function forUndo(edit, from, at) {
+  if (edit.odd) return;
+  let now = null;
+  try {
+    const st = fs11.statSync(edit.file);
+    if (edit.created && at - st.birthtimeMs > NEW_MS) edit.created = edit.left = void 0;
+    if (st.size <= MAX_BEFORE) now = fs11.readFileSync(edit.file);
+  } catch {
+  }
+  const resp = from?.tool_response;
+  const was = resp?.originalFile ?? resp?.original_file;
+  const known2 = typeof was === "string";
+  const found = now && now.toString("utf8");
+  if (!edit.created) {
+    const said = known2 ? [false, true].map((whole) => leaves(String(from?.tool_name), from?.tool_input, resp, was, whole)) : [found];
+    const text = said.find((s) => s !== null && found !== null && plain(s) === plain(found)) ?? said[0];
+    if (!edit.patch) pinDown(edit, text, !known2);
+    if (text !== null && !edit.left && (known2 || !edit.patch)) {
+      edit.left = textDigest(text);
+      if (known2) edit.from = textDigest(was);
+    }
+  }
+  if (!now || found === null || textDigest(found) !== edit.left) return;
+  edit.whole = { now: createHash4("sha1").update(now).digest("hex") };
+  if (isExact(edit) || edit.created || !known2 || was.length > MAX_BEFORE || was.includes("\uFFFD")) return;
+  if (found.startsWith("\uFEFF") && !was.startsWith("\uFEFF")) return;
+  tryTo(() => {
+    edit.whole.was = path13.basename(keepCopy("before", path13.basename(edit.file), was));
+  });
+}
 function hookConfig() {
   const { value: c, broken } = readEdited(paths.config());
   return { relay: c?.feedback !== false, titles: !broken && c?.promptTitles !== false };
@@ -33253,6 +35061,10 @@ function hookReply(raw, now = Date.now(), agent = "claude") {
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
   if (ev && agent !== "claude") ev.a = agent;
+  if (ev?.k === "tool" && !SHELL_TOOLS.has(ev.tool)) {
+    if (ev.edit) tryTo(() => forUndo(ev.edit, p.edits?.length === 1 ? p.edits[0] : p, now));
+    else for (const e of ev.edits ?? []) tryTo(() => forUndo(e, null, now));
+  }
   const phase = (x) => conversation && !inSubagent && writeMark(conversation, x, now);
   if (ev?.k === "tool" && (name === "PostToolUse" || name === "PostToolUseFailure") && SHELL_TOOLS.has(ev.tool) && cwd2) {
     tryTo(() => {
@@ -33440,8 +35252,8 @@ function binaryPlace(o) {
   const home2 = o.home ?? os5.homedir();
   const fallback = platform2 === "win32" ? p.join(env2.LOCALAPPDATA || p.join(home2, "AppData", "Local"), "Programs", "cowait") : p.join(home2, ".cowait", "bin");
   const dir = p.dirname(exe);
-  const same = platform2 === "win32" ? p.resolve(dir).toLowerCase() === p.resolve(fallback).toLowerCase() : p.resolve(dir) === p.resolve(fallback);
-  return { platform: platform2, exe, dir, isDefault: same, name: p.basename(exe) };
+  const same2 = platform2 === "win32" ? p.resolve(dir).toLowerCase() === p.resolve(fallback).toLowerCase() : p.resolve(dir) === p.resolve(fallback);
+  return { platform: platform2, exe, dir, isDefault: same2, name: p.basename(exe) };
 }
 function replacesInPlace(o = {}) {
   const b = binaryPlace(o);
@@ -33505,8 +35317,8 @@ async function letGoOfPhone() {
 async function panelOnce(opts) {
   const home2 = process.env.COWAIT_HOME;
   if (opts.demo) {
-    const demoHome = path22.join(dataDir(), "demo");
-    fs19.rmSync(demoHome, { recursive: true, force: true });
+    const demoHome = path23.join(dataDir(), "demo");
+    fs20.rmSync(demoHome, { recursive: true, force: true });
     ensureDir(demoHome);
     process.env.COWAIT_HOME = demoHome;
   }
@@ -33518,14 +35330,15 @@ async function panelOnce(opts) {
     process.exit(1);
   }
   tightenDataDir();
-  let opened;
+  forgetOldCopies();
+  let opened2;
   try {
-    opened = openState();
+    opened2 = openState();
   } catch (e) {
     releaseLock();
     throw e;
   }
-  const { state, recovered } = opened;
+  const { state, recovered } = opened2;
   const restoredNote = recovered ? t(lang, recovered.from === "backup" ? "state_restored" : "state_reset") : "";
   if (recovered) console.error(`${restoredNote}${recovered.kept ? `: ${recovered.kept}` : ""}`);
   if (opts.demo) state.onboarded = true;
@@ -33537,7 +35350,7 @@ async function panelOnce(opts) {
   const refreshed = opts.demo || isTrial() ? [] : refreshTools();
   const hookedIn = opts.demo ? [] : hookedTools();
   const hooked = hookedIn.length > 0;
-  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs19.existsSync(paths.events());
+  const everConnected = state.totals.turns > 0 || state.totals.cards > 0 || fs20.existsSync(paths.events());
   const setupHint = !opts.demo && !hooked && !everConnected;
   const [{ render: render2 }, React24, { App: App3 }] = await Promise.all([init_build2().then(() => build_exports), Promise.resolve().then(() => __toESM(require_react(), 1)), init_App2().then(() => App_exports)]);
   let stopDemo;
@@ -33620,7 +35433,7 @@ ${t(lang, "crashed")}`);
   return result2;
 }
 async function checkUpdateCached(lang) {
-  const file = path22.join(dataDir(), "update.json");
+  const file = path23.join(dataDir(), "update.json");
   const cache3 = readJson(file, {});
   let latest = cache3.latest ?? null;
   if (!cache3.at || Date.now() - cache3.at > 24 * 60 * 60 * 1e3) {
@@ -33649,9 +35462,9 @@ ${r.from} \u2013 ${r.to}: Claude worked ${r.turns} turns and changed ${r.files} 
   );
   const md = flag(args, "--md");
   const body2 = md ? reportMarkdown2(r, lang, version()) : reportHtml2(r, lang, version());
-  const out = opt(args, "--out") ?? path22.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
-  ensureDir(path22.dirname(out));
-  fs19.writeFileSync(out, body2);
+  const out = opt(args, "--out") ?? path23.join(dataDir(), "reports", `cowait-report-${r.to}.${md ? "md" : "html"}`);
+  ensureDir(path23.dirname(out));
+  fs20.writeFileSync(out, body2);
   ok(zh ? `\u62A5\u544A\u5DF2\u4FDD\u5B58\uFF1A${out}` : `Report saved: ${out}`);
   console.log("");
 }
@@ -33687,7 +35500,7 @@ async function cmdInstall(args, lang) {
     const file = toolSettingsPath(id, scope);
     const st = toolStatus(id, scope);
     const events = [...st.installed, ...st.missing, ...st.later];
-    info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs19.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
+    info(`${zh ? "\u4FEE\u6539" : "edit"} ${file}${fs20.existsSync(file) ? "" : zh ? "\uFF08\u4E0D\u5B58\u5728\uFF0C\u4F1A\u65B0\u5EFA\uFF09" : " (does not exist yet, will be created)"}`);
     info(
       zh ? `\u6DFB\u52A0 ${events.length} \u6761 hooks\uFF08${events.join(" / ")}\uFF09\uFF0C` + (scope === "user" ? `\u5BF9\u8FD9\u53F0\u7535\u8111\u4E0A\u6240\u6709\u9879\u76EE\u7684 ${AGENTS[id].product} \u751F\u6548` : "\u53EA\u5BF9\u5F53\u524D\u9879\u76EE\u751F\u6548") : `add ${events.length} hooks (${events.join(" / ")}), ` + (scope === "user" ? `for ${AGENTS[id].product} in every project on this machine` : "for this project only")
     );
@@ -33794,16 +35607,16 @@ function cmdUninstall(args, lang) {
   info(zh ? `\u4F60\u7684\u6570\u636E\u8FD8\u5728 ${dataDir()}\uFF0C\u4E0D\u9700\u8981\u53EF\u4EE5\u76F4\u63A5\u5220\u9664` : `Your data is still in ${dataDir()}; delete it if you like`);
 }
 function smokeTest(id) {
-  const tmp = fs19.mkdtempSync(path22.join(os11.tmpdir(), "cowait-doctor-"));
+  const tmp = fs20.mkdtempSync(path23.join(os11.tmpdir(), "cowait-doctor-"));
   const t0 = Date.now();
   const r = runToolHook(id, samplePrompt(id, process.cwd(), "doctor"), { ...process.env, COWAIT_HOME: tmp });
   const ms = Date.now() - t0;
   let logged = false;
   try {
-    logged = fs19.readFileSync(path22.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
+    logged = fs20.readFileSync(path23.join(tmp, "events.jsonl"), "utf8").includes('"doctor"');
   } catch {
   }
-  fs19.rmSync(tmp, { recursive: true, force: true });
+  fs20.rmSync(tmp, { recursive: true, force: true });
   if (r.status === 0 && logged) return { ok: true, ms, detail: "" };
   const detail = (r.stderr ?? "").toString().trim() || r.error?.message || (r.status === 0 ? "it ran but logged no event" : `exit ${r.status}`);
   return { ok: false, ms, detail: detail.slice(0, 300) };
@@ -33818,8 +35631,8 @@ async function cmdDoctor(lang) {
   } else {
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : bad)(`Node ${process.version} ${zh ? "\uFF08\u9700\u8981 \u2265 20\uFF09" : "(need \u2265 20)"}`);
-    const hookJs = path22.join(packageRoot(), "dist", "hook.js");
-    (fs19.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
+    const hookJs = path23.join(packageRoot(), "dist", "hook.js");
+    (fs20.existsSync(hookJs) ? ok : bad)(`${zh ? "hook \u811A\u672C" : "hook script"}: ${hookJs}`);
   }
   let hook = null;
   let outdated2 = null;
@@ -33901,13 +35714,13 @@ async function cmdDoctor(lang) {
     );
   try {
     ensureDir(dataDir());
-    fs19.accessSync(dataDir(), fs19.constants.W_OK);
+    fs20.accessSync(dataDir(), fs20.constants.W_OK);
     ok(`${zh ? "\u6570\u636E\u76EE\u5F55\u53EF\u5199" : "data folder writable"}: ${dataDir()}`);
   } catch {
     bad(`${zh ? "\u6570\u636E\u76EE\u5F55\u4E0D\u53EF\u5199" : "data folder not writable"}: ${dataDir()}`);
   }
   try {
-    const m = fs19.statSync(paths.events()).mtimeMs;
+    const m = fs20.statSync(paths.events()).mtimeMs;
     const hookedIn = hookedTools();
     const names = toolNames(hookedIn.length ? hookedIn : ["claude"], lang);
     info(`${zh ? `\u6700\u8FD1\u4E00\u6B21\u6536\u5230 ${names} \u7684\u4E8B\u4EF6` : `last event from ${names}`}: ${t(zh ? "zh" : "en", "rv_ago", { t: fmtAgo(Date.now() - m, zh ? "zh" : "en") })}`);
@@ -33999,7 +35812,7 @@ function runningPanel() {
   const holder = lockHolder();
   if (holder) return holder;
   const home2 = process.env.COWAIT_HOME;
-  process.env.COWAIT_HOME = path22.join(dataDir(), "demo");
+  process.env.COWAIT_HOME = path23.join(dataDir(), "demo");
   const demo = lockHolder();
   if (!demo) {
     if (home2 === void 0) delete process.env.COWAIT_HOME;
@@ -34039,7 +35852,7 @@ async function cmdSplit(lang) {
   const env2 = process.env;
   let procVersion = "";
   try {
-    if (process.platform === "linux") procVersion = fs19.readFileSync("/proc/version", "utf8");
+    if (process.platform === "linux") procVersion = fs20.readFileSync("/proc/version", "utf8");
   } catch {
   }
   const tmuxBin = env2.TMUX ? onPath("tmux", env2) : void 0;
@@ -34047,47 +35860,47 @@ async function cmdSplit(lang) {
     wsl: isWsl(env2, process.platform, procVersion),
     cols: process.stdout.isTTY ? process.stdout.columns : void 0,
     // tmux before 3.1 rejects `-l 40%`.
-    tmuxVersion: tmuxBin ? spawnSync4(tmuxBin, ["-V"], { encoding: "utf8", timeout: 5e3 }).stdout?.trim() : void 0
+    tmuxVersion: tmuxBin ? spawnSync5(tmuxBin, ["-V"], { encoding: "utf8", timeout: 5e3 }).stdout?.trim() : void 0
   };
-  const plan = splitPlan(selfCommand(), process.cwd(), env2, ctx);
-  if (!plan && ctx.wsl && env2.WT_SESSION) {
+  const plan2 = splitPlan(selfCommand(), process.cwd(), env2, ctx);
+  if (!plan2 && ctx.wsl && env2.WT_SESSION) {
     console.log(
       zh ? "\u5728 WSL \u91CC Cowait \u6CA1\u6CD5\u81EA\u5DF1\u6253\u5F00 Windows Terminal \u5206\u5C4F\u3002\u6309 Alt+Shift+D \u5206\u51FA\u4E00\u4E2A\u7A97\u683C\uFF0C\u5728\u91CC\u9762\u8FDB\u5165\u9879\u76EE\u76EE\u5F55\u8FD0\u884C\uFF1Acowait" : "Inside WSL, Cowait cannot open a Windows Terminal pane by itself. Press Alt+Shift+D to split this pane, then run this in your project folder there: cowait"
     );
     return;
   }
-  if (!plan) {
+  if (!plan2) {
     console.log(manualSplit(env2, process.platform, zh));
     return;
   }
-  const name = SPLIT_NAMES[plan.via];
-  const opened = () => ok(zh ? `\u5DF2\u5728 ${name} \u53F3\u4FA7\u5206\u5C4F\u6253\u5F00 Cowait` : `Opened Cowait in a ${name} split`);
-  const bin = process.platform === "win32" ? onPath(plan.bin) : plan.bin;
+  const name = SPLIT_NAMES[plan2.via];
+  const opened2 = () => ok(zh ? `\u5DF2\u5728 ${name} \u53F3\u4FA7\u5206\u5C4F\u6253\u5F00 Cowait` : `Opened Cowait in a ${name} split`);
+  const bin = process.platform === "win32" ? onPath(plan2.bin) : plan2.bin;
   let failure;
-  if (!bin) failure = zh ? `PATH \u91CC\u627E\u4E0D\u5230 ${plan.bin}` : `${plan.bin} is not on PATH`;
-  else if (plan.detached) {
-    const err = await spawnDetached(bin, plan.args, panelEnv(env2));
+  if (!bin) failure = zh ? `PATH \u91CC\u627E\u4E0D\u5230 ${plan2.bin}` : `${plan2.bin} is not on PATH`;
+  else if (plan2.detached) {
+    const err = await spawnDetached(bin, plan2.args, panelEnv(env2));
     if (!err) {
-      opened();
+      opened2();
       return;
     }
     failure = err.message;
   } else {
-    const r = spawnSync4(bin, plan.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3, env: panelEnv(env2) });
+    const r = spawnSync5(bin, plan2.args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 15e3, env: panelEnv(env2) });
     if (r.status === 0) {
-      opened();
+      opened2();
       return;
     }
     failure = (r.error?.message || r.stderr || `exit ${r.status}`).toString();
   }
   bad(`${zh ? `${name} \u5206\u5C4F\u5931\u8D25` : `${name} split failed`}: ${failure.trim().slice(0, 300)}`);
-  if (plan.via === "kitty")
+  if (plan2.via === "kitty")
     info(
       zh ? "kitty \u9700\u8981\u5F00\u542F\u8FDC\u7A0B\u63A7\u5236\uFF1A\u5728 kitty.conf \u91CC\u52A0 allow_remote_control yes\uFF08\u5DE6\u53F3\u5206\u5C4F\u8FD8\u8981 enabled_layouts splits\uFF09\uFF0C\u7136\u540E\u91CD\u542F kitty" : "kitty needs remote control: add `allow_remote_control yes` to kitty.conf (and `enabled_layouts splits` for a side-by-side split), then restart kitty"
     );
-  if (plan.via === "iterm2" || plan.via === "ghostty")
+  if (plan2.via === "iterm2" || plan2.via === "ghostty")
     info(
-      zh ? `macOS \u4F1A\u8BE2\u95EE\u662F\u5426\u5141\u8BB8\u63A7\u5236 ${name}\uFF1A\u5728 \u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u81EA\u52A8\u5316 \u91CC\u5141\u8BB8${plan.via === "ghostty" ? "\uFF08Ghostty \u8981 1.3 \u6216\u66F4\u65B0\uFF09" : ""}` : `macOS must allow controlling ${name}: System Settings \u2192 Privacy & Security \u2192 Automation${plan.via === "ghostty" ? " (Ghostty 1.3 or newer)" : ""}`
+      zh ? `macOS \u4F1A\u8BE2\u95EE\u662F\u5426\u5141\u8BB8\u63A7\u5236 ${name}\uFF1A\u5728 \u7CFB\u7EDF\u8BBE\u7F6E \u2192 \u9690\u79C1\u4E0E\u5B89\u5168\u6027 \u2192 \u81EA\u52A8\u5316 \u91CC\u5141\u8BB8${plan2.via === "ghostty" ? "\uFF08Ghostty \u8981 1.3 \u6216\u66F4\u65B0\uFF09" : ""}` : `macOS must allow controlling ${name}: System Settings \u2192 Privacy & Security \u2192 Automation${plan2.via === "ghostty" ? " (Ghostty 1.3 or newer)" : ""}`
     );
   info(zh ? "\u4E5F\u53EF\u4EE5\u81EA\u5DF1\u5F00\u4E00\u4E2A\u5206\u5C4F\uFF0C\u8FD0\u884C\uFF1Acowait" : "Or open a pane yourself and run: cowait");
   process.exitCode = 1;
@@ -34124,7 +35937,7 @@ Cowait v${current2} (${kindName})`);
       process.exitCode = 1;
       return;
     }
-    const r = spawnSync4(gitBin, ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
+    const r = spawnSync5(gitBin, ["-C", packageRoot(), "pull", "--ff-only"], { stdio: "inherit" });
     if (r.status !== 0) {
       bad(zh ? "git pull \u6CA1\u6709\u6210\u529F\uFF0C\u89C1\u4E0A\u9762\u7684\u8F93\u51FA" : "git pull did not succeed, see above");
       process.exitCode = 1;

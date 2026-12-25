@@ -3,7 +3,7 @@
  * a one-off Python script, a formatter) instead of the Edit tool. For Edit and Write, Claude Code hands
  * the hook the change itself; for a shell command it only says how long the command ran (`duration_ms`).
  * So: ask git which files differ from the last commit, keep those modified while the command ran, and
- * show each one's difference from the last commit.
+ * show each one's difference from the last commit (from the one before it, when the command committed too).
  *
  * Runs in the hook, after the command: it adds a git status (and a git diff when something changed) to
  * the commands that may write. Commands that only read (ls, cat, grep, git log…) skip it.
@@ -13,12 +13,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { onPath } from './exepath.js';
-import { readPatch, safeText, type EditInfo } from './events.js';
+import { beforePatch, digest, linesOf, plain, readPatch, safeText, type EditInfo, type PatchHunk } from './events.js';
 import { dataDir } from './paths.js';
 import { readJson, writeJsonAtomic } from './fsutil.js';
 
-/** Files of one command shown as cards; a formatter run over a whole repo shows its most recent ones. */
+/** Files of one command that get a card each; a formatter run over a whole repo: its most recent ones, and one card for the rest. */
 const MAX_SHELL_FILES = 40;
+/** Names on that one card. */
+const MAX_NAMES = 100;
 /** A file written just before the command was timed still counts (and file times can be coarse). */
 const SLACK_MS = 1500;
 /**
@@ -35,10 +37,23 @@ const GIT_BUDGET_MS = 3200;
 const SLOW_WINDOW_MS = 3600_000;
 /** Repositories inside the one Claude works in (not submodules: git lists those itself) looked into. */
 const MAX_NESTED = 3;
-/** Status lines looked at: past this, a command that touches thousands of files is not worth timing. */
-const MAX_STATUS = 2000;
+/** Time kept for reading and comparing the files, when git lists so many that looking at each takes long. */
+const READ_MS = 1000;
+/**
+ * How long before the command was timed a commit of its can have been made: the log has the end of the command,
+ * its length, and not how long the hook took to start. One that says it commits is given more.
+ */
+const COMMIT_SLACK_MS = 300;
+const COMMITS = /(?<!(?:^|\s)-[\w-]*)\b(commit|revert|cherry-pick|version|release|publish)\b/i; // `npm version`, `standard-version`; not `--version`
+/** Git's name for a commit with nothing in it, by the length of its ids. */
+const NOTHING: Record<number, string> = { 40: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', 64: '6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321' };
 /** A new file larger than this is shown as created, without its text. */
 const MAX_NEW_BYTES = 256 * 1024;
+/** Larger files, and all of them together past the second, are shown but cannot be taken back: nothing says what they held. */
+const MAX_HASHED = 16 << 20;
+const MAX_HASHED_ALL = 64 << 20;
+/** All the text looked at line by line: past this a card cannot tell what an earlier edit on it has in common with the command's change. */
+const MAX_READ = 8 << 20;
 
 // ------------------------------------------------------------------ which commands only read
 
@@ -104,7 +119,7 @@ export function readOnlyCommand(command: string): boolean {
 // ------------------------------------------------------------------ git
 
 /** The working tree root of the git repository holding `dir`, or null. */
-function gitRoot(dir: string): string | null {
+export function gitRoot(dir: string): string | null {
   let d = path.resolve(dir);
   for (;;) {
     if (fs.existsSync(path.join(d, '.git'))) return d;
@@ -114,7 +129,7 @@ function gitRoot(dir: string): string | null {
   }
 }
 
-function gitCommand(): string | null {
+export function gitCommand(): string | null {
   if (process.platform !== 'win32') return 'git';
   // Only a real program: a git.cmd shim would need a shell, and none is started here.
   const exe = onPath('git');
@@ -148,7 +163,7 @@ function diffPath(line: string): string {
   return p.replace(/^b\//, '');
 }
 
-type DiffHunk = { oldStart: number; newStart: number; lines: string[] };
+type DiffHunk = Pick<PatchHunk, 'oldStart' | 'newStart' | 'lines'>;
 
 /**
  * A unified diff from git, by file: Claude Code's structuredPatch shape; 'binary' for a binary file.
@@ -159,6 +174,7 @@ export function parseDiff(out: string, bases = new Map<string, string>()): Map<s
   let hunks: DiffHunk[] | null = null;
   let cur: DiffHunk | null = null;
   let base = '';
+  let name = '';
   const add = (file: string, what: DiffHunk[] | 'binary') => {
     files.set(file, what);
     if (base) bases.set(file, base);
@@ -169,8 +185,11 @@ export function parseDiff(out: string, bases = new Map<string, string>()): Map<s
       hunks = null;
       cur = null;
       base = '';
+      name = line.slice(11); // `a/x b/x`, the same path twice
       continue;
     }
+    // Nothing more comes for an empty one: the name on the first line is all there is.
+    if (!hunks && line.startsWith('new file mode ')) add(diffPath(`+++ ${name.slice((name.length + 1) / 2)}`), []);
     const index = !hunks && /^index ([0-9a-f]+)\.\./.exec(line);
     if (index) {
       base = /^0+$/.test(index[1]) ? '' : index[1].slice(0, 12);
@@ -271,21 +290,48 @@ export function shellEdits(cwd: string, durationMs: unknown, now: number, comman
   const git = root && gitCommand();
   if (!root || !git) return null;
   // Every git call ends by `end`: the hook as a whole has 4 s, and Claude waits for it.
-  const ctx: Ctx = { git, since: now - durationMs - SLACK_MS, now, timeoutMs, end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs) };
+  const ctx: Ctx = {
+    git,
+    since: now - durationMs - SLACK_MS,
+    commits: now - durationMs - (COMMITS.test(command) ? SLACK_MS : COMMIT_SLACK_MS),
+    now,
+    timeoutMs,
+    end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs),
+  };
   const found = editsIn(ctx, root, MAX_NESTED);
-  return found && found.slice(0, MAX_SHELL_FILES);
+  if (!found) return null;
+  const edits = found.edits.slice(0, MAX_SHELL_FILES);
+  const rest = [...found.edits.slice(MAX_SHELL_FILES).map((e) => e.file), ...found.rest];
+  if (rest.length) edits.push({ file: path.join(root, '…'), kind: 'shell', noText: 'rest', rest: { n: rest.length, files: rest.slice(0, MAX_NAMES).map((f) => safeText(path.relative(root, f)).replace(/\\/g, '/')) } });
+  return edits;
+}
+
+interface Found {
+  edits: EditInfo[];
+  /** Files changed as well, past the number that get a card. */
+  rest: string[];
 }
 
 interface Ctx {
   git: string;
-  /** Files modified in [since, now + SLACK_MS] count. */
+  /** Files modified in [since, now + SLACK_MS] count, and commits made from `commits` on. */
   since: number;
+  commits: number;
   now: number;
   timeoutMs: number;
   end: number;
 }
 
-type Changed = Status & { mtime: number; size: number };
+interface Changed extends Status {
+  /** The command committed it. */
+  committed?: boolean;
+  mtime: number;
+  size: number;
+  born: number;
+  /** What it held right after the command: its hash, and all of it if that is little enough to look at. */
+  now?: string;
+  bytes?: Buffer;
+}
 
 /**
  * A repository inside the project that git can look at without running anything its own settings
@@ -303,10 +349,45 @@ function plainRepo(dir: string): boolean {
 }
 
 /**
+ * Where HEAD was before the commits made since then, or null when there are none. `npm version`, `sed -i … &&
+ * git commit -am …` and a hook that formats what is committed change files and commit them in one go: git status
+ * has nothing to say then. Git keeps a log of where HEAD was, and why it moved. What came from elsewhere (a pull,
+ * a merge, a rebase, another branch) is not a change to look at.
+ */
+export function headBefore(root: string, since: number): string | null {
+  let fd: number | undefined;
+  try {
+    let dir = path.join(root, '.git');
+    // A worktree, a submodule: a file that says where.
+    if (fs.statSync(dir).isFile()) dir = path.resolve(root, /^gitdir: (.+)$/m.exec(fs.readFileSync(dir, 'utf8'))![1].trim());
+    const shared = path.join(dir, 'commondir');
+    const objects = path.join(fs.existsSync(shared) ? path.resolve(dir, fs.readFileSync(shared, 'utf8').trim()) : dir, 'objects');
+    /** The log has whole seconds. The commit's own file has the moment: one of yours just before is not the command's. */
+    const made = (id: string, seconds: string) =>
+      Math.min(Number(seconds) * 1000 + 999, fs.statSync(path.join(objects, id.slice(0, 2), id.slice(2)), { throwIfNoEntry: false })?.mtimeMs ?? Infinity);
+    fd = fs.openSync(path.join(dir, 'logs', 'HEAD'), 'r');
+    const { size } = fs.fstatSync(fd);
+    const end = Buffer.alloc(Math.min(size, 16 * 1024));
+    fs.readSync(fd, end, 0, end.length, size - end.length);
+    let before: string | null = null;
+    for (const line of end.toString('utf8').trimEnd().split('\n').reverse()) {
+      const [, was, is, at] = /^([0-9a-f]{40,}) ([0-9a-f]{40,}) .*> (\d+) [+-]\d{4}\t(?:commit(?: \((?:amend|initial)\))?|revert|cherry-pick): /.exec(line) ?? [];
+      if (!was || made(is, at) < since) break;
+      before = /^0+$/.test(was) ? NOTHING[was.length] : was;
+    }
+    return before;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+/**
  * Changed files of one repository, and of up to `nestedMax` repositories inside it. In those (`inner`)
  * git also gets fsmonitor turned off: the project's own repository is one Claude Code runs git in anyway.
  */
-function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): EditInfo[] | null {
+function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Found | null {
   if (isSlow(root, ctx.now)) return null;
   const run = (args: string[]) =>
     spawnSync(ctx.git, ['-c', 'core.quotepath=off', ...(inner ? ['-c', 'core.fsmonitor=false'] : []), ...args], {
@@ -329,89 +410,126 @@ function editsIn(ctx: Ctx, root: string, nestedMax: number, inner = false): Edit
 
   const changed: Changed[] = [];
   const nested: string[] = [];
-  for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
-    if (Date.now() > ctx.end) break; // thousands of dirty files on a slow disk: show what was found
+  const consider = (s: Status, committed = false) => {
+    try {
+      // lstat: a symbolic link is not a file to show, and what it points to may be outside the project.
+      const m = fs.lstatSync(path.join(root, s.rel));
+      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, committed, mtime: m.mtimeMs, size: m.size, born: m.birthtimeMs });
+    } catch {
+      /* gone again */
+    }
+  };
+  const before = headBefore(root, ctx.commits);
+  const inIt = new Set<string>();
+  if (before) {
+    const r = run(['diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', '--diff-filter=AM', before, 'HEAD']);
+    if (r.status === 0) for (const rel of r.stdout.split('\0').filter(Boolean)) inIt.add(rel);
+    for (const rel of inIt) if (Date.now() < ctx.end - READ_MS) consider({ rel, untracked: false }, true);
+  }
+  for (const s of parseStatus(st.stdout)) {
+    if (Date.now() > ctx.end - READ_MS) break; // tens of thousands of files never committed: show what was found
     // A repository inside this one shows as one untracked folder: git does not look into it.
     if (s.untracked && s.rel.endsWith('/')) {
       if (nested.length < nestedMax && plainRepo(path.join(root, s.rel))) nested.push(path.join(root, s.rel));
       continue;
     }
+    if (!inIt.has(s.rel)) consider(s);
+  }
+  changed.sort((a, b) => b.mtime - a.mtime);
+  const shown = changed.slice(0, MAX_SHELL_FILES);
+  // Before git compares them: what is written in between then shows as a change that does not fit, not as part of this one.
+  // The small ones first: a few videos must not leave a source file without its text.
+  let [room, toRead] = [MAX_HASHED_ALL, MAX_READ];
+  for (const c of [...shown].sort((a, b) => a.size - b.size)) {
+    if (c.size > Math.min(room, MAX_HASHED)) continue;
+    room -= c.size;
     try {
-      // lstat: a symbolic link is not a file to show, and what it points to may be outside the project.
-      const m = fs.lstatSync(path.join(root, s.rel));
-      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
+      const bytes = fs.readFileSync(path.join(root, c.rel));
+      c.now = createHash('sha1').update(bytes).digest('hex');
+      toRead -= c.size;
+      if (toRead >= 0) c.bytes = bytes;
     } catch {
       /* gone again */
     }
   }
-  changed.sort((a, b) => b.mtime - a.mtime);
-  const shown = changed.slice(0, MAX_SHELL_FILES);
 
+  const tooLarge = new Set<string>();
+  /** What these files hold that the commit does not, and what that has instead (`bases`); null when git cannot say. */
+  const compare = (commit: string, files: Changed[]): { diffs: Map<string, DiffHunk[] | 'binary'>; bases: Map<string, string> } | null => {
+    const bases = new Map<string, string>();
+    if (!files.length) return { diffs: new Map(), bases };
+    // Spelled out: your git config can change the prefixes, leave out the space of an empty line, or show one file as a copy of another.
+    const diff = (some: Changed[]) =>
+      run(['-c', 'diff.suppressBlankEmpty=false', 'diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', '--full-index', '--src-prefix=a/', '--dst-prefix=b/', '-U3', commit, '--', ...some.map((c) => c.rel)]);
+    let d = diff(files);
+    // One rewritten data file or lockfile can be more than fits: the others are still shown whole.
+    if (overflowed(d)) {
+      for (const c of files) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
+      const others = files.filter((c) => !tooLarge.has(c.rel));
+      if (others.length && others.length < files.length) d = diff(others);
+      if (overflowed(d)) {
+        for (const c of others) tooLarge.add(c.rel);
+        return { diffs: new Map(), bases };
+      }
+    }
+    return d.status === 0 && typeof d.stdout === 'string' ? { diffs: parseDiff(d.stdout, bases), bases } : null;
+  };
   // One diff for every tracked file; with no commit yet (no HEAD), they read as new files.
   // Any other failure (out of time, an unreadable object) leaves them out: never a changed file shown as new.
   const tracked = shown.filter((c) => !c.untracked);
-  let diffs: Map<string, DiffHunk[] | 'binary'> | null = new Map();
-  const bases = new Map<string, string>();
-  const tooLarge = new Set<string>();
-  let noHead = false;
-  if (tracked.length) {
-    // The prefixes are spelled out: diff.noprefix and diff.mnemonicPrefix in your git config change them.
-    const diff = (files: Changed[]) =>
-      run(['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--full-index', '--src-prefix=a/', '--dst-prefix=b/', '-U3', 'HEAD', '--', ...files.map((c) => c.rel)]);
-    let d = diff(tracked);
-    // One rewritten data file or lockfile can be more than fits: the others are still shown whole.
-    if (overflowed(d)) {
-      for (const c of tracked) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
-      const rest = tracked.filter((c) => !tooLarge.has(c.rel));
-      if (tooLarge.size > 0 && rest.length > 0) d = diff(rest);
-      if (!tooLarge.size || !rest.length || overflowed(d)) {
-        for (const c of rest) tooLarge.add(c.rel);
-        d = { ...d, status: 0, stdout: '', error: undefined, signal: null };
-      }
-    }
-    if (d.status === 0 && typeof d.stdout === 'string') diffs = parseDiff(d.stdout, bases);
-    else if (!d.error && !d.signal && run(['rev-parse', '--verify', '--quiet', 'HEAD']).status === 1) noHead = true;
-    else diffs = null;
-  }
+  const last = compare('HEAD', tracked);
+  const past = compare(before ?? 'HEAD', tracked.filter((c) => c.committed));
+  // Committed, and back to what it was before that: what there is to see is how it differs from the commit.
+  for (const c of tracked) if (c.committed && past && !past.diffs.has(c.rel) && last?.diffs.has(c.rel)) c.committed = false;
+  const noHead = !last && run(['rev-parse', '--verify', '--quiet', 'HEAD']).status === 1;
 
   const edits: EditInfo[] = [];
   for (const c of shown) {
+    const those = c.committed ? past : last;
     const info =
       c.untracked || noHead
-        ? newFileEdit(root, c)
+        ? newFileEdit(root, c, ctx.since)
         : tooLarge.has(c.rel)
           ? { ...cardBase(root, c), noText: 'large' as const }
-          : diffs
-            ? changedFileEdit(root, c, diffs.get(c.rel), bases.get(c.rel))
+          : those
+            ? those.diffs.get(c.rel)?.length === 0
+              ? newFileEdit(root, c, ctx.since) // empty, and git has it by now
+              : changedFileEdit(root, c, those.diffs.get(c.rel), those.bases.get(c.rel))
             : null;
     if (info) edits.push(info);
   }
+  const rest = changed.slice(MAX_SHELL_FILES).map((c) => path.join(root, c.rel));
   for (const dir of nested) {
-    if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...(editsIn(ctx, dir, 0, true) ?? []));
+    const inside = editsIn(ctx, dir, 0, true);
+    edits.push(...(inside?.edits ?? []));
+    rest.push(...(inside?.rest ?? []));
   }
-  return edits;
+  return { edits, rest };
 }
 
 /** git had more to say than the hook reads (maxBuffer). */
 const overflowed = (r: { error?: Error }) => (r.error as { code?: string } | undefined)?.code === 'ENOBUFS';
 
-const cardBase = (root: string, c: Changed) => ({ file: safeText(path.join(root, c.rel)), kind: 'shell' as const, mtime: Math.floor(c.mtime) });
+function cardBase(root: string, c: Changed): Pick<EditInfo, 'file' | 'kind' | 'mtime' | 'whole' | 'odd' | 'committed'> {
+  const name = path.join(root, c.rel);
+  const file = safeText(name);
+  return { file, kind: 'shell', mtime: Math.floor(c.mtime), ...(c.now ? { whole: { now: c.now } } : {}), ...(file === name ? {} : { odd: true }), ...(c.committed ? { committed: true } : {}) };
+}
 
-/** A card for a new file: all of it, or why it is not shown. Null if it is gone again. */
-function newFileEdit(root: string, c: Changed): EditInfo | null {
-  const base = { ...cardBase(root, c), created: true };
-  if (c.size > MAX_NEW_BYTES) return { ...base, noText: 'large' };
-  let buf: Buffer;
-  try {
-    buf = fs.readFileSync(path.join(root, c.rel));
-  } catch {
-    return null;
-  }
-  if (looksBinary(buf.subarray(0, SNIFF_BYTES))) return { ...base, noText: 'binary' };
-  const lines = buf.toString('utf8').split(/\r?\n/);
-  if (lines.length && lines[lines.length - 1] === '') lines.pop();
-  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => '+' + l) }]);
+/**
+ * A card for a file git does not know: all of it, or why it is not shown. Null if it is gone again. It is
+ * called new when it was made while the command ran. (One written anew through a second file, as sed -i
+ * does, looks the same, so such a card is never taken back: undo.ts.)
+ */
+function newFileEdit(root: string, c: Changed, since: number): EditInfo | null {
+  const base = { ...cardBase(root, c), ...(c.born >= since ? { created: true } : {}) };
+  // Too much of it, or with the other new files.
+  if (c.size > MAX_NEW_BYTES || (c.now && !c.bytes)) return { ...base, noText: 'large' };
+  if (!c.bytes) return null;
+  if (looksBinary(c.bytes.subarray(0, SNIFF_BYTES))) return { ...base, noText: 'binary' };
+  const now = linesOf(c.bytes.toString('utf8'));
+  const lines = now[now.length - 1] === '' ? now.slice(0, -1) : now;
+  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => '+' + l) }], now);
 }
 
 /** A card for a tracked file, from its diff against the last commit. Null if it is back to that. */
@@ -419,13 +537,20 @@ function changedFileEdit(root: string, c: Changed, hunks: DiffHunk[] | 'binary' 
   const base = { ...cardBase(root, c), ...(against ? { base: against } : {}) };
   // git calls a file binary only for a NUL byte: random bytes or an image without one come out as text.
   if (hunks === 'binary' || (hunks?.length && headIsBinary(path.join(root, c.rel)))) return { ...base, noText: 'binary' };
-  return hunks?.length ? withPatch(base, hunks) : null;
+  if (!hunks?.length) return null;
+  return withPatch(base, hunks, c.bytes && linesOf(c.bytes.toString('utf8')));
 }
 
 /** The card with its patch, saying how much of it was cut to keep the log small. */
-function withPatch(base: Pick<EditInfo, 'file' | 'kind' | 'created' | 'mtime' | 'base'>, hunks: DiffHunk[]): EditInfo {
+export function withPatch(base: EditInfo, hunks: DiffHunk[], now?: string[]): EditInfo {
   const cut = { add: 0, del: 0 };
-  const info: EditInfo = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
+  const info: EditInfo = { ...base, patch: readPatch({ structuredPatch: hunks, asIs: true }, cut) };
   if (cut.add || cut.del) info.clip = cut;
+  // Is that the file git spoke of?
+  const holds = (h: DiffHunk) => h.lines.filter((l) => l[0] !== '-' && l[0] !== '\\').every((l, k) => now?.[h.newStart - 1 + k] === plain(l.slice(1)));
+  if (now && hunks.every(holds)) {
+    info.left = digest(now.join('\n'));
+    if (base.base) info.from = digest(beforePatch(now, hunks).join('\n'));
+  }
   return info;
 }

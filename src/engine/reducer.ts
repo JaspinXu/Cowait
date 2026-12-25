@@ -1,9 +1,10 @@
 /** Folds hook events into panel state. Pure: no I/O, so it is easy to test. */
 import type { AgentId } from '../agents.js';
-import { asksForYou, type EditInfo, type IEvent } from '../events.js';
+import { asksForYou, hunksOf, linesOf, newSide, tabsIn, untab, type EditInfo, type Hunk, type IEvent, type PatchHunk } from '../events.js';
 import { normPath } from '../paths.js';
 import { checkFullTurn, ECON, expireOld, reopenCard, turnCoins } from './economy.js';
-import { dayOf, MAX_TURNS, turnByKey, type ReviewCard, type Session, type State, type TurnMeta } from './state.js';
+import { firstSince, tellingLines, movedBy, reach, tookYours } from './follow.js';
+import { dayOf, editOf, MAX_TURNS, partsOf, setFirstEdit, turnByKey, type ReviewCard, type Session, type State, type TurnMeta } from './state.js';
 
 /**
  * What the UI may react to. `t` is when it happened, so a panel catching up on old events can stay
@@ -80,23 +81,120 @@ function closeTurn(s: State, sid: string, x: Session): void {
 
 /** Add an edit to a card, keeping the latest MAX_PARTS (older ones are counted, not shown). */
 function addPart(card: ReviewCard, edit: EditInfo): void {
+  const parts = partsOf(card);
   if (edit.kind === 'shell') {
-    // A command's change is the file's whole difference from the last commit: it stands in for the
-    // ones an earlier command in this turn left, instead of showing the same lines twice. Not for one
-    // from before a commit of the file (another base): the new difference no longer holds it.
-    if (card.more) card.more = card.more.filter((p) => p.kind !== 'shell' || p.base !== edit.base);
-    if (card.kind === 'shell' && card.base === edit.base) {
-      Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined, noText: undefined }, edit, { file: card.file });
-      return;
-    }
+    edit = { ...edit, patch: edit.patch?.map((h) => ({ ...h })) };
+    standIn(card, parts, edit);
   }
-  const more = (card.more ??= []);
-  more.push(edit);
-  if (more.length < MAX_PARTS) return;
-  // The card's own fields hold its first edit shown: move the next one up into its place.
-  const next = more.shift()!;
-  Object.assign(card, { hunks: undefined, patch: undefined, created: undefined, clip: undefined, noText: undefined, base: undefined }, next, { file: card.file });
-  card.older = (card.older ?? 0) + 1;
+  parts.push(edit);
+  if (parts.length > MAX_PARTS) {
+    if (!parts.shift()!.seen) card.missed = true;
+    card.older = (card.older ?? 0) + 1;
+  }
+  if (parts[0] !== card) setFirstEdit(card, parts[0]);
+  card.more = parts.length > 1 ? parts.slice(1) : undefined;
+}
+
+/**
+ * A command's change is the file's whole difference from the last commit, so it stands in for the `parts`
+ * that say some of the same: all that was done to it since it was as committed, and since an earlier command
+ * told the difference from that commit. The card shows what is in the file now, once. What stays:
+ * - what is from before that commit (you can commit in the middle of a turn);
+ * - all of it, when the file was not as committed at any point the card knows of: you had changes of your own;
+ * - an edit that took out a line which was never committed: no other part would say that yours is gone.
+ */
+function standIn(card: ReviewCard, parts: EditInfo[], edit: EditInfo): void {
+  if (edit.rest) return; // names of files: each command has its own
+  const same = markRead(parts, edit);
+  const first = edit.patch?.length && !edit.clip ? firstSince(edit.from, parts, card.start) : -1;
+  const yours = first < 0 ? new Set() : tookYours(parts.slice(first), edit.from, edit);
+  const words = (h: PatchHunk | Hunk) => tellingLines(h, '+').filter((l) => /[\p{L}\p{N}]/u.test(l));
+  const now = new Set(edit.patch?.flatMap(words));
+  /** What an edit added is not there any more, or it is what the commit says anyway. */
+  const isOut = (h: PatchHunk | Hunk) => {
+    const added = words(h);
+    return !!edit.base && !edit.clip && !edit.noText && added.length > 0 && !added.some((l) => now.has(l));
+  };
+  let [folded, gone] = [0, 0];
+  const read = (e: EditInfo, h: PatchHunk | Hunk) => !!e.seen || ('seen' in h && !!h.seen);
+  const marked = <T extends PatchHunk | Hunk>(e: EditInfo, all?: T[]) =>
+    all?.map((h): T => {
+      const out = isOut(h) || undefined;
+      if (out && !h.out && read(e, h)) gone++;
+      return { ...h, out };
+    });
+  const left = parts.flatMap((e, p) => {
+    if (p < first) return [e];
+    if (first < 0 && (e.kind !== 'shell' || e.base !== edit.base)) return e.kind === 'shell' ? [e] : [{ ...editOf(e), patch: marked(e, e.patch), hunks: marked(e, e.hunks) }];
+    gone += hunksOf(e).filter((h) => read(e, h) && !same.has(h) && !yours.has(h)).length;
+    if (e.kind !== 'shell') folded++;
+    const keep = <T extends PatchHunk | Hunk>(all?: T[]) => marked(e, all?.filter((h) => yours.has(h)))?.map((h) => ({ ...h, yours: true as const }));
+    // With some of it gone, it no longer tells what it made of the file.
+    return hunksOf(e).some((h) => yours.has(h)) ? [{ ...editOf(e), patch: keep(e.patch), hunks: keep(e.hunks), left: undefined, whole: undefined }] : [];
+  });
+  parts.splice(0, parts.length, ...left);
+  if (folded) card.folded = (card.folded ?? 0) + folded;
+  if (gone) card.gone = (card.gone ?? 0) + gone;
+  if (!first && card.start === edit.from) card.older = card.missed = undefined; // those as well
+}
+
+/**
+ * Marks the hunks of a command's change that you have read on this card already, and returns the ones that
+ * told you. They have to be where they were, and to have stood there until the command ran: the same lines
+ * somewhere else are not those, nor are ones that were gone and that it brought back. That can be told as
+ * long as the card has every change made to the file since the commit.
+ */
+function markRead(parts: EditInfo[], edit: EditInfo): Set<PatchHunk | Hunk> {
+  const same = new Set<PatchHunk | Hunk>();
+  let first = parts.length - 1;
+  while (first > 0 && parts[first].from && parts[first].from !== edit.from && parts[first].from === parts[first - 1].left) first--;
+  if (!edit.from || !edit.patch || parts[first].from !== edit.from) return same;
+  const since = parts.slice(first);
+  /** A hunk, and where it starts in the commit. An edit's shows its tabs as spaces, a command's as they are. */
+  const id = (h: PatchHunk, at: number, kind: string) => JSON.stringify([at, kind === 'shell' ? h.lines : h.lines.map((l) => l[0] + untab(l.slice(1))), h.ids, h.sum]);
+  const its = Object.fromEntries(['shell', 'edit'].map((kind) => [kind, new Map(edit.patch!.map((h) => [id(h, h.oldStart, kind), h]))]));
+  since.forEach((e, p) => {
+    for (const h of e.patch ?? []) {
+      if (!e.seen && !h.seen) continue;
+      const { from, to } = reach(h.lines, h.newStart - 1);
+      if (movedBy(since.slice(p + 1), from, to) === null) continue;
+      const n = h.lines.filter((l) => l[0] === '-' || l[0] === ' ').length;
+      const by = movedBy(since.slice(0, p).reverse(), h.oldStart - 1, h.oldStart + n - 2, true);
+      const kind = e.kind === 'shell' ? 'shell' : 'edit';
+      const now = by === null ? undefined : its[kind].get(id(h, h.oldStart + by, kind));
+      // An edit's patch shows tabs as spaces: it says apart whether they still are what was there.
+      if (!now || (kind === 'edit' && tabsOf(now) !== h.tabs)) continue;
+      now.seen = true;
+      same.add(h);
+    }
+  });
+  return same;
+}
+
+/** The tabs in what a command's hunk left. */
+const tabsOf = (h: PatchHunk) => h.tabs ?? tabsIn(newSide(h));
+
+/** Did the command leave the file as the card knows it? It lists every file modified since a little before it started. */
+function untouched(card: ReviewCard, edit: EditInfo): boolean {
+  if (card.now && edit.whole) return edit.whole.now === card.now;
+  // What one of them held is not known. The time can still tell: last changed before the card's latest edit was
+  // logged. But then that may have been a formatter, right after the edit, and what it did is not on the card. So
+  // each change has to be there, with the lines around it: the same one in another place is not that one.
+  if (!(typeof edit.mtime === 'number' && edit.mtime <= (card.last ?? card.t))) return false;
+  const ids = (e: EditInfo) => {
+    // A new file from Write is its text, not a patch.
+    const made = (e.created ? (e.hunks ?? []) : []).map((h) => linesOf(h.new.replace(/\n$/, '')));
+    return [
+      ...(e.patch ?? []).map((h) => ({ lines: h.lines, ids: h.ids, tabs: e.kind === 'shell' ? tabsOf(h) : h.tabs })),
+      ...made.map((lines) => ({ lines: lines.map((l) => `+${l}`), ids: undefined, tabs: tabsIn(lines) })),
+    ].map((h) => JSON.stringify([h.lines.map((l) => l[0] + untab(l.slice(1))), h.ids, h.tabs]));
+  };
+  const shown = partsOf(card).flatMap(ids);
+  return ids(edit).every((h) => {
+    const at = shown.indexOf(h);
+    if (at >= 0) shown.splice(at, 1);
+    return at >= 0;
+  });
 }
 
 /** Returns how many unread cards had to go. */
@@ -166,19 +264,30 @@ export function applyEvents(s: State, events: IEvent[]): Signal[] {
           const turn = turnOf(s, e.sid, x, e.t);
           let card: ReviewCard | undefined;
           for (let i = s.review.length - 1; i >= 0 && !card; i--) if (s.review[i].turn === turn.key && normPath(s.review[i].file) === file) card = s.review[i];
-          // A command lists files modified a little before it started: one last changed no later than
-          // this card's latest edit was logged is that edit, not a change the command made.
-          if (edit.kind === 'shell' && card && typeof edit.mtime === 'number' && edit.mtime <= (card.last ?? card.t)) continue;
+          if (edit.kind === 'shell') {
+            // Not a change it made: what the panel wrote meanwhile, taking one back, and nobody has written to the file since.
+            if (edit.whole && s.wrote[file]?.now === edit.whole.now && s.wrote[file].mtime === edit.mtime) continue;
+            if (card && untouched(card, edit)) continue;
+          }
+          delete s.wrote[file];
           x.edits++;
           newCards++;
           lastEdit = e.t;
           if (card) {
+            const undone = card.undone;
             reopenCard(s, card, e.t);
-            addPart(card, edit);
+            card.paid = undefined;
+            if (undone) {
+              // What it held is no longer in the file: this is a new change to it.
+              setFirstEdit(card, edit);
+              card.more = card.older = card.missed = card.folded = card.gone = undefined;
+              card.start = edit.from;
+            } else addPart(card, edit);
+            card.now = edit.whole?.now;
             card.last = e.t;
           } else {
             s.seq++;
-            s.review.push({ ...edit, id: e.t.toString(36) + '-' + s.seq, t: e.t, sid: e.sid, cwd: x.cwd, turn: turn.key, status: 'new' });
+            s.review.push({ ...edit, start: edit.from, now: edit.whole?.now, id: e.t.toString(36) + '-' + s.seq, t: e.t, sid: e.sid, cwd: x.cwd, turn: turn.key, status: 'new' });
             s.totals.cards++;
             turn.files++;
             dayOf(s, e.t).files++;

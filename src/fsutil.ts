@@ -155,6 +155,54 @@ export function writeJsonAtomic(file: string, data: unknown, pretty = false, opt
   }
 }
 
+/** Most that one folder of copies holds. */
+const MAX_COPIES = 100 * 1024 * 1024;
+
+/** The folders of copies, and for how many days they keep one: what a file held before an edit (hook.ts), and before `x` (undo.ts). */
+const KEEP_DAYS = { before: 2, undone: 7 };
+
+/** Copies older than that go, and the oldest when there is no room for `more` bytes. */
+function forgetCopies(folder: keyof typeof KEEP_DAYS, more: number, now: number): void {
+  const dir = path.join(dataDir(), folder);
+  let room = MAX_COPIES - more;
+  // The names start with the time: the newest first.
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).sort().reverse() : []) {
+    try {
+      const st = fs.statSync(path.join(dir, f));
+      room -= st.size;
+      if (room < 0 || now - st.mtimeMs > KEEP_DAYS[folder] * 24 * 60 * 60 * 1000) fs.unlinkSync(path.join(dir, f));
+    } catch {
+      /* gone already */
+    }
+  }
+}
+
+/** All that is past its time, in every folder: no new copy may ever come to push it out. */
+export function forgetOldCopies(now = Date.now()): void {
+  for (const folder of Object.keys(KEEP_DAYS) as (keyof typeof KEEP_DAYS)[]) forgetCopies(folder, 0, now);
+}
+
+/** Keep a copy for some days, private to you, as `<data>/<folder>/<time>-…-<name>`. Returns where it is. */
+export function keepCopy(folder: keyof typeof KEEP_DAYS, name: string, bytes: string | Uint8Array, now = Date.now()): string {
+  const dir = path.join(dataDir(), folder);
+  ensureDir(dir);
+  forgetCopies(folder, bytes.length, now);
+  const copy = path.join(dir, `${now}-${Math.random().toString(36).slice(2, 6)}-${name.replace(/[^\p{L}\p{N}._-]/gu, '_').slice(-80)}`);
+  fs.writeFileSync(copy, bytes, { mode: privateMode(copy, 'file'), flag: 'wx' });
+  return copy;
+}
+
+/** The newest copy in a folder. */
+export function lastCopy(folder: keyof typeof KEEP_DAYS): string | null {
+  const dir = path.join(dataDir(), folder);
+  try {
+    const [name] = fs.readdirSync(dir).sort().reverse();
+    return name ? path.join(dir, name) : null;
+  } catch {
+    return null; // there never was one
+  }
+}
+
 export function appendLine(file: string, line: string): void {
   ensureDir(path.dirname(file));
   fs.appendFileSync(file, line + '\n', { mode: privateMode(file, 'file') });

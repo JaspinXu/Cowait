@@ -3,12 +3,12 @@
 # Cowait
 
 **See what each Claude Code turn changed, and steer Claude without stopping it.**
-A small panel in the pane beside Claude Code. One key approves a file; one line of text reaches Claude on its very next step.
+A small panel in the pane beside Claude Code. One key approves a file, one takes a change back out of it, and one line of text reaches Claude on its very next step.
 Free, open source, everything stays on your machine.
 
 **English** · [简体中文](README.zh-CN.md)
 
-<img src="docs/media/demo-en.gif" alt="The Cowait panel while Claude works: a turn's files as they come in, two edits to one file folded together, a note Claude receives on its next step, Enter on the 'finished' alert jumps to that turn, approving the turn, the first scene of a Friday Ship week with pixel-art characters talking, the Me tab with level and streak" width="100%">
+<img src="docs/media/demo-en.gif" alt="The Cowait panel while Claude works: a turn's files as they come in, two edits to one file folded together, a note Claude receives on its next step, a change nobody asked for taken back out of its file, Enter on the 'finished' alert jumps to that turn, approving the turn, the first scene of a Friday Ship week with pixel-art characters talking, the Me tab with level and streak" width="100%">
 
 <h3>
 <a href="https://jaspinxu.github.io/Cowait/?lang=en">Try a turn in your browser</a>&emsp;
@@ -65,12 +65,14 @@ How it compares with Claude Code's own `/diff`, session monitors and spinner gam
 
 <img src="docs/media/review-en.png" alt="Review: this turn's title and two files, two edits to orders.ts folded together, a note to Claude being typed" width="80%">
 
-One group per turn, newest first. On top: the turn's title (the first line of your message), how long ago, how long it took and whether tests passed; then a row of the turn's files: `●` waiting, `✓` approved, `✎` noted, `·` approved unread, `–` skipped. Several edits to one file in a turn are read together, as "edit 1", "edit 2", …
+One group per turn, newest first. On top: the turn's title (the first line of your message), how long ago, how long it took and whether tests passed; then a row of the turn's files: `●` waiting, `✓` approved, `✎` noted, `✗` undone, `·` approved unread, `–` skipped. Several edits to one file in a turn are read together, as "edit 1", "edit 2", …; when a command such as a formatter went over them, you read what came out of it, once. The words that changed in a line are highlighted.
 
 | Key | Does |
 |---|---|
 | `y` | this file is fine, next one |
 | `n` | write Claude one line about this file |
+| `x` | undo: take Claude's change back out of the file, all of it or one part |
+| `u` | put back what you just undid |
 | `o` | open the file in your editor at the change (or click its name) |
 | `Y` | approve the whole turn |
 | `s` / `S S` | skip this file / press twice to skip everything |
@@ -79,9 +81,13 @@ One group per turn, newest first. On top: the turn's title (the first line of yo
 
 **Notes reach Claude without stopping it.** A note goes to the session that made the change, and Claude reads it after its next tool call. If Claude is about to finish, Cowait holds it back once so it handles the note first (Claude takes one more step). If Claude is already done, the note goes along with your next message. The panel tells you when it arrived. Turn note relay off in Me → Settings if you'd rather keep notes to yourself.
 
+**Don't want a change? `x` takes it back.** The file on disk goes back to what it was, whether Claude edited it, created it, rewrote it or changed it with a command. With several changes on the card, press the number of the one that should go, or Enter for all of them. Claude is told, with your reason if you type one, so it works on from there instead of redoing it. What is committed already can go back too: the file on disk changes, the commit does not, and the panel says so. A file is only touched when it can be restored exactly. If it has changed since Claude left it (you were in it too, or a formatter ran), or nothing says what a command found there (a file git does not track), nothing is written and Claude is asked to undo it instead.
+
+**Changed again after you read it?** What is new comes first; what you have already read is below it, dimmed.
+
 **When Claude finishes,** the panel rings and says what happened: how long it took, how many files, whether tests passed. **Enter** jumps to that turn's unread files. Changes nobody looked at for a day are archived as skipped, so the queue never becomes a guilt pile.
 
-**Only what you read counts.** Cowait times how long each change was on screen. Approve in the blink of an eye and the file is still approved, but it is not counted as read and earns nothing. So your review coverage (in `cowait stats` and `cowait report`, on your own machine) says how much of Claude's code you actually looked at.
+**Only what you read counts.** Cowait knows which changes were on screen, and for how long. Approve in the blink of an eye, with changes further down you never scrolled to, or without opening (`o`) what does not fit here (a change of many hundred lines, an image), and the file is still approved, but it is not counted as read and earns nothing. The same goes for a note, and for undoing it. So your review coverage (in `cowait stats` and `cowait report`, on your own machine) says how much of Claude's code you actually looked at.
 
 ## While you wait
 
@@ -252,7 +258,7 @@ Most settings can be switched in the panel under Me → Settings. From the comma
 | git clone | `<install folder>/data` |
 | custom | the `COWAIT_HOME` environment variable |
 
-**Kept on your machine**: the event log (trimmed past 2 MB while the panel runs; while it is closed, the hook starts a new file past 8 MB and keeps only the previous one), panel state, the **first line** of each message you send Claude (up to 60 characters, as the turn's title; can be switched off), Claude's changes (clipped to a few thousand characters), your notes, AI-written decks.
+**Kept on your machine**: the event log (trimmed past 2 MB while the panel runs; while it is closed, the hook starts a new file past 8 MB and keeps only the previous one), panel state, the **first line** of each message you send Claude (up to 60 characters, as the turn's title; can be switched off), Claude's changes (up to 800 lines of each), your notes, AI-written decks; and, so that `x` and `u` can restore them, copies of files: the ones you undid a change in (`undone/`, a week), and what a file was before Claude rewrote it in one go or edited it as a notebook (`before/`, two days).
 **Never kept**: the rest of your messages, file contents Claude read, the commands Claude runs and their output (only whether a command was a test run, and whether it passed).
 **Private to your account**: on macOS and Linux the data folder is created `0700` and its files `0600`, so other accounts on a shared machine can't read them (a folder left open by an older version is closed up when the panel starts). On Windows your user profile's permissions do the same.
 
@@ -281,9 +287,11 @@ The whole loop has run end to end with real Claude Code sessions on Linux and Wi
 
 - **It needs a second pane.** Claude Code owns its terminal, so Cowait lives next to it.
 - **A note left as a turn ends makes Claude run one more step.** That is how the Stop hook lets it act on your note. Turn note relay off in settings if you'd rather not.
+- **In a project that formats by itself, it is mostly Claude that undoes a change.** Say a hook runs prettier after each of Claude's edits: the file is no longer what Claude left, Cowait will not write to it, and `x` asks Claude to undo it.
+- **Some of what commands do to files is not shown.** Files a command deleted, renamed or put back as last committed (`git restore`) get no card, nor do those that come with an old date (`cp -p`, an archive unpacked); when one command changes more than 40 files, the others are only named.
 - **Other agents tell less.** Codex and Antigravity send no line numbers with an edit, so the card shows the change without them.
 - **Interrupted turns.** When you press Esc, Claude Code sends no Stop event; Cowait marks the session idle after 15 quiet minutes.
-- **"Read" is a heuristic.** It knows how long a change was on screen, not where your eyes were.
+- **"Read" is a heuristic.** It knows whether a change was on screen and for how long, not where your eyes were.
 - **Test detection is a heuristic.** Unknown test runners count as ordinary commands (no bonus, no penalty).
 - **One panel at a time.** A lock file keeps a second panel from settling rewards twice.
 - **The Phone tab moves another app's window.** On macOS that needs Accessibility permission for your terminal, and its permission to control System Events and Finder (macOS asks the first time); on Linux it needs an X11 session and `xdotool` (with `wmctrl` too, `x` closes scrcpy as its close button does; Ubuntu's xdotool can't). When it can't move windows, the tab says why instead of starting the app. The mirroring itself is up to Pane, iPhone Mirroring or scrcpy.

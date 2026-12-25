@@ -42,18 +42,19 @@ describe("Codex's patches", () => {
         tool_input: {
           file_path: path.join('/proj', 'src/a.ts'),
           edits: [
-            { old_string: 'keep\nold', new_string: 'keep\nnew' },
+            { old_string: 'keep\nold', new_string: 'keep\nnew', under: true }, // the heading is not passed on, only that there was one
             { old_string: 'x', new_string: 'y' },
           ],
+          whole_lines: true,
         },
       },
-      { tool_name: 'Write', tool_input: { file_path: path.join('/proj', 'src/new.ts'), content: 'one\ntwo' }, tool_response: { type: 'create' } },
+      { tool_name: 'Write', tool_input: { file_path: path.join('/proj', 'src/new.ts'), content: 'one\ntwo\n' }, tool_response: { type: 'create', unsure: true } },
     ]);
   });
 
   it('keeps absolute paths, follows a move, reads CRLF and a first section without @@', () => {
     const edits = parsePatch('*** Begin Patch\r\n*** Update File: C:\\p\\a.ts\r\n*** Move to: C:\\p\\b.ts\r\n-hello\r\n+world\r\n*** End of File\r\n*** End Patch\r\n', 'C:\\p');
-    expect(edits).toEqual([{ tool_name: 'Edit', tool_input: { file_path: 'C:\\p\\b.ts', old_string: 'hello', new_string: 'world' } }]);
+    expect(edits).toEqual([{ tool_name: 'Edit', tool_input: { file_path: 'C:\\p\\b.ts', old_string: 'hello', new_string: 'world', whole_lines: true } }]);
   });
 
   it('makes nothing of text that is no patch', () => {
@@ -193,6 +194,16 @@ describe('Gemini CLI and Qwen Code', () => {
 
   it('reads the unified diff they show you', () => {
     expect(readUnified(fileDiff)).toEqual([{ oldStart: 3, newStart: 3, lines: [' keep', '-old', '+new'] }]);
+  });
+
+  it('adds what the diff they show passes over: tabs that became spaces', () => {
+    // Qwen Code 0.31 makes its diffs with white space ignored, as Gemini CLI once did. Both give the whole file as well.
+    const before = 'all:\n\t@echo old\n\t@echo done\n';
+    const after = 'all:\n  @echo new\n  @echo done\n';
+    const shown = 'Index: Makefile\n===\n--- Makefile\tCurrent\n+++ Makefile\tProposed\n@@ -1,3 +1,3 @@\n all:\n-\t@echo old\n+  @echo new\n \t@echo done\n';
+    send('gemini', { ...base, hook_event_name: 'AfterTool', tool_name: 'write_file', tool_input: { file_path: '/proj/Makefile', content: after }, tool_response: { llmContent: 'ok', returnDisplay: { fileDiff: shown, filePath: '/proj/Makefile', originalContent: before, newContent: after } } });
+    const { patch } = readEvents(home)[0].edit;
+    expect(patch.flatMap((h: { lines: string[] }) => h.lines)).toEqual([' all:', '-\t@echo old', '+  @echo new', '-\t@echo done', '+  @echo done']);
   });
 
   it('logs a Gemini turn and answers in its words', () => {

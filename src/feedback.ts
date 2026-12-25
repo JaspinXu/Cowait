@@ -14,6 +14,10 @@ export interface Note {
   t: number;
   text: string;
   file?: string;
+  /** What of the change was on screen when it was written ("lines 20-41"). */
+  at?: string;
+  /** Written by the panel, about something you did there (see undoText), not in your words. */
+  panel?: boolean;
   cardId?: string;
   /** The project the note is about: a Claude session working in it (or below it) receives the note. */
   cwd?: string;
@@ -138,6 +142,15 @@ function removeNote(dir: string, f: string): void {
   for (const x of fs.readdirSync(dir)) if (x.startsWith(`${f}.claim`)) fs.rmSync(path.join(dir, x), { force: true });
 }
 
+/** Take back a note no hook has picked up yet. False when one has: Claude is seeing it. */
+export function withdrawNote(id: string): boolean {
+  const f = noteFiles().find((x) => x.endsWith(`-${id}.json`));
+  if (!f || !takeClaim(path.join(paths.feedback(), f))) return false;
+  const waiting = fs.existsSync(path.join(paths.feedback(), f));
+  removeNote(paths.feedback(), f);
+  return waiting;
+}
+
 /** Notes this process has claimed: remove them once the reply carrying them is out, or put them back. */
 export interface Claim {
   notes: Note[];
@@ -221,26 +234,73 @@ export function claimNotes(cwd?: string, sid?: string, now = Date.now()): Note[]
   return c.notes;
 }
 
+/** What you did with a change of Claude's on the review tab. */
+export interface UndoWhat {
+  /**
+   * `done`: taken back on disk. `ask`: that could not be done from the panel, so Claude should.
+   * `back`: put back after all, once Claude had been told it was gone.
+   */
+  did: 'done' | 'ask' | 'back';
+  /** One change of several on the card (see nameOf in undo.ts); left out for all of them. */
+  one?: string;
+  /** The file was new: taking the change back removed it. */
+  created?: boolean;
+  /** The file, or `one`, is now as the last commit has it. */
+  commit?: boolean;
+  /** It was committed: the last commit goes on having it. */
+  still?: boolean;
+  /** `one` is what a command left, shown from a commit on: edits of the user's own can be in it. */
+  shell?: boolean;
+  /** Nothing says what the file held before, or whether it was there: a command's change to one that is not in git, say (see isUntold). */
+  untold?: boolean;
+}
+
+/** The same for Claude: what you did and how the file is by now, then your reason in your words. Facts, no orders: see formatNotes. */
+export function undoText(what: UndoWhat, why = ''): string {
+  const { did, one, created, commit, still, shell, untold } = what;
+  const only = still ? `Only in the file on disk: the last commit still has ${one ? 'it' : 'them'}.` : 'Nothing else in the file was touched.';
+  const stale = 'It is not as you last read it, and they do not want';
+  let said: string;
+  if (did === 'back') {
+    const it = one ? `${shell ? 'that part of' : 'one of your changes to'} this file (${one})` : created ? 'this new file' : 'your changes to this file';
+    said = `the user put ${it} back after all: ${shell ? 'it is as you had left it' : created ? 'it is there' : one ? 'it is in the file' : 'they are in the file'} again.`;
+  } else if (did === 'ask') {
+    // Not as it was left, or not known how it was: something in the file can be the user's own.
+    said = one
+      ? `the user undid one of your changes to this file (${one} when you made it). The panel could not take it out itself, so it is still in the file on disk. The user wants it gone, and the rest of the file left as it is.`
+      : untold
+        ? 'the user undid what you did to this file, what your commands did to it included. The panel could not take it out itself: it cannot tell what the file held before, or whether it was there. The user wants what you wrote or changed gone, and what the file held before left as it is. The file itself goes only if you created it.'
+        : created
+          ? 'the user does not want this file, which you created. It has changed since, so the panel did not remove it, and it is still on disk. The user wants it gone, unless something in it is not yours: then only what you wrote.'
+          : 'the user undid your changes to this file. The panel could not take them out itself, so they are still in the file on disk. The user wants them gone, and everything that is not yours left as it is.';
+    // Asked to undo a file it had committed, Claude (Haiku 5.5) dropped the whole commit. `git reset` could take the user's own work along.
+    said += ' This is about the file on disk: every commit stays as it is.';
+  } else if (created) said = 'the user removed this file, which you had created. They do not want it created again unless they ask for it.';
+  else if (one && shell) said = `the user put one part of this file back to how ${commit ? 'the last commit' : 'an earlier commit'} has it (${one}). Nothing else in the file was touched. ${stale} that part changed again unless they ask for it.`;
+  else if (one) said = `the user undid one of your changes to this file (${one}). ${only} ${stale} that change made again unless they ask for it.`;
+  else said = `the user undid your changes to this file. ${commit ? 'It is now as in the last commit.' : only} ${stale} those changes made again unless they ask for it.`;
+  const reason = why.replace(/\s+/g, ' ').trim();
+  return reason ? `${said} Their reason: "${reason}"` : said;
+}
+
 /**
  * The message Claude sees. Written in English so it works for any model prompt language.
  *
- * Measured with real Claude Code (2026-12-08, about 90 runs): notes arriving during the work
- * (PostToolUse, Stop) were followed every time with this wording, even against a prompt that said
- * "MUST". A firmer "new instruction from the user, follow this one" did no better there, and once was
- * refused as a prompt injection. A note waiting for the next message (UserPromptSubmit) was written
+ * It says what you did, and tells Claude nothing to do. Text a hook adds reaches the model next to the result
+ * of a tool, where an order looks like somebody's attempt to steer it (docs/pitfalls.md, 49). Measured with
+ * real Claude Code (2.1.358, Haiku 5.5, 20 runs each), with a note that undoes what your message had just asked
+ * for: these words were followed every time; "Take them into account now", 15 times; saying that this really is
+ * the user and no tool result, 9 times. A note waiting for the next message (UserPromptSubmit) was written
  * before that message, so the message wins a conflict, and the wording says so.
  */
 export function formatNotes(notes: Note[], when: 'working' | 'prompt' = 'working'): string {
-  const lines = notes.map((n) => `- ${n.file ? `${n.file}: ` : ''}"${n.text.replace(/\s+/g, ' ').trim()}"`);
+  const lines = notes.map((n) => {
+    const text = n.text.replace(/\s+/g, ' ').trim();
+    return `- ${n.file ? `${n.file}${n.at ? ` (${n.at})` : ''}: ` : ''}${n.panel ? text : `the user wrote: "${text}"`}`;
+  });
   const head =
     when === 'working'
-      ? [
-          '[Cowait] While you were working, the user reviewed your recent changes in a side panel and left these notes.',
-          'Take them into account now: fix what they point out, or briefly explain why not.',
-        ]
-      : [
-          '[Cowait] Before sending this message, the user reviewed your recent changes in a side panel and left these notes.',
-          'Take them into account along with the message: fix what they point out, or briefly explain why not. Where a note conflicts with the message, follow the message: it is newer.',
-        ];
-  return [...head, ...lines].join('\n');
+      ? '[Cowait] The user reviews your changes in a side panel while you work. What they did there just now, after the message you are working on:'
+      : '[Cowait] The user reviews your changes in a side panel. What they did there before sending this message (where the two differ, the message is newer):';
+  return [head, ...lines].join('\n');
 }

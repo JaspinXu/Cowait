@@ -1,5 +1,5 @@
 import type { AgentId } from '../agents.js';
-import type { EditInfo } from '../events.js';
+import type { EditInfo, Hunk, PatchHunk } from '../events.js';
 import type { Run } from '../game/engine.js';
 import type { FridayRun } from '../game/friday.js';
 import type { PuzzleRun } from '../game/stack.js';
@@ -45,6 +45,20 @@ export interface ReviewCard extends EditInfo {
   expired?: boolean;
   /** Earlier edits no longer on the card: it keeps the latest 20 of a file's edits in one turn. */
   older?: number;
+  /** One of those had to go before you had read it. */
+  missed?: true;
+  /** Edits not on the card because a later command's change holds them (see standIn in reducer.ts). */
+  folded?: number;
+  /** Changes you had read that are no longer in the file, or changed: a command has been at it since you decided on the card. */
+  gone?: number;
+  /** You took the change back (`x`): the file on disk no longer holds it. */
+  undone?: boolean;
+  /** All of the file's text before the first change on the card (its digest, see EditInfo.from). */
+  start?: string;
+  /** What the file holds as far as the card knows: the hash of all of it, byte for byte, as Claude's last change left it, or as taking one back did. */
+  now?: string;
+  /** Decided on before, then put back (`u`): deciding on it again pays nothing. */
+  paid?: boolean;
 }
 
 /** One Claude turn: from your message to Claude stopping. Review is grouped by turn. */
@@ -198,6 +212,8 @@ export interface State {
   onboarded: boolean;
   /** Tabs whose first-visit tip has been seen. */
   tips: string[];
+  /** Files the panel itself wrote (`x` and `u` on the review tab): the hash of what it left, and when, as the file has it. */
+  wrote: Record<string, { now: string; mtime: number }>;
 }
 
 export function newState(): State {
@@ -255,7 +271,46 @@ export function newState(): State {
     lastRecap: '',
     onboarded: false,
     tips: [],
+    wrote: {},
   };
+}
+
+/** The edits on a card: the first is its own fields. */
+export const partsOf = (c: ReviewCard): EditInfo[] => [c, ...(c.more ?? [])];
+
+/**
+ * Tells one change from another: what it says, and where. For a command's that is where in the commit, which
+ * changes further up do not move; for an edit's, where in the file it left.
+ */
+export const keyOf = (e: EditInfo, h: PatchHunk | Hunk): string => JSON.stringify([e.kind === 'shell' ? e.base : e.left, 'lines' in h ? [h.oldStart, h.lines, h.ids] : [h.at, h.old, h.new], h.sum]);
+
+/** All there can be in an edit, but for the file and the kind. Typed by EditInfo, so that a field added there and forgotten here does not compile. */
+const NONE: Record<Exclude<keyof EditInfo, 'file' | 'kind'>, undefined> = {
+  hunks: undefined,
+  patch: undefined,
+  created: undefined,
+  clip: undefined,
+  noText: undefined,
+  rest: undefined,
+  mtime: undefined,
+  base: undefined,
+  committed: undefined,
+  seen: undefined,
+  whole: undefined,
+  odd: undefined,
+  from: undefined,
+  left: undefined,
+};
+
+/** An edit by itself: the first one on a card is the card, which has more to it. */
+export function editOf(e: EditInfo): EditInfo {
+  const its = Object.entries(e).filter(([k, v]) => k in NONE && v !== undefined);
+  return { file: e.file, kind: e.kind, ...Object.fromEntries(its) };
+}
+
+/** A card's own fields hold the first edit it shows: put another one there. */
+export function setFirstEdit(card: ReviewCard, edit: EditInfo): void {
+  Object.assign(card, NONE, editOf(edit), { file: card.file });
 }
 
 /**
@@ -329,6 +384,7 @@ export function normalizeState(raw: Partial<State> | null | undefined): State {
     onboarded: raw.onboarded ?? (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0,
     // Same for the first-visit tips: whoever used an earlier version has seen these tabs.
     tips: raw.tips ?? (raw.onboarded || (raw.totals?.turns ?? 0) + (raw.totals?.cards ?? 0) > 0 ? ['review', 'game', 'learn', 'me'] : []),
+    wrote: raw.wrote ?? {},
   });
 }
 

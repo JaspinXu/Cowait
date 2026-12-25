@@ -17,7 +17,7 @@ import { errorCode } from '../fsutil.js';
 import { PANEL_MIN_COLS } from '../runtime.js';
 import { PIP_H, WithPip, pipFits } from './Pip.js';
 import { setAgents, t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
-import { Review } from './Review.js';
+import { justUndone, Review } from './Review.js';
 import { Learn } from './Learn.js';
 import { Game } from './Game.js';
 import { Me } from './Me.js';
@@ -44,6 +44,8 @@ const STALE_MS = 15_000;
  * written to take two lines at most in a 60-column pane; a narrower one may need a third.
  */
 const TOAST_LINES = 3;
+/** Rows a tab keeps before its first-visit tip gets any: what the review tab has on top, three rows of a change, and the line below. */
+const MIN_BODY = 8;
 
 /**
  * Can "hook up this project" work here? Claude Code reads a project's settings only for sessions
@@ -343,8 +345,17 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   typingRef.current = typing;
   // Update the ref immediately so keys arriving before the next render see it.
   const setTypingNow = (v: boolean) => {
+    const opens = v && !typingRef.current;
     typingRef.current = v;
     setTyping(v);
+    // Under an open text box stands what Enter does there: no word about the key before it covers that, and rewards wait.
+    if (opens) toastQueue.current = toastQueue.current.filter((x) => x.kind !== 'feedback');
+    if (opens && toastTimer.current) {
+      clearTimeout(toastTimer.current);
+      toastTimer.current = undefined;
+      if (toastRef.current?.kind === 'reward') toastQueue.current.unshift(toastRef.current);
+      pump();
+    } else if (!v) setTimeout(() => aliveRef.current && pump(), 0); // what the text did is said first
   };
   const [hint, setHint] = useState('');
   const [focusTurn, setFocusTurn] = useState<string | null>(null);
@@ -359,7 +370,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // Feedback (✓ +1⚡) replaces feedback right away; rewards (quests, achievements) queue up.
   const pump = () => {
     if (toastTimer.current) return;
-    const head = toastQueue.current.shift();
+    const at = typingRef.current ? toastQueue.current.findIndex((x) => x.kind === 'feedback') : 0;
+    const [head] = at < 0 ? [] : toastQueue.current.splice(at, 1);
     if (!head) {
       setToast(null);
       return;
@@ -512,7 +524,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         setAlert({ kind: 'attention', text: t(lang, 'attention', { msg: sig.msg }, sig.agent ?? 'claude') });
         ring();
       } else if (sig.type === 'delivered') {
-        showToast(t(lang, sig.count > 1 ? 'delivered_n' : 'delivered_one', { n: sig.count }, sig.agent ?? 'claude'), 'cyan');
+        // News, not an answer to a key: it waits for you to finish writing, as rewards do.
+        const text = t(lang, sig.count > 1 ? 'delivered_n' : 'delivered_one', { n: sig.count }, sig.agent ?? 'claude');
+        pushToast({ text, color: 'cyan', kind: typingRef.current ? 'reward' : 'feedback' });
       }
     }
   };
@@ -647,7 +661,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         const next = chooseMode(ref.current, cfgRef.current, predictWait(ref.current.history));
         modeRef.current = next;
         setMode(next);
-      }, 1500);
+      }, justUndone() ? 8000 : 1500);
       return () => clearTimeout(id);
     }
   }, [pending]);
@@ -884,9 +898,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // 3 header lines, the footer, and one spare row so the terminal never scrolls.
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
   const tipKey = st.onboarded && overlay === null && !alert ? TIPS[mode] : undefined;
-  const tipText = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : '';
   const closeW = lang === 'zh' ? 10 : 9;
-  const tipLines = tipText ? wrapText(tipText, width - 1 - closeW).length + 1 : 0;
+  const tip = tipKey && !st.tips.includes(mode) ? t(lang, tipKey) : '';
+  const tipLines = tip ? wrapText(tip, width - 1 - closeW).length + 1 : 0;
+  // In a pane too short for both, what the tab is there for comes first: the tip waits for a taller one.
+  const tipText = bodyH - tipLines >= MIN_BODY ? tip : '';
   tipShown.current = tipText ? mode : null;
   // Nothing has ever come from Claude Code: not hooked up yet, or hooked up and waiting for the
   // first event (a running session picks new hooks up by itself; if it does not, a new one will).
@@ -904,7 +920,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     active: overlay === null && !noteOpen && (!alert || typing),
     blocked: note.isOpen,
     width,
-    height: bodyH - tipLines,
+    height: tipText ? bodyH - tipLines : bodyH,
     now,
     busy: working.length > 0 || !!attention,
     setTyping: setTypingNow,

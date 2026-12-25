@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { handleHook, hookReply } from '../src/hook.js';
-import { addNote, pendingNotes } from '../src/feedback.js';
+import { addNote, formatNotes, pendingNotes, undoText, withdrawNote, type Note } from '../src/feedback.js';
 import { applyEvents } from '../src/engine/reducer.js';
 import { newState, recordNote, waitingNotes } from '../src/engine/state.js';
 import { noteTarget } from '../src/ui/App.js';
@@ -240,5 +240,56 @@ describe('note tracking in the panel', () => {
     for (let i = 0; i < 45; i++) recordNote(s, { id: `n${i}`, t: i, text: 'x' });
     expect(s.notes).toHaveLength(30);
     expect(s.notes[0].id).toBe('n15');
+  });
+});
+
+describe('about a change you took back', () => {
+  it('a note can be withdrawn until Claude has it', () => {
+    addNote({ id: 'a', t: 1, text: 'undone', cwd: '/work/app' });
+    expect(withdrawNote('a')).toBe(true);
+    expect(tool('/work/app', 10)).toBeNull();
+
+    addNote({ id: 'b', t: 2, text: 'undone too', cwd: '/work/app' });
+    expect(tool('/work/app', 11)).toContain('undone too');
+    expect(withdrawNote('b')).toBe(false);
+  });
+
+  const line = (n: Partial<Note>) => formatNotes([{ id: 'x', t: 1, text: '', file: 'src/a.ts', ...n }]).split('\n').at(-1);
+
+  it.each([
+    [{ did: 'done' }, 'the user undid your changes to this file. Nothing else in the file was touched. It is not as you last read it, and they do not want those changes made again unless they ask for it.'],
+    [{ did: 'done', commit: true }, 'the user undid your changes to this file. It is now as in the last commit. It is not as you last read it, and they do not want those changes made again unless they ask for it.'],
+    [{ did: 'done', still: true }, 'the user undid your changes to this file. Only in the file on disk: the last commit still has them. It is not as you last read it, and they do not want those changes made again unless they ask for it.'],
+    [{ did: 'done', one: 'line 3, `x`' }, 'the user undid one of your changes to this file (line 3, `x`). Nothing else in the file was touched. It is not as you last read it, and they do not want that change made again unless they ask for it.'],
+    [{ did: 'done', created: true }, 'the user removed this file, which you had created. They do not want it created again unless they ask for it.'],
+    [{ did: 'done', one: 'line 3, `x`', shell: true, commit: true }, 'the user put one part of this file back to how the last commit has it (line 3, `x`). Nothing else in the file was touched. It is not as you last read it, and they do not want that part changed again unless they ask for it.'],
+    [{ did: 'ask' }, 'the user undid your changes to this file. The panel could not take them out itself, so they are still in the file on disk. The user wants them gone, and everything that is not yours left as it is. This is about the file on disk: every commit stays as it is.'],
+    [{ did: 'ask', created: true }, 'the user does not want this file, which you created. It has changed since, so the panel did not remove it, and it is still on disk. The user wants it gone, unless something in it is not yours: then only what you wrote. This is about the file on disk: every commit stays as it is.'],
+    [{ did: 'ask', untold: true }, 'the user undid what you did to this file, what your commands did to it included. The panel could not take it out itself: it cannot tell what the file held before, or whether it was there. The user wants what you wrote or changed gone, and what the file held before left as it is. The file itself goes only if you created it. This is about the file on disk: every commit stays as it is.'],
+    [{ did: 'ask', one: 'line 3, `x`' }, 'the user undid one of your changes to this file (line 3, `x` when you made it). The panel could not take it out itself, so it is still in the file on disk. The user wants it gone, and the rest of the file left as it is. This is about the file on disk: every commit stays as it is.'],
+    [{ did: 'back' }, 'the user put your changes to this file back after all: they are in the file again.'],
+    [{ did: 'back', one: 'line 3, `x`' }, 'the user put one of your changes to this file (line 3, `x`) back after all: it is in the file again.'],
+    [{ did: 'back', one: 'line 3, `x`', shell: true }, 'the user put that part of this file (line 3, `x`) back after all: it is as you had left it again.'],
+    [{ did: 'back', created: true }, 'the user put this new file back after all: it is there again.'],
+  ] as const)('Claude reads what became of the file: %o', (what, said) => {
+    expect(line({ text: undoText(what), panel: true })).toBe(`- src/a.ts: ${said}`);
+  });
+
+  // Text that gives orders from next to a tool's result reads like an attempt to steer Claude: it declined about one in four.
+  it('it says what you did, and orders nothing', () => {
+    const all = (['done', 'ask', 'back'] as const).flatMap((did) => [{}, { one: 'line 3' }, { created: true }, { untold: true }].map((x) => undoText({ did, ...x }, 'why')));
+    for (const when of ['working', 'prompt'] as const) {
+      const text = formatNotes(all.map((said, i) => ({ id: `${i}`, t: i, text: said, panel: true })), when);
+      expect(text).toMatch(/^\[Cowait\] The user reviews your changes in a side panel/);
+      expect(text).not.toMatch(/\b(please|you must|(?<!they )do not|don't|take them into account|follow)\b/i);
+    }
+  });
+
+  it('then your reason, in your words', () => {
+    expect(line({ text: undoText({ did: 'back' }, ' it was\n fine '), panel: true })).toMatch(/ Their reason: "it was fine"$/);
+  });
+
+  it('a note of your own says which lines were on screen', () => {
+    expect(line({ text: 'why this?', at: 'lines 20-41' })).toBe('- src/a.ts (lines 20-41): the user wrote: "why this?"');
   });
 });

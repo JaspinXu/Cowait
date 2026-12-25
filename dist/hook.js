@@ -37,6 +37,7 @@ function onPath(name, env = process.env, platform = process.platform) {
 import fs5 from "node:fs";
 import { pathToFileURL } from "node:url";
 import path8 from "node:path";
+import { createHash as createHash3 } from "node:crypto";
 
 // src/paths.ts
 import os from "node:os";
@@ -198,6 +199,28 @@ function writeJsonAtomic(file, data, pretty = false, opts = {}) {
     throw e;
   }
 }
+var MAX_COPIES = 100 * 1024 * 1024;
+var KEEP_DAYS = { before: 2, undone: 7 };
+function forgetCopies(folder, more, now) {
+  const dir = path4.join(dataDir(), folder);
+  let room = MAX_COPIES - more;
+  for (const f of fs2.existsSync(dir) ? fs2.readdirSync(dir).sort().reverse() : []) {
+    try {
+      const st = fs2.statSync(path4.join(dir, f));
+      room -= st.size;
+      if (room < 0 || now - st.mtimeMs > KEEP_DAYS[folder] * 24 * 60 * 60 * 1e3) fs2.unlinkSync(path4.join(dir, f));
+    } catch {
+    }
+  }
+}
+function keepCopy(folder, name, bytes, now = Date.now()) {
+  const dir = path4.join(dataDir(), folder);
+  ensureDir(dir);
+  forgetCopies(folder, bytes.length, now);
+  const copy = path4.join(dir, `${now}-${Math.random().toString(36).slice(2, 6)}-${name.replace(/[^\p{L}\p{N}._-]/gu, "_").slice(-80)}`);
+  fs2.writeFileSync(copy, bytes, { mode: privateMode(copy, "file"), flag: "wx" });
+  return copy;
+}
 function appendLine(file, line) {
   ensureDir(path4.dirname(file));
   fs2.appendFileSync(file, line + "\n", { mode: privateMode(file, "file") });
@@ -231,11 +254,12 @@ function parsePatch(patch, cwd = "") {
   let added = null;
   let edits = null;
   const flush = () => {
-    if (file && added) out.push({ tool_name: "Write", tool_input: { file_path: file, content: added.join("\n") }, tool_response: { type: "create" } });
+    if (file && added) out.push({ tool_name: "Write", tool_input: { file_path: file, content: added.map((l) => `${l}
+`).join("") }, tool_response: { type: "create", unsure: true } });
     else if (file && edits) {
-      const changed = edits.map((e) => ({ old_string: e.old.join("\n"), new_string: e.new.join("\n") })).filter((e) => e.old_string !== e.new_string);
-      if (changed.length === 1) out.push({ tool_name: "Edit", tool_input: { file_path: file, ...changed[0] } });
-      else if (changed.length) out.push({ tool_name: "MultiEdit", tool_input: { file_path: file, edits: changed } });
+      const changed = edits.map((e) => ({ old_string: e.old.join("\n"), new_string: e.new.join("\n"), ...e.under ? { under: true } : {} })).filter((e) => e.old_string !== e.new_string);
+      if (changed.length === 1) out.push({ tool_name: "Edit", tool_input: { file_path: file, ...changed[0], whole_lines: true } });
+      else if (changed.length) out.push({ tool_name: "MultiEdit", tool_input: { file_path: file, edits: changed, whole_lines: true } });
     }
     file = "";
     added = null;
@@ -266,11 +290,13 @@ function parsePatch(patch, cwd = "") {
     if (!edits) continue;
     const list = edits;
     if (line.startsWith("@@")) {
-      list.push({ old: [], new: [] });
+      const last = list[list.length - 1];
+      const under = !!line.slice(2).trim() || !!last?.under && !last.old.length && !last.new.length;
+      list.push({ old: [], new: [], under });
       continue;
     }
     if (line.startsWith("*** End of File")) continue;
-    if (!list.length) list.push({ old: [], new: [] });
+    if (!list.length) list.push({ old: [], new: [], under: false });
     const cur = list[list.length - 1];
     if (line.startsWith("-")) cur.old.push(line.slice(1));
     else if (line.startsWith("+")) cur.new.push(line.slice(1));
@@ -297,7 +323,7 @@ function readUnified(diff) {
   for (const line of diff.split("\n")) {
     const h = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
     if (h) out.push({ oldStart: Number(h[1]), newStart: Number(h[2]), lines: [] });
-    else if (out.length && /^[ +-]/.test(line)) out[out.length - 1].lines.push(line.endsWith("\r") ? line.slice(0, -1) : line);
+    else if (out.length && /^[ +\-\\]/.test(line)) out[out.length - 1].lines.push(line.endsWith("\r") ? line.slice(0, -1) : line);
   }
   return out.filter((h) => h.lines.length);
 }
@@ -321,7 +347,7 @@ function fromGeminiTool(p) {
       const file = absolute(str(input.file_path) || str(shown.filePath), str(p.cwd));
       const created = shown.isNewFile === true || p.tool_name !== "write_file" && !str(input.old_string) && !!str(input.new_string) && !str(shown.originalContent);
       const patch = typeof shown.fileDiff === "string" ? readUnified(shown.fileDiff) : [];
-      const tool_response = { type: created ? "create" : "update", structuredPatch: patch };
+      const tool_response = { type: created ? "create" : "update", structuredPatch: patch, asIs: true, originalFile: shown.originalContent, newFile: shown.newContent };
       if (p.tool_name === "write_file" || created)
         return { ...base, tool_response: void 0, edits: [{ tool_name: "Write", tool_input: { file_path: file, content: str(input.content) || str(input.new_string) }, tool_response }] };
       return { ...base, tool_response: void 0, edits: [{ tool_name: "Edit", tool_input: { file_path: file, old_string: str(input.old_string), new_string: str(input.new_string) }, tool_response }] };
@@ -406,6 +432,9 @@ function quietReply(agent, event) {
   if (agent !== "antigravity") return null;
   return event === "Stop" ? '{"decision":"stop"}' : "{}";
 }
+
+// src/events.ts
+import { createHash } from "node:crypto";
 
 // src/testdetect.ts
 var RUNNERS = /* @__PURE__ */ new Set(["jest", "vitest", "mocha", "ava", "pytest", "py.test", "tox", "nox", "rspec", "phpunit", "ctest", "unittest"]);
@@ -527,8 +556,15 @@ function testOutcome(text) {
 }
 
 // src/events.ts
-var MAX_TEXT = 4e3;
-var MAX_PATCH_LINES = 240;
+var isExact = (e) => !e.clip && !e.noText && !!(e.patch ?? e.hunks)?.every((h) => h.exact);
+var MAX_TEXT = 24e3;
+var MAX_PATCH_LINES = 800;
+var LONG_LINE = 400;
+var BESIDE = 100;
+var STAYED = 200;
+var MAX_CHANGED = 4e3;
+var MAX_LONG = 64 * 1024;
+var MAX_LINE_PAIRS = 400;
 var ESC_SEQ = /\x1b(?:\[[0-?]*[ -/]*[@-~]?|[\]PX^_][^\x07\x1b\n]*(?:\x07|\x1b\\)?|[ -/]*[0-~]?)/g;
 var CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
 var BIDI = /[\u202a-\u202e\u2066-\u2069\u2028\u2029]/g;
@@ -546,7 +582,7 @@ function body(s, max = MAX_TEXT) {
   if (full.length <= max) return { text: safeText(full, true), cut: 0 };
   const end = full.lastIndexOf("\n", max);
   const kept = end > 0 ? full.slice(0, end) : full.slice(0, max) + "\u2026";
-  return { text: safeText(kept, true), cut: lineCount(full) - lineCount(kept) };
+  return { text: safeText(kept, true), cut: Math.max(1, lineCount(full) - lineCount(kept)) };
 }
 function str2(v) {
   return typeof v === "string" ? v : "";
@@ -562,40 +598,284 @@ function promptTitle(prompt) {
   const chars = Array.from(line);
   return chars.length > TITLE_MAX ? chars.slice(0, TITLE_MAX - 1).join("") + "\u2026" : line;
 }
-function readPatch(resp, cut) {
+var digest = (s) => createHash("sha1").update(s).digest("hex").slice(0, 16);
+var plain = (s) => s.replace(/^\ufeff/, "").replace(/\r\n/g, "\n");
+var MAX_RAW = 64 * 1024;
+var untab = (s) => s.replace(/^\t+/, (tabs) => "  ".repeat(tabs.length));
+function keepExact(h, given, before, asIs, room) {
+  if (!before && !asIs || room < 0) return room;
+  const raw = {};
+  let no = h.oldStart;
+  for (const [i, l] of given.entries()) {
+    if (l[0] === "+" || l[0] === "\\") continue;
+    const shown = l.slice(1);
+    const was = before ? before[no - 1] : shown;
+    if (was === void 0 || (asIs ? was !== shown : untab(was) !== untab(shown)) || was.includes("\uFFFD")) return room;
+    if (l[0] === "-" && was !== h.lines[i].slice(1)) {
+      room -= was.length;
+      if (room < 0) return room;
+      raw[i] = was;
+    }
+    no++;
+  }
+  const without = (tag) => given.flatMap((l, i) => l[0] === tag || l[0] === "\\" ? [] : [l.slice(1) + (given[i + 1]?.[0] === "\\" ? "\0" : "")]).join("\n");
+  if (without("+") === without("-")) return room;
+  h.exact = true;
+  if (Object.keys(raw).length) h.raw = raw;
+  const stays = given.flatMap((l) => l[0] === "-" || l[0] === "\\" ? [] : [untab(l.slice(1))]);
+  if (given.some((l, i) => l[0] !== "-" && l[0] !== "\\" && l !== h.lines[i])) h.sum = digest(stays.join("\n"));
+  return room;
+}
+var linesOf = (text) => plain(text).split("\n");
+var newSide = (h) => h.lines.filter((l) => l[0] !== "-" && l[0] !== "\\").map((l) => l.slice(1));
+var tabsIn = (lines) => lines.some((l) => l[0] === "	") ? digest(lines.join("\n")) : void 0;
+var textDigest = (text) => digest(plain(text));
+function beforePatch(now, hunks) {
+  const out = [];
+  let at = 0;
+  const copyTo = (n) => {
+    while (at < Math.min(n, now.length)) out.push(now[at++]);
+  };
+  let ends = 0;
+  for (const h of hunks) {
+    const n = h.lines.filter((l) => l[0] !== "-" && l[0] !== "\\").length;
+    copyTo(n ? h.newStart - 1 : h.newStart);
+    h.lines.forEach((l, k) => {
+      if (l[0] === "\\") ends += h.lines[k - 1]?.[0] === "+" ? 1 : h.lines[k - 1]?.[0] === "-" ? -1 : 0;
+      else if (l[0] !== "+") out.push(plain(l.slice(1)));
+    });
+    at += n;
+  }
+  copyTo(now.length);
+  return ends > 0 ? [...out, ""] : ends < 0 ? out.slice(0, -1) : out;
+}
+function leaves(tool, input, resp, was, whole = false) {
+  if (typeof resp?.newFile === "string") return resp.newFile;
+  if (tool === "Write") return typeof input?.content === "string" ? input.content : null;
+  if (tool === "NotebookEdit") return typeof resp?.updated_file === "string" ? resp.updated_file : null;
+  let text = was;
+  for (const e of tool === "MultiEdit" && Array.isArray(input?.edits) ? input.edits : [input]) {
+    let old = resp?.oldString ?? e?.old_string;
+    const next = resp?.newString ?? e?.new_string;
+    if (typeof old !== "string" || typeof next !== "string" || !text.includes(old) || !old && text) return null;
+    if (whole && !next && !old.endsWith("\n") && text.includes(`${old}
+`)) old += "\n";
+    text = e?.replace_all ? text.split(old).join(next) : text.replace(old, () => next);
+  }
+  return text;
+}
+function leftBy(tool, input, resp) {
+  if (typeof resp?.originalFile !== "string" || !Array.isArray(resp.structuredPatch)) return void 0;
+  const before = linesOf(resp.originalFile);
+  const ops = [];
+  let i = 0;
+  const copyTo = (n) => {
+    while (i < n) ops.push({ tag: " ", text: before[i++] });
+  };
+  let ends = 0;
+  for (const h of resp.structuredPatch) {
+    const lines = (Array.isArray(h?.lines) ? h.lines : []).filter((l) => typeof l === "string").map(noBom);
+    const was = lines.filter((l) => l[0] !== "+" && l[0] !== "\\").length;
+    const at = Number(h?.oldStart) - (was || !resp.asIs ? 1 : 0);
+    if (!(at >= i && at + was <= before.length)) return void 0;
+    copyTo(at);
+    lines.forEach((l, k) => {
+      if (l[0] === "\\") {
+        ends += lines[k - 1]?.[0] === "-" ? 1 : lines[k - 1]?.[0] === "+" ? -1 : 0;
+        if (ops.length) ops[ops.length - 1].bare = true;
+      } else if (l[0] === "+") ops.push({ tag: "+", text: l.slice(1) });
+      else if (l[0] === "-") {
+        ops.push({ tag: "-", text: l.slice(1) });
+        i++;
+      } else copyTo(i + 1);
+    });
+  }
+  copyTo(before.length);
+  const end = before[before.length - 1] === "" && ops[ops.length - 1]?.tag === " " ? ops.pop() : void 0;
+  const left = ops.filter((o) => o.tag !== "-");
+  if (ends > 0 || end && !(ends < 0)) left.push({ tag: " ", text: "" });
+  const alike = (a, b) => a === b || a.replace(/\s+/g, "") === b.replace(/\s+/g, "");
+  for (const whole of [false, true]) {
+    const said = leaves(tool, input, resp, resp.originalFile, whole);
+    const after = said === null ? [] : linesOf(said);
+    if (after.length !== left.length || !after.every((l, k) => left[k].tag === "+" ? untab(l) === untab(left[k].text) : alike(l, left[k].text))) continue;
+    const missed = /* @__PURE__ */ new Map();
+    after.forEach((l, k) => left[k].tag === " " && l !== left[k].text && missed.set(left[k], l));
+    return { after, patch: missed.size ? patchOf(ops, missed, !!resp.asIs, !end) : resp.structuredPatch };
+  }
+  return void 0;
+}
+function patchOf(ops, now, asIs, bare) {
+  const all = [];
+  for (let k = 0; k < ops.length; ) {
+    const from = k;
+    while (k < ops.length && now.has(ops[k])) k++;
+    const run = ops.slice(from, k);
+    if (!run.length) all.push(ops[k++]);
+    else for (const [tag, text] of [["-", (o) => o.text], ["+", (o) => now.get(o)]]) all.push(...run.map((o) => ({ tag, text: text(o), bare: bare && o === ops[ops.length - 1] })));
+  }
+  const near = new Uint8Array(all.length);
+  all.forEach((o, k) => o.tag !== " " && near.fill(1, Math.max(0, k - 3), k + 4));
+  const out = [];
+  let [was, is] = [0, 0];
+  all.forEach((o, k) => {
+    if (near[k]) {
+      if (!near[k - 1]) out.push({ oldStart: was + 1, newStart: is + 1, lines: [] });
+      out[out.length - 1].lines.push(o.tag + o.text, ...o.bare ? ["\\ No newline at end of file"] : []);
+    }
+    if (o.tag !== "+") was++;
+    if (o.tag !== "-") is++;
+  });
+  if (asIs)
+    for (const h of out) {
+      if (!h.lines.some((l) => l[0] === "-" || l[0] === " ")) h.oldStart--;
+      if (!h.lines.some((l) => l[0] === "+" || l[0] === " ")) h.newStart--;
+    }
+  return out;
+}
+function onlyPlace(text, h) {
+  if (!h.new) return null;
+  let found = null;
+  for (let at = text.indexOf(h.new); at >= 0; at = text.indexOf(h.new, at + 1)) {
+    const end = at + h.new.length;
+    if (h.full && (at > 0 && text[at - 1] !== "\n" || end < text.length && text[end] !== "\n")) continue;
+    if (found !== null) return null;
+    found = at;
+  }
+  return found;
+}
+function pinDown(e, text, asFound) {
+  if (e.created) return;
+  const file = text === null ? "" : plain(text);
+  for (const h of e.hunks ?? []) {
+    const from = h.exact ? onlyPlace(file, h) : null;
+    const [old, next] = [h.old.split("\n"), h.new.split("\n")];
+    const known = !asFound || (from === 0 || old[0] === next[0]) && (!file.slice((from ?? 0) + h.new.length).trim() || old[old.length - 1] === next[next.length - 1]);
+    if (from === null || !known) {
+      delete h.exact;
+      continue;
+    }
+    h.at = file.slice(0, from).split("\n").length;
+    h.sum = digest(file.split("\n").slice(h.at - 1, h.at - 1 + next.length).join("\n"));
+  }
+}
+var noBom = (s) => s.replace(/^([ +-]?)\ufeff/, "$1");
+function lineKey(line) {
+  const s = untab(line);
+  return s.length > LONG_LINE ? `\0${digest(s)}` : s;
+}
+function piece(s, from, to) {
+  if (from > 0) from += s.slice(from, from + 20).search(/\s/) + 1 || (/[\udc00-\udfff]/.test(s[from] ?? "") ? 1 : 0);
+  if (to < s.length) {
+    const near = s.slice(Math.max(0, to - 20), to);
+    const gap = near.search(/\s\S*$/);
+    to -= gap >= 0 ? near.length - gap : /[\ud800-\udbff]/.test(s[to - 1] ?? "") ? 1 : 0;
+  }
+  return `${from > 0 ? "\u2026 " : ""}${s.slice(from, to)}${to < s.length ? " \u2026" : ""}`;
+}
+function common(a, b) {
+  const n = Math.min(a.length, b.length);
+  let [head, tail] = [0, 0];
+  while (head < n && a.charCodeAt(head) === b.charCodeAt(head)) head++;
+  while (tail < n - head && a.charCodeAt(a.length - 1 - tail) === b.charCodeAt(b.length - 1 - tail)) tail++;
+  return [head, tail];
+}
+var isLong = (line) => untab(line.slice(1)).length > LONG_LINE;
+function counterparts(del, add) {
+  const out = /* @__PURE__ */ new Map();
+  const inAll = del.length * add.length <= MAX_LINE_PAIRS;
+  const pairs = del.flatMap(
+    (d, i) => (inAll ? add : del.length === add.length ? [add[i]] : []).flatMap((a) => isLong(d) || isLong(a) ? [{ d, a, both: common(d.slice(1), a.slice(1)) }] : [])
+  );
+  for (const { d, a, both } of pairs.sort((x, y) => y.both[0] + y.both[1] - x.both[0] - x.both[1])) if (!out.has(d) && !out.has(a)) out.set(d, both).set(a, both);
+  return out;
+}
+function fitLines(lines, room = { left: Infinity }, max = Infinity) {
+  const out = lines.slice();
+  const ids = {};
+  let long = 0;
+  const stayed = (l) => !l || !/^[-+\\]/.test(l);
+  for (let k = 0; k < lines.length; k++) {
+    if (stayed(lines[k])) {
+      const text = lines[k].slice(1);
+      const tabs = untab(text).length - text.length;
+      if (text.length + tabs > STAYED + 40) out[k] = lines[k][0] + piece(text, 0, STAYED - tabs);
+      continue;
+    }
+    const from = k;
+    while (k + 1 < lines.length && !stayed(lines[k + 1])) k++;
+    const block = lines.slice(from, k + 1);
+    if (!block.some((l) => l[0] !== "\\" && isLong(l))) continue;
+    const shares = counterparts(block.filter((l) => l[0] === "-"), block.filter((l) => l[0] === "+"));
+    block.forEach((l, i) => {
+      if (l[0] === "\\" || !isLong(l)) return;
+      const text = l.slice(1);
+      const [head, tail] = shares.get(l) ?? [0, 0];
+      const most = room.left > 0 ? max : LONG_LINE;
+      const all = text.length - tail - head <= most;
+      if (!all) long++;
+      const shown = piece(text, Math.max(0, head - BESIDE), all ? Math.min(text.length, text.length - tail + BESIDE) : head + most);
+      room.left -= Math.max(0, shown.length - LONG_LINE);
+      out[from + i] = l[0] + shown;
+      ids[from + i] = lineKey(text);
+    });
+  }
+  return { lines: out, ...Object.keys(ids).length ? { ids } : {}, ...long ? { long } : {} };
+}
+function readPatch(resp, cut, asIs = resp?.asIs === true) {
   const sp = resp?.structuredPatch;
   if (!Array.isArray(sp) || sp.length === 0) return void 0;
   const out = [];
   let budget = MAX_PATCH_LINES;
+  const more = { left: MAX_LONG };
+  const before = typeof resp.originalFile === "string" ? noBom(resp.originalFile).split(/\r?\n/) : null;
+  let room = before?.some((l) => l.includes("\uFFFD")) ? -1 : MAX_RAW;
   for (const h of sp) {
     if (!h || !Array.isArray(h.lines)) continue;
-    const all = h.lines.filter((l) => typeof l === "string");
+    const given = h.lines.filter((l) => typeof l === "string");
+    const all = given.map(noBom);
     const lines = all.slice(0, Math.max(0, budget));
     budget -= lines.length;
     for (const l of all.slice(lines.length)) {
       if (l[0] === "+") cut.add++;
       else if (l[0] === "-") cut.del++;
     }
-    if (lines.length) out.push({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: lines.map((l) => safeText(clip(l, 400))) });
+    if (!lines.length) continue;
+    const { lines: shown, ...about } = fitLines(lines, more, MAX_CHANGED);
+    const kept = { oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: shown.map((l) => safeText(l)), ...about };
+    if (asIs && lines.some((l, k) => l !== shown[k])) kept.tabs = tabsIn(newSide({ lines }));
+    const marked = (tag) => given.some((l) => l.startsWith(`${tag}\uFEFF`));
+    if (lines.length === all.length && marked("-") === marked("+")) room = keepExact(kept, lines, before, asIs, room);
+    out.push(kept);
   }
   return out.length ? out : void 0;
 }
-function hunk(old, next, cut, max = MAX_TEXT) {
+function hunk({ old_string: old, new_string: next, under }, cut, max = MAX_TEXT, full = false) {
   const o = body(old, max);
   const n = body(next, max);
   cut.del += o.cut;
   cut.add += n.cut;
-  return { old: o.text, new: n.text };
+  const same = (given, kept) => str2(given).replace(/\r\n?/g, "\n") === kept && !kept.includes("\uFFFD");
+  const exact = !under && o.text && same(old, o.text) && same(next, n.text);
+  return { old: o.text, new: n.text, ...exact ? { exact: true, ...full ? { full: true } : {} } : {} };
 }
 function editInfo(tool, input, resp) {
-  const file = safeText(str2(input?.file_path) || str2(input?.notebook_path) || str2(resp?.filePath));
-  if (!file) return void 0;
+  const given = str2(input?.file_path) || str2(input?.notebook_path) || str2(resp?.filePath);
+  if (!given) return void 0;
+  const file = safeText(given);
   const cut = { add: 0, del: 0 };
-  const patch = readPatch(resp, cut);
+  let told;
+  try {
+    told = leftBy(tool, input, resp);
+  } catch {
+  }
+  const patch = readPatch(told ? { ...resp, structuredPatch: told.patch } : resp, cut);
+  let after = patch && told?.after;
   let info;
   switch (tool) {
     case "Edit":
-      info = { file, kind: "edit", patch, hunks: patch ? void 0 : [hunk(input?.old_string, input?.new_string, cut)] };
+      info = { file, kind: "edit", patch, hunks: patch ? void 0 : [hunk(input ?? {}, cut, MAX_TEXT, input?.whole_lines)] };
+      if (patch && input?.old_string === "" && resp?.originalFile === "") info.created = true;
       break;
     case "MultiEdit": {
       const edits = Array.isArray(input?.edits) ? input.edits : [];
@@ -604,7 +884,7 @@ function editInfo(tool, input, resp) {
           cut.del += lineCount(str2(e?.old_string));
           cut.add += lineCount(str2(e?.new_string));
         }
-      info = { file, kind: "multiedit", patch, hunks: patch ? void 0 : edits.slice(0, 12).map((e) => hunk(e?.old_string, e?.new_string, cut, 1500)) };
+      info = { file, kind: "multiedit", patch, hunks: patch ? void 0 : edits.slice(0, 12).map((e) => hunk(e ?? {}, cut, 1500, input?.whole_lines)) };
       break;
     }
     case "Write": {
@@ -612,18 +892,27 @@ function editInfo(tool, input, resp) {
       if (patch && !created) info = { file, kind: "write", patch };
       else {
         cut.add = cut.del = 0;
-        info = { file, kind: "write", created, hunks: [hunk("", input?.content, cut)] };
+        info = { file, kind: "write", created, hunks: [hunk({ new_string: input?.content }, cut)] };
+        after = created && !resp.unsure && typeof input?.content === "string" ? linesOf(input.content) : void 0;
       }
       break;
     }
     case "NotebookEdit":
       cut.add = cut.del = 0;
-      info = { file, kind: "notebook", hunks: [hunk("", input?.new_source, cut)] };
+      info = { file, kind: "notebook", hunks: [{ ...hunk({ old_string: input?.edit_mode === "insert" ? "" : resp?.old_source, new_string: input?.new_source }, cut), exact: void 0 }] };
       break;
     default:
       return void 0;
   }
   if (cut.add || cut.del) info.clip = cut;
+  if (after) {
+    info.left = digest(after.join("\n"));
+    if (info.patch) info.from = textDigest(resp.originalFile);
+    for (const h of info.patch ?? []) h.tabs = tabsIn(after.slice(h.newStart - 1, h.newStart - 1 + newSide(h).length));
+  } else if (info.patch && typeof resp?.originalFile === "string") {
+    for (const h of info.patch) delete h.exact;
+  }
+  if (file !== given) info.odd = true;
   return info;
 }
 function bashInfo(input, resp) {
@@ -701,15 +990,22 @@ function toEvent(p, now, opts = {}) {
 import fs3 from "node:fs";
 import path6 from "node:path";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 var MAX_SHELL_FILES = 40;
+var MAX_NAMES = 100;
 var SLACK_MS = 1500;
 var GIT_TIMEOUT_MS = 2500;
 var GIT_BUDGET_MS = 3200;
 var SLOW_WINDOW_MS = 36e5;
 var MAX_NESTED = 3;
-var MAX_STATUS = 2e3;
+var READ_MS = 1e3;
+var COMMIT_SLACK_MS = 300;
+var COMMITS = /(?<!(?:^|\s)-[\w-]*)\b(commit|revert|cherry-pick|version|release|publish)\b/i;
+var NOTHING = { 40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", 64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321" };
 var MAX_NEW_BYTES = 256 * 1024;
+var MAX_HASHED = 16 << 20;
+var MAX_HASHED_ALL = 64 << 20;
+var MAX_READ = 8 << 20;
 var READERS = new Set(
   [
     "ls",
@@ -887,6 +1183,7 @@ function parseDiff(out, bases = /* @__PURE__ */ new Map()) {
   let hunks = null;
   let cur = null;
   let base = "";
+  let name = "";
   const add = (file, what) => {
     files.set(file, what);
     if (base) bases.set(file, base);
@@ -897,8 +1194,10 @@ function parseDiff(out, bases = /* @__PURE__ */ new Map()) {
       hunks = null;
       cur = null;
       base = "";
+      name = line.slice(11);
       continue;
     }
+    if (!hunks && line.startsWith("new file mode ")) add(diffPath(`+++ ${name.slice((name.length + 1) / 2)}`), []);
     const index = !hunks && /^index ([0-9a-f]+)\.\./.exec(line);
     if (index) {
       base = /^0+$/.test(index[1]) ? "" : index[1].slice(0, 12);
@@ -951,7 +1250,7 @@ function headIsBinary(file) {
   }
 }
 function slowMarker(root) {
-  return path6.join(dataDir(), "slowgit", createHash("sha1").update(path6.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
+  return path6.join(dataDir(), "slowgit", createHash2("sha1").update(path6.resolve(root).toLowerCase()).digest("hex").slice(0, 16));
 }
 function recentTimeouts(root, now) {
   const times = readJson(slowMarker(root), []);
@@ -970,9 +1269,20 @@ function shellEdits(cwd, durationMs, now, command = "", timeoutMs = GIT_TIMEOUT_
   const root = gitRoot(cwd);
   const git = root && gitCommand();
   if (!root || !git) return null;
-  const ctx = { git, since: now - durationMs - SLACK_MS, now, timeoutMs, end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs) };
+  const ctx = {
+    git,
+    since: now - durationMs - SLACK_MS,
+    commits: now - durationMs - (COMMITS.test(command) ? SLACK_MS : COMMIT_SLACK_MS),
+    now,
+    timeoutMs,
+    end: Date.now() + Math.max(GIT_BUDGET_MS, timeoutMs)
+  };
   const found = editsIn(ctx, root, MAX_NESTED);
-  return found && found.slice(0, MAX_SHELL_FILES);
+  if (!found) return null;
+  const edits = found.edits.slice(0, MAX_SHELL_FILES);
+  const rest = [...found.edits.slice(MAX_SHELL_FILES).map((e) => e.file), ...found.rest];
+  if (rest.length) edits.push({ file: path6.join(root, "\u2026"), kind: "shell", noText: "rest", rest: { n: rest.length, files: rest.slice(0, MAX_NAMES).map((f) => safeText(path6.relative(root, f)).replace(/\\/g, "/")) } });
+  return edits;
 }
 function plainRepo(dir) {
   try {
@@ -981,6 +1291,31 @@ function plainRepo(dir) {
     return !/fsmonitor|filter|include|worktree\s*=|worktreeconfig/i.test(fs3.readFileSync(path6.join(gitDir, "config"), "utf8"));
   } catch {
     return false;
+  }
+}
+function headBefore(root, since) {
+  let fd;
+  try {
+    let dir = path6.join(root, ".git");
+    if (fs3.statSync(dir).isFile()) dir = path6.resolve(root, /^gitdir: (.+)$/m.exec(fs3.readFileSync(dir, "utf8"))[1].trim());
+    const shared = path6.join(dir, "commondir");
+    const objects = path6.join(fs3.existsSync(shared) ? path6.resolve(dir, fs3.readFileSync(shared, "utf8").trim()) : dir, "objects");
+    const made = (id, seconds) => Math.min(Number(seconds) * 1e3 + 999, fs3.statSync(path6.join(objects, id.slice(0, 2), id.slice(2)), { throwIfNoEntry: false })?.mtimeMs ?? Infinity);
+    fd = fs3.openSync(path6.join(dir, "logs", "HEAD"), "r");
+    const { size } = fs3.fstatSync(fd);
+    const end = Buffer.alloc(Math.min(size, 16 * 1024));
+    fs3.readSync(fd, end, 0, end.length, size - end.length);
+    let before = null;
+    for (const line of end.toString("utf8").trimEnd().split("\n").reverse()) {
+      const [, was, is, at] = /^([0-9a-f]{40,}) ([0-9a-f]{40,}) .*> (\d+) [+-]\d{4}\t(?:commit(?: \((?:amend|initial)\))?|revert|cherry-pick): /.exec(line) ?? [];
+      if (!was || made(is, at) < since) break;
+      before = /^0+$/.test(was) ? NOTHING[was.length] : was;
+    }
+    return before;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== void 0) fs3.closeSync(fd);
   }
 }
 function editsIn(ctx, root, nestedMax, inner = false) {
@@ -1003,77 +1338,108 @@ function editsIn(ctx, root, nestedMax, inner = false) {
   if (st.status !== 0 || typeof st.stdout !== "string") return null;
   const changed = [];
   const nested = [];
-  for (const s of parseStatus(st.stdout).slice(0, MAX_STATUS)) {
-    if (Date.now() > ctx.end) break;
+  const consider = (s, committed = false) => {
+    try {
+      const m = fs3.lstatSync(path6.join(root, s.rel));
+      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, committed, mtime: m.mtimeMs, size: m.size, born: m.birthtimeMs });
+    } catch {
+    }
+  };
+  const before = headBefore(root, ctx.commits);
+  const inIt = /* @__PURE__ */ new Set();
+  if (before) {
+    const r = run(["diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", "--diff-filter=AM", before, "HEAD"]);
+    if (r.status === 0) for (const rel of r.stdout.split("\0").filter(Boolean)) inIt.add(rel);
+    for (const rel of inIt) if (Date.now() < ctx.end - READ_MS) consider({ rel, untracked: false }, true);
+  }
+  for (const s of parseStatus(st.stdout)) {
+    if (Date.now() > ctx.end - READ_MS) break;
     if (s.untracked && s.rel.endsWith("/")) {
       if (nested.length < nestedMax && plainRepo(path6.join(root, s.rel))) nested.push(path6.join(root, s.rel));
       continue;
     }
-    try {
-      const m = fs3.lstatSync(path6.join(root, s.rel));
-      if (m.isFile() && m.mtimeMs >= ctx.since && m.mtimeMs <= ctx.now + SLACK_MS) changed.push({ ...s, mtime: m.mtimeMs, size: m.size });
-    } catch {
-    }
+    if (!inIt.has(s.rel)) consider(s);
   }
   changed.sort((a, b) => b.mtime - a.mtime);
   const shown = changed.slice(0, MAX_SHELL_FILES);
-  const tracked = shown.filter((c) => !c.untracked);
-  let diffs = /* @__PURE__ */ new Map();
-  const bases = /* @__PURE__ */ new Map();
+  let [room, toRead] = [MAX_HASHED_ALL, MAX_READ];
+  for (const c of [...shown].sort((a, b) => a.size - b.size)) {
+    if (c.size > Math.min(room, MAX_HASHED)) continue;
+    room -= c.size;
+    try {
+      const bytes = fs3.readFileSync(path6.join(root, c.rel));
+      c.now = createHash2("sha1").update(bytes).digest("hex");
+      toRead -= c.size;
+      if (toRead >= 0) c.bytes = bytes;
+    } catch {
+    }
+  }
   const tooLarge = /* @__PURE__ */ new Set();
-  let noHead = false;
-  if (tracked.length) {
-    const diff = (files) => run(["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index", "--src-prefix=a/", "--dst-prefix=b/", "-U3", "HEAD", "--", ...files.map((c) => c.rel)]);
-    let d = diff(tracked);
+  const compare = (commit, files) => {
+    const bases = /* @__PURE__ */ new Map();
+    if (!files.length) return { diffs: /* @__PURE__ */ new Map(), bases };
+    const diff = (some) => run(["-c", "diff.suppressBlankEmpty=false", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--full-index", "--src-prefix=a/", "--dst-prefix=b/", "-U3", commit, "--", ...some.map((c) => c.rel)]);
+    let d = diff(files);
     if (overflowed(d)) {
-      for (const c of tracked) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
-      const rest = tracked.filter((c) => !tooLarge.has(c.rel));
-      if (tooLarge.size > 0 && rest.length > 0) d = diff(rest);
-      if (!tooLarge.size || !rest.length || overflowed(d)) {
-        for (const c of rest) tooLarge.add(c.rel);
-        d = { ...d, status: 0, stdout: "", error: void 0, signal: null };
+      for (const c of files) if (c.size > MAX_NEW_BYTES) tooLarge.add(c.rel);
+      const others = files.filter((c) => !tooLarge.has(c.rel));
+      if (others.length && others.length < files.length) d = diff(others);
+      if (overflowed(d)) {
+        for (const c of others) tooLarge.add(c.rel);
+        return { diffs: /* @__PURE__ */ new Map(), bases };
       }
     }
-    if (d.status === 0 && typeof d.stdout === "string") diffs = parseDiff(d.stdout, bases);
-    else if (!d.error && !d.signal && run(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1) noHead = true;
-    else diffs = null;
-  }
+    return d.status === 0 && typeof d.stdout === "string" ? { diffs: parseDiff(d.stdout, bases), bases } : null;
+  };
+  const tracked = shown.filter((c) => !c.untracked);
+  const last = compare("HEAD", tracked);
+  const past = compare(before ?? "HEAD", tracked.filter((c) => c.committed));
+  for (const c of tracked) if (c.committed && past && !past.diffs.has(c.rel) && last?.diffs.has(c.rel)) c.committed = false;
+  const noHead = !last && run(["rev-parse", "--verify", "--quiet", "HEAD"]).status === 1;
   const edits = [];
   for (const c of shown) {
-    const info = c.untracked || noHead ? newFileEdit(root, c) : tooLarge.has(c.rel) ? { ...cardBase(root, c), noText: "large" } : diffs ? changedFileEdit(root, c, diffs.get(c.rel), bases.get(c.rel)) : null;
+    const those = c.committed ? past : last;
+    const info = c.untracked || noHead ? newFileEdit(root, c, ctx.since) : tooLarge.has(c.rel) ? { ...cardBase(root, c), noText: "large" } : those ? those.diffs.get(c.rel)?.length === 0 ? newFileEdit(root, c, ctx.since) : changedFileEdit(root, c, those.diffs.get(c.rel), those.bases.get(c.rel)) : null;
     if (info) edits.push(info);
   }
+  const rest = changed.slice(MAX_SHELL_FILES).map((c) => path6.join(root, c.rel));
   for (const dir of nested) {
-    if (edits.length >= MAX_SHELL_FILES) break;
-    edits.push(...editsIn(ctx, dir, 0, true) ?? []);
+    const inside = editsIn(ctx, dir, 0, true);
+    edits.push(...inside?.edits ?? []);
+    rest.push(...inside?.rest ?? []);
   }
-  return edits;
+  return { edits, rest };
 }
 var overflowed = (r) => r.error?.code === "ENOBUFS";
-var cardBase = (root, c) => ({ file: safeText(path6.join(root, c.rel)), kind: "shell", mtime: Math.floor(c.mtime) });
-function newFileEdit(root, c) {
-  const base = { ...cardBase(root, c), created: true };
-  if (c.size > MAX_NEW_BYTES) return { ...base, noText: "large" };
-  let buf;
-  try {
-    buf = fs3.readFileSync(path6.join(root, c.rel));
-  } catch {
-    return null;
-  }
-  if (looksBinary(buf.subarray(0, SNIFF_BYTES))) return { ...base, noText: "binary" };
-  const lines = buf.toString("utf8").split(/\r?\n/);
-  if (lines.length && lines[lines.length - 1] === "") lines.pop();
-  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }]);
+function cardBase(root, c) {
+  const name = path6.join(root, c.rel);
+  const file = safeText(name);
+  return { file, kind: "shell", mtime: Math.floor(c.mtime), ...c.now ? { whole: { now: c.now } } : {}, ...file === name ? {} : { odd: true }, ...c.committed ? { committed: true } : {} };
+}
+function newFileEdit(root, c, since) {
+  const base = { ...cardBase(root, c), ...c.born >= since ? { created: true } : {} };
+  if (c.size > MAX_NEW_BYTES || c.now && !c.bytes) return { ...base, noText: "large" };
+  if (!c.bytes) return null;
+  if (looksBinary(c.bytes.subarray(0, SNIFF_BYTES))) return { ...base, noText: "binary" };
+  const now = linesOf(c.bytes.toString("utf8"));
+  const lines = now[now.length - 1] === "" ? now.slice(0, -1) : now;
+  return withPatch(base, [{ oldStart: 0, newStart: 1, lines: lines.map((l) => "+" + l) }], now);
 }
 function changedFileEdit(root, c, hunks, against) {
   const base = { ...cardBase(root, c), ...against ? { base: against } : {} };
   if (hunks === "binary" || hunks?.length && headIsBinary(path6.join(root, c.rel))) return { ...base, noText: "binary" };
-  return hunks?.length ? withPatch(base, hunks) : null;
+  if (!hunks?.length) return null;
+  return withPatch(base, hunks, c.bytes && linesOf(c.bytes.toString("utf8")));
 }
-function withPatch(base, hunks) {
+function withPatch(base, hunks, now) {
   const cut = { add: 0, del: 0 };
-  const info = { ...base, patch: readPatch({ structuredPatch: hunks }, cut) };
+  const info = { ...base, patch: readPatch({ structuredPatch: hunks, asIs: true }, cut) };
   if (cut.add || cut.del) info.clip = cut;
+  const holds = (h) => h.lines.filter((l) => l[0] !== "-" && l[0] !== "\\").every((l, k) => now?.[h.newStart - 1 + k] === plain(l.slice(1)));
+  if (now && hunks.every(holds)) {
+    info.left = digest(now.join("\n"));
+    if (base.base) info.from = digest(beforePatch(now, hunks).join("\n"));
+  }
   return info;
 }
 
@@ -1193,15 +1559,12 @@ function takeNotes(cwd, sid, now = Date.now()) {
   };
 }
 function formatNotes(notes, when = "working") {
-  const lines = notes.map((n) => `- ${n.file ? `${n.file}: ` : ""}"${n.text.replace(/\s+/g, " ").trim()}"`);
-  const head = when === "working" ? [
-    "[Cowait] While you were working, the user reviewed your recent changes in a side panel and left these notes.",
-    "Take them into account now: fix what they point out, or briefly explain why not."
-  ] : [
-    "[Cowait] Before sending this message, the user reviewed your recent changes in a side panel and left these notes.",
-    "Take them into account along with the message: fix what they point out, or briefly explain why not. Where a note conflicts with the message, follow the message: it is newer."
-  ];
-  return [...head, ...lines].join("\n");
+  const lines = notes.map((n) => {
+    const text = n.text.replace(/\s+/g, " ").trim();
+    return `- ${n.file ? `${n.file}${n.at ? ` (${n.at})` : ""}: ` : ""}${n.panel ? text : `the user wrote: "${text}"`}`;
+  });
+  const head = when === "working" ? "[Cowait] The user reviews your changes in a side panel while you work. What they did there just now, after the message you are working on:" : "[Cowait] The user reviews your changes in a side panel. What they did there before sending this message (where the two differ, the message is newer):";
+  return [head, ...lines].join("\n");
 }
 
 // src/hook.ts
@@ -1209,10 +1572,26 @@ var LOG_CAP = 8 * 1024 * 1024;
 function log(ev) {
   try {
     const file = paths.events();
-    appendLine(file, JSON.stringify(ev));
+    for (const e of inLines(ev)) appendLine(file, JSON.stringify(e));
     if (fs5.statSync(file).size > LOG_CAP) fs5.renameSync(file, paths.eventsPrev());
   } catch {
   }
+}
+var LINE_MAX = 1024 * 1024;
+function inLines(ev) {
+  if (ev.k !== "tool" || !ev.edits) return [ev];
+  const out = [{ ...ev, edits: [] }];
+  let size = 0;
+  for (const e of ev.edits) {
+    const more = JSON.stringify(e).length;
+    if (size && size + more > LINE_MAX) {
+      out.push({ ...ev, bash: void 0, edits: [] });
+      size = 0;
+    }
+    out[out.length - 1].edits.push(e);
+    size += more;
+  }
+  return out;
 }
 function tryTo(fn) {
   try {
@@ -1245,6 +1624,38 @@ function forgetMarks(now) {
     }
   });
 }
+var MAX_BEFORE = 4 * 1024 * 1024;
+var NEW_MS = 6e4;
+function forUndo(edit, from, at) {
+  if (edit.odd) return;
+  let now = null;
+  try {
+    const st = fs5.statSync(edit.file);
+    if (edit.created && at - st.birthtimeMs > NEW_MS) edit.created = edit.left = void 0;
+    if (st.size <= MAX_BEFORE) now = fs5.readFileSync(edit.file);
+  } catch {
+  }
+  const resp = from?.tool_response;
+  const was = resp?.originalFile ?? resp?.original_file;
+  const known = typeof was === "string";
+  const found = now && now.toString("utf8");
+  if (!edit.created) {
+    const said = known ? [false, true].map((whole) => leaves(String(from?.tool_name), from?.tool_input, resp, was, whole)) : [found];
+    const text = said.find((s) => s !== null && found !== null && plain(s) === plain(found)) ?? said[0];
+    if (!edit.patch) pinDown(edit, text, !known);
+    if (text !== null && !edit.left && (known || !edit.patch)) {
+      edit.left = textDigest(text);
+      if (known) edit.from = textDigest(was);
+    }
+  }
+  if (!now || found === null || textDigest(found) !== edit.left) return;
+  edit.whole = { now: createHash3("sha1").update(now).digest("hex") };
+  if (isExact(edit) || edit.created || !known || was.length > MAX_BEFORE || was.includes("\uFFFD")) return;
+  if (found.startsWith("\uFEFF") && !was.startsWith("\uFEFF")) return;
+  tryTo(() => {
+    edit.whole.was = path8.basename(keepCopy("before", path8.basename(edit.file), was));
+  });
+}
 function hookConfig() {
   const { value: c, broken } = readEdited(paths.config());
   return { relay: c?.feedback !== false, titles: !broken && c?.promptTitles !== false };
@@ -1274,6 +1685,10 @@ function hookReply(raw, now = Date.now(), agent = "claude") {
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
   if (ev && agent !== "claude") ev.a = agent;
+  if (ev?.k === "tool" && !SHELL_TOOLS.has(ev.tool)) {
+    if (ev.edit) tryTo(() => forUndo(ev.edit, p.edits?.length === 1 ? p.edits[0] : p, now));
+    else for (const e of ev.edits ?? []) tryTo(() => forUndo(e, null, now));
+  }
   const phase = (x) => conversation && !inSubagent && writeMark(conversation, x, now);
   if (ev?.k === "tool" && (name === "PostToolUse" || name === "PostToolUseFailure") && SHELL_TOOLS.has(ev.tool) && cwd) {
     tryTo(() => {

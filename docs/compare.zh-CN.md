@@ -8,7 +8,7 @@
 
 | | 用来做什么 | 和 Cowait 的关系 |
 |---|---|---|
-| **Claude Code 自带的 `/diff` 面板** | 在全屏模式下，对话旁边显示未提交的改动 | 看 diff 最省事的办法。Cowait 按轮整理改动、把你的话转给 Claude、记录你真正看过多少 |
+| **Claude Code 自带的 `/diff` 面板** | 在全屏模式下，对话旁边显示未提交的改动 | 看 diff 最省事的办法。Cowait 按轮整理改动、把你的话转给 Claude、一个键撤掉其中一处改动、记录你真正看过多少 |
 | **会话监控**（[ccglance](https://www.hunted.space/product/ccglance)、[Crystl](https://crystl-web.pages.dev/blog/reviewing-agent-work)） | 同时盯多个会话、权限确认、任务完成提醒 | Cowait 也会在 Claude 干完或要你确认时响铃，但核心是看懂改动，而不是会话看板 |
 | **在编辑器里审**（[Wing IDE 的审阅按钮](https://wingware.com/doc/claudecode/tool)）、**kizu** | 在 IDE 或审阅终端里看 Claude 的 diff | 思路最接近。Cowait 多了：一句话 Claude 下一步就看到、诚实的审阅覆盖率、看完之后有事可做 |
 | **游戏**（[claudemon](https://www.producthunt.com/posts/claudemon)、[Claude Code Arcade](https://www.everydev.ai/tools/claude-code-arcade)、ClaudeLab） | Claude 干活时玩点什么 | Cowait 的游戏要用审代码赚的能量来玩，奖励只看 Claude 的成果，从不看等了多久 |
@@ -23,6 +23,7 @@ Cowait 在另一个层面上：
 
 - **按轮，而不是按工作区。** 每一轮的标题就是你当时说的话，带用时和测试结果；同一轮里一个文件改了几次就合在一起看。
 - **不打断也能纠偏。** 针对某个文件（或者随便什么）写一句话，Claude 下一次调用工具时就会看到，只送给对应的会话和项目。
+- **撤掉一处，不用整轮退回去。** Claude Code 的 `/rewind` 是[退回到某条消息之前](https://code.claude.com/docs/en/checkpointing)，只被 shell 命令改过的文件它不管。Cowait 的 `x` 只撤一个文件，或者文件里的一处，Claude 接着干活；命令改的也能撤，并且会告诉 Claude，免得它又改回去。
 - **诚实的覆盖率。** 只有在屏幕上停留够久的文件才算审过；`cowait report` 能生成按天、按项目的报告。
 - **独立的窗格。** 它待在 Claude Code 旁边，任何终端都行，不在 Claude Code 的全屏界面里。
 
@@ -36,7 +37,7 @@ Cowait 在另一个层面上：
 
 Wing IDE 在 Claude 空闲且有改动时显示一个审阅按钮，点开就是 diff 视图（[文档](https://wingware.com/doc/claudecode/tool)）。kizu 是一个实时盯 diff、可以行内审阅的终端工具。
 
-它们和 Cowait 的“审阅”最接近。区别在于：Cowait 在 Claude 还在干活时就能一个文件一个文件地审；你的话通过 Claude Code 的 hooks 送达（作为 `additionalContext`，或者在一轮结束时拦一次），不用另发一条消息；并且记录一个“扫一眼”刷不上去的覆盖率。
+它们和 Cowait 的“审阅”最接近。区别在于：Cowait 在 Claude 还在干活时就能一个文件一个文件地审；你的话通过 Claude Code 的 hooks 送达（作为 `additionalContext`，或者在一轮结束时拦一次），不用另发一条消息；你撤掉的改动真的从文件里拿掉，原因 Claude 也看得到；并且记录一个“扫一眼”刷不上去的覆盖率。
 
 ## 等待时玩游戏
 

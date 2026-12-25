@@ -1,7 +1,7 @@
 /** AI-generated decks: any topic you want to learn, or "understand what Claude just changed". */
 import type { Config } from '../config.js';
 import { localDay, type ReviewCard } from '../engine/state.js';
-import { cardDiff, diffText } from '../engine/diff.js';
+import { diffText, editDiff } from '../engine/diff.js';
 import { AiError, complete, type Reply } from './llm.js';
 import type { Deck } from './decks.js';
 import { safeText } from '../events.js';
@@ -173,12 +173,12 @@ export async function generateTopicDeck(topic: string, n: number, lang: 'zh' | '
 export function describeChanges(cards: ReviewCard[], budget: number): string {
   let out = '';
   for (const c of [...cards].reverse()) {
-    const { more, ...base } = c;
-    for (const e of [base, ...(more ?? [])].reverse()) {
+    for (const e of [c, ...(c.more ?? [])].reverse()) {
+      if (e.rest) continue; // names only
       const room = budget - out.length;
       if (room < 200) return out.trimEnd();
       // diffText may add "\n…\n" after cutting, and we add a newline: keep 5 characters spare.
-      out += diffText(c.file, cardDiff(e), Math.min(1500, room - 5)) + '\n';
+      out += diffText(c.file, editDiff(e).filter((d) => !d.out), Math.min(1500, room - 5)) + '\n';
     }
   }
   return out.trimEnd();

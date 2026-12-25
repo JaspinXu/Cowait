@@ -179,6 +179,13 @@ export function useLine() {
   };
 }
 
+/** A text box that is open goes with its page (the pane was made too narrow, say): the keys are the panel's again. */
+export function useDoneTyping(open: () => boolean, setTyping: (v: boolean) => void): void {
+  const latest = useRef({ open, setTyping });
+  latest.current = { open, setTyping };
+  useEffect(() => () => void (latest.current.open() && latest.current.setTyping(false)), []);
+}
+
 /** One line of text input: prompt, text, cursor. Keeps the end (and the cursor) visible when long. */
 export function InputLine({ prompt, value }: { prompt: string; value: string }) {
   return (

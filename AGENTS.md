@@ -13,7 +13,7 @@
 
 放在 Claude Code（1.5 起也可以是 Codex、Antigravity、Gemini CLI、Qwen Code）旁边分屏里的终端面板：Claude 每干完一轮，按文件列出这一轮改了什么；按一个键通过，写一句话 Claude 下一步就看到（不打断它）。等的时候同一个面板里有游戏和抽认卡。五个页面，键盘和鼠标都能用：
 
-- **审阅**：按轮分组的改动卡片，`y`/`n`/`Y`/`s`/`o`；只有在屏幕上停够时间的才算“看过”
+- **审阅**：按轮分组的改动卡片，`y`/`n`/`x`/`Y`/`s`/`o`；`x` 真的把改动从文件里撤掉；只有每处都出现在屏幕上、停够时间的才算“看过”
 - **游戏**：周五上线（像素视觉小说）、捉虫地牢、栈机谜题、代码速打
 - **学习**：间隔重复抽认卡，含 AI 用 Claude 刚写的代码出题
 - **手机**：把 iPhone/Android 投屏窗口放进页面里，Claude 干完自动让开
@@ -25,13 +25,13 @@
 
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定、2026-12-10 复核）：不要加付费墙、许可证或 “Pro”，除非用户主动提。
 
-## 2. 当前状态（2026-12-24）
+## 2. 当前状态（2026-12-25）
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.5.4** 已发布（2026-12-24；npm `cowait-cli`、GitHub Release 五个平台、官网）：只有修复，日志换代漏一整批、留言给错项目、安装脚本，经过见 `docs/history/2026-12-24-third-review.md`。1.5.3（同一天）：**失败的命令改的文件以前没有卡片**，现在挂了 `PostToolUseFailure`（老用户要再跑一次 `cowait install`）；面板锁重写，经过见 `docs/history/2026-12-24-second-review.md`。1.5.2（同一天）是上一轮审查修的问题（卡片上看到的就是批准的、留言和设置写不进去时不丢，经过见 `docs/history/2026-12-24-review-pass.md`）。1.5.1（同一天）是用真的 AI 工具和真的安卓系统测出来的修复（Linux、macOS 的手机页，Gemini CLI 的留言）。1.5.0（2026-12-23）是别的 AI 工具、Ghostty 和不挑 shell 的分屏、Pip 欢迎页。之后的改动写进 `CHANGELOG.md` 的 `## Unreleased` |
+| 版本 | **1.6.0**（2026-12-25；npm `cowait-cli`、GitHub Release 五个平台、官网）：审阅页按 `x` 撤掉 Claude 的改动、`u` 放回去，看过之后又改的先看新的，标出一行里改了哪几个词，经过见 `docs/history/2026-12-25-take-back.md`。1.5.1–1.5.4（2026-12-24）只有修复；老用户要再跑一次 `cowait install` 才能看到失败的命令改的文件（1.5.3 起）。各版内容见 `CHANGELOG.md`，之后的改动写进它的 `## Unreleased` |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
-| 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
+| 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n`/`x` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）；`agents.yml` 用真的 Gemini CLI、Qwen Code 加假模型跑一轮（改了相关代码跑，每周也跑）；`phone.yml` 在 Linux 和 Mac 上用安卓模拟器 + 真的 scrcpy 测手机页（改了 `phone.ts` / `winctl.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
 | 用户全局配置 | `~/.claude/settings.json` 没装 Cowait |
 | 在等别人的、本机装了什么 | 见 [docs/maintainer.md](docs/maintainer.md) |
@@ -80,7 +80,8 @@ src/
   agents.ts          别的 AI 工具的 payload ↔ Claude Code 的形状（`--agent=`）；Codex 补丁
   events.ts          payload → 紧凑事件（promptTitle：第一行，最多 60 字）；safeText 清掉终端转义
   feedback.ts        留言队列：按项目和会话原子认领
-  shelledits.ts      Bash/PowerShell 命令改了哪些文件（git status + mtime 窗口 + git diff）
+  shelledits.ts      Bash/PowerShell 命令改了哪些文件（git status + mtime 窗口 + git diff；命令自己提交的看 reflog）
+  undo.ts            审阅页 `x` / `u`：把改动从磁盘上撤掉、放回去（一个字节不差，或者一个字都不写）
   testdetect.ts      测试命令识别
   install.ts         Claude Code 的 settings.json 合并/还原、状态栏
   tools.ts           每个工具的配置文件、检测、安装/卸载/修复、给各种 shell 的命令行
@@ -90,7 +91,8 @@ src/
   update.ts / report.ts / statusline.ts / config.ts / paths.ts / fsutil.ts / text.ts
   i18n.ts            所有中英文案和帮助页
   engine/            state（类型、迁移）、reducer（日志 → 状态，按轮分组）、economy（isSkim、奖励）、
-                     progress（XP、连续天数、任务、成就、周回顾）、predict（等待预测、自动选页面）、diff、store
+                     progress（XP、连续天数、任务、成就、周回顾）、predict（等待预测、自动选页面）、diff、words（一行里改了哪几个词）、
+                     follow（后面的改动让一处改动挪了几行、文件从哪一次起和提交一样、哪一处删了你没提交的行）、store
   game/              friday（周五上线引擎）、fridayScript（剧本 DSL）、fridayArt（生成的立绘数据，别手改）、
                      engine（捉虫地牢）、meta（结算）、stack（栈机谜题）、sprint（代码速打）
   learn/             srs、decks、llm（Haiku）、generate
@@ -120,6 +122,7 @@ promo/               宣传片的源（见 promo/README.md）
 | 支持一个新的 AI 工具 | `src/agents.ts`、`src/tools.ts` 的表 | `test/agents.test.ts`、架构文档那一节；能换模型地址的加进 `test/agents.real.test.ts`（真的程序 + 假模型），不能的用真的会话验证（坑 37） |
 | 支持一个新的终端 | `runtime.ts` 的 `splitPlan` / `manualSplit` | `test/terminals.test.ts`（真终端，CI 里跑） |
 | 审阅怎么分组 | `engine/reducer.ts` | `test/turns.test.tsx`、`test/review.test.ts` |
+| 撤掉改动、卡片上剩什么 | `undo.ts`（纯函数 `without`、`dropChange`）、`engine/follow.ts`、`engine/reducer.ts` 的 `standIn` / `markRead`、`events.ts` 的 `leftBy` / `keepExact`、`Review.tsx` | 先读架构文档“撤掉一处改动”和坑 41、42；`test/undo.test.ts`（改完跑 `UNDO_RUNS=30000`，约 6 分钟）、`test/takeback.test.tsx`；给 Claude 的话改了要用真的 `claude -p` 跑 |
 | 自动切到哪一页 | `engine/predict.ts` 的 `chooseMode` | `test/engine.test.ts` |
 | 周五上线的剧情 | `game/fridayScript.ts` | 先跑 `test/friday.test.ts`（坑 18） |
 
@@ -153,9 +156,9 @@ Claude Code ──hooks──▶ hook ──append──▶ <数据目录>/event
 
 - **Ink 和输入**：连续按键会丢，按键处理里读 ref（1）；打字时所有键归输入框（2）；新挂载的页面要等一拍才收键（17）；`useKeys` 代替 `useInput`（27）；定时器里读设置走 `cfgRef`（21）；重要画面前加冷静期，玩家会狂按 Enter（28）；延时切换在触发时重新检查（11）。
 - **布局**：折行用 `Para`（9）；内容区的 `flexShrink={0}` 别去掉（10）；emoji 宽度（4）。
-- **测试**：假终端会合并紧挨着的写入（3）；`ink-testing-library` 固定 100 列，窄屏用 `renderSized`（12）；一个失败会连锁拖垮一片，`setup.ts` 每个用例后卸载（23）；先等够显示时间再审（24）；等新画面独有的字（26）；按天判断用 `now`（31）；时序问题在本机抓，CI 会重试 2 次（17）；别同时开几个 vitest 进程（39）。
+- **测试**：假终端会合并紧挨着的写入（3）；`ink-testing-library` 固定 100 列，窄屏用 `renderSized`（12）；一个失败会连锁拖垮一片，`setup.ts` 每个用例后卸载（23）；先等够显示时间再审（24）；等新画面独有的字（26）；按天判断用 `now`（31）；时序问题在本机抓，CI 会重试 2 次（17）；别同时开几个 vitest 进程（39）；随机测试要把“用户也在改”放进去（46）；空行和没有拼起来一样，比行要连个数一起比（47）；修完把审查的复现脚本全部重跑（48）；“出现过”按真的画出来的行算（50）；截断先问截掉的是不是正好是改了的那部分（51）。
 - **状态和文件**：`normalizeState` 新字段要显式给默认值（5）；JSON 读取走 `parseJson`（BOM，7）；`dist/cli.js` 强制 LF（8）。
-- **真实验证**：hook 能不能跑要用真的 `claude -p` 测（22）；Claude 也用 shell 命令改文件（25）；失败的命令走另一个事件（40）；从 Claude Code 里开的面板带着它的环境变量（29）。
+- **真实验证**：hook 能不能跑要用真的 `claude -p` 测（22）；Claude 也用 shell 命令改文件（25）；失败的命令走另一个事件（40）；hook 给的改动不是文件的原样，要写回磁盘先逐行核对（41）；文件又变过以后证明不了哪一处是 Claude 写的，只认整份文件的哈希（42）；十几万行的数组别展开成参数（43）；修改时间一样不代表内容没变，比哈希（44）；命令改完就提交的，`git status` 是干净的，要看 reflog（45）；给模型的话写成事实，别下命令、别强调身份，改了要用真会话重测（49）；从 Claude Code 里开的面板带着它的环境变量（29）。
 - **在用户的 Windows 桌面上实测**（真终端、窗口、手机）：先读 19、20、29、30、32–34、36。
 - **别的 AI 工具**：Codex 的 hook 没被信任时不报错也不跑（37）；一行命令要同时过 cmd 和 PowerShell（38）。文案里照旧写 Claude，`t()` 会换名字；说单个会话的新文案，键名用 `i18n.ts` 里 `ABOUT_NOW` 的前缀。
 - **用脚本写文件**：Python 普通字符串里的 `\b`、`\a` 会变成看不见的控制字符（35）。

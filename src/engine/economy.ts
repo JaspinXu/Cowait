@@ -53,13 +53,14 @@ export function applyVerdict(
   s: State,
   cardId: string,
   verdict: Exclude<CardStatus, 'new'>,
-  opts: { note?: string; noteId?: string; quick?: boolean; now?: number } = {},
+  opts: { note?: string; noteId?: string; quick?: boolean; now?: number; undone?: boolean } = {},
 ): number {
   const card = s.review.find((c) => c.id === cardId);
   if (!card || card.status !== 'new') return 0;
   const now = opts.now ?? Date.now();
   card.status = verdict;
   let gain = 0;
+  const xp = [s.xp, dayOf(s, now).xp];
   if (verdict === 'ok' && opts.quick) {
     // Rubber-stamping is not reviewing: it must not pay, or count toward coverage.
     card.quick = true;
@@ -72,9 +73,10 @@ export function applyVerdict(
   } else if (verdict === 'flag') {
     card.note = opts.note;
     card.noteId = opts.noteId;
+    card.undone = opts.undone || undefined;
     if (opts.quick) {
-      // A note written without reading the change still goes to Claude, but it is not a review:
-      // same rule as a quick `y`, no energy or XP, and not counted as read.
+      // A note written without reading all of the change still goes to Claude, but it is not a review:
+      // same rule as an unread `y`, no energy or XP, and not counted as read.
       card.quick = true;
       s.totals.skimmed++;
       track(s, 'skimmed', now);
@@ -88,6 +90,16 @@ export function applyVerdict(
   } else {
     s.totals.skipped++;
     track(s, 'skipped', now);
+  }
+  // Read: should Claude change the file again in this turn, only what is new then comes first.
+  card.gone = undefined;
+  if (verdict !== 'skip' && !opts.quick) {
+    card.missed = undefined;
+    for (const e of [card, ...(card.more ?? [])]) e.seen = true;
+  }
+  if (card.paid) {
+    gain = 0;
+    [s.xp, dayOf(s, now).xp] = xp;
   }
   s.energy += gain;
   checkFullTurn(s, card.turn, now);
@@ -131,6 +143,7 @@ export function reopenCard(s: State, card: ReviewCard, now: number): void {
   card.status = 'new';
   card.quick = undefined;
   card.expired = undefined;
+  card.undone = undefined;
 }
 
 /** Archive changes nobody looked at for a day. Returns how many were archived. */

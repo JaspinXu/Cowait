@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.6.0 · 2026-12-25
+
+**Take a change back with one key**
+- **`x` undoes Claude's change to a file, on disk.** Edited, created, rewritten or changed by a command: the file goes back to exactly what it was. With several changes on the card, press the number of the one that should go (or click it); Enter takes them all. **`u` puts it back.**
+- **Claude is told, and does not redo it.** Your reason goes along if you type one. Tried in 57 real sessions, with a change taken back while Claude was working: it never redid one.
+- **Exactly, or not at all.** Cowait writes only while the file is byte for byte what Claude left, and only when it knows what was there before. If you or a formatter have been in it since, or a command wrote to a file git does not track, nothing is written and Claude is asked to undo it instead. In all 50 real sessions tried it did, though the change was one it had been asked for. On 88 files from the history of three projects, every change it took back came out as `git apply -R` makes it. What the file held before `x` is kept for a week.
+- **Committed already? It can still go.** The file on disk goes back, the commit stays as it is, and both you and Claude are told so.
+
+**Reading is quicker**
+- **The words that changed are highlighted** inside edited lines.
+- **A long line shows the part that changed.** A paragraph of a README, a prompt or a line of JSON is one line of hundreds of characters. The card stopped after the first 400, so a change further on could not be seen, and still counted as read. Now it shows what changed, with a few words on both sides.
+- **Tabs turned into spaces show up.** Claude Code's own diff passes over them, yet they break a Makefile. The tab is drawn as `→`.
+- **A file Claude edited and then ran a command on is shown once,** as it is now, not first as edited and then again as formatted.
+- **Changed again after you read it?** The new part comes first; what you have already read is below it, dimmed, and does not have to be read twice. A command that writes a file again without changing it no longer puts it back in the queue, and one that takes out something you had read says so.
+- **"Why this?" says which lines.** A note on a change that does not fit the screen carries the line numbers you were looking at.
+
+**Nothing slips through**
+- **What you never saw is not counted as read.** `y` on a long file with changes further down still approves it, and says how many you did not get to. So it is with what a card has no room for (a change of many hundred lines, an image) until you open the file with `o`, and with a note or an undo instead of a `y`. In a pane too short for all of it, only the lines that were drawn count, and the old lines of a change alone do not: one of its new ones has to have been there.
+- **Large changes are shown to 800 lines a file, up from 240.**
+- **A command that changes files and commits them in one go gets cards** (`sed -i … && git commit`, `npm version`). They were missing: git has nothing to report by then. The first commit of a new repository counts too.
+- **A command that changes more than 40 files names the others.** They used to be left out without a word.
+- **With notes kept to yourself, what you wrote stays on the card** when the file changes again, and when you undo it.
+
+Fixed: a change that arrived while you were typing a note no longer counts as read. A command that rewrote a great many files at once, or thousands of places in one, could leave no card at all. A file that git does not track is no longer called new when a command wrote to it: it may have been yours. A byte order mark no longer shows up as part of a file's first line. The quiz on Claude's latest changes leaves out the ones you undid.
+
 ## 1.5.4 · 2026-12-24
 
 **Nothing missed, nothing sent to the wrong place**

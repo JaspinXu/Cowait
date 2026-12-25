@@ -11,7 +11,8 @@ import { App } from '../../src/ui/App.js';
 import { emptyDay, localDay, newState, type State } from '../../src/engine/state.js';
 import { weekKey } from '../../src/engine/progress.js';
 import { DEFAULT_CONFIG, type Config } from '../../src/config.js';
-import { CWD, EDITS, TITLES } from '../../src/demo.js';
+import { CWD, EDITS, fakeUndo, TITLES } from '../../src/demo.js';
+import { undo } from '../../src/undo.js';
 import { claimNotes } from '../../src/feedback.js';
 import { saveDeck } from '../../src/learn/decks.js';
 import { beginShift, newWeek } from '../../src/game/friday.js';
@@ -27,10 +28,12 @@ export interface Frame {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SID = 'demo';
+Object.assign(undo, fakeUndo); // the project in the pictures has no files
 
 const TEXT = {
   en: {
     note: 'returning 201 breaks the frontend, keep 200',
+    why: 'not part of this task',
     free: 'also add a CHANGELOG entry',
     deck: 'Recent changes · 2026-11-01 09:30',
     q: 'Why does POST /orders now run OrderInput.safeParse before db.orders.create?',
@@ -38,6 +41,7 @@ const TEXT = {
   },
   zh: {
     note: '这里返回 201 会打断前端，保持 200',
+    why: '这次没让你改这个',
     free: '顺便在 CHANGELOG 里记一笔',
     deck: '看懂最近的改动 · 2026-11-01 09:30',
     q: '为什么 POST /orders 现在要先调用 OrderInput.safeParse，再写数据库？',
@@ -117,6 +121,11 @@ function keyboard(app: { stdin: { write: (s: string) => void } }) {
   };
 }
 
+/** Which quests a day brings depends on the date: let a reward that covers the keys at the bottom pass. */
+async function keysShown(app: { lastFrame: () => string }) {
+  for (let i = 0; i < 100 && !/\? (help|帮助)/.test(app.lastFrame()); i++) await sleep(100);
+}
+
 /** Samples the screen, merging consecutive identical frames into one with a duration. */
 function recorder(app: { lastFrame: () => string }) {
   const frames: Frame[] = [];
@@ -139,7 +148,8 @@ function recorder(app: { lastFrame: () => string }) {
 
 /**
  * The README GIF: a turn's files as they come in (two edits to one file folded together), a note
- * Claude receives on its next step, the "finished" alert, approving the turn, a Friday Ship shift, the Me tab.
+ * Claude receives on its next step, a change nobody asked for taken back, the "finished" alert, approving
+ * the turn, a Friday Ship shift, the Me tab.
  */
 export async function demoGif(home: string, lang: Lang, cols = 80, rows = 28): Promise<Frame[]> {
   const T = TEXT[lang];
@@ -165,8 +175,15 @@ export async function demoGif(home: string, lang: Lang, cols = 80, rows = 28): P
   c.tool('Bash', { bash: { cmd: 'npm test', test: true, result: 'pass' } });
   c.relay(); // "Claude got your note"
   await sleep(2200);
-  await keys('y', 1500); // payment.ts, read and fine
+  await keys('y', 900); // payment.ts, read and fine
+  c.tool('Edit', { edit: EDITS[5] }); // pool.ts: nobody asked for that
+  await sleep(2100);
+  await keys('x', 700);
+  await type(T.why);
+  await sleep(500);
+  await keys('\r', 1800); // gone from the file
   c.tool('Write', { edit: EDITS[3] });
+  c.relay();
   await sleep(1600);
   c.stop();
   await sleep(2600); // the "finished" alert
@@ -232,6 +249,7 @@ export async function fridayShot(home: string, lang: Lang, cols = 76, rows = 24)
   const ready = /1-2 (choose|选择)/;
   for (let i = 0; i < 6 && !ready.test(app.lastFrame()); i++) await keys(' ', 150);
   await sleep(200);
+  await keysShown(app);
   const f = app.lastFrame();
   app.unmount();
   return f;
@@ -249,6 +267,7 @@ export async function meShot(home: string, lang: Lang, cols = 76, rows = 24): Pr
   // Auto mode picks the starting tab; step through until the Me tab is on screen.
   for (let i = 0; i < 6 && !/github\.com\/JaspinXu\/Cowait/.test(app.lastFrame()); i++) await keys('\t', 300);
   await sleep(300);
+  await keysShown(app);
   const f = app.lastFrame();
   app.unmount();
   return f;

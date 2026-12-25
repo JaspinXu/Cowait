@@ -10,7 +10,7 @@ import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, ty
 import { resolveLang, saidOf, setAgents, t, fmtAgo, type Lang } from './i18n.js';
 import { colorAllowed } from './text.js';
 import { dataDir, packageRoot, paths } from './paths.js';
-import { ensureDir, readEdited, readJson, tightenDataDir, writeJsonAtomic } from './fsutil.js';
+import { ensureDir, readEdited, readJson, forgetOldCopies, tightenDataDir, writeJsonAtomic } from './fsutil.js';
 import { acquireLock, chooseDeck, currentState, dropQuitRequest, LOCK_BEAT_MS, loadState, lockHolder, openState, quitRequested, releaseLock, requestQuit, saveState, touchLock } from './engine/store.js';
 import { coverage, pendingCards } from './engine/state.js';
 import { grantDaily } from './engine/economy.js';
@@ -143,6 +143,7 @@ async function panelOnce(opts: { demo?: boolean; fast?: boolean; back?: boolean 
   }
   // macOS/Linux: a data folder left open to other accounts by an older version is closed up.
   tightenDataDir();
+  forgetOldCopies();
   // A damaged state.json is set aside, never overwritten, and the last good copy is used.
   let opened: ReturnType<typeof openState>;
   try {

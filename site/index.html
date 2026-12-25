@@ -26,7 +26,7 @@
 </script>
 <meta name="google-site-verification" content="byNBwNOHkV8MMrtGnlXgkOYgme-PBO9kOPEEpE0LF-w">
 <title>Cowait for Claude Code: review what Claude changed while you wait</title>
-<meta name="description" content="Cowait for Claude Code is a free, open-source terminal side panel: it lists the files each Claude Code turn changed, relays one-line notes to Claude without interrupting it, and fills the wait with a pixel-art visual novel, a daily puzzle, a card game or flashcards. Cowait 是 Claude Code 旁边的开源小面板：按轮看改动、一句话让 Claude 改，等待时玩一段像素视觉小说、一局游戏或刷卡。">
+<meta name="description" content="Cowait for Claude Code is a free, open-source terminal side panel: it lists the files each Claude Code turn changed, takes a change back out of a file with one key, relays one-line notes to Claude without interrupting it, and fills the wait with a pixel-art visual novel, a daily puzzle, a card game or flashcards. Cowait 是 Claude Code 旁边的开源小面板：按轮看改动、一个键撤掉不想要的、一句话让 Claude 改，等待时玩一段像素视觉小说、一局游戏或刷卡。">
 <link rel="canonical" href="https://jaspinxu.github.io/Cowait/">
 <link rel="alternate" type="text/plain" title="llms.txt" href="https://jaspinxu.github.io/Cowait/llms.txt">
 <meta property="og:type" content="website">
@@ -45,13 +45,13 @@
   "@type": "SoftwareApplication",
   "name": "Cowait",
   "alternateName": ["Cowait for Claude Code", "cowait-cli"],
-  "description": "A free, open-source terminal side panel for Claude Code (and Codex, Antigravity, Gemini CLI, Qwen Code). It groups the files each turn changed, counts a file as reviewed only after it has been on screen long enough, relays one-line notes through hooks without interrupting the turn, and offers a pixel-art visual novel about a week with an AI coding agent, a daily stack-machine puzzle, a card roguelike, a typing game and flashcards between turns.",
+  "description": "A free, open-source terminal side panel for Claude Code (and Codex, Antigravity, Gemini CLI, Qwen Code). It groups the files each turn changed, counts a file as reviewed only after it has been on screen long enough, takes a single change back out of a file with one key, relays one-line notes through hooks without interrupting the turn, and offers a pixel-art visual novel about a week with an AI coding agent, a daily stack-machine puzzle, a card roguelike, a typing game and flashcards between turns.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "url": "https://jaspinxu.github.io/Cowait/",
   "downloadUrl": "https://www.npmjs.com/package/cowait-cli",
   "installUrl": "https://www.npmjs.com/package/cowait-cli",
-  "softwareVersion": "1.5.4",
+  "softwareVersion": "1.6.0",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -360,8 +360,8 @@ footer .grow { flex: 1; }
     <div>
       <h1 lang="zh-CN"><span class="line">等 Claude 的时候，</span><span class="line">看看它在写什么<span class="cursor" aria-hidden="true"></span></span></h1>
       <h1 lang="en">While Claude works, read what it writes<span class="cursor" aria-hidden="true"></span></h1>
-      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>它改了哪些文件，一轮一轮摆给你看；你写一句话，它下一步就看到，不用打断它。</strong></p>
-      <p class="lede" lang="en">Cowait is a small panel next to Claude Code. <strong>It lays out the files Claude changed, turn by turn, and one line from you reaches Claude on its next step.</strong></p>
+      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>它改了哪些文件，一轮一轮摆给你看；写一句话，它下一步就看到；不想要的，一个键撤掉。都不用打断它。</strong></p>
+      <p class="lede" lang="en">Cowait is a small panel next to Claude Code. <strong>It lays out the files Claude changed, turn by turn. One line from you reaches Claude on its next step, and one key takes a change back out of the file.</strong></p>
     </div>
     <div id="get">
       <button class="send" type="button"><span lang="zh-CN">把这一页发到电脑</span><span lang="en">Send this page to my computer</span></button>
@@ -442,6 +442,7 @@ footer .grow { flex: 1; }
         <ul class="keys">
           <li><kbd translate="no">y</kbd><span lang="zh-CN">没问题</span><span lang="en">looks fine</span></li>
           <li><kbd translate="no">n</kbd><span lang="zh-CN">写一句话给 Claude</span><span lang="en">write Claude a line</span></li>
+          <li><kbd translate="no">x</kbd><span lang="zh-CN">撤掉这处改动</span><span lang="en">take the change back</span></li>
           <li><kbd translate="no">Y</kbd><span lang="zh-CN">整轮通过</span><span lang="en">approve the whole turn</span></li>
         </ul>
         <p lang="zh-CN">不想记键也行：页签、卡片、按钮和底栏的按键提示都能用鼠标点。</p>
@@ -737,24 +738,26 @@ footer .grow { flex: 1; }
   var T = {
     zh: {
       ask: '给下单接口加上参数校验，支付重试别重复扣款', plan: '先看支付服务和订单路由。', busy: 'Claude 工作中', idle: 'Claude 干完了', tabs: ['审阅', '游戏', '学习', '手机', '我'],
-      ok: '没问题', say: '写句话给 Claude', send: '发送', stop: '算了', note: '返回 201 会打断前端，保持 200', got: '旁边来了一句话：', fix: '明白，成功时还是返回 200。', tests: '改好了，测试全过。',
-      hi: '我是 Pip。Claude 在干活，它改的文件，我摆出来给你看。', one: '支付重试加了幂等键，看着没问题？按 <b>y</b>。', two: '等等，它把 200 改成了 201，前端会出错。按 <b>n</b> 告诉它。', write: '话替你写好了，按 <b>Enter</b> 发出去。不用打断它。', sent: '发出去了。看 Claude 那边，它下一步就会看到。', read: '看到了，正在改。你一次都没有按 Esc。',
-      okay: '放过它也行。下次有话说，按 <b>n</b>。', end: '一轮审完！今天算打卡了。', done: '✓ 都审完了', sum: ['看过 2 个文件，写了 1 句话', '看过 2 个文件'], days: '四五六日一二三', mine: '在你自己的终端里试：', copy: '复制', again: '再来一次', input: '想对 Claude 说的话'
+      ok: '没问题', say: '写句话给 Claude', undo: '撤掉', send: '发送', stop: '算了', note: '返回 201 会打断前端，保持 200', got: '旁边来了一句话：', fix: '明白，成功时还是返回 200。', tests: '改好了，测试全过。',
+      hi: '我是 Pip。Claude 在干活，它改的文件，我摆出来给你看。', one: '支付重试加了幂等键，看着没问题？按 <b>y</b>。', two: '等等，它把 200 改成了 201，前端会出错。按 <b>n</b> 告诉它。', three: '它顺手把连接池也调小了，没人让它改。按 <b>x</b> 撤掉。', gone: '撤掉了，文件回到原样。Claude 也知道了，不会再改回去。', took: '旁边撤掉了这处改动', okx: '好，这处我不再改。', write: '话替你写好了，按 <b>Enter</b> 发出去。不用打断它。', sent: '发出去了。看 Claude 那边，它下一步就会看到。', read: '看到了，正在改。你一次都没有按 Esc。',
+      okay: '放过它也行，你说了算。', end: '一轮审完！今天算打卡了。', done: '✓ 都审完了', sum: ['看过 3 个文件', '，写了 1 句话', '，撤掉 1 处'], days: '四五六日一二三', mine: '在你自己的终端里试：', copy: '复制', again: '再来一次', input: '想对 Claude 说的话'
     },
     en: {
       ask: 'Validate the order input, and make payment retries safe', plan: 'Looking at the payment service and the orders route.', busy: 'Claude working', idle: 'Claude is done', tabs: ['Review', 'Play', 'Learn', 'Phone', 'Me'],
-      ok: 'fine', say: 'tell Claude', send: 'Send', stop: 'Never mind', note: '201 breaks the frontend, keep 200', got: 'A note from the panel: ', fix: 'Right: success returns 200 again.', tests: 'Done, and all tests pass.',
-      hi: 'I’m Pip. While Claude works, I lay out what it changes.', one: 'Retries now reuse one key per order. Looks fine? Press <b>y</b>.', two: 'Wait: it turned 200 into 201, and the frontend expects 200. Press <b>n</b> to say so.', write: 'I wrote the line for you. <b>Enter</b> sends it, without stopping Claude.', sent: 'Sent. Watch Claude’s side: it sees the note on its next step.', read: 'It got the note and is fixing it. You never had to press Esc.',
-      okay: 'Letting it pass is fine too. Next time, <b>n</b> tells Claude.', end: 'A whole turn read! That keeps your streak.', done: '✓ All caught up', sum: ['2 files read, 1 note to Claude', '2 files read'], days: ['Th', 'Fr', 'Sa', 'Su', 'Mo', 'Tu', 'We'], mine: 'Try it in your own terminal:', copy: 'Copy', again: 'Once more', input: 'Your note to Claude'
+      ok: 'fine', say: 'tell Claude', undo: 'undo it', send: 'Send', stop: 'Never mind', note: '201 breaks the frontend, keep 200', got: 'A note from the panel: ', fix: 'Right: success returns 200 again.', tests: 'Done, and all tests pass.',
+      hi: 'I’m Pip. While Claude works, I lay out what it changes.', one: 'Retries now reuse one key per order. Looks fine? Press <b>y</b>.', two: 'Wait: it turned 200 into 201, and the frontend expects 200. Press <b>n</b> to say so.', three: 'It shrank the connection pool too. Nobody asked for that. Press <b>x</b> to take it back.', gone: 'Gone. The file is as it was, and Claude knows not to redo it.', took: 'Undone from the panel', okx: 'Right, I will leave that alone.', write: 'I wrote the line for you. <b>Enter</b> sends it, without stopping Claude.', sent: 'Sent. Watch Claude’s side: it sees the note on its next step.', read: 'It got the note and is fixing it. You never had to press Esc.',
+      okay: 'Letting it pass is fine too. It is your call.', end: 'A whole turn read! That keeps your streak.', done: '✓ All caught up', sum: ['3 files read', ', 1 note to Claude', ', 1 change undone'], days: ['Th', 'Fr', 'Sa', 'Su', 'Mo', 'Tu', 'We'], mine: 'Try it in your own terminal:', copy: 'Copy', again: 'Once more', input: 'Your note to Claude'
     }
   };
   var FILES = [
     { name: 'payment.ts', path: 'src/services/payment.ts', add: 5, del: 1, diff: [' export async function charge(orderId, amount) {', '-  return stripe.paymentIntents.create({ amount });', '+  // Retries must not double-charge: one key per order.', '+  return stripe.paymentIntents.create(', '+    { amount },', '+    { idempotencyKey: `charge-${orderId}` },', '+  );', ' }'] },
-    { name: 'orders.ts', path: 'src/routes/orders.ts', add: 4, del: 2, diff: [" router.post('/orders', async (req, res) => {", '-  const order = await db.orders.create(req.body);', '-  res.json(order);', '+  const parsed = OrderInput.safeParse(req.body);', '+  if (!parsed.success) return res.status(400).end();', '+  const order = await db.orders.create(parsed.data);', '+  res.status(201).json(order);', ' });'] }
+    { name: 'orders.ts', path: 'src/routes/orders.ts', add: 4, del: 2, diff: [" router.post('/orders', async (req, res) => {", '-  const order = await db.orders.create(req.body);', '-  res.json(order);', '+  const parsed = OrderInput.safeParse(req.body);', '+  if (!parsed.success) return res.status(400).end();', '+  const order = await db.orders.create(parsed.data);', '+  res.status(201).json(order);', ' });'] },
+    { name: 'pool.ts', path: 'src/db/pool.ts', add: 1, del: 1, diff: [' export const pool = new Pool({', '   connectionString: process.env.DATABASE_URL,', '-  max: 50,', '+  max: 10,', ' });'] }
   ];
+  var LINES = ['one', 'two', 'three'];
   var $ = function (id) { return document.getElementById(id); };
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var run = 0, at = -1, marks, noted, keys = {};
+  var run = 0, at = -1, marks, noted, undone, keys = {};
   var esc = function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
   function say(key, happy) {
     var b = $('says');
@@ -790,30 +793,50 @@ footer .grow { flex: 1; }
       keys[b[0].toLowerCase()] = x;
     });
   }
-  function show(i) {
+  /** `back`: taken back, the lines as they were. */
+  function show(i, back) {
     at = i;
     var t = T[lang()], f = FILES[i];
+    var diff = back ? f.diff.filter(function (l) { return l[0] !== '+'; }).map(function (l) { return ' ' + l.slice(1); }) : f.diff;
     head(false, 6 + i);
     $('pbody').innerHTML = '<div class="p-title">' + t.ask + '</div><div class="chips">' + FILES.slice(0, marks.length).map(function (x, k) {
-      return '<span><span class="' + (marks[k] === '✓' ? 'add' : 'amb') + '">' + marks[k] + '</span> <span' + (k === i ? ' class="on"' : '') + '>' + x.name + '</span></span>';
-    }).join('') + '</div><div><span class="p-file">' + f.path + '</span> <span class="add">+' + f.add + '</span> <span class="del">-' + f.del + '</span></div><pre class="diff">' + f.diff.map(function (l) {
+      return '<span><span class="' + (marks[k] === '✓' ? 'add' : marks[k] === '✗' ? 'del' : 'amb') + '">' + marks[k] + '</span> <span' + (k === i ? ' class="on"' : '') + '>' + x.name + '</span></span>';
+    }).join('') + '</div><div><span class="p-file">' + f.path + '</span>' + (back ? '' : ' <span class="add">+' + f.add + '</span> <span class="del">-' + f.del + '</span>') + '</div><pre class="diff">' + diff.map(function (l) {
       return '<span class="' + (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : 'dim') + '">' + esc(l) + '</span>';
     }).join('\n') + '</pre>';
   }
-  function choices(i) { var t = T[lang()]; foot([['y', t.ok, function () { fine(i); }, i === 1], ['n', t.say, write, i === 0]], i); }
+  // The key Pip suggests is the solid one.
+  function choices(i) { var t = T[lang()]; foot([['y', t.ok, function () { fine(i); }, i !== 0], ['n', t.say, write, i !== 1], ['x', t.undo, function () { undo(i); }, i !== 2]], i); }
+  function next() {
+    if (at === FILES.length - 1) return finish();
+    // The last file comes in while you are on the second.
+    if (at === 0) { tool(FILES[2]); marks.push('●'); }
+    show(at + 1); choices(at); say(LINES[at]);
+  }
   function fine(i) {
     if (marks[i] !== '●') return;
     marks[i] = '✓';
     hop();
-    if (i === 0) { show(1); choices(1); say('two'); return; }
-    show(1); foot([]); say('okay', true);
-    later(1500, finish);
+    if (i === 0) return next();
+    show(i); foot([]); say('okay', true);
+    later(1500, next);
+  }
+  function undo(i) {
+    if (marks[i] !== '●') return;
+    undone = true;
+    marks[i] = '✗';
+    show(i, true); foot([]); say('gone', true);
+    later(900, function () {
+      var t = T[lang()];
+      log('<span class="dim">⎿ ' + t.took + '</span>', 'note');
+      later(900, function () { log('<span class="dot">●</span> ' + t.okx); later(1500, next); });
+    });
   }
   function write() {
     var el = $('pfoot');
     if (el.querySelector('input')) return;
     var t = T[lang()], i = at;
-    foot([['Enter', t.send, function () { send(i, box.value.trim() || t.note); }], ['Esc', t.stop, function () { choices(i); say(i ? 'two' : 'one'); }, true]]);
+    foot([['Enter', t.send, function () { send(i, box.value.trim() || t.note); }], ['Esc', t.stop, function () { choices(i); say(LINES[i]); }, true]]);
     var box = document.createElement('input');
     box.value = t.note;
     box.maxLength = 60;
@@ -839,9 +862,7 @@ footer .grow { flex: 1; }
         log('<span class="dot">●</span> ' + (text === t.note ? t.fix : 'OK.'));
         tool({ path: FILES[i].path, add: 1, del: 1 });
         say('read', true);
-        // A note on the first file: the second one is still waiting to be read.
-        if (i === 0) later(1600, function () { show(1); choices(1); say('two'); });
-        else later(1700, finish);
+        later(1600, next);
       });
     });
   }
@@ -849,14 +870,14 @@ footer .grow { flex: 1; }
     var t = T[lang()], days = Array.prototype.slice.call(t.days);
     log('<span class="dot">●</span> ' + t.tests);
     head(true, 9);
-    $('pbody').innerHTML = '<div class="add"><b>' + t.done + '</b></div><div class="dim">' + t.sum[noted ? 0 : 1] + '</div><div class="week">' + days.map(function (d) { return '<i class="dim">' + d + '</i>'; }).join('') + days.map(function (d, i) { return '<i class="' + (i === 2 ? 'dim' : 'hit') + '">' + (i === 2 ? '·' : '●') + '</i>'; }).join('') + '</div><div>' + t.mine + '</div><div class="try"><code translate="no">npx cowait-cli demo</code><button class="copy" type="button">' + t.copy + '</button></div>';
+    $('pbody').innerHTML = '<div class="add"><b>' + t.done + '</b></div><div class="dim">' + t.sum[0] + (noted ? t.sum[1] : '') + (undone ? t.sum[2] : '') + '</div><div class="week">' + days.map(function (d) { return '<i class="dim">' + d + '</i>'; }).join('') + days.map(function (d, i) { return '<i class="' + (i === 2 ? 'dim' : 'hit') + '">' + (i === 2 ? '·' : '●') + '</i>'; }).join('') + '</div><div>' + t.mine + '</div><div class="try"><code translate="no">npx cowait-cli demo</code><button class="copy" type="button">' + t.copy + '</button></div>';
     $('pbody').querySelector('.copy').addEventListener('click', function (e) { copyText('npx cowait-cli demo', $('pbody').querySelector('code'), e.target, t.copy); });
     foot([['r', t.again, start, true]]);
     say('end', true);
     hop();
   }
   function start() {
-    run++; at = -1; marks = []; noted = false;
+    run++; at = -1; marks = []; noted = undone = false;
     var t = T[lang()];
     $('log').textContent = '';
     $('pbody').innerHTML = '<div class="p-title">' + t.ask + '</div>';
@@ -866,12 +887,12 @@ footer .grow { flex: 1; }
     later(1900, function () { tool(FILES[0]); marks = ['●']; show(0); });
     later(2900, function () { tool(FILES[1]); marks = ['●', '●']; show(0); choices(0); say('one'); });
   }
-  // y, n and r work from the keyboard while the terminal is on screen and nobody is typing.
+  // y, n, x and r work from the keyboard while the terminal is on screen and nobody is typing.
   document.addEventListener('keydown', function (e) {
     // Browsers filling in a form send key events without a key.
     if (!e.key || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     var k = e.key.toLowerCase();
-    var b = /^[ynr]$/i.test(e.key) && keys[k];
+    var b = /^[ynxr]$/i.test(e.key) && keys[k];
     var r = $('play').getBoundingClientRect();
     if (!b || b.classList.contains('down') || r.bottom < 120 || r.top > innerHeight - 120) return;
     e.preventDefault();

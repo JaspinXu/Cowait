@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import React from 'react';
 import { App } from '../src/ui/App.js';
 import { newState, type State } from '../src/engine/state.js';
+import { applyEvents } from '../src/engine/reducer.js';
+import type { EditInfo, IEvent } from '../src/events.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { tempHome } from './helpers.js';
 import { renderSized, widest } from './render.js';
@@ -59,6 +61,24 @@ describe('a pane narrower than the panel needs', () => {
     expect(widest(app.lastFrame())).toBeLessThanOrEqual(40);
     app.unmount();
   });
+});
+
+describe('the line that says what a card is about', () => {
+  // It is cut from the front, for a long path: at 40 columns "by a command · vs last commit" pushed the file's own name out.
+  for (const [lang, short, long] of [['en', 'by a command', 'vs last commit'], ['zh', '命令改的', '对比上次提交']] as const)
+    for (const cols of [40, 60, 90])
+      it(`has the whole name of the file on it (${lang}, ${cols} columns)`, async () => {
+        const st = ready();
+        const edit: EditInfo = { file: 'src/components/orders/OrderTable.tsx', kind: 'shell', base: 'c', patch: [{ oldStart: 1, newStart: 1, lines: ['-a', '+b'] }] };
+        applyEvents(st, [{ t: Date.now(), k: 'tool', sid: 's', cwd: '', tool: 'Bash', edits: [edit] } as IEvent]);
+        const app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang }} lang={lang} initial={st} daily={0} pollMs={30} />, cols, 24);
+        await until(() => app.lastFrame().includes(short));
+        const line = app.lastFrame().split('\n').find((l) => l.includes(short)) ?? app.lastFrame();
+        expect(line).toContain('OrderTable.tsx');
+        expect(line).toContain('+1 -1');
+        expect(line.includes(long), line).toBe(cols > 50);
+        app.unmount();
+      });
 });
 
 describe('Debug Dungeon in a 60-column pane', () => {

@@ -641,7 +641,7 @@ describe('large changes', () => {
     await until(() => (app.lastFrame() ?? '').includes('big.ts'));
     const f = app.lastFrame()!;
     expect(f).toContain('+1000 -0');
-    expect(f).toContain('997 more lines not shown (open the file)');
+    expect(f).toContain('997 more lines not shown (o opens the file)');
     app.unmount();
   });
 });

@@ -10,7 +10,7 @@ import { changesKey, generateCodebaseDeck, generateTopicDeck } from '../learn/ge
 // Decks saved by older versions (or edited by hand) are drawn through the same filter as new ones.
 import { safeText } from '../events.js';
 import { t } from '../i18n.js';
-import { InputLine, Labeled, Para, fit, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
+import { InputLine, Labeled, Para, fit, useDoneTyping, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 
 /**
@@ -60,6 +60,7 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
     if (fromWriter && !writing.busy) writing.seen = true;
   });
   const topic = useLine();
+  useDoneTyping(topic.isOpen, setTyping);
   // When the answer showed: the moment to think about it is counted from the flip.
   const flippedAt = useRef(0);
 
@@ -158,8 +159,8 @@ export function Learn({ st, update, cfg, lang, active, blocked, width, now, setT
         return;
       }
       if (input === 'g') {
-        if (!st.review.length) return setMsg(t(lang, 'ln_no_changes'));
-        const recent = st.review.slice(-8);
+        const recent = st.review.filter((c) => !c.undone).slice(-8);
+        if (!recent.length) return setMsg(t(lang, 'ln_no_changes'));
         // The same changes again would only give the same questions in other words.
         // From the ref: a deck finished a moment ago is in it even before this handler is replaced.
         const same = !writing.busy && decks.find((d) => d.source === changesKey(recent));

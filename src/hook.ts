@@ -17,10 +17,11 @@ import './exepath.js';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { dataDir, paths } from './paths.js';
-import { appendLine, ensureDir, readEdited } from './fsutil.js';
+import { appendLine, ensureDir, keepCopy, readEdited } from './fsutil.js';
 import { agentFromArgs, conversationOf, noteReply, quietReply, readPayload, takesNotes, type AgentId, type Phase } from './agents.js';
-import { SHELL_TOOLS, toEvent, type IEvent } from './events.js';
+import { isExact, leaves, pinDown, plain, SHELL_TOOLS, textDigest, toEvent, type EditInfo, type IEvent } from './events.js';
 import { shellEdits } from './shelledits.js';
 import { formatNotes, sessionActive, sessionEnded, takeNotes, type Claim } from './feedback.js';
 
@@ -35,11 +36,31 @@ export const LOG_CAP = 8 * 1024 * 1024;
 function log(ev: IEvent): void {
   try {
     const file = paths.events();
-    appendLine(file, JSON.stringify(ev));
+    for (const e of inLines(ev)) appendLine(file, JSON.stringify(e));
     if (fs.statSync(file).size > LOG_CAP) fs.renameSync(file, paths.eventsPrev());
   } catch {
     /* losing a log line is fine; losing what the user wrote is not */
   }
+}
+
+/** The panel reads at most READ_MAX bytes of the log at once (engine/store.ts), and a line has to fit. */
+const LINE_MAX = 1024 * 1024;
+
+/** A command that rewrote many files takes several lines. */
+function inLines(ev: IEvent): IEvent[] {
+  if (ev.k !== 'tool' || !ev.edits) return [ev];
+  const out = [{ ...ev, edits: [] as EditInfo[] }];
+  let size = 0;
+  for (const e of ev.edits) {
+    const more = JSON.stringify(e).length;
+    if (size && size + more > LINE_MAX) {
+      out.push({ ...ev, bash: undefined, edits: [] });
+      size = 0;
+    }
+    out[out.length - 1].edits.push(e);
+    size += more;
+  }
+  return out;
 }
 
 /** Same: bookkeeping that must never stop the hook. */
@@ -85,6 +106,49 @@ function forgetMarks(now: number): void {
       const file = path.join(marksDir(), f);
       if (now - fs.statSync(file).mtimeMs > MARK_KEEP_MS) fs.unlinkSync(file);
     }
+  });
+}
+
+const MAX_BEFORE = 4 * 1024 * 1024;
+/** Between a file being made and the hook hearing of it. */
+const NEW_MS = 60_000;
+
+/**
+ * What it takes to undo an edit that its payload does not hold (undo.ts). A pair without line numbers
+ * is looked up in the file. For a rewrite too large for the log, or a notebook, what the file was is
+ * kept for two days (a change waits one for you). Someone else may have written to the file since the
+ * tool did (a formatter, you): then it is not that edit's result any more, and no copy is kept.
+ */
+function forUndo(edit: EditInfo, from: any, at: number): void {
+  if (edit.odd) return;
+  let now: Buffer | null = null;
+  try {
+    const st = fs.statSync(edit.file);
+    // Not new after all: Codex's "Add File" writes over a file that is there, and Claude Code calls an empty one new.
+    if (edit.created && at - st.birthtimeMs > NEW_MS) edit.created = edit.left = undefined;
+    if (st.size <= MAX_BEFORE) now = fs.readFileSync(edit.file);
+  } catch {
+    /* gone again */
+  }
+  const resp = from?.tool_response;
+  const was: unknown = resp?.originalFile ?? resp?.original_file;
+  const known = typeof was === 'string';
+  const found = now && now.toString('utf8');
+  if (!edit.created) {
+    const said = known ? [false, true].map((whole) => leaves(String(from?.tool_name), from?.tool_input, resp, was, whole)) : [found];
+    const text = said.find((s) => s !== null && found !== null && plain(s) === plain(found)) ?? said[0];
+    if (!edit.patch) pinDown(edit, text, !known);
+    if (text !== null && !edit.left && (known || !edit.patch)) {
+      edit.left = textDigest(text);
+      if (known) edit.from = textDigest(was);
+    }
+  }
+  if (!now || found === null || textDigest(found) !== edit.left) return;
+  edit.whole = { now: createHash('sha1').update(now).digest('hex') };
+  if (isExact(edit) || edit.created || !known || was.length > MAX_BEFORE || was.includes('\ufffd')) return;
+  if (found.startsWith('\ufeff') && !was.startsWith('\ufeff')) return; // the byte order mark is someone else's
+  tryTo(() => {
+    edit.whole!.was = path.basename(keepCopy('before', path.basename(edit.file), was));
   });
 }
 
@@ -140,6 +204,10 @@ export function hookReply(raw: string, now = Date.now(), agent: AgentId = 'claud
   const relay = config.relay && !inSubagent;
   const ev = toEvent(p, now, { titles: config.titles });
   if (ev && agent !== 'claude') ev.a = agent;
+  if (ev?.k === 'tool' && !SHELL_TOOLS.has(ev.tool)) {
+    if (ev.edit) tryTo(() => forUndo(ev.edit!, p.edits?.length === 1 ? p.edits[0] : p, now));
+    else for (const e of ev.edits ?? []) tryTo(() => forUndo(e, null, now));
+  }
   const phase = (x: Phase) => conversation && !inSubagent && writeMark(conversation, x, now);
   // Files a shell command changed: Claude Code does not say which, so look (shelledits.ts).
   if (ev?.k === 'tool' && (name === 'PostToolUse' || name === 'PostToolUseFailure') && SHELL_TOOLS.has(ev.tool) && cwd) {

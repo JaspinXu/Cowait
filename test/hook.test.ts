@@ -105,8 +105,8 @@ describe('hook', () => {
     expect(out).not.toBeNull();
     const json = JSON.parse(out!);
     expect(json.hookSpecificOutput.hookEventName).toBe('PostToolUse');
-    expect(json.hookSpecificOutput.additionalContext).toContain('src/auth.ts: "don’t drop the token refresh"');
-    expect(json.hookSpecificOutput.additionalContext).toContain('While you were working');
+    expect(json.hookSpecificOutput.additionalContext).toContain('src/auth.ts: the user wrote: "don’t drop the token refresh"');
+    expect(json.hookSpecificOutput.additionalContext).toContain('while you work. What they did there just now');
     expect(pendingNotes()).toHaveLength(0);
     expect(readEvents(home).at(-1)).toEqual({ t: 10, k: 'delivered', sid: 's1', ids: ['n1'] });
     expect(handleHook(JSON.stringify({ ...base, hook_event_name: 'PostToolUse', tool_name: 'Read' }), 11)).toBeNull();
@@ -118,9 +118,8 @@ describe('hook', () => {
     expect(json.hookSpecificOutput).toMatchObject({ hookEventName: 'UserPromptSubmit' });
     expect(json.hookSpecificOutput.additionalContext).toContain('"rename this"');
     // Written before this message (Claude was idle): the message is newer and wins a conflict.
-    expect(json.hookSpecificOutput.additionalContext).toContain('Before sending this message');
-    expect(json.hookSpecificOutput.additionalContext).toContain('follow the message');
-    expect(json.hookSpecificOutput.additionalContext).not.toContain('While you were working');
+    expect(json.hookSpecificOutput.additionalContext).toContain('What they did there before sending this message (where the two differ, the message is newer)');
+    expect(json.hookSpecificOutput.additionalContext).not.toContain('while you work');
   });
 
   it('blocks Stop once to let Claude address notes, and never loops', () => {
@@ -128,7 +127,7 @@ describe('hook', () => {
     const out = JSON.parse(handleHook(JSON.stringify({ ...base, hook_event_name: 'Stop', stop_hook_active: false }), 10)!);
     expect(out.decision).toBe('block');
     expect(out.reason).toContain('"add a test"');
-    expect(out.reason).toContain('While you were working');
+    expect(out.reason).toContain('while you work. What they did there just now');
     // The turn is not over, so no stop event yet.
     expect(readEvents(home).map((e) => e.k)).toEqual(['delivered']);
 
@@ -244,18 +243,18 @@ describe('hook', () => {
     const edits = Array.from({ length: 40 }, (_, i) => ({ old_string: `a${i}\nb${i}`, new_string: `c${i}` }));
     tool('MultiEdit', { file_path: '/proj/m.ts', edits }, {}, 2);
     // A new file far longer than what is kept of it.
-    const content = Array.from({ length: 1000 }, (_, i) => `line ${i}`).join('\n');
+    const content = Array.from({ length: 5000 }, (_, i) => `line ${i}`).join('\n');
     tool('Write', { file_path: '/proj/n.ts', content }, { type: 'create' }, 3);
     // A small change is not marked.
     tool('Edit', { file_path: '/proj/s.ts', old_string: 'a', new_string: 'b' }, {}, 4);
     const [big, multi, created, small] = readEvents(home).map((e) => e.edit);
-    expect(big.patch[0].lines).toHaveLength(240);
-    expect(big.clip).toEqual({ add: 1000, del: 60 }); // 240 shown: all 240 are removals
+    expect(big.patch[0].lines).toHaveLength(800);
+    expect(big.clip).toEqual({ add: 500, del: 0 }); // 800 shown: all 300 removals come first
     expect(multi.hunks).toHaveLength(12);
     expect(multi.clip).toEqual({ add: 28, del: 56 });
     const shown = created.hunks[0].new.split('\n').length;
-    expect(shown).toBeLessThan(1000);
-    expect(created.clip).toEqual({ add: 1000 - shown, del: 0 });
+    expect(shown).toBeGreaterThan(1000);
+    expect(created.clip).toEqual({ add: 5000 - shown, del: 0 });
     expect(small.clip).toBeUndefined();
   });
 
