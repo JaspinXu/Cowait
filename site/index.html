@@ -158,6 +158,7 @@ h1 .line { display: block; white-space: nowrap; }
 .screen { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(24, 33, 44, 0.35); }
 .screen img { width: 100%; height: auto; }
 .film { position: relative; }
+#film .screen ~ .intro { margin: 26px 0 0; }
 .film .cap { position: absolute; left: 28px; bottom: 30px; font-size: 17px; padding: 12px 22px; }
 .film .cap svg { width: 14px; height: 14px; margin-right: 9px; vertical-align: -1px; fill: currentColor; }
 .film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--panel); }
@@ -445,6 +446,22 @@ footer .grow { flex: 1; }
   </div>
 </section>
 
+<section id="film">
+  <div class="wrap">
+    <h2><span lang="zh-CN">四十多秒，看一遍</span><span lang="en">See it in 46 seconds</span></h2>
+    <p class="intro" lang="zh-CN">一次等待，抱着手机过是什么样，旁边放着小游戏又是什么样。画面里的面板是真的。</p>
+    <p class="intro" lang="en">One wait spent on the phone, and the next one beside a game. The panel in it is the real one.</p>
+    <!-- Only the shown language's film can load (preload="none"; the other is display: none). Made in promo/ from the real panel. -->
+    <div class="screen film">
+      <video lang="zh-CN" controls playsinline preload="none" poster="media/film-poster-zh.jpg" width="1920" height="1080"><source src="media/film-zh.mp4" type="video/mp4"></video>
+      <video lang="en" controls playsinline preload="none" poster="media/film-poster-en.jpg" width="1920" height="1080"><source src="media/film-en.mp4" type="video/mp4"></video>
+      <button class="cap" type="button" id="playfilm" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 0l11 7-11 7z"/></svg><span lang="zh-CN">播放</span><span lang="en">Play</span></button>
+    </div>
+    <p class="intro" lang="zh-CN">想边等边看改动？第一次打开时选「顺便看改动」：它改一个文件，面板就摆出来一个，认真看了攒能量，拿来玩游戏。</p>
+    <p class="intro" lang="en">Rather follow the changes? Pick “follow what it changes” the first time you open it: each file is laid out as it lands, and reading earns the energy that pays for the games.</p>
+  </div>
+</section>
+
 <section>
   <div class="wrap tabs">
     <div>
@@ -533,20 +550,6 @@ footer .grow { flex: 1; }
       <div class="streak" aria-hidden="true"><i></i><i></i><i class="off"></i><i></i><i></i><i></i><i class="today"></i></div>
       <small lang="zh-CN">连续 5 天，今天还差一局</small>
       <small lang="en">A 5-day streak; one game to go today</small>
-    </div>
-  </div>
-</section>
-
-<section id="film">
-  <div class="wrap">
-    <h2><span lang="zh-CN">想边等边看改动？也行</span><span lang="en">Rather follow the changes? You can</span></h2>
-    <p class="intro" lang="zh-CN">第一次打开时选「顺便看改动」：它改一个文件，面板就摆出来一个，认真看了攒能量，拿来玩游戏。76 秒演给你看，英文旁白，中文字幕。</p>
-    <p class="intro" lang="en">Pick “follow what it changes” the first time you open it: each file is laid out as it lands, and reading earns the energy that pays for the games. Here it is in 76 seconds.</p>
-    <!-- Only the shown language's film can load (preload="none"; the other is display: none). Made in promo/ from the real panel. -->
-    <div class="screen film">
-      <video lang="zh-CN" controls playsinline preload="none" poster="media/film-poster.jpg" width="1920" height="1080"><source src="media/film-zh.mp4" type="video/mp4"></video>
-      <video lang="en" controls playsinline preload="none" poster="media/film-poster.jpg" width="1920" height="1080"><source src="media/film-en.mp4" type="video/mp4"></video>
-      <button class="cap" type="button" id="playfilm" hidden><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 0l11 7-11 7z"/></svg><span lang="zh-CN">播放</span><span lang="en">Play</span></button>
     </div>
   </div>
 </section>

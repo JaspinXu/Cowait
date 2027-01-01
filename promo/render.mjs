@@ -1,15 +1,12 @@
-// Renders the promo film (film/index.html next to this file) frame by frame in local Chrome, mixes its soundtrack
-// (mix.py) and encodes the mp4. The page paints any moment on request (window.__render(t)), so frames can be taken out
-// of order by several pages at once.
-//   node promo/render.mjs --out <frames dir> [--mp4 <file>]      everything: frames, mix, mp4
-//   node promo/render.mjs --out <dir> --every 15                  one frame in 15 (a contact sheet), no mp4
-//   node promo/render.mjs --out <dir> --at 12.5,40                single frames at these seconds
-//   node promo/render.mjs --out <dir> --mix-only --mp4 <file>     re-mix and re-mux over frames already rendered
-//   node promo/render.mjs --out <dir> --mp4 <file> --audio <film.mp4>  new pictures over a finished film's sound (same timeline)
-//   --cut zh                                                      the Chinese cut (upright 1080×1920, for Douyin, Xiaohongshu, Bilibili)
-//   node promo/render.mjs --cut zh --cover 1080x1440 --png <file>  a cover at that size (the film's cover page) as PNG
+// Renders the film (film/index.html next to this file) frame by frame in local Chrome, mixes its soundtrack (mix.py) and
+// encodes the mp4. The page paints any moment on request (window.__render(t)), so frames can be taken out of order by
+// several pages at once.
+//   node promo/render.mjs --out <frames dir> --mp4 <file> [--lang zh]   everything: frames, mix, mp4
+//   node promo/render.mjs --out <dir> --every 15 [--lang zh]            one frame in 15 (a contact sheet), no mp4
+//   node promo/render.mjs --out <dir> --at 12.5,40                      single frames at these seconds
+//   node promo/render.mjs --out <dir> --mp4 <file> --audio <film.mp4>   new pictures over a finished film's sound
 // Needs Chrome (CHROME=… to point elsewhere) and playwright-core (PLAYWRIGHT=… or `npm i -g playwright-core`), Python 3
-// with numpy and scipy, and ffmpeg. The music file is not in the repository: see promo/README.md.
+// with numpy and scipy, and ffmpeg.
 import { createRequire } from "module";
 import { spawnSync } from "child_process";
 import fs from "fs";
@@ -28,7 +25,7 @@ const flag = name => process.argv.includes(`--${name}`);
 function playwright() {
   const tries = [process.env.PLAYWRIGHT, "playwright-core"].filter(Boolean);
   // an npx cache keeps a copy whose folder name changes: take the newest
-  const npx = path.join(process.env.LOCALAPPDATA || "", "npm-cache", "_npx");
+  const npx = path.join(spawnSync("npm config get cache", { shell: true, encoding: "utf8" }).stdout.trim(), "_npx");
   if (fs.existsSync(npx)) tries.push(...fs.readdirSync(npx).map(d => path.join(npx, d, "node_modules", "playwright-core")).filter(d => fs.existsSync(d))
     .sort((a, c) => fs.statSync(c).mtimeMs - fs.statSync(a).mtimeMs));
   for (const t of tries) { try { return require(t); } catch {} }
@@ -42,19 +39,17 @@ const CHROME = process.env.CHROME || [
 ].find(p => fs.existsSync(p));
 
 // A static server for the repository (the page fetches its JSON and images, and may read the product's own files).
-const ROOT = path.resolve(HERE, "..");
-const TYPES = { ".ico": "image/x-icon", ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const ROOT = HERE;
+const TYPES = { ".ico": "image/x-icon", ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(new URL(req.url, "http://x").pathname));
-  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  if (p.endsWith("favicon.ico")) { res.writeHead(204); return res.end(); }
+  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { console.log("404", p); res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": TYPES[path.extname(p)] || "application/octet-stream" });
   fs.createReadStream(p).pipe(res);
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
-const query = new URLSearchParams();
-if (arg("cut")) query.set("cut", arg("cut"));
-if (arg("cover")) query.set("cover", arg("cover"));
-const URL_ = `http://127.0.0.1:${server.address().port}/promo/film/index.html${query.size ? "?" + query : ""}`;
+const URL_ = `http://127.0.0.1:${server.address().port}/film/index.html?lang=${arg("lang", "en")}`;
 
 const out = path.resolve(arg("out", path.join(HERE, "build")));
 fs.mkdirSync(out, { recursive: true });
@@ -66,25 +61,11 @@ async function openPage() {
   page.on("console", m => { if (m.type() === "error") console.log("console:", m.text()); });
   await page.goto(URL_);
   const tl = await page.evaluate(() => window.__ready);
-  tl.width ??= 1920;
-  tl.height ??= 1080;
-  await page.setViewportSize({ width: tl.width, height: tl.height });
   return { page, tl };
 }
 
 const first = await openPage();
 const tl = first.tl;
-if (arg("cover")) {
-  // a still: the page lays out the cover for its size on the first paint
-  await first.page.evaluate(() => window.__render(0));
-  const png = path.resolve(arg("png", path.join(out, `cover-${arg("cover")}.png`)));
-  await first.page.screenshot({ path: png, type: "png", clip: { x: 0, y: 0, width: tl.width, height: tl.height } });
-  if (flag("audit")) { const a = await first.page.evaluate(() => window.__audit()); if (a.length) console.log("outside the safe area", JSON.stringify(a)); }
-  console.log("wrote", png);
-  await browser.close();
-  server.close();
-  process.exit(0);
-}
 const timeline = path.join(out, "timeline.json");
 fs.writeFileSync(timeline, JSON.stringify(tl, null, 1));
 const total = Math.ceil(tl.duration * tl.fps);

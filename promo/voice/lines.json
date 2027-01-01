@@ -1,14 +1,22 @@
 {
- "w01": "Half of working with Claude Code is waiting.",
- "w02": "You watch the spinner, while the code it writes goes by unread.",
- "w03": "Co-wait turns that wait into review.",
- "w04": "It's a side panel that sits right next to Claude. One command opens it.",
- "w05": "After every turn, it lists what Claude changed, titled with what you asked for.",
- "w06": "Approve the rest with one key.",
- "w07": "Type one line about a change, and Claude gets it on its very next step, without being interrupted.",
- "w08": "A quick glance doesn't count. Only what you actually read earns energy.",
- "w09": "Spend it on Friday Ship. It's a pixel-art visual novel about a week with an AI coding agent.",
- "w10": "Or a daily puzzle, a typing sprint, and flashcards on the code Claude just wrote.",
- "w11": "Streaks and daily quests bring you back, earned by reviewing, never by idling.",
- "w12": "Co-wait. Made for Claude Code. Free and open source. Install it with one line."
+ "en": {
+  "c1": ["You ask Claude for something.", "And then, you wait."],
+  "c2": ["So you pick up your phone.", "Twenty minutes later, you look up,", "and Claude has been done for nineteen."],
+  "c3": ["Cowait keeps the break right next to the work."],
+  "c4": ["Claude starts, and a game comes up.", "A visual novel about shipping by Friday.", "A dungeon full of bugs.", "A puzzle a day."],
+  "c5": ["When it's done, a bell rings,", "and one line tells you how it went."],
+  "c6": ["Want to look? Press Enter.", "Something you don't like? Press X,", "and it never happened."],
+  "c7": ["Don't want to look? That's fine, too.", "Play on."],
+  "c8": ["It works with Claude Code, Codex, and Gemini.", "Free, and open source.", "Take a break."]
+ },
+ "zh": {
+  "c1": ["你让 Claude 干活", "然后，就开始等"],
+  "c2": ["于是你拿起手机", "二十分钟后一抬头", "它十九分钟前就干完了"],
+  "c3": ["这个面板，把休息搬到了它旁边"],
+  "c4": ["它一开工，游戏就来了", "一部讲周五上线的像素小说", "一座满是虫子的地牢", "还有每天一道的谜题"],
+  "c5": ["等它干完，铃响一声", "一句话告诉你结果"],
+  "c6": ["想看，就按回车", "哪处不喜欢，按 x", "就当它没改过"],
+  "c7": ["不想看也行", "没人催你，接着玩"],
+  "c8": ["Claude Code、Codex、Gemini 都能用", "不花钱，代码也公开", "歇会儿吧"]
+ }
 }

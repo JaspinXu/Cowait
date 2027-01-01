@@ -1,0 +1,97 @@
+/* The site's colours (site/index.html): paper, ink, teal; the lamp is the warm light of a break. */
+:root {
+  --paper: #e9eef3; --ink: #18212c; --muted: #5b6672; --line: #d9dfe6; --teal: #0b7a83; --lamp: #fdf3dc; --amber: #b57a00; --green: #1a7f37; --red: #cf222e;
+  --text: "Segoe UI Variable Display", "Segoe UI", "MiSans", "Noto Sans SC", system-ui, sans-serif; --mono: Consolas, "Cascadia Mono", "Noto Sans SC", ui-monospace, monospace;
+}
+html, body { margin: 0; background: #000; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); font-family: var(--text); color: var(--ink); }
+.scene { position: absolute; inset: 0; overflow: hidden; display: none; isolation: isolate; }
+.abs { position: absolute; }
+.fill { position: absolute; inset: 0; }
+.cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.cursor, .ripple { position: absolute; }
+
+/* narration */
+.cap { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 60; text-align: center; font-size: 56px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; transform-origin: 50% 80%; }
+.cap span { -webkit-text-stroke: 14px rgba(255,255,255,.96); paint-order: stroke fill; }
+.cap i { font-style: normal; color: var(--teal); }
+html[lang="zh-CN"] .cap { font-family: "MiSans", "Noto Sans SC", sans-serif; font-size: 62px; letter-spacing: 2px; }
+
+.foot { position: absolute; left: 0; right: 0; bottom: 0; height: 250px; background: linear-gradient(to top, rgba(255,255,255,.97), rgba(255,255,255,.9) 50%, rgba(255,255,255,0)); }
+
+/* the terminal window */
+.view { position: absolute; overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 0 0 1.5px rgba(24,33,44,.09), 0 50px 110px -30px rgba(24,33,44,.38); }
+.tbar { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 50px; background: #f3f5f8; border-bottom: 1.5px solid #e2e7ec; display: flex; align-items: center; padding: 0 20px; gap: 10px; }
+.tbar .dot { width: 14px; height: 14px; border-radius: 50%; background: #ccd4dc; }
+.pane { position: absolute; top: 50px; bottom: 0; overflow: hidden; }
+.pane.right { background: #fff; }
+.split { position: absolute; top: 50px; bottom: 0; width: 3px; background: #cfd7df; }
+
+/* Claude Code, rebuilt: a transcript and the input box */
+.cc { position: absolute; left: 0; right: 0; top: 0; padding: 26px 34px; box-sizing: border-box; font: 23px/35px var(--mono); color: #1f2328; }
+.cc .ln { white-space: pre; overflow: hidden; }
+.cc .you { color: #57606a; background: #f1f3f6; border-radius: 8px; padding: 5px 14px; margin: 6px 0 12px -14px; }
+.cc .tool b { color: var(--green); font-weight: 400; }
+.cc .tool .nm { font-weight: 700; }
+.cc .res { color: #6e7781; }
+.cc .say { padding-left: 1.2em; text-indent: -1.2em; margin: 6px 0; }
+.cc .add { color: var(--green); } .cc .del { color: var(--red); }
+.cc .spin { color: #c2410c; margin-top: 8px; }
+.cc .spin span, .cc .took { color: #6e7781; }
+.cc .ccw { border: 1.5px solid #d97757; border-radius: 10px; padding: 12px 20px; margin-bottom: 20px; width: fit-content; white-space: pre; }
+.cc .ccw .o { color: #d97757; }
+.cc .dim { color: #8c959f; }
+.cc .ccbox { margin-top: 16px; border: 1.5px solid #b6bec8; border-radius: 10px; padding: 8px 18px; white-space: pre; overflow: hidden; }
+.cc .ccbox::before { content: "> "; color: #8c959f; }
+
+/* the real panel (promo/capture.mjs), drawn as scripts/media/record.mjs draws it: 9×20 px cells, scaled */
+.term { position: absolute; left: 0; top: 0; transform-origin: 0 0; font: 15px/20px var(--mono); color: #1f2328; }
+.term .r { display: flex; height: 20px; white-space: pre; }
+.term i { font-style: normal; display: block; flex: none; height: 20px; text-align: center; position: relative; }
+.term .w0 { width: 0 } .term .w1 { width: 9px } .term .w2 { width: 18px }
+.term .b { font-weight: 700 } .term .d { opacity: .5 }
+.term .cjk { font-family: "Noto Sans SC", sans-serif; font-size: 16px; }
+.term .emo { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-size: 13px; }
+.term i::before { content: ""; position: absolute; border: 0 solid currentColor; }
+.term .h::before { left: 0; right: 0; top: 9.25px; border-top-width: 1.5px }
+.term .v::before { top: 0; bottom: 0; left: 3.75px; border-left-width: 1.5px }
+.term .tl::before { left: 3.75px; top: 9.25px; right: 0; bottom: 0; border-left-width: 1.5px; border-top-width: 1.5px; border-top-left-radius: 6px }
+.term .tr::before { left: 0; top: 9.25px; right: 3.75px; bottom: 0; border-right-width: 1.5px; border-top-width: 1.5px; border-top-right-radius: 6px }
+.term .bl::before { left: 3.75px; top: 0; right: 0; bottom: 9.25px; border-left-width: 1.5px; border-bottom-width: 1.5px; border-bottom-left-radius: 6px }
+.term .br::before { left: 0; top: 0; right: 3.75px; bottom: 9.25px; border-right-width: 1.5px; border-bottom-width: 1.5px; border-bottom-right-radius: 6px }
+.term .blk::before { left: 0; right: 0; top: 6px; bottom: 6px; background: currentColor }
+.term .shd::before { left: 0; right: 0; top: 6px; bottom: 6px; background: currentColor; opacity: .18 }
+.term .lh::before { left: 0; width: 50%; top: 6px; bottom: 6px; background: currentColor }
+.term .ut::before { left: 0; right: 0; top: 0; height: 50%; background: currentColor }
+.term .lb::before { left: 0; right: 0; bottom: 0; height: 50%; background: currentColor }
+
+/* a key being pressed */
+.key { position: absolute; z-index: 20; min-width: 150px; height: 138px; padding: 0 34px; box-sizing: border-box; border-radius: 26px; display: grid; place-items: center; background: #fff; color: var(--ink); font: 700 62px var(--text);
+  box-shadow: 0 0 0 3px #c9d2da, 0 12px 0 #c9d2da, 0 40px 70px -10px rgba(24,33,44,.42); transform-origin: 50% 80%; }
+.ring { position: absolute; z-index: 5; border-radius: 12px; border: 4px solid #e39a1c; box-shadow: 0 0 0 9px rgba(227,154,28,.2); }
+.bell { position: absolute; z-index: 21; width: 190px; height: 190px; transform-origin: 50% 12%; }
+.wave { position: absolute; z-index: 19; border-radius: 50%; border: 5px solid #e39a1c; }
+.ago { position: absolute; z-index: 6; padding: 10px 24px 13px; border-radius: 14px; background: #ffe6b3; color: #7a4a00; font: 700 32px/1.25 var(--text); white-space: nowrap; }
+
+/* the phone one picks up */
+.phone { position: absolute; z-index: 30; width: 470px; height: 960px; border-radius: 66px; background: #10161e; box-shadow: 0 0 0 3px #2b3643, 0 60px 120px -20px rgba(10,16,24,.6); overflow: hidden; }
+.phone .screen { position: absolute; inset: 14px; border-radius: 54px; overflow: hidden; background: #f2f4f7; }
+.phone .status { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 70px; padding: 20px 44px 0; box-sizing: border-box; background: rgba(242,244,247,.96); font: 700 31px var(--text); }
+.phone .feed { position: absolute; left: 18px; right: 18px; top: 84px; }
+.post { height: 356px; margin-bottom: 20px; border-radius: 26px; background: #fff; overflow: hidden; }
+.post .pic { height: 232px; display: grid; place-items: center; font-size: 104px; }
+.post b { display: block; margin: 20px 22px 12px; height: 17px; border-radius: 9px; background: #ccd5de; }
+.post u { display: block; margin: 0 22px; height: 15px; border-radius: 8px; background: #e2e8ee; width: 52%; }
+
+/* the last card */
+.logo svg { width: 100%; height: 100%; display: block; }
+.wordmark { position: absolute; font: 700 176px/1 var(--text); letter-spacing: -.045em; white-space: nowrap; }
+.tagl { position: absolute; left: 0; right: 0; text-align: center; font: 700 84px/1.2 var(--text); letter-spacing: -.02em; white-space: nowrap; }
+.tagl i { font-style: normal; background: linear-gradient(transparent 62%, #ffe08f 62% 94%, transparent 94%); padding: 0 .08em; }
+.cmd { position: absolute; padding: 24px 42px 27px; border-radius: 20px; background: var(--ink); color: #fff; font: 600 50px/1.2 var(--mono); white-space: nowrap; }
+.cmd b { color: #7dd3c0; font-weight: 400; }
+.names { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 22px; }
+.names span { padding: 14px 32px 17px; border-radius: 40px; background: #fff; box-shadow: 0 0 0 2px var(--line); font: 600 38px/1.25 var(--text); white-space: nowrap; }
+.meta { position: absolute; left: 0; right: 0; text-align: center; font: 500 36px/1.3 var(--text); color: var(--muted); white-space: nowrap; }
+.meta b { color: var(--teal); }
+html[lang="zh-CN"] .tagl, html[lang="zh-CN"] .names span, html[lang="zh-CN"] .meta, html[lang="zh-CN"] .ago { font-family: "MiSans", "Noto Sans SC", sans-serif; letter-spacing: .01em; }

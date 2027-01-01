@@ -12,6 +12,7 @@ Curious what it changed? One key away, and another takes back what you don't wan
 
 <h3>
 <a href="https://jaspinxu.github.io/Cowait/?lang=en">Try it in your browser</a>&emsp;
+<a href="https://jaspinxu.github.io/Cowait/?lang=en#film">Watch the 46-second film</a>&emsp;
 <a href="#quick-start">Install</a>
 </h3>
 
@@ -115,7 +116,7 @@ Everywhere: `Tab` (or a click on the tab) switches tabs, `m` writes Claude a not
 
 ## Look at what Claude changed
 
-Every file Claude changes is laid out on the Review tab. While you take a break it never nags: no count, nothing pops up. Look if you feel like it, take back what you don't want, and `Esc` brings you back to what you were playing. If you chose to follow the changes, each one comes up as it lands, and play comes after ([what that looks like, in 76 seconds](https://jaspinxu.github.io/Cowait/?lang=en#film)).
+Every file Claude changes is laid out on the Review tab. While you take a break it never nags: no count, nothing pops up. Look if you feel like it, take back what you don't want, and `Esc` brings you back to what you were playing. If you chose to follow the changes, each one comes up as it lands, and play comes after.
 
 <img src="docs/media/review-en.png" alt="Review: this turn's title and two files, two edits to orders.ts folded together, a note to Claude being typed" width="80%">
 
@@ -363,6 +364,6 @@ scripts/                build, compile, install scripts, media recording
 
 [MIT](LICENSE)
 
-The libraries bundled into `dist/cli.js` (Ink, React and their dependencies) keep their own licenses, all MIT, ISC or BSD; their notices are in [`dist/THIRD_PARTY_LICENSES.txt`](dist/THIRD_PARTY_LICENSES.txt), which the build writes and checks. The standalone executables also carry the Bun runtime: each release has a `THIRD_PARTY_LICENSES.txt` that covers it too. The music in the promo film is [“Funky Friday Night”](https://pixabay.com/music/video-games-funky-friday-night-chiptune-upbeat-electronic-synth-90s-happy-160030/) by melodyayresgriffiths, used under the Pixabay Content License; it is not part of the MIT license.
+The libraries bundled into `dist/cli.js` (Ink, React and their dependencies) keep their own licenses, all MIT, ISC or BSD; their notices are in [`dist/THIRD_PARTY_LICENSES.txt`](dist/THIRD_PARTY_LICENSES.txt), which the build writes and checks. The standalone executables also carry the Bun runtime: each release has a `THIRD_PARTY_LICENSES.txt` that covers it too. The promo film plays [“Chill Lofi Melody Loop 95 BPM”](https://freesound.org/people/holizna/sounds/629147/) by holizna and sounds by [Kenney](https://kenney.nl), all CC0.
 
 Cowait is an independent project, not affiliated with or endorsed by Anthropic, Apple, Google, or the makers of Pane and scrcpy. Claude and Claude Code are trademarks of Anthropic; iPhone and iPhone Mirroring are trademarks of Apple Inc.; Android is a trademark of Google LLC. They are named here only to say what Cowait works with.

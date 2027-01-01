@@ -17,8 +17,8 @@ const li = args.indexOf('--lang');
 const LANG = li >= 0 ? args.splice(li, 2)[1] : 'en';
 process.env.COWAIT_PROMO_LANG = LANG;
 const tmp = path.resolve(args[0] || path.join(root, 'data', '.promo'));
-const COLS = 70;
-const ROWS = 28;
+const COLS = 66;
+const ROWS = 26;
 
 // Ink's named colours re-tuned for white, as in scripts/media/record.mjs.
 const PALETTE = {
@@ -137,15 +137,9 @@ const home = (name) => path.join(tmp, name);
 
 const clip = (c) => ({ marks: c.marks, frames: c.frames.filter((f) => f.ms > 0).map((f) => ({ rows: termRows(f.ansi), ms: f.ms })) });
 const out = { cols: COLS, rows: ROWS, table: ROW_TABLE, clips: {}, stills: {} };
-out.clips.turn = clip(await cap.turn(home('turn'), COLS, ROWS));
-console.log('turn', out.clips.turn.frames.length, 'frames', out.clips.turn.marks);
-out.clips.glance = clip(await cap.glance(home('glance'), COLS, ROWS, 150));
-out.clips.read = clip(await cap.glance(home('read'), COLS, ROWS, 1900));
-out.clips.friday = clip(await cap.friday(home('friday'), COLS, ROWS));
-console.log('friday', out.clips.friday.frames.length, 'frames', out.clips.friday.marks);
-for (const name of ['fridayChoice', 'puzzle', 'sprint', 'learn', 'me']) {
-  out.stills[name] = termRows(await cap[name](home(name), COLS, ROWS));
-  console.log('still', name);
+for (const name of ['start', 'dungeon', 'puzzle', 'done']) {
+  out.clips[name] = clip(await cap[name](home(name), COLS, ROWS));
+  console.log(name, out.clips[name].frames.length, 'frames', out.clips[name].marks);
 }
 const target = path.join(root, 'promo', 'film', LANG === 'zh' ? 'panel.zh.json' : 'panel.json');
 fs.mkdirSync(path.dirname(target), { recursive: true });

@@ -12,6 +12,7 @@
 
 <h3>
 <a href="https://jaspinxu.github.io/Cowait/?lang=zh">先在网页上试试</a>&emsp;
+<a href="https://jaspinxu.github.io/Cowait/?lang=zh#film">看 43 秒短片</a>&emsp;
 <a href="#快速开始">安装</a>
 </h3>
 
@@ -115,7 +116,7 @@ AI 出题是 Cowait 唯一用到模型的地方：用便宜的小模型（Haiku�
 
 ## 想看看 Claude 改了什么
 
-Claude 改的每个文件都在「审阅」页上摆好了。歇着的时候它不催你：没有待审数，也不跳出来，想看再看，不想要的撤掉，看完按 `Esc` 回到刚才玩的地方。选了「顺便看改动」，它改一个就摆一个，看完了再玩（[76 秒看看这种用法](https://jaspinxu.github.io/Cowait/?lang=zh#film)）。
+Claude 改的每个文件都在「审阅」页上摆好了。歇着的时候它不催你：没有待审数，也不跳出来，想看再看，不想要的撤掉，看完按 `Esc` 回到刚才玩的地方。选了「顺便看改动」，它改一个就摆一个，看完了再玩。
 
 <img src="docs/media/review-zh.png" alt="审阅页：这一轮的标题和两个文件，orders.ts 的两处修改合在一起，正在给 Claude 写一句话" width="80%">
 
@@ -363,6 +364,6 @@ scripts/                打包、编译、安装脚本、录制配图
 
 [MIT](LICENSE)
 
-打包进 `dist/cli.js` 的第三方库（Ink、React 和它们的依赖）保留各自的许可证，都是 MIT、ISC 或 BSD；它们的版权声明在 [`dist/THIRD_PARTY_LICENSES.txt`](dist/THIRD_PARTY_LICENSES.txt)，由构建脚本生成并检查。独立可执行文件里还带着 Bun 运行时，每个 Release 附带的 `THIRD_PARTY_LICENSES.txt` 也包括它。宣传片的配乐是 melodyayresgriffiths 的[「Funky Friday Night」](https://pixabay.com/music/video-games-funky-friday-night-chiptune-upbeat-electronic-synth-90s-happy-160030/)，按 Pixabay Content License 使用，不在 MIT 许可范围内。
+打包进 `dist/cli.js` 的第三方库（Ink、React 和它们的依赖）保留各自的许可证，都是 MIT、ISC 或 BSD；它们的版权声明在 [`dist/THIRD_PARTY_LICENSES.txt`](dist/THIRD_PARTY_LICENSES.txt)，由构建脚本生成并检查。独立可执行文件里还带着 Bun 运行时，每个 Release 附带的 `THIRD_PARTY_LICENSES.txt` 也包括它。宣传片的配乐是 holizna 的 [“Chill Lofi Melody Loop 95 BPM”](https://freesound.org/people/holizna/sounds/629147/)，音效来自 [Kenney](https://kenney.nl)，都是 CC0。
 
 Cowait 是独立项目，和 Anthropic、Apple、Google 以及 Pane、scrcpy 的作者都没有关联，也没有得到他们的认可。Claude 和 Claude Code 是 Anthropic 的商标；iPhone 和 iPhone 镜像（iPhone Mirroring）是 Apple Inc. 的商标；Android 是 Google LLC 的商标。这里提到它们只是为了说明 Cowait 能和什么一起用。

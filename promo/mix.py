@@ -1,13 +1,12 @@
-"""The promo film's soundtrack, as the timeline the page wrote (render.mjs) describes: the music placed on the film's
-bar grid, the narration over it with the music ducked under each line, the ending, and light sound effects made here.
+"""The film's soundtrack, as the timeline the page wrote (render.mjs) describes: the music, the narration over it with the
+music ducked under each line, a quiet room where there is no music, recorded effects, and light ones made here.
 
 python promo/mix.py --timeline <frames dir>/timeline.json --out <frames dir>/mix.wav
 
 Timeline fields: duration; music [{file (in promo/music/), at, from, len, fadeIn, fadeOut, gain}]; voices [{file (under
 promo/), at, rms_db, af}] placed at a fixed RMS for their voiced parts; duck [{from, to, db, ramp}] lowering the music;
-ending {finale, fin, end, dip}: from `finale` the music eases down `dip` dB to `fin`, then fades out (cos²) by `end`;
-effect times: whooshes, pops, clicks, keys, chimes, sparkles. The mix is loudness-normalised to -14 LUFS.
-(From the AI Tutor films' common/audio.py.)
+air [{from, to, gain}]; sfx [{file (in promo/sfx/), at, gain}]; effect times: whooshes, pops, clicks, keys, chimes,
+sparkles. The mix is loudness-normalised to -14 LUFS.
 """
 import argparse
 import json
@@ -120,7 +119,7 @@ def main() -> None:
         if not path.exists():
             raise SystemExit(f"missing {path}: see promo/README.md for where the track comes from")
         y = decode(path, start=m["from"], dur=m["len"])
-        y = np.pad(y, ((0, max(0, int(round(m["len"] * SR)) - len(y))), (0, 0)))
+        y = np.pad(y, ((0, max(0, round(m["len"] * SR) - len(y))), (0, 0)))
         fi, fo = int(m.get("fadeIn", 0.005) * SR), int(m.get("fadeOut", 0.02) * SR)
         if fi:
             y[:fi] *= np.linspace(0, 1, fi)[:, None]
@@ -145,6 +144,14 @@ def main() -> None:
         place(voice, y, v["at"])
 
     fx = np.zeros(n)
+    # a room's own hush where the music stops, so that the silence is not a hole
+    for x in tl.get("air", []):
+        k = int((x["to"] - x["from"]) * SR)
+        place(fx, band(rng.standard_normal(k), 90, 420) * np.minimum(1, np.minimum(np.arange(k), np.arange(k)[::-1]) / (0.15 * SR)) * 6, x["from"], x["gain"])
+    # recorded effects: {file, at, gain}, each brought to the same peak first
+    for x in tl.get("sfx", []):
+        y = decode(HERE / "sfx" / x["file"], af=x.get("af"))[:, 0]
+        place(fx, y / (np.abs(y).max() + 1e-9), x["at"], x.get("gain", 0.2))
     for x in tl.get("whooshes", []):
         place(fx, whoosh(), x - 0.3, 0.06)
     for x in tl.get("pops", []):
