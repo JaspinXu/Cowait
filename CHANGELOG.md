@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `cowait --help` says what the panel is for now.
+
 ## 1.7.0 · 2027-01-01
 
 **Take a break: the panel is for resting first, and reading the changes is up to you**

@@ -1090,7 +1090,7 @@ function help(lang: Lang): void {
   const zh = lang === 'zh';
   console.log(
     zh
-      ? `Cowait v${version()} —— 把等 AI 写代码的时间变成有用的时间
+      ? `Cowait v${version()} —— AI 在干活，你歇会儿
 
 用法：
   cowait                 打开面板（放在 Claude Code 旁边的分屏里）
@@ -1113,7 +1113,7 @@ function help(lang: Lang): void {
 
 每个命令的详细说明：cowait <命令> --help
 `
-      : `Cowait v${version()} — turn time spent waiting on your coding agent into useful time
+      : `Cowait v${version()} — your coding agent is working, take a break
 
 Usage:
   cowait                 open the panel (put it in a pane next to Claude Code)

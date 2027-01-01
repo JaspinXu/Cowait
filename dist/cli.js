@@ -36450,7 +36450,7 @@ function stopBefore(cmd, args, lang) {
 function help(lang) {
   const zh = lang === "zh";
   console.log(
-    zh ? `Cowait v${version()} \u2014\u2014 \u628A\u7B49 AI \u5199\u4EE3\u7801\u7684\u65F6\u95F4\u53D8\u6210\u6709\u7528\u7684\u65F6\u95F4
+    zh ? `Cowait v${version()} \u2014\u2014 AI \u5728\u5E72\u6D3B\uFF0C\u4F60\u6B47\u4F1A\u513F
 
 \u7528\u6CD5\uFF1A
   cowait                 \u6253\u5F00\u9762\u677F\uFF08\u653E\u5728 Claude Code \u65C1\u8FB9\u7684\u5206\u5C4F\u91CC\uFF09
@@ -36472,7 +36472,7 @@ function help(lang) {
   cowait config [\u952E \u503C]  \u67E5\u770B\u6216\u4FEE\u6539\u914D\u7F6E\uFF08\u53EA\u5199\u952E\uFF1A\u770B\u5B83\u73B0\u5728\u7684\u503C\uFF09
 
 \u6BCF\u4E2A\u547D\u4EE4\u7684\u8BE6\u7EC6\u8BF4\u660E\uFF1Acowait <\u547D\u4EE4> --help
-` : `Cowait v${version()} \u2014 turn time spent waiting on your coding agent into useful time
+` : `Cowait v${version()} \u2014 your coding agent is working, take a break
 
 Usage:
   cowait                 open the panel (put it in a pane next to Claude Code)
