@@ -16,10 +16,11 @@
 </h3>
 
 <p>
-<a href="https://www.npmjs.com/package/cowait-cli"><img src="https://img.shields.io/npm/v/cowait-cli?logo=npm&color=CB3837" alt="npm"></a>
-<a href="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml"><img src="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
-<a href="https://www.producthunt.com/products/cowait"><img src="https://img.shields.io/badge/Product%20Hunt-Cowait-DA552F?logo=producthunt&logoColor=white" alt="Cowait on Product Hunt"></a>
+<a href="https://www.npmjs.com/package/cowait-cli"><img src="https://img.shields.io/npm/v/cowait-cli?logo=npm&amp;color=0b7a83&amp;style=flat-square" alt="npm"></a>
+<a href="#支持哪些工具和终端"><img src="https://img.shields.io/badge/%E7%B3%BB%E7%BB%9F-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-5b6672?style=flat-square" alt="Windows、macOS、Linux"></a>
+<a href="#支持哪些工具和终端"><img src="https://img.shields.io/badge/%E4%B9%9F%E6%94%AF%E6%8C%81-Codex%20%C2%B7%20Antigravity%20%C2%B7%20Gemini%20CLI%20%C2%B7%20Qwen%20Code-0b7a83?style=flat-square" alt="也支持 Codex、Antigravity、Gemini CLI、Qwen Code"></a>
+<a href="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JaspinXu/Cowait/ci.yml?branch=main&amp;label=%E6%B5%8B%E8%AF%95&amp;style=flat-square" alt="测试"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-5b6672?style=flat-square" alt="MIT 许可证"></a>
 </p>
 
 </div>
@@ -325,7 +326,7 @@ Cowait 完全开源（[MIT](LICENSE)），所有功能都免费，没有付费�
 - **想直接改代码**，先跑一遍 `npm test`，再提 PR。界面改动请在 60 列宽的窄分屏里看一眼中英文两种语言，并用 `npm run media` 重录配图。
 - **用 AI agent 开发**（Claude Code、Codex 等）：让它先读 [`AGENTS.md`](AGENTS.md)，约定、架构和踩过的坑都在里面。
 
-觉得有用的话，给仓库点个 Star，能让更多用 Claude Code 的人看到它。
+觉得有用的话，给仓库点个 Star，能让更多用 Claude Code 的人看到它；去 [Product Hunt](https://www.producthunt.com/products/cowait) 说两句也行。
 
 ## 开发
 

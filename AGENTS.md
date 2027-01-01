@@ -66,6 +66,7 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 - 每次改进：测试 → 提交 → **推到 GitHub**。提交身份 `Zhaobin Xu <sea.xuo@gmail.com>`，加你所在环境要求的 AI 署名行。
 - 仓库保持干净：不留过程文件和一次性脚本；删文件时说清删了哪些。
 - **README 中英文同步改**，结构是：一句话做什么 → 快速开始（会改什么、怎么撤销）→ 两种用法 → 歇会儿（游戏、学习、手机、我）→ 想看看 Claude 改了什么 → 参考（安装方式、命令、配置、隐私、原理、限制、开发）。手机页细节在 `docs/phone.md`（+ zh-CN）。
+- README 顶上留一排徽章，每个回答访客的一个问题：npm 版本、能在哪些系统上跑、还支持哪些工具、测试、许可证。`flat-square`、用项目自己的颜色、标签跟 README 的语言；能取实时数据的不写死，不放技术栈，star 少的时候不放 star 数。重排 README 时别弄丢。支持的工具变了要改第三个。
 - **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 由 `npm run media` 从真实面板录，界面变了就重录（发版前也录一遍，没变的图会逐字节一样）；例外是 `wait.webp`（五格连环画，README 和官网的时间线共用，官网按 480px 一格取图）和 `day.webp`，由 Codex 以 `scripts/art/portraits.png` 里的 Pip 为参考画的；宣传片 `film-*` 由 `promo/` 渲染（见 `promo/README.md`），讲的是「顺便看改动」那种用法，官网和 README 都放在那一节；歇会儿的片子还没做。界面、功能或数字变了要核对台词再重渲。
 - **隐私边界**：hook 只存你消息的第一行（最多 60 字，作为这一轮的标题），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别往日志里存更多 prompt 内容。
 - **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL），这样 Cowait 才能保持 MIT。打包进 `dist/` 的库只能是白名单许可证（`scripts/notices.mjs`），撞上了就换库，别改白名单。

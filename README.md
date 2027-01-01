@@ -16,10 +16,11 @@ Curious what it changed? One key away, and another takes back what you don't wan
 </h3>
 
 <p>
-<a href="https://www.npmjs.com/package/cowait-cli"><img src="https://img.shields.io/npm/v/cowait-cli?logo=npm&color=CB3837" alt="npm"></a>
-<a href="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml"><img src="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License"></a>
-<a href="https://www.producthunt.com/products/cowait"><img src="https://img.shields.io/badge/Product%20Hunt-Cowait-DA552F?logo=producthunt&logoColor=white" alt="Cowait on Product Hunt"></a>
+<a href="https://www.npmjs.com/package/cowait-cli"><img src="https://img.shields.io/npm/v/cowait-cli?logo=npm&amp;color=0b7a83&amp;style=flat-square" alt="npm"></a>
+<a href="#works-with"><img src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-5b6672?style=flat-square" alt="Runs on Windows, macOS and Linux"></a>
+<a href="#works-with"><img src="https://img.shields.io/badge/also%20works%20with-Codex%20%C2%B7%20Antigravity%20%C2%B7%20Gemini%20CLI%20%C2%B7%20Qwen%20Code-0b7a83?style=flat-square" alt="Also works with Codex, Antigravity, Gemini CLI and Qwen Code"></a>
+<a href="https://github.com/JaspinXu/Cowait/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JaspinXu/Cowait/ci.yml?branch=main&amp;label=tests&amp;style=flat-square" alt="Tests"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5b6672?style=flat-square" alt="MIT license"></a>
 </p>
 
 </div>
@@ -325,7 +326,7 @@ Help make it better:
 - **Want to change the code?** Run `npm test`, then send a PR. For UI changes, look at both languages in a 60-column pane and re-record the pictures with `npm run media`.
 - **Working with an AI agent** (Claude Code, Codex, …)? Point it at [`AGENTS.md`](AGENTS.md) first: conventions, architecture and known pitfalls.
 
-If Cowait helps you, a star on the repository helps other Claude Code users find it.
+If Cowait helps you, a star on the repository helps other Claude Code users find it. So does a word on [Product Hunt](https://www.producthunt.com/products/cowait).
 
 ## Development
 
