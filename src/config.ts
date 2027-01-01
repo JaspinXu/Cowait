@@ -5,6 +5,11 @@ import { readEdited, writeJsonAtomic } from './fsutil.js';
 export interface Config {
   /** UI language: auto-detected from the system locale unless set. */
   lang: 'auto' | 'zh' | 'en';
+  /**
+   * What you want to do while Claude works: rest (games come up by themselves and cost nothing, changes wait
+   * quietly until you feel like looking) or follow the changes as they come. '' = not asked yet: rest.
+   */
+  style: '' | 'relax' | 'review';
   /** Pick a mode automatically at the start of every Claude turn. */
   autoMode: boolean;
   /** Energy needed to start a Debug Dungeon run (0 = free play). */
@@ -41,6 +46,7 @@ export interface Config {
 
 export const DEFAULT_CONFIG: Config = {
   lang: 'auto',
+  style: '',
   autoMode: true,
   runCost: 3,
   feedback: true,
@@ -59,6 +65,9 @@ export const DEFAULT_CONFIG: Config = {
   editor: '',
 };
 
+/** Is the panel a place to rest (the default), rather than one to follow Claude's changes in? */
+export const relaxed = (cfg: Pick<Config, 'style'>): boolean => cfg.style !== 'review';
+
 /** What `cowait config <key> <value>` accepts for each key. */
 export type SettingRule =
   | { kind: 'bool' }
@@ -70,6 +79,8 @@ const bool: SettingRule = { kind: 'bool' };
 
 export const SETTING_RULES: Record<keyof Config, SettingRule> = {
   lang: { kind: 'enum', values: ['auto', 'zh', 'en'] },
+  // none: ask again when the panel opens
+  style: { kind: 'enum', values: ['relax', 'review', 'none'] },
   autoMode: bool,
   runCost: { kind: 'int', min: 0, max: 99 },
   feedback: bool,
@@ -102,7 +113,7 @@ export function parseSetting(key: keyof Config, raw: string): Config[keyof Confi
     }
     case 'enum': {
       const lc = v.toLowerCase();
-      if (key === 'phone' && (lc === 'none' || lc === '')) return '';
+      if ((key === 'phone' || key === 'style') && (lc === 'none' || lc === '')) return '';
       return rule.values.includes(lc) ? (lc as Config[keyof Config]) : undefined;
     }
     case 'int': {
@@ -131,7 +142,7 @@ export function loadConfig(): Config {
     }
     const rule = SETTING_RULES[k as keyof Config];
     if (rule.kind === 'enum') {
-      const ok = k === 'phone' ? v === '' || v === 'iphone' || v === 'android' : rule.values.includes(v as string);
+      const ok = k === 'phone' || k === 'style' ? v === '' || (v !== 'none' && rule.values.includes(v as string)) : rule.values.includes(v as string);
       if (!ok) cfg[k] = def;
     } else if (rule.kind === 'int') {
       if (!Number.isInteger(v) || (v as number) < rule.min || (v as number) > rule.max) cfg[k] = def;

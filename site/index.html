@@ -25,33 +25,33 @@
 })();
 </script>
 <meta name="google-site-verification" content="byNBwNOHkV8MMrtGnlXgkOYgme-PBO9kOPEEpE0LF-w">
-<title>Cowait for Claude Code: review what Claude changed while you wait</title>
-<meta name="description" content="Cowait for Claude Code is a free, open-source terminal side panel: it lists the files each Claude Code turn changed, takes a change back out of a file with one key, relays one-line notes to Claude without interrupting it, and fills the wait with a pixel-art visual novel, a daily puzzle, a card game or flashcards. Cowait 是 Claude Code 旁边的开源小面板：按轮看改动、一个键撤掉不想要的、一句话让 Claude 改，等待时玩一段像素视觉小说、一局游戏或刷卡。">
+<title>Cowait for Claude Code: take a break while Claude works</title>
+<meta name="description" content="Claude is working, take a break. Cowait is a free, open-source terminal side panel for Claude Code: a pixel-art visual novel, a daily puzzle, a card game and flashcards for the wait, a bell and one line on how it went when Claude is done, and every change laid out if you want to look or take one back. Cowait 是 Claude Code 旁边的开源小面板：它干活，你歇会儿，玩一局小游戏；它干完响一声铃，一句话告诉你结果；想看改了什么、想撤掉哪一处，也都在这。">
 <link rel="canonical" href="https://jaspinxu.github.io/Cowait/">
 <link rel="alternate" type="text/plain" title="llms.txt" href="https://jaspinxu.github.io/Cowait/llms.txt">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cowait">
 <meta property="og:url" content="https://jaspinxu.github.io/Cowait/">
 <meta property="og:title" content="Cowait for Claude Code">
-<meta property="og:description" content="While Claude works, read what it writes. A free, open-source side panel for Claude Code.">
-<meta property="og:image" content="https://jaspinxu.github.io/Cowait/media/review-en.png">
+<meta property="og:description" content="Claude is working. Take a break. A free, open-source side panel for Claude Code.">
+<meta property="og:image" content="https://jaspinxu.github.io/Cowait/media/friday-en.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Cowait for Claude Code">
-<meta name="twitter:description" content="While Claude works, read what it writes. A free, open-source side panel for Claude Code.">
-<meta name="twitter:image" content="https://jaspinxu.github.io/Cowait/media/review-en.png">
+<meta name="twitter:description" content="Claude is working. Take a break. A free, open-source side panel for Claude Code.">
+<meta name="twitter:image" content="https://jaspinxu.github.io/Cowait/media/friday-en.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Cowait",
   "alternateName": ["Cowait for Claude Code", "cowait-cli"],
-  "description": "A free, open-source terminal side panel for Claude Code (and Codex, Antigravity, Gemini CLI, Qwen Code). It groups the files each turn changed, counts a file as reviewed only after it has been on screen long enough, takes a single change back out of a file with one key, relays one-line notes through hooks without interrupting the turn, and offers a pixel-art visual novel about a week with an AI coding agent, a daily stack-machine puzzle, a card roguelike, a typing game and flashcards between turns.",
+  "description": "A free, open-source terminal side panel for Claude Code (and Codex, Antigravity, Gemini CLI, Qwen Code). While the agent works you take a break with a pixel-art visual novel about a week with an AI coding agent, a card roguelike, a daily puzzle or flashcards; when it is done a bell rings and one line says how many files changed and whether tests pass. The changes are laid out turn by turn if you want to look: one key takes a single change back out of a file, and a one-line note reaches the agent without interrupting it.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "url": "https://jaspinxu.github.io/Cowait/",
   "downloadUrl": "https://www.npmjs.com/package/cowait-cli",
   "installUrl": "https://www.npmjs.com/package/cowait-cli",
-  "softwareVersion": "1.6.2",
+  "softwareVersion": "1.7.0",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -205,6 +205,22 @@ h1 .line { display: block; white-space: nowrap; }
 @keyframes come { from { opacity: 0; translate: 0 5px; } }
 @keyframes nudge { 0%, 70%, 100% { translate: 0 0; } 80% { translate: 0 -4px; } 90% { translate: 0 1px; } }
 
+/* the question, the scene of the game, and the one line when Claude is done */
+.ask { margin: 2px 0 12px; }
+.answer { display: flex; gap: 10px; width: 100%; margin: 0 0 8px; padding: 10px 12px; text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.answer:hover, .answer:focus-visible { border-color: var(--teal); }
+.answer .key { color: var(--teal); white-space: pre; }
+.answer .dim { display: block; }
+.fs-head { margin-bottom: 4px; }
+.fs-meters { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 14px; color: var(--muted); }
+.fs-meters i { display: inline-block; width: 44px; height: 8px; vertical-align: 1px; background: linear-gradient(90deg, var(--teal) calc(var(--v) * 12.5%), var(--line) 0); }
+.fs { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 16px; align-items: start; }
+.fs p { margin: 0 0 10px; }
+.fs .face { width: 84px; height: 84px; }
+.ring { display: block; width: 100%; margin: 0 0 12px; padding: 8px 12px; text-align: left; font: inherit; color: inherit; background: var(--panel); border: 1.5px solid var(--teal); border-radius: 8px; cursor: pointer; }
+.ring b { display: block; color: var(--teal); }
+.p-foot .cap .dim { font-size: .88em; }
+
 /* ---------------------------------------------------------------- sections */
 section { padding: 80px 0; border-top: 1px solid var(--line); }
 /* A band of colour starts with a dithered edge, the way the pixel art fades one colour into the next. */
@@ -309,6 +325,12 @@ footer .grow { flex: 1; }
   .says::after { right: auto; left: -7.5px; border-width: 0 0 1.5px 1.5px; }
   .term { grid-template-columns: minmax(0, 1fr); font-size: 13px; }
   .pane { padding: 14px; height: 400px; }
+  .pane.cw { height: 450px; }
+  .fs { grid-template-columns: 60px minmax(0, 1fr); gap: 12px; }
+  .fs .face { width: 60px; height: 60px; }
+  .fs-meters { flex-wrap: nowrap; gap: 8px; font-size: 12px; margin-bottom: 10px; }
+  .fs-meters i { width: 22px; }
+  .fs p { margin-bottom: 6px; }
   .pane.cc { order: 2; height: 230px; border-left: 0; border-top: 1px solid #c3ccd6; }
   .pane.cw { border-left: 0; }
   .log { justify-content: flex-end; }
@@ -358,14 +380,14 @@ footer .grow { flex: 1; }
 <div class="wrap">
   <header class="hero" id="top">
     <div>
-      <h1 lang="zh-CN"><span class="line">等 Claude 的时候，</span><span class="line">看看它在写什么<span class="cursor" aria-hidden="true"></span></span></h1>
-      <h1 lang="en">While Claude works, read what it writes<span class="cursor" aria-hidden="true"></span></h1>
-      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>Claude 改了哪些文件，一轮一轮摆给你看；写一句话，它下一步就看到；不想要的，一个键撤掉。都不用打断它。</strong></p>
-      <p class="lede" lang="en">Cowait is a small panel next to Claude Code. <strong>It lays out the files Claude changed, turn by turn. One line from you reaches Claude on its next step, and one key takes a change back out of the file.</strong></p>
+      <h1 lang="zh-CN"><span class="line">Claude 在干活，</span><span class="line">你歇会儿<span class="cursor" aria-hidden="true"></span></span></h1>
+      <h1 lang="en"><span class="line">Claude is working.</span> <span class="line">Take a break<span class="cursor" aria-hidden="true"></span></span></h1>
+      <p class="lede" lang="zh-CN">Cowait 是放在 Claude Code 旁边的小面板。<strong>Claude 开工，你玩一局；Claude 干完，铃响一声，一句话告诉你干得怎么样。</strong>想知道改了什么，按一下就能看；不想要的，一个键撤掉。</p>
+      <p class="lede" lang="en">Cowait is a small panel next to Claude Code. <strong>Claude starts, you play a round; Claude finishes, a bell rings and one line says how it went.</strong> What it changed is one key away, and another key takes back what you don't want.</p>
     </div>
     <div id="get">
       <button class="send" type="button"><span lang="zh-CN">把这一页发到电脑</span><span lang="en">Send this page to my computer</span></button>
-      <p class="sendnote" role="status"><span lang="zh-CN">Cowait 在电脑的终端里运行。下面这一轮，手机上就能玩。</span><span lang="en">Cowait runs in a terminal on your computer. The turn below plays right here.</span></p>
+      <p class="sendnote" role="status"><span lang="zh-CN">Cowait 在电脑的终端里运行。下面这一局，手机上就能玩。</span><span lang="en">Cowait runs in a terminal on your computer. The round below plays right here.</span></p>
       <div class="install">
         <div role="tablist" aria-label="Install">
           <button role="tab" type="button" aria-selected="true" data-cmd="try"><span lang="zh-CN">先试玩</span><span lang="en">Try it</span></button>
@@ -383,7 +405,7 @@ footer .grow { flex: 1; }
     </div>
   </header>
 
-  <!-- A turn to try right here: the same screens and keys as the panel, with a made-up Claude. -->
+  <!-- Try it right here: the same question, screens and keys as the panel, with a made-up Claude. -->
   <div class="play" id="play">
     <div class="guide"><p class="says" id="says" aria-live="polite"></p><svg class="pip" id="pip" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true"><g id="pip-body"><path fill="#302a2a" d="M12 0h3v1h-3zM11 1h1v1h-1zM15 1h1v1h-1zM10 2h1v1h-1zM16 2h1v1h-1zM10 3h1v1h-1zM16 3h1v1h-1zM11 4h1v1h-1zM15 4h1v1h-1zM12 5h3v1h-3zM12 6h1v1h-1zM14 6h1v1h-1zM12 7h1v1h-1zM14 7h1v1h-1zM15 8h1v1h-1zM7 9h9v1h-9zM21 9h2v1h-2zM5 10h1v1h-1zM23 10h1v1h-1zM4 11h1v1h-1zM24 11h1v1h-1zM22 12h1v1h-1zM3 13h1v1h-1zM3 14h1v1h-1zM2 15h1v1h-1zM2 16h1v1h-1zM25 16h2v1h-2zM1 17h3v1h-3zM27 17h1v1h-1zM0 18h1v1h-1zM27 18h1v1h-1zM0 19h1v1h-1zM26 19h1v1h-1zM0 20h1v1h-1zM4 20h1v1h-1zM1 21h3v1h-3zM2 22h1v1h-1zM24 22h1v1h-1zM3 23h1v1h-1zM24 23h1v1h-1zM4 24h1v1h-1zM23 24h1v1h-1zM5 25h1v1h-1zM20 25h2v1h-2zM6 26h15v1h-15zM5 27h4v1h-4zM11 27h6v1h-6zM18 27h3v1h-3z"/><path fill="#fff9e8" d="M12 1h1v1h-1zM4 12h1v1h-1zM13 15h1v1h-1zM20 15h1v1h-1zM13 16h1v1h-1zM9 23h5v1h-5z"/><path fill="#f07c00" d="M13 1h2v1h-2zM11 2h5v1h-5zM11 3h5v1h-5zM12 4h3v1h-3z"/><path fill="#91817a" d="M13 6h1v1h-1zM13 7h1v1h-1zM11 8h4v1h-4zM9 12h1v1h-1zM8 13h1v1h-1zM25 17h1v1h-1zM1 18h1v1h-1zM4 19h1v1h-1z"/><path fill="#ede6d6" d="M16 9h5v1h-5zM6 10h16v1h-16zM5 11h18v1h-18zM5 12h4v1h-4zM4 13h4v1h-4zM4 14h4v1h-4zM3 15h4v1h-4zM3 16h4v1h-4zM4 17h3v1h-3zM26 17h1v1h-1zM2 18h2v1h-2zM5 18h2v1h-2zM1 19h3v1h-3zM5 19h2v1h-2zM1 20h3v1h-3zM5 20h2v1h-2zM5 21h3v1h-3zM5 22h3v1h-3zM6 23h3v1h-3zM14 23h7v1h-7zM8 24h9v1h-9zM17 27h1v1h-1z"/><path fill="#c5b9a5" d="M22 10h1v1h-1zM23 11h1v1h-1zM23 12h2v1h-2zM23 13h2v1h-2zM24 14h1v1h-1zM24 15h1v1h-1zM24 16h1v1h-1zM24 17h1v1h-1zM4 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM24 19h1v1h-1zM24 20h1v1h-1zM4 21h1v1h-1zM23 21h2v1h-2zM3 22h2v1h-2zM22 22h2v1h-2zM4 23h2v1h-2zM21 23h3v1h-3zM5 24h3v1h-3zM17 24h6v1h-6zM6 25h14v1h-14zM9 27h2v1h-2z"/><path fill="#14202b" d="M10 12h12v1h-12zM9 13h14v1h-14zM8 14h16v1h-16zM7 15h6v1h-6zM15 15h5v1h-5zM22 15h2v1h-2zM7 16h6v1h-6zM15 16h5v1h-5zM22 16h2v1h-2zM7 17h6v1h-6zM15 17h5v1h-5zM22 17h2v1h-2zM7 18h6v1h-6zM15 18h5v1h-5zM22 18h2v1h-2zM7 19h17v1h-17zM7 20h17v1h-17zM8 21h7v1h-7zM19 21h4v1h-4zM8 22h14v1h-14z"/><path fill="#384653" d="M25 12h1v1h-1zM25 13h1v1h-1zM25 14h1v1h-1zM25 15h1v1h-1zM25 20h1v1h-1zM25 21h1v1h-1zM22 25h1v1h-1z"/><path fill="#58d6c7" d="M14 15h1v1h-1zM21 15h1v1h-1zM14 16h1v1h-1zM20 16h2v1h-2zM13 17h2v1h-2zM20 17h2v1h-2zM13 18h2v1h-2zM20 18h2v1h-2zM15 21h4v1h-4z"/><path fill="#746b65" d="M25 18h1v1h-1zM25 19h1v1h-1z"/></g><g class="smile"><path fill="#58d6c7" d="M15 20h1v1h-1zM18 20h1v1h-1z"/></g><g class="shut"><path fill="#14202b" d="M13 15h2v1h-2zM20 15h2v1h-2zM13 16h2v1h-2zM20 16h2v1h-2zM13 17h2v1h-2zM20 17h2v1h-2z"/><path fill="#58d6c7" d="M15 20h1v1h-1zM18 20h1v1h-1z"/></g></svg></div>
     <div class="term">
@@ -401,24 +423,24 @@ footer .grow { flex: 1; }
 <section class="band">
   <div class="wrap">
     <h2><span lang="zh-CN">一次两分钟的等待</span><span lang="en">One two-minute wait</span></h2>
-    <p class="intro" lang="zh-CN">这样的等待，一天有几十次。别的工具让你走开，Cowait 让你留在工作里。</p>
-    <p class="intro" lang="en">The stretch of time you sit through dozens of times a day. Other tools pull you away from your work; Cowait keeps you in it.</p>
+    <p class="intro" lang="zh-CN">这样的等待，一天有几十次。歇一下，又不会错过它干完的那一刻。</p>
+    <p class="intro" lang="en">You sit through dozens of these a day. Have a break, and still be there the moment it is done.</p>
     <ol class="timeline">
       <li class="tick"><i class="scene" style="--n:0" aria-hidden="true"></i><time datetime="PT0S">0:00</time>
-        <p lang="zh-CN">你给 Claude 派了个活。面板开了新的一轮，<b>标题就是你说的那句话</b>。</p>
-        <p lang="en">You give Claude a task. The panel starts a new turn, <b>titled with what you asked</b>.</p></li>
-      <li class="tick"><i class="scene" style="--n:1" aria-hidden="true"></i><time datetime="PT20S">0:20</time>
-        <p lang="zh-CN">Claude 改了 <code translate="no">orders.ts</code>，它马上出现在面板里。<b>你开始看</b>。</p>
-        <p lang="en">Claude edits <code translate="no">orders.ts</code> and it shows up at once. <b>You start reading.</b></p></li>
-      <li class="tick"><i class="scene" style="--n:2" aria-hidden="true"></i><time datetime="PT45S">0:45</time>
-        <p lang="zh-CN">你发现一个问题，<b>写了一句话</b>。Claude 下一步就看到，不用按 Esc。</p>
-        <p lang="en">You spot a problem and <b>write one line</b>. Claude sees it on its next step; no Esc needed.</p></li>
+        <p lang="zh-CN">你给 Claude 派了个活。</p>
+        <p lang="en">You give Claude a task.</p></li>
+      <li class="tick"><i class="scene" style="--n:1" aria-hidden="true"></i><time datetime="PT5S">0:05</time>
+        <p lang="zh-CN">面板<b>自己回到游戏</b>。你往后一靠，这两分钟归你了。</p>
+        <p lang="en">The panel <b>goes back to the games by itself</b>. Lean back: these two minutes are yours.</p></li>
+      <li class="tick"><i class="scene" style="--n:2" aria-hidden="true"></i><time datetime="PT20S">0:20</time>
+        <p lang="zh-CN">上一班<b>「周五上线」</b>：AI 搭档 Pip 想自己合并代码，你答应吗？随时能停，下次接着玩。</p>
+        <p lang="en">Work a <b>Friday Ship</b> shift: Pip, the AI coding agent, wants to merge its own pull requests. Do you let it? Stop any time, go on later.</p></li>
       <li class="tick"><i class="scene" style="--n:3" aria-hidden="true"></i><time datetime="PT1M50S">1:50</time>
-        <p lang="zh-CN">Claude 干完了，<b>面板响铃</b>：改了 3 个文件、测试通过。按 Enter 看剩下的。</p>
-        <p lang="en">Claude is done and <b>the panel rings</b>: 3 files, tests passed. Enter shows the rest.</p></li>
-      <li class="tick"><i class="scene" style="--n:4" aria-hidden="true"></i><time datetime="PT2M10S">2:10</time>
-        <p lang="zh-CN">都看过了。<b>玩一班「周五上线」</b>：AI 搭档 Pip 想自己合并 PR，你答应吗？顺便想想接下来让 Claude 干什么。</p>
-        <p lang="en">All read. <b>Work a Friday Ship shift</b>: Pip, the AI coding agent, wants to merge its own pull requests. Do you let it? Meanwhile, think of your next message.</p></li>
+        <p lang="zh-CN"><b>铃响了</b>，顶上一句话：Claude 改好了，动了 3 个文件，测试通过。</p>
+        <p lang="en"><b>A bell</b>, and one line on top: Claude is done, 3 files changed, tests pass.</p></li>
+      <li class="tick"><i class="scene" style="--n:4" aria-hidden="true"></i><time datetime="PT2M">2:00</time>
+        <p lang="zh-CN">好奇就按 Enter <b>看一眼</b>，有不想要的一个键撤掉。不想看？接着玩。</p>
+        <p lang="en">Curious? Enter <b>shows what changed</b>, and one key takes a change back. Rather not? Play on.</p></li>
     </ol>
   </div>
 </section>
@@ -428,35 +450,21 @@ footer .grow { flex: 1; }
     <div>
       <h2><span lang="zh-CN">五个页面</span><span lang="en">Five tabs</span></h2>
       <div class="tabbar" role="tablist" aria-label="Tabs">
-        <button role="tab" type="button" id="tab-review" aria-selected="true" data-tab="review"><span lang="zh-CN">审阅</span><span lang="en">Review</span></button>
-        <button role="tab" type="button" id="tab-friday" aria-selected="false" tabindex="-1" data-tab="friday"><span lang="zh-CN">游戏</span><span lang="en">Play</span></button>
+        <button role="tab" type="button" id="tab-friday" aria-selected="true" data-tab="friday"><span lang="zh-CN">游戏</span><span lang="en">Play</span></button>
         <button role="tab" type="button" id="tab-learn" aria-selected="false" tabindex="-1" data-tab="learn"><span lang="zh-CN">学习</span><span lang="en">Learn</span></button>
         <button role="tab" type="button" id="tab-phone" aria-selected="false" tabindex="-1" data-tab="phone"><span lang="zh-CN">手机</span><span lang="en">Phone</span></button>
+        <button role="tab" type="button" id="tab-review" aria-selected="false" tabindex="-1" data-tab="review"><span lang="zh-CN">审阅</span><span lang="en">Review</span></button>
         <button role="tab" type="button" id="tab-me" aria-selected="false" tabindex="-1" data-tab="me"><span lang="zh-CN">我</span><span lang="en">Me</span></button>
       </div>
-      <div class="tabtext" role="tabpanel" id="panel-review" aria-labelledby="tab-review" data-panel="review" tabindex="0">
-        <h3 lang="zh-CN">按轮看 Claude 改了什么</h3>
-        <h3 lang="en">See what Claude changed, turn by turn</h3>
-        <p lang="zh-CN">每一轮一组：你当时说的话、用时、测试结果，下面是这一轮改过的文件。同一个文件改了几次就合在一起看。<b>只有在屏幕上停留够久的改动才算审过</b>，所以覆盖率这个数是可信的。</p>
-        <p lang="en">One group per turn: what you asked, how long it took, whether tests passed, then its files. Several edits to one file are read together. <b>Only changes that stayed on screen long enough count as reviewed</b>, so the coverage number means something.</p>
-        <ul class="keys">
-          <li><kbd translate="no">y</kbd><span lang="zh-CN">没问题</span><span lang="en">looks fine</span></li>
-          <li><kbd translate="no">n</kbd><span lang="zh-CN">写一句话给 Claude</span><span lang="en">write Claude a line</span></li>
-          <li><kbd translate="no">x</kbd><span lang="zh-CN">撤掉这处改动</span><span lang="en">take the change back</span></li>
-          <li><kbd translate="no">Y</kbd><span lang="zh-CN">整轮通过</span><span lang="en">approve the whole turn</span></li>
-        </ul>
-        <p lang="zh-CN">不想记键也行：页签、卡片、按钮和底栏的按键提示都能用鼠标点。</p>
-        <p lang="en">No keys to learn if you'd rather not: tabs, cards, buttons and the key hints at the bottom all take a mouse click.</p>
-      </div>
-      <div class="tabtext" role="tabpanel" id="panel-friday" aria-labelledby="tab-friday" data-panel="friday" hidden="until-found">
+      <div class="tabtext" role="tabpanel" id="panel-friday" aria-labelledby="tab-friday" data-panel="friday" tabindex="0">
         <h3 lang="zh-CN">四个为等待设计的游戏</h3>
         <h3 lang="en">Four games built for waiting</h3>
-        <p lang="zh-CN"><b>周五上线</b>：像素风视觉小说。你是创业公司新来的工程师，周五要上线，一周里同事和 AI 搭档 Pip 带着事来找你，选择会过几天才回来找你，10 个结局。每天第一班免费。</p>
-        <p lang="en"><b>Friday Ship</b>: a pixel-art visual novel. You're the new engineer at a startup that goes live on Friday; all week your colleagues and Pip, the AI coding agent, bring you decisions that come back days later. Ten endings, and the first shift each day is free.</p>
+        <p lang="zh-CN"><b>周五上线</b>：像素风视觉小说。你是创业公司新来的工程师，周五要上线，一周里同事和 AI 搭档 Pip 带着事来找你，选择会过几天才回来找你，10 个结局。</p>
+        <p lang="en"><b>Friday Ship</b>: a pixel-art visual novel. You're the new engineer at a startup that goes live on Friday; all week your colleagues and Pip, the AI coding agent, bring you decisions that come back days later. Ten endings.</p>
         <p lang="zh-CN"><b>捉虫地牢</b>：回合制卡牌闯关，海森堡虫、内存泄漏团、栈溢出。<b>栈机谜题</b>：每天一道，所有人同一题，解完能分享。<b>代码速打</b>：照着打 Claude 刚写的代码。</p>
         <p lang="en"><b>Debug Dungeon</b>: a turn-based card roguelike against Heisenbugs and memory leaks. <b>Stack Puzzle</b>: one a day, the same for everyone, made to share. <b>Code Sprint</b>: type the code Claude just wrote.</p>
-        <p lang="zh-CN">一个键（或点一下）一步，随时能停。每天第一班「周五上线」和每日谜题免费；想多玩，靠认真审代码、刷卡攒能量。</p>
-        <p lang="en">One key (or click) per step, stop any time. Each day's first Friday Ship shift and puzzle are free; earn energy for more by reviewing and studying.</p>
+        <p lang="zh-CN">随时能停，下次接着玩。都免费，不用攒什么才能开局。</p>
+        <p lang="en">Stop any time and go on later. All of it is free; nothing to earn before you can start.</p>
       </div>
       <div class="tabtext" role="tabpanel" id="panel-learn" aria-labelledby="tab-learn" data-panel="learn" hidden="until-found">
         <h3 lang="zh-CN">看懂 Claude 刚写的代码</h3>
@@ -467,21 +475,35 @@ footer .grow { flex: 1; }
       <div class="tabtext" role="tabpanel" id="panel-phone" aria-labelledby="tab-phone" data-panel="phone" hidden="until-found">
         <h3 lang="zh-CN">反正要刷手机，就刷屏幕上这台</h3>
         <h3 lang="en">Reaching for your phone? Use this one</h3>
-        <p lang="zh-CN">等 Claude 时很多人会拿起手机。手机页把 iPhone 或 Android 的画面投到电脑上：在 Windows Terminal 里，安卓直接放进面板；换了别的终端，或者用的是 iPhone，就摆在旁边。打开“跟着 Claude”：Claude 开工时手机弹出来，<b>干完了手机自动让开、面板叫你回来审</b>。</p>
-        <p lang="en">Plenty of people pick up their phone while Claude works. The Phone tab mirrors your phone onto the screen: Android right in the panel in Windows Terminal; beside it in other terminals, and for an iPhone. With Follow Claude on, it shows up when Claude starts and <b>steps aside when Claude is done</b>, so the panel can call you back to review.</p>
+        <p lang="zh-CN">等 Claude 时很多人会拿起手机。手机页把 iPhone 或 Android 的画面投到电脑上：在 Windows Terminal 里，安卓直接放进面板；换了别的终端，或者用的是 iPhone，就摆在旁边。打开“跟着 Claude”：Claude 开工时手机弹出来，<b>干完了手机自动让开，你不会刷过头</b>。</p>
+        <p lang="en">Plenty of people pick up their phone while Claude works. The Phone tab mirrors your phone onto the screen: Android right in the panel in Windows Terminal; beside it in other terminals, and for an iPhone. With Follow Claude on, it shows up when Claude starts and <b>steps aside when Claude is done</b>, so you don't scroll past it.</p>
         <p lang="zh-CN">Windows + iPhone 用开源的 Pane，Mac + iPhone 用系统自带的 iPhone 镜像，Android 用 scrcpy。页面上有一份清单，能自己检查的会自动打勾。用鼠标点就是点、拖就是滑、右键返回或回主屏幕；Windows 上 iPhone 留在 Pane 自己的窗口里，其他按键在它的工具栏上。</p>
         <p lang="en">Windows with an iPhone uses the open-source Pane, a Mac uses its built-in iPhone Mirroring, and Android uses scrcpy. The tab shows a checklist and ticks off what it can check by itself. Click to tap, drag to swipe, right-click for Back or Home; on Windows the iPhone stays in Pane's own window, with its buttons in Pane's toolbar.</p>
+      </div>
+      <div class="tabtext" role="tabpanel" id="panel-review" aria-labelledby="tab-review" data-panel="review" hidden="until-found">
+        <h3 lang="zh-CN">想看再看：Claude 改了什么</h3>
+        <h3 lang="en">What Claude changed, if you care to look</h3>
+        <p lang="zh-CN">每一轮一组：你当时说的话、用时、测试结果，下面是这一轮改过的文件。歇着的时候它不催你，没有待办数字。不想要的那处按 <kbd translate="no">x</kbd>，文件就回到原样，Claude 也会知道，不会又改回去。</p>
+        <p lang="en">One group per turn: what you asked, how long it took, whether tests passed, then its files. While you take a break it never nags, and no number piles up. Press <kbd translate="no">x</kbd> on a change you don't want and the file goes back to what it was; Claude is told, and does not redo it.</p>
+        <ul class="keys">
+          <li><kbd translate="no">y</kbd><span lang="zh-CN">看过了，收起</span><span lang="en">seen, put it away</span></li>
+          <li><kbd translate="no">n</kbd><span lang="zh-CN">写一句话给 Claude</span><span lang="en">write Claude a line</span></li>
+          <li><kbd translate="no">x</kbd><span lang="zh-CN">撤掉这处改动</span><span lang="en">take the change back</span></li>
+          <li><kbd translate="no">Y</kbd><span lang="zh-CN">整轮收起</span><span lang="en">put the whole turn away</span></li>
+        </ul>
+        <p lang="zh-CN">不想记键也行：页签、卡片、按钮和底栏的按键提示都能用鼠标点。</p>
+        <p lang="en">No keys to learn if you'd rather not: tabs, cards, buttons and the key hints at the bottom all take a mouse click.</p>
       </div>
       <div class="tabtext" role="tabpanel" id="panel-me" aria-labelledby="tab-me" data-panel="me" hidden="until-found">
         <h3 lang="zh-CN">等级、连续天数、今日任务</h3>
         <h3 lang="en">Level, streak, today's quests</h3>
-        <p lang="zh-CN">经验来自审阅、学习和在游戏里玩出的进展，不看等了多久。设置也都在这里，不用记命令。</p>
-        <p lang="en">XP comes from reviewing, studying and getting somewhere in the games, never from how long you waited. Settings live here too, no commands to remember.</p>
+        <p lang="zh-CN">经验来自玩出的进展、学习和看改动，不看等了多久。设置也都在这里，不用记命令。</p>
+        <p lang="en">XP comes from getting somewhere in the games, studying and reading changes, never from how long you waited. Settings live here too, no commands to remember.</p>
       </div>
     </div>
     <div class="screen" id="tabshot">
-      <img lang="zh-CN" data-shot="zh" src="media/review-zh.png" width="1556" height="1202" alt="审阅页" loading="lazy">
-      <img lang="en" data-shot="en" src="media/review-en.png" width="1556" height="1202" alt="Review tab" loading="lazy">
+      <img lang="zh-CN" data-shot="zh" src="media/friday-zh.png" width="1556" height="1202" alt="「周五上线」" loading="lazy">
+      <img lang="en" data-shot="en" src="media/friday-en.png" width="1556" height="1202" alt="Friday Ship" loading="lazy">
     </div>
   </div>
 </section>
@@ -492,14 +514,14 @@ footer .grow { flex: 1; }
       <h2><span lang="zh-CN">每天都有理由回来</span><span lang="en">A reason to come back every day</span></h2>
       <ul>
         <li><b lang="zh-CN">连续天数</b><b lang="en">Streak</b>
-          <span lang="zh-CN">审过一个文件、刷 5 张卡或解出每日谜题，这一天就算数。只玩游戏不算。</span>
-          <span lang="en">Read one change, study 5 cards or solve the daily puzzle and the day counts. Just playing does not.</span></li>
+          <span lang="zh-CN">玩完一局、刷 5 张卡或看一个文件，这一天就算数。</span>
+          <span lang="en">Finish a game, study 5 cards or read one change and the day counts.</span></li>
         <li><b lang="zh-CN">今日任务</b><b lang="en">Daily quests</b>
-          <span lang="zh-CN">每天三个：审阅、学习、游戏各一个。</span>
-          <span lang="en">Three a day: one each for reviewing, learning and playing.</span></li>
+          <span lang="zh-CN">每天三件小事，解个谜、上一班，每天不一样。</span>
+          <span lang="en">Three small things a day, a puzzle or a shift, different from day to day.</span></li>
         <li><b lang="zh-CN">每周回顾</b><b lang="en">Weekly recap</b>
-          <span lang="zh-CN">上周 Claude 干了多少活，你认真看了多少，抓到几个问题。</span>
-          <span lang="en">How much Claude did last week, how much of it you read, how many problems you caught.</span></li>
+          <span lang="zh-CN">上周 Claude 干了多少轮，改了多少文件。</span>
+          <span lang="en">How many turns Claude worked last week, and how many files it changed.</span></li>
       </ul>
     </div>
     <div class="share">
@@ -509,17 +531,17 @@ footer .grow { flex: 1; }
       <div class="line" lang="zh-CN">Cowait 栈机谜题 #12 <span class="stars">★★★</span> 4 步（标准 4）</div>
       <div class="line" lang="en">Cowait Stack Puzzle #12 <span class="stars">★★★</span> in 4 (par 4)</div>
       <div class="streak" aria-hidden="true"><i></i><i></i><i class="off"></i><i></i><i></i><i></i><i class="today"></i></div>
-      <small lang="zh-CN">连续 5 天，今天还差一个文件</small>
-      <small lang="en">A 5-day streak; one file to go today</small>
+      <small lang="zh-CN">连续 5 天，今天还差一局</small>
+      <small lang="en">A 5-day streak; one game to go today</small>
     </div>
   </div>
 </section>
 
 <section id="film">
   <div class="wrap">
-    <h2><span lang="zh-CN">76 秒看懂 Cowait</span><span lang="en">Cowait in 76 seconds</span></h2>
-    <p class="intro" lang="zh-CN">从等待、审阅到每天回来的理由。英文旁白，中文字幕。</p>
-    <p class="intro" lang="en">From the wait, to the review, to a reason to come back every day.</p>
+    <h2><span lang="zh-CN">想边等边看改动？也行</span><span lang="en">Rather follow the changes? You can</span></h2>
+    <p class="intro" lang="zh-CN">第一次打开时选「顺便看改动」：它改一个文件，面板就摆出来一个，认真看了攒能量，拿来玩游戏。76 秒演给你看，英文旁白，中文字幕。</p>
+    <p class="intro" lang="en">Pick “follow what it changes” the first time you open it: each file is laid out as it lands, and reading earns the energy that pays for the games. Here it is in 76 seconds.</p>
     <!-- Only the shown language's film can load (preload="none"; the other is display: none). Made in promo/ from the real panel. -->
     <div class="screen film">
       <video lang="zh-CN" controls playsinline preload="none" poster="media/film-poster.jpg" width="1920" height="1080"><source src="media/film-zh.mp4" type="video/mp4"></video>
@@ -560,6 +582,11 @@ footer .grow { flex: 1; }
     </div>
     <div>
     <details>
+      <summary><span lang="zh-CN">我不想看代码，能用吗？</span><span lang="en">I don't want to read code. Is it for me?</span></summary>
+      <p lang="zh-CN">就是给你做的。默认是「歇会儿」：等的时候玩，Claude 干完只用一句话告诉你改了几个文件、测试过没过。改动安静地放在一边，你一次都不点开也没关系，放一天会自己收掉。</p>
+      <p lang="en">It was made for you. The default is to take a break: you play while you wait, and when Claude is done one line says how many files changed and whether tests pass. The changes sit quietly aside; never open them if you like, they clear themselves after a day.</p>
+    </details>
+    <details>
       <summary><span lang="zh-CN">会不会拖慢 Claude？</span><span lang="en">Does it slow Claude down?</span></summary>
       <p lang="zh-CN">不会。hook 是一个没有依赖的小程序，每次几十毫秒，永远以 0 退出，带 4 秒硬超时。它不挂在工具调用之前（PreToolUse），只在之后记一笔。</p>
       <p lang="en">No. The hook is a tiny dependency-free program that takes a few tens of milliseconds, always exits 0 and has a hard 4-second timeout. It never runs before a tool call (no PreToolUse), only after.</p>
@@ -598,7 +625,7 @@ footer .grow { flex: 1; }
     <svg class="pip" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true"><use href="#pip-body"/></svg>
     <div>
       <h2><span lang="zh-CN">下次等 Claude，叫上 Pip。</span><span lang="en">Next time you wait, bring Pip.</span></h2>
-      <p><span lang="zh-CN">先玩一轮，喜欢再装。</span><span lang="en">Play one turn first. Install it if you like it.</span></p>
+      <p><span lang="zh-CN">先玩一局，喜欢再装。</span><span lang="en">Play a round first. Install it if you like it.</span></p>
       <div class="row">
         <span class="quick"><code translate="no">npx cowait-cli demo</code><button class="copy" type="button"><span lang="zh-CN">复制</span><span lang="en">Copy</span></button></span>
         <button class="send" type="button"><span lang="zh-CN">把这一页发到电脑</span><span lang="en">Send this page to my computer</span></button>
@@ -737,15 +764,21 @@ footer .grow { flex: 1; }
   // ---------------------------------------------------------------- the turn you can try
   var T = {
     zh: {
-      ask: '给下单接口加上参数校验，支付重试别重复扣款', plan: '先看支付服务和订单路由。', busy: 'Claude 工作中', idle: 'Claude 干完了', tabs: ['审阅', '游戏', '学习', '手机', '我'],
+      ask: '给下单接口加上参数校验，支付重试别重复扣款', plan: '先看支付服务和订单路由。', busy: 'Claude 工作中', idle: 'Claude 干完了', tabs: ['审阅', '游戏', '学习', '手机', '我'], rest: ['游戏', '学习', '手机', '审阅', '我'],
       ok: '没问题', say: '写句话给 Claude', undo: '撤掉', send: '发送', stop: '算了', note: '返回 201 前端会出错，保持 200', got: '旁边来了一句话：', fix: '明白，成功时还是返回 200。', tests: '改好了，测试全过。',
+      q: 'Claude 干活的时候，你想……', q1: '歇会儿', q1d: '玩玩小游戏。它干完了，用一句话告诉你；改了什么，想看再看。', q2: '顺便看改动', q2d: '它边改你边看，不想要的一个键撤掉。',
+      who: '我是 Pip。先问你一句：选哪个都行，随时能换。', play: '它干它的，咱们玩一局。游戏里的我想自己合并代码，你答应吗？', more: '又来了。这回你怎么选？', ring: '叮！干完了，一句话就知道结果。想看就按 <b>Enter</b>，不想看就接着玩。', peek: '我瞄了一眼：没人让它动连接池。按 <b>x</b> 撤掉，或者按 <b>y</b> 收起来。', shut: '收好了。歇也歇了，活也干完了。', back: '撤掉了，文件回到原样，Claude 也知道了。', over: '这一局先到这。下次它干活，咱们接着来。', put: '收起', look: '看看',
+      game: '周五上线', day: '周一上午', meters: ['质量', '进度', '士气', '信任'], alert: 'Claude 改好了，动了 3 个文件，测试通过', alert2: '+13💰 · Enter 看看改了什么 · 其他键接着玩', seen: '✓ 都看完了', saved: '进度存好了，下次从周一下午接着玩。',
       hi: '我是 Pip。Claude 在干活，它改的文件，我摆出来给你看。', one: '支付重试加了幂等键，看着没问题？按 <b>y</b>。', two: '等等，它把 200 改成了 201，前端会出错。按 <b>n</b> 告诉它。', three: '它顺手把连接池也调小了，没人让它改。按 <b>x</b> 撤掉。', gone: '撤掉了，文件回到原样。Claude 也知道了，不会再改回去。', took: '旁边撤掉了这处改动', okx: '好，这处我不再改。', write: '话替你写好了，按 <b>Enter</b> 发出去。不用打断它。', sent: '发出去了。看 Claude 那边，它下一步就会看到。', read: '看到了，正在改。你一次都没有按 Esc。',
       okay: '放过它也行，你说了算。', end: '一轮审完！今天算打卡了。', done: '✓ 都审完了', sum: ['看过 3 个文件', '，写了 1 句话', '，撤掉 1 处'], days: '四五六日一二三', mine: '在你自己的终端里试：', copy: '复制', again: '再来一次', input: '想对 Claude 说的话'
     },
     en: {
-      ask: 'Validate the order input, and make payment retries safe', plan: 'Looking at the payment service and the orders route.', busy: 'Claude working', idle: 'Claude is done', tabs: ['Review', 'Play', 'Learn', 'Phone', 'Me'],
+      ask: 'Validate the order input, and make payment retries safe', plan: 'Looking at the payment service and the orders route.', busy: 'Claude working', idle: 'Claude is done', tabs: ['Review', 'Play', 'Learn', 'Phone', 'Me'], rest: ['Play', 'Learn', 'Phone', 'Review', 'Me'],
       ok: 'fine', say: 'tell Claude', undo: 'undo it', send: 'Send', stop: 'Never mind', note: '201 breaks the frontend, keep 200', got: 'A note from the panel: ', fix: 'Right: success returns 200 again.', tests: 'Done, and all tests pass.',
-      hi: 'I’m Pip. While Claude works, I lay out what it changes.', one: 'Retries can’t charge twice now. Looks fine? Press <b>y</b>.', two: 'Wait: it turned 200 into 201, and the frontend expects 200. Press <b>n</b> to say so.', three: 'It shrank the connection pool too. Nobody asked for that. Press <b>x</b> to take it back.', gone: 'Gone. The file is as it was, and Claude knows not to redo it.', took: 'Undone from the panel', okx: 'Right, I will leave that alone.', write: 'I wrote the line for you. <b>Enter</b> sends it, without stopping Claude.', sent: 'Sent. Watch Claude’s side: it sees the note on its next step.', read: 'It got the note and is fixing it. You never had to press Esc.',
+      q: 'While Claude works, I want to…', q1: 'take a break', q1d: 'Small games. When it is done, one line says how it went; what it changed is there if you want to look.', q2: 'follow what it changes', q2d: 'Read along as it edits, and undo what you don\'t want with one key.',
+      who: 'I\'m Pip. One question first. Either is fine, and you can switch any time.', play: 'Let it work, we play. The me in this game wants to merge its own code. Do you let it?', more: 'And again. What now?', ring: 'Ding! Done, and one line says how it went. <b>Enter</b> to look, or just play on.', peek: 'I had a peek: nobody asked it to touch the connection pool. <b>x</b> takes it back, <b>y</b> puts it away.', shut: 'All put away. You had your break, and the work is done.', back: 'Taken back: the file is as it was, and Claude knows.', over: 'That\'s it for now. Next time it works, we go on from here.', put: 'put away', look: 'look',
+      game: 'Friday Ship', day: 'Monday morning', meters: ['Code', 'Ship', 'Team', 'Trust'], alert: 'Claude is done: 3 files changed, tests pass', alert2: '+13💰 · Enter to see it · any other key plays on', seen: '✓ All seen', saved: 'Saved: next time you go on from Monday afternoon.',
+      hi: 'I\'m Pip. While Claude works, I lay out what it changes.', one: 'Retries can\'t charge twice now. Looks fine? Press <b>y</b>.', two: 'Wait: it turned 200 into 201, and the frontend expects 200. Press <b>n</b> to say so.', three: 'It shrank the connection pool too. Nobody asked for that. Press <b>x</b> to take it back.', gone: 'Gone. The file is as it was, and Claude knows not to redo it.', took: 'Undone from the panel', okx: 'Right, I will leave that alone.', write: 'I wrote the line for you. <b>Enter</b> sends it, without stopping Claude.', sent: 'Sent. Watch Claude\'s side: it sees the note on its next step.', read: 'It got the note and is fixing it. You never had to press Esc.',
       okay: 'Letting it pass is fine too. It is your call.', end: 'A whole turn read! That keeps your streak.', done: '✓ All caught up', sum: ['3 files read', ', 1 note to Claude', ', 1 change undone'], days: ['Th', 'Fr', 'Sa', 'Su', 'Mo', 'Tu', 'We'], mine: 'Try it in your own terminal:', copy: 'Copy', again: 'Once more', input: 'Your note to Claude'
     }
   };
@@ -755,9 +788,20 @@ footer .grow { flex: 1; }
     { name: 'pool.ts', path: 'src/db/pool.ts', add: 1, del: 1, diff: [' export const pool = new Pool({', '   connectionString: process.env.DATABASE_URL,', '-  max: 50,', '+  max: 10,', ' });'] }
   ];
   var LINES = ['one', 'two', 'three'];
+  // Two scenes of Friday Ship, as in the game: who speaks, the choices with the meters they move, what follows.
+  var PLAY = {
+    zh: [
+      { said: [['Pip', '提个建议：我的 PR 我自己合并，能快三倍！'], ['老周', '上周它把所有注释都“优化”掉了。']], pick: [['放手让 Pip 自己合', [-1, 2, 0, 0], ['Pip', '好耶！我不会让你失望的！']], ['每个 PR 我都过目', [1, -1, 0, 0], ['Pip', '收到。我会把改动拆小，方便你看。']]] },
+      { said: [['Pip', '我找到了 maps.optimizeRoute()，一行搞定路线规划！'], ['老周', '这个 API 不存在。'], ['Pip', '它……按理说应该存在的。']], pick: [['一起把真算法写出来', [2, -1, 0, 0], ['Pip', '原来路线规划这么难！我学到了。']], ['先 mock 掉，周五再说', [0, 1, 0, 0], ['Pip', '已 mock！演示的时候看起来一模一样。']]] }
+    ],
+    en: [
+      { said: [['Pip', 'Suggestion: I merge my own pull requests. Three times faster!'], ['Zhou', 'Last week it “optimized” away every comment.']], pick: [['Let Pip merge its own', [-1, 2, 0, 0], ['Pip', 'Yay! I won\'t let you down!']], ['I review every one', [1, -1, 0, 0], ['Pip', 'Got it. I\'ll keep my changes small and easy to read.']]] },
+      { said: [['Pip', 'I found maps.optimizeRoute(). Route planning in one line!'], ['Zhou', 'That API doesn\'t exist.'], ['Pip', 'It... really should, though.']], pick: [['Write the real algorithm', [2, -1, 0, 0], ['Pip', 'Route planning is hard! I learned something.']], ['Mock it for now', [0, 1, 0, 0], ['Pip', 'Mocked! It\'ll look exactly the same in the demo.']]] }
+    ]
+  };
   var $ = function (id) { return document.getElementById(id); };
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var run = 0, at = -1, marks, noted, undone, keys = {};
+  var run = 0, at = -1, marks, noted, undone, keys = {}, rest, scene, meters, rang, edits;
   var esc = function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
   function say(key, happy) {
     var b = $('says');
@@ -773,10 +817,12 @@ footer .grow { flex: 1; }
   function head(done, energy) {
     var t = T[lang()];
     $('pstate').innerHTML = done ? '<span class="dim">○ ' + t.idle + '</span>' : '<span class="add">● ' + t.busy + '</span>';
-    $('purse').textContent = '⚡' + energy;
+    $('purse').textContent = rest ? '💰' + (done ? 50 : 37) : '⚡' + energy;
     var left = marks.filter(function (m) { return m === '●'; }).length;
     left = left ? ' ' + left : '';
-    $('ptabs').innerHTML = t.tabs.map(function (x, i) { return '<span' + (i ? '' : ' class="on"') + '>' + x + (i || done ? '' : left) + '</span>'; }).join('');
+    // While you rest the changes have no number, and are the fourth tab.
+    var open = rest && at >= 0 ? 3 : 0;
+    $('ptabs').innerHTML = (rest ? t.rest : t.tabs).map(function (x, i) { return '<span' + (i === open ? ' class="on"' : '') + '>' + x + (i || done || rest ? '' : left) + '</span>'; }).join('');
   }
   /** Footer buttons: [key, label, action, plain?]. The same keys work on the keyboard. */
   function foot(list, nudge) {
@@ -870,14 +916,100 @@ footer .grow { flex: 1; }
     var t = T[lang()], days = Array.prototype.slice.call(t.days);
     log('<span class="dot">●</span> ' + t.tests);
     head(true, 9);
-    $('pbody').innerHTML = '<div class="add"><b>' + t.done + '</b></div><div class="dim">' + t.sum[0] + (noted ? t.sum[1] : '') + (undone ? t.sum[2] : '') + '</div><div class="week">' + days.map(function (d) { return '<i class="dim">' + d + '</i>'; }).join('') + days.map(function (d, i) { return '<i class="' + (i === 2 ? 'dim' : 'hit') + '">' + (i === 2 ? '·' : '●') + '</i>'; }).join('') + '</div><div>' + t.mine + '</div><div class="try"><code translate="no">npx cowait-cli demo</code><button class="copy" type="button">' + t.copy + '</button></div>';
-    $('pbody').querySelector('.copy').addEventListener('click', function (e) { copyText('npx cowait-cli demo', $('pbody').querySelector('code'), e.target, t.copy); });
-    foot([['r', t.again, start, true]]);
+    end('<div class="add"><b>' + t.done + '</b></div><div class="dim">' + t.sum[0] + (noted ? t.sum[1] : '') + (undone ? t.sum[2] : '') + '</div><div class="week">' + days.map(function (d) { return '<i class="dim">' + d + '</i>'; }).join('') + days.map(function (d, i) { return '<i class="' + (i === 2 ? 'dim' : 'hit') + '">' + (i === 2 ? '·' : '●') + '</i>'; }).join('') + '</div>');
     say('end', true);
     hop();
   }
+  // ---- the question the panel asks the first time it opens
   function start() {
-    run++; at = -1; marks = []; noted = undone = false;
+    run++; at = -1; marks = []; noted = undone = rang = false; rest = true; scene = edits = 0; meters = [5, 5, 5, 5];
+    var t = T[lang()];
+    $('log').innerHTML = '';
+    log('&gt; ', 'you');
+    head(false, 6); $('pstate').innerHTML = '';
+    $('pbody').innerHTML = '<div class="ask"><b>' + t.q + '</b></div>' + [[t.q1, t.q1d, relax], [t.q2, t.q2d, follow]].map(function (x, i) {
+      return '<button type="button" class="answer"><span class="key">' + (i ? '&nbsp;' : '▸') + ' ' + (i + 1) + '</span><span><b>' + x[0] + '</b><span class="dim">' + x[1] + '</span></span></button>';
+    }).join('');
+    foot([]);
+    var b = $('pbody').querySelectorAll('.answer');
+    b[0].addEventListener('click', relax); b[1].addEventListener('click', follow);
+    keys = { '1': b[0], '2': b[1], enter: b[0] };
+    say('who', true);
+  }
+  function ask() { $('log').textContent = ''; log('&gt; ' + T[lang()].ask, 'you'); }
+
+  // ---- 1: take a break. Claude works on the left, the game goes on, the result is one line.
+  function relax() {
+    run++; rest = true;
+    ask(); head(false, 6); act(); say('play');
+    later(900, function () { log('<span class="dot">●</span> ' + T[lang()].plan); });
+    later(2200, worked);
+    later(4600, worked);
+    later(7400, worked);
+    // Done once you have played a little, or at the latest when a slow reader has read it all.
+    later(16000, ding);
+  }
+  /** The next file Claude changes. */
+  function worked() { if (edits < FILES.length) tool(FILES[edits++]); }
+  function stage(said, more) {
+    var t = T[lang()];
+    $('pbody').innerHTML = (rang === 1 ? '<button type="button" class="ring"><b>' + t.alert + '</b><span class="dim">' + t.alert2 + '</span></button>' : '') +
+      '<div class="fs-head"><b>' + t.game + '</b> <span class="dim">' + t.day + '</span></div><div class="fs-meters">' + t.meters.map(function (m, i) { return '<span>' + m + ' <i style="--v:' + meters[i] + '"></i></span>'; }).join('') + '</div><div class="fs"><svg class="face" viewBox="0 0 28 28" shape-rendering="crispEdges" aria-hidden="true"><use href="#pip-body"/></svg><div>' +
+      said.map(function (x) { return '<p><b class="' + (x[0] === 'Pip' ? 'add' : 'amb') + '">' + x[0] + '</b><br>' + x[1] + '</p>'; }).join('') + '</div></div>' + (more || '');
+    var ring = $('pbody').querySelector('.ring');
+    if (ring) { ring.addEventListener('click', peek); keys.enter = ring; }
+  }
+  function act() {
+    var c = PLAY[lang()][scene];
+    foot(c.pick.map(function (p, i) { return [String(i + 1), p[0] + ' <span class="dim">' + p[1].map(function (d, k) { return d ? T[lang()].meters[k] + (d > 0 ? '▲' : '▼') : ''; }).join(' ').trim() + '</span>', function () { choose(i); }, true]; }));
+    stage(rang === 1 ? c.said.slice(0, 1) : c.said);
+  }
+  function choose(i) {
+    var c = PLAY[lang()][scene], p = c.pick[i];
+    if (rang === 1) rang = 2;
+    p[1].forEach(function (d, k) { meters[k] = Math.max(1, Math.min(8, meters[k] + d)); });
+    foot([]); stage([p[2]]);
+    later(1900, function () {
+      scene++;
+      if (scene === PLAY[lang()].length) return over();
+      act(); say('more');
+      if (!rang) later(3200, ding);
+    });
+  }
+  function ding() {
+    if (rang || at >= 0) return;
+    rang = 1;
+    while (edits < FILES.length) worked();
+    log('<span class="dot">●</span> ' + T[lang()].tests);
+    head(true, 6);
+    if (scene < PLAY[lang()].length) act(); else over();
+    say('ring', true); hop();
+  }
+  function peek() {
+    run++; rang = 2; marks = ['●', '●', '●'];
+    show(2); head(true, 6); say('peek');
+    var t = T[lang()];
+    foot([['x', t.undo, function () {
+      marks[2] = '✗'; show(2, true); head(true, 6); foot([]); say('back', true);
+      later(700, function () { log('<span class="dim">⎿ ' + t.took + '</span>', 'note'); later(1500, rested); });
+    }], ['y', t.put, function () { rested(); say('shut', true); }, true]], 0);
+  }
+  function over() {
+    if (!rang) { rang = 2; while (edits < FILES.length) worked(); log('<span class="dot">●</span> ' + T[lang()].tests); }
+    at = -1; head(true, 6);
+    end('<div class="add"><b>' + T[lang()].game + '</b></div><div class="dim">' + T[lang()].saved + '</div>'); say('over', true); hop();
+  }
+  function rested() { end('<div class="add"><b>' + T[lang()].seen + '</b></div>'); hop(); }
+  function end(top) {
+    var t = T[lang()];
+    $('pbody').innerHTML = top + '<div>' + t.mine + '</div><div class="try"><code translate="no">npx cowait-cli demo</code><button class="copy" type="button">' + t.copy + '</button></div>';
+    $('pbody').querySelector('.copy').addEventListener('click', function (e) { copyText('npx cowait-cli demo', $('pbody').querySelector('code'), e.target, t.copy); });
+    foot([['r', t.again, start, true]]);
+  }
+
+  // ---- 2: follow the changes as they land
+  function follow() {
+    run++; rest = false; at = -1; marks = [];
     var t = T[lang()];
     $('log').textContent = '';
     $('pbody').innerHTML = '<div class="p-title">' + t.ask + '</div>';
@@ -887,12 +1019,13 @@ footer .grow { flex: 1; }
     later(1900, function () { tool(FILES[0]); marks = ['●']; show(0); });
     later(2900, function () { tool(FILES[1]); marks = ['●', '●']; show(0); choices(0); say('one'); });
   }
-  // y, n, x and r work from the keyboard while the terminal is on screen and nobody is typing.
+  // 1, 2, Enter, y, n, x and r work from the keyboard while the terminal is on screen and nobody is typing.
   document.addEventListener('keydown', function (e) {
     // Browsers filling in a form send key events without a key.
     if (!e.key || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     var k = e.key.toLowerCase();
-    var b = /^[ynxr]$/i.test(e.key) && keys[k];
+    // Enter on a focused button or link is that button's own.
+    var b = (/^[ynxr12]$/i.test(e.key) || (k === 'enter' && !/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName))) && keys[k];
     var r = $('play').getBoundingClientRect();
     if (!b || b.classList.contains('down') || r.bottom < 120 || r.top > innerHeight - 120) return;
     e.preventDefault();

@@ -14,7 +14,7 @@ const until = async (check: () => boolean, ms = 5000) => {
   const end = Date.now() + ms;
   while (!check() && Date.now() < end) await sleep(15);
 };
-const cfgEn = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const };
+const cfgEn = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const };
 const ready = (): State => ({ ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] });
 
 let home: string;

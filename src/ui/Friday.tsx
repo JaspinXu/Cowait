@@ -24,7 +24,8 @@ import {
   type Meter,
 } from '../game/friday.js';
 import { settleFriday } from '../game/meta.js';
-import { ECON } from '../engine/economy.js';
+import { relaxed } from '../config.js';
+import { ECON, price } from '../engine/economy.js';
 import { localDay, type State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Para, fit, useHint, useRefState, type ModeProps, useKeys } from './common.js';
@@ -191,7 +192,7 @@ function speakerOf(line: Line | undefined, lang: Lang): { name: string; role: st
 /** Where the typewriter is: which beat (card, reaction, ending), which line of it, how many characters. */
 type Pos = { beat: string; line: number; chars: number };
 
-export function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, onExit }: ModeProps & { onExit: () => void }) {
+export function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, places, onExit }: ModeProps & { onExit: () => void }) {
   // A week saved by another version may name cards this script no longer has: draw the repaired
   // week at once, and save the repair (with a word about it) right after.
   const checked = checkRun(st.friday);
@@ -209,8 +210,10 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
   }, [st.friday]);
   const dayStat = st.days[today];
   const reads = (dayStat?.reviewed ?? 0) + (dayStat?.flagged ?? 0);
-  const insight = reads >= INSIGHT_READS;
+  // Seeing which way a choice moves the meters is earned by reading, for those who came to read.
+  const insight = relaxed(cfg) || reads >= INSIGHT_READS;
   const free = st.fridayFree !== today;
+  const cost = price(cfg, ECON.shiftCost);
   const motion = cfg.motion !== false;
   const w = width - 1;
   /** Rows the longest line of a beat takes at full width, with its speaker's name: what a portrait above the words leaves room for. */
@@ -221,8 +224,10 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
   // ---------------------------------------------------------------- the typewriter
   const beat = run ? `${run.day}|${run.pos}|${run.card}|${run.phase}|${run.choice}|${run.ending}` : 'menu';
   const lines = run ? linesNow(run) : [];
-  const [posState, setPos, posRef] = useRefState<Pos>({ beat, line: 0, chars: motion ? 0 : Infinity });
   const fresh = (b: string): Pos => ({ beat: b, line: 0, chars: motion ? 0 : Infinity });
+  // Back from another tab or the list: the same line of the same scene, already typed out.
+  const left = places?.get('friday') as { seed?: number; beat: string; line: number } | undefined;
+  const [posState, setPos, posRef] = useRefState<Pos>(left && left.beat === beat && left.seed === run?.seed ? { beat, line: left.line, chars: Infinity } : fresh(beat));
   // A new beat starts at its first line (computed at once, so the old position is never drawn).
   const pos = posState.beat === beat ? posState : fresh(beat);
   const cur = lines[pos.line];
@@ -240,6 +245,8 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
   const calm = () => {
     calmUntil.current = Date.now() + CALM_MS;
   };
+
+  useEffect(() => void places?.set('friday', { seed: run?.seed, beat, line: pos.line }), [beat, pos.line]);
 
   useEffect(() => {
     if (posRef.current.beat !== beat) setPos(fresh(beat));
@@ -274,13 +281,13 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
 
   /** Start the day's shift: the first of each day is free, more cost energy. */
   const startShift = () => {
-    if (!free && st.energy < ECON.shiftCost) return toast(t(lang, 'gm_poor_any'), 'yellow');
+    if (!free && st.energy < cost) return toast(t(lang, 'gm_poor_any'), 'yellow');
     update((s) => {
       if (!s.friday) s.friday = newWeek((Date.now() ^ Math.imul(s.totals.weeks + 1, 2654435761)) >>> 0);
       const r = s.friday as FridayRun;
       if (r.phase !== 'intro') return;
       if (s.fridayFree !== localDay(now)) s.fridayFree = localDay(now);
-      else s.energy -= ECON.shiftCost;
+      else s.energy -= cost;
       beginShift(r);
     });
   };
@@ -364,7 +371,7 @@ export function Friday({ st, update, cfg, lang, active, blocked, width, height, 
   useHint(setHint, hint, active);
 
   const records = t(lang, 'fr_rec', { n: Object.keys(st.endings).length, m: ENDINGS.length, w: st.totals.survived });
-  const costLine = free ? t(lang, 'fr_free') : t(lang, 'fr_cost', { n: ECON.shiftCost });
+  const costLine = relaxed(cfg) ? '' : free ? t(lang, 'fr_free') : t(lang, 'fr_cost', { n: ECON.shiftCost });
 
   // ---------------------------------------------------------------- the stage: a portrait and what is said
   /**

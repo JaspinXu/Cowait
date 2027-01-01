@@ -19,7 +19,7 @@ import { renderSized, widest } from './render.js';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let home: string;
 const emit = (ev: object) => fs.appendFileSync(path.join(home, 'events.jsonl'), JSON.stringify(ev) + '\n');
-const cfgEn = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const };
+const cfgEn = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const };
 const editEv = (t: number, file: string, old: string, next: string, cwd = '/proj', sid = 's') => ({
   t,
   k: 'tool',
@@ -217,7 +217,7 @@ describe('panel', () => {
   });
 
   it('shows the daily bonus without blocking, and flags a session that needs approval', async () => {
-    const cfg = { ...DEFAULT_CONFIG, bell: false, lang: 'zh' as const };
+    const cfg = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'zh' as const };
     const app = render(<App cfg={cfg} lang="zh" initial={ready()} daily={5} pollMs={30} />);
     await sleep(60);
     expect(app.lastFrame()).toContain('今天第一次打开 +5⚡');
@@ -1102,15 +1102,17 @@ describe('settings', () => {
     await press(app, '\t', 'Which phone');
     await press(app, '\t', "Today's quests");
     await press(app, 's', 'Settings');
-    app.stdin.write('\u001B[B'); // ↓ to the bell
-    await sleep(30);
+    for (let i = 0; i < 2; i++) {
+      app.stdin.write('\u001B[B'); // ↓ past the language to the bell
+      await sleep(30);
+    }
     app.stdin.write('\r');
     await until(() => loadConfig().bell);
     expect(loadConfig().bell).toBe(true);
     app.unmount();
   });
 
-  const LABELS = ['set_lang', 'set_bell', 'set_auto', 'set_feedback', 'set_titles', 'set_motion', 'set_mouse', 'set_update'] as const;
+  const LABELS = ['set_style', 'set_lang', 'set_bell', 'set_auto', 'set_feedback', 'set_titles', 'set_motion', 'set_mouse', 'set_update'] as const;
   const openSettings = async (lang: 'en' | 'zh', cols: number, rows: number) => {
     const app = renderSized(<App cfg={{ ...cfgEn, lang, autoMode: false }} lang={lang} initial={ready()} daily={0} pollMs={30} />, cols, rows);
     await sleep(60);
@@ -1122,7 +1124,7 @@ describe('settings', () => {
     it(`every setting's whole label fits beside its value in a 60-column pane (${lang})`, async () => {
       const app = await openSettings(lang, 60, 26);
       const f = app.lastFrame();
-      const value = lang === 'en' ? '(on|off|English)' : '(开|关|中文)';
+      const value = lang === 'en' ? '(on|off|English|take a break|follow along)' : '(开|关|中文|歇会儿|看改动)';
       for (const k of LABELS) expect(f, `${k}:\n${f}`).toMatch(new RegExp(`${t(lang, k).replace(/[()]/g, '\\$&')} +${value}\\s*$`, 'm'));
       expect(widest(f)).toBeLessThanOrEqual(60);
       app.unmount();

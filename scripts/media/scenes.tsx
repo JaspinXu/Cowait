@@ -85,7 +85,7 @@ function open(home: string, lang: Lang, cols: number, rows: number, initial: Sta
   fs.mkdirSync(home, { recursive: true });
   process.env.COWAIT_HOME = home;
   prepare();
-  return { home, app: renderSized(<App cfg={{ ...DEFAULT_CONFIG, lang, bell: false, ...cfg }} lang={lang} initial={initial} daily={0} pollMs={50} />, cols, rows) };
+  return { home, app: renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'relax' as const, lang, bell: false, ...cfg }} lang={lang} initial={initial} daily={0} pollMs={50} />, cols, rows) };
 }
 
 function claude(home: string) {
@@ -147,9 +147,9 @@ function recorder(app: { lastFrame: () => string }) {
 }
 
 /**
- * The README GIF: a turn's files as they come in (two edits to one file folded together), a note
- * Claude receives on its next step, a change nobody asked for taken back, the "finished" alert, approving
- * the turn, a Friday Ship shift, the Me tab.
+ * The README GIF, a break from start to end: Claude gets a task and the games are there; a Friday Ship
+ * shift while it works; the bell and one line on how it went; a look at the changes, one nobody asked for
+ * taken back; on with the game.
  */
 export async function demoGif(home: string, lang: Lang, cols = 80, rows = 28): Promise<Frame[]> {
   const T = TEXT[lang];
@@ -157,52 +157,34 @@ export async function demoGif(home: string, lang: Lang, cols = 80, rows = 28): P
   const c = claude(home);
   const { keys, type } = keyboard(app);
   const stop = recorder(app);
-  await sleep(900);
-  c.prompt(TITLES[lang][0]);
-  await sleep(1100);
-  c.tool('Read');
-  await sleep(900);
-  c.tool('Edit', { edit: EDITS[0] }); // orders.ts
-  await sleep(1500);
-  c.tool('Edit', { edit: EDITS[1] }); // orders.ts again: folded into the same entry
   await sleep(1300);
-  c.tool('Edit', { edit: EDITS[2] }); // payment.ts
-  await sleep(1700);
-  await keys('n', 350);
-  await type(T.note);
-  await sleep(500);
-  await keys('\r', 1300);
+  c.prompt(TITLES[lang][0]);
+  await sleep(1500);
+  await keys('1', 1700); // Friday Ship: Pip's pitch
+  c.tool('Edit', { edit: EDITS[0] }); // nothing moves: what Claude changes waits on its own tab
+  await keys('\r', 1900); // Monday morning, Lin types out her first line
+  await keys(' ', 1000); // Jay: a long line, skipped ahead halfway
+  await keys(' ', 1300);
+  c.tool('Edit', { edit: EDITS[2] });
+  await keys(' ', 1400); // Lin
+  await keys(' ', 2000); // Pip
+  await keys(' ', 1900); // Lin, then the choices
+  c.tool('Edit', { edit: EDITS[5] });
+  await keys('1', 2500); // read the codebase first: Zhou approves
   c.tool('Bash', { bash: { cmd: 'npm test', test: true, result: 'pass' } });
-  c.relay(); // "Claude got your note"
-  await sleep(2200);
-  await keys('y', 900); // payment.ts, read and fine
-  c.tool('Edit', { edit: EDITS[5] }); // pool.ts: nobody asked for that
-  await sleep(2100);
-  await keys('x', 700);
+  await sleep(300);
+  c.stop();
+  await sleep(3200); // the line: done, three files, tests pass
+  await keys('\r', 2200); // Enter: a look at what changed
+  for (let i = 0; i < 4 && !/src.db.pool\.ts/.test(app.lastFrame()); i++) await keys('l', 900);
+  await sleep(900); // pool.ts: nobody asked for that
+  await keys('x', 800);
   await type(T.why);
   await sleep(500);
-  await keys('\r', 1800); // gone from the file
-  c.tool('Write', { edit: EDITS[3] });
-  c.relay();
-  await sleep(1600);
-  c.stop();
-  await sleep(2600); // the "finished" alert
-  await keys('\r', 2200); // Enter: straight to what is left of that turn
-  await keys('Y', 2600); // approve the rest of the turn
-  await sleep(1200); // queue empty: auto mode moves on to the game list
-  await keys('1', 1500); // Friday Ship: Pip's pitch
-  await keys('\r', 1700); // today's shift is free: Monday morning, Lin types out her first line
-  await keys(' ', 900); // Jay: a long line, skipped ahead halfway
-  await keys(' ', 1100);
-  await keys(' ', 1300); // Lin
-  await keys(' ', 1800); // Pip
-  await keys(' ', 1500); // Lin, then the choices
-  await keys('1', 2600); // read the codebase first: Zhou approves
-  await keys('\x1b', 600);
-  await keys('\t', 600);
-  await keys('\t', 900); // Phone: which phone you have
-  await keys('\t', 2800); // Me: level, streak, today's quests
-  const frames = stop(2400);
+  await keys('\r', 2100); // gone from the file
+  await keys('\x1b', 1700); // and back to the scene it rang in
+  await keys(' ', 2200);
+  const frames = stop(2600);
   app.unmount();
   return frames;
 }
@@ -218,6 +200,7 @@ export async function reviewShot(home: string, lang: Lang, cols = 76, rows = 24)
   c.tool('Edit', { edit: EDITS[1] });
   c.tool('Edit', { edit: EDITS[2] });
   await sleep(400);
+  for (let i = 0; i < 6 && !/orders\.ts/.test(app.lastFrame()); i++) await keys('\t', 300);
   await keys('n', 100);
   await type(TEXT[lang].note, 10);
   await sleep(300);
@@ -228,7 +211,7 @@ export async function reviewShot(home: string, lang: Lang, cols = 76, rows = 24)
 
 /**
  * Play: Friday Ship on a Wednesday morning, Pip owning up to an API it made up, the choices on
- * screen with Insight on (four files really read today), so each shows which way it moves the meters.
+ * screen, each showing which way it moves the meters.
  */
 export async function fridayShot(home: string, lang: Lang, cols = 76, rows = 24): Promise<string> {
   const s = busy(seasoned([62_000, 75_000, 88_000]), 41_000);
@@ -291,14 +274,14 @@ export async function phoneShot(home: string, lang: Lang, cols = 76, rows = 24):
 /** Learn: a card the AI wrote about Claude's latest change, flipped. */
 export async function learnShot(home: string, lang: Lang, cols = 76, rows = 24): Promise<string> {
   const T = TEXT[lang];
-  // Short recent turns: auto mode opens the Learn tab.
-  const s = busy(seasoned([20_000, 26_000, 31_000]), 9_000);
+  const s = busy(seasoned([62_000, 75_000, 88_000]), 9_000);
   s.learnDeck = 'changes-demo';
   const { app } = open(home, lang, cols, rows, s, () =>
     saveDeck({ id: 'changes-demo', title: T.deck, generated: true, createdAt: Date.now(), cards: [{ id: 'changes-demo.1', q: T.q, a: T.a }] }),
   );
   const { keys } = keyboard(app);
   await sleep(300);
+  for (let i = 0; i < 6 && !app.lastFrame().includes(T.q.slice(0, 12)); i++) await keys('\t', 300);
   await keys(' ', 300);
   const f = app.lastFrame();
   app.unmount();

@@ -15,6 +15,7 @@ import { normPath } from '../paths.js';
 import { errorCode } from '../fsutil.js';
 import { AGENTS } from '../agents.js';
 import { t, fmtAgo, fmtDur, type Key, type Lang } from '../i18n.js';
+import { relaxed } from '../config.js';
 import { InputLine, Para, fit, newNoteId, useDoneTyping, useHint, useLine, useRefState, type ModeProps, useKeys } from './common.js';
 import { Click, KEY, pressKey } from './mouse.js';
 import { TODAY_H, Today } from './Today.js';
@@ -315,7 +316,7 @@ function Words({ row }: { row: DiffRow }) {
 
 // ---------------------------------------------------------------- component
 
-export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, setupCmd = 'cowait install', setupNotes, demoKey, toast, setHint, focusTurn, clearFocus }: ModeProps) {
+export function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, setupCmd = 'cowait install', setupNotes, demoKey, toast, setHint, focusTurn, clearFocus, leave }: ModeProps) {
   const groups = useMemo(() => reviewGroups(st), [st.review, st.turns]);
   const flat = useMemo(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState<string | null>(null);
@@ -786,6 +787,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
         else if (scrolled !== null) setScroll(Math.max(0, Math.min(maxScroll, scrolled)));
         return;
       }
+      if (key.escape) return leave?.();
       if (input === 'u') return putBack();
       if (!card) return;
       if (input === 'S') return skipAll();
@@ -815,13 +817,14 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
     if (!why.pick && c.created) return 'rv_undo_created';
     return cfg.feedback ? 'rv_undo_keys' : 'rv_undo_keys_local';
   };
+  const keys = [t(lang, 'rv_keys'), t(lang, 'rv_keys_short'), t(lang, 'rv_keys_min')];
   const hint = undoing
     ? t(lang, undoHint(undoing), { k: choices.length > 1 ? `1–${choices.length}` : choices.length || '–' })
     : !card
       ? t(lang, 'rv_empty_keys')
       : line.value !== null
         ? t(lang, cfg.feedback && noteCard.current?.at ? 'rv_note_hint_at' : 'rv_note_hint', { at: noteCard.current?.at ?? '', l: noteCard.current?.at?.replace(/^\D+/, '') ?? '' })
-        : fit([t(lang, 'rv_keys'), t(lang, 'rv_keys_short'), t(lang, 'rv_keys_min')], width - 12);
+        : fit(leave ? [...keys.map((k) => `${k} · ${t(lang, 'rv_leave')}`), keys[2]] : keys, width - 12);
   useHint(setHint, hint, active);
 
   const paraW = width - 1;
@@ -900,7 +903,7 @@ export function Review({ st, update, cfg, lang, active, blocked, width, height, 
         {!fresh && (
           <>
             <Text> </Text>
-            <Today st={st} lang={lang} width={paraW} now={now} />
+            <Today st={st} lang={lang} width={paraW} now={now} relax={relaxed(cfg)} />
           </>
         )}
       </Box>

@@ -158,7 +158,7 @@ describe('cowait close', () => {
   it('closes a demo opened from the welcome screen, and the real panel does not come back', async () => {
     const p = startPanel();
     try {
-      expect(await p.waitFor(() => p.out().includes('I lay')), p.out()).toBe(true);
+      expect(await p.waitFor(() => p.out().includes('small games')), p.out()).toBe(true);
       await sleep(300);
       p.child.stdin.write('d');
       expect(await p.waitFor(() => fs.existsSync(path.join(p.home, 'demo', 'panel.lock'))), p.out()).toBe(true);
@@ -293,7 +293,7 @@ describe('panel in a shell that exports CI', () => {
     try {
       expect(await p.waitFor(() => p.out().includes(MOUSE_ON)), p.out()).toBe(true);
       // The welcome screen, drawn while the panel runs (not only as it exits).
-      expect(await p.waitFor(() => p.out().includes('I lay', p.out().indexOf('\x1b[?1049h')), 5000), JSON.stringify(p.out())).toBe(true);
+      expect(await p.waitFor(() => p.out().includes('small games', p.out().indexOf('\x1b[?1049h')), 5000), JSON.stringify(p.out())).toBe(true);
       expect(p.child.exitCode).toBeNull();
     } finally {
       stop(p);

@@ -127,7 +127,7 @@ describe('commands written into Claude Code settings', () => {
     for (const [sh, pre] of shells) {
       const out = spawnSync(sh, [...pre, statuslineCommand()], { input: '{}', env: { ...process.env, COWAIT_HOME: home }, encoding: 'utf8', timeout: 30000 });
       expect(out.status, `${sh}: ${out.stderr}`).toBe(0);
-      expect(out.stdout).toMatch(/⚡/);
+      expect(out.stdout).toMatch(/💰/);
     }
   }, 60000);
 });

@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Box, Text } from 'ink';
 import type { Arcade } from '../engine/state.js';
 import { localDay } from '../engine/state.js';
-import { ECON } from '../engine/economy.js';
+import { ECON, price } from '../engine/economy.js';
+import { relaxed } from '../config.js';
+import { wrapText } from '../text.js';
 import { FLOORS } from '../game/engine.js';
 import { puzzleNumber } from '../game/stack.js';
 import { t, type Key } from '../i18n.js';
@@ -53,7 +55,7 @@ function GameCrashed({ lang, active, blocked, width, setHint, onExit }: ModeProp
 
 /** The Play tab: a short list of games built for waiting, each one key per step. */
 export function Game(props: ModeProps) {
-  const { st, update, cfg, lang, active, blocked, width, now, setHint } = props;
+  const { st, update, cfg, lang, active, blocked, width, height, now, setHint, setup, setupNotes } = props;
   const [cursor, setCursor] = useState(() => Math.max(0, GAMES.findIndex((g) => g.id === st.arcade)));
   const arcade = st.arcade;
 
@@ -96,24 +98,25 @@ export function Game(props: ModeProps) {
 
   // What each game is up to right now: the line that makes you want to go back in.
   const today = localDay(now);
+  const cost = (n: number): [string, string] => [t(lang, 'gm_cost', { n }), st.energy >= price(cfg, n) ? 'cyan' : 'gray'];
   const status = (id: Arcade): [string, string] => {
     if (id === 'friday') {
       const r = checkRun(st.friday).run;
       if (r && r.phase !== 'ending') return [t(lang, 'fr_status_day', { d: WEEKDAY[r.day - 1][lang], n: r.day, m: DAYS }), 'yellow'];
       if (st.fridayFree !== today) return [t(lang, 'gm_free_daily'), 'green'];
-      return [t(lang, 'gm_cost', { n: ECON.shiftCost }), st.energy >= ECON.shiftCost ? 'cyan' : 'gray'];
+      return cost(ECON.shiftCost);
     }
     if (id === 'dungeon') {
       const g = st.game;
       if (g && (g.phase === 'battle' || g.phase === 'reward')) return [t(lang, 'gm_floor', { f: g.floor, n: FLOORS }), 'yellow'];
-      return [t(lang, 'gm_cost', { n: cfg.runCost }), st.energy >= cfg.runCost ? 'cyan' : 'gray'];
+      return cost(cfg.runCost);
     }
     if (id === 'puzzle') {
       const stars = st.days[today]?.puzzle ?? 0;
       const no = `#${puzzleNumber(today)}`;
       return stars ? [`${no} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, 'green'] : [`${no} ${t(lang, 'gm_free_daily')}`, 'yellow'];
     }
-    return [st.best.wpm ? `${st.best.wpm} WPM` : t(lang, 'gm_cost', { n: ECON.sprintCost }), st.best.wpm ? 'gray' : 'cyan'];
+    return st.best.wpm ? [`${st.best.wpm} WPM`, 'gray'] : cost(ECON.sprintCost);
   };
 
   const w = width - 1;
@@ -125,6 +128,14 @@ export function Game(props: ModeProps) {
     puzzleDays ? t(lang, 'gm_rec_puzzle', { n: puzzleDays }) : '',
     st.best.wpm ? t(lang, 'gm_rec_wpm', { n: st.best.wpm }) : '',
   ].filter(Boolean);
+  // Whoever came straight here to play has not seen the changes tab, where hooking up is explained.
+  const hookUp: [string, string][] =
+    setup && relaxed(cfg)
+      ? [[t(lang, setup === 'hook' ? 'gm_setup_hook' : setup === 'home' ? 'gm_setup_home' : 'gm_setup_wait'), setup === 'wait' ? 'gray' : 'yellow'], ...(setup === 'wait' ? (setupNotes ?? []) : []).map((s): [string, string] => [s, 'yellow'])]
+      : [];
+  const hookRows = hookUp.flatMap(([s, color]) => wrapText(s, w).map((row): [string, string] => [row, color]));
+  // A low pane gives up the blank rows between the games first.
+  const gap = 2 + GAMES.length * 3 + hookRows.length + (records.length ? 1 : 0) <= height ? 1 : 0;
   return (
     <Box flexDirection="column">
       <Text bold>{t(lang, 'gm_hub')}</Text>
@@ -133,7 +144,7 @@ export function Game(props: ModeProps) {
         const on = i === cursor;
         const [right, color] = status(g.id);
         return (
-          <Click key={g.id} flexDirection="column" marginBottom={1} onClick={() => pressKey(String(i + 1))}>
+          <Click key={g.id} flexDirection="column" marginBottom={gap} onClick={() => pressKey(String(i + 1))}>
             <Box width={w}>
               <Box flexGrow={1}>
                 <Text wrap="truncate-end">
@@ -151,6 +162,11 @@ export function Game(props: ModeProps) {
           </Click>
         );
       })}
+      {hookRows.map(([row, color], i) => (
+        <Text key={i} color={color}>
+          {row}
+        </Text>
+      ))}
       {records.length ? (
         <Text color="gray" wrap="truncate-end">
           {records.join(' · ')}

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Box, Text } from 'ink';
-import { ECON } from '../engine/economy.js';
+import { ECON, price } from '../engine/economy.js';
 import { track, unlock } from '../engine/progress.js';
 import { localDay, type State } from '../engine/state.js';
 import {
@@ -30,7 +30,7 @@ const noonOf = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.sli
 /** The local day before `day`. */
 const dayBefore = (day: string) => localDay(noonOf(day) - 24 * 60 * 60 * 1000);
 
-export function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit }: ModeProps & { onExit: () => void }) {
+export function Puzzle({ st, update, cfg, lang, active, blocked, width, now, setHint, onExit }: ModeProps & { onExit: () => void }) {
   const [msg, setMsg] = useState<{ text: string; color: string } | null>(null);
   const today = localDay(now);
   const run: PuzzleRun | null = st.puzzle;
@@ -80,11 +80,12 @@ export function Puzzle({ st, update, lang, active, blocked, width, now, setHint,
   };
 
   const startPractice = () => {
-    if (st.energy < ECON.practiceCost) return setMsg({ text: t(lang, 'gm_poor_any'), color: 'yellow' });
+    const cost = price(cfg, ECON.practiceCost);
+    if (st.energy < cost) return setMsg({ text: t(lang, 'gm_poor_any'), color: 'yellow' });
     // Practice follows your level: the more you have solved, the harder it gets.
     const d = (Math.min(3, 1 + Math.floor(st.totals.puzzles / 4)) as Difficulty) || 1;
     update((s) => {
-      s.energy -= ECON.practiceCost;
+      s.energy -= cost;
       s.puzzle = newPuzzleRun(generatePuzzle((Date.now() ^ Math.imul(s.totals.puzzles + 7, 2654435761)) >>> 0, d), 'practice', Date.now());
     });
     setMsg(null);

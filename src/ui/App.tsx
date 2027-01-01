@@ -4,11 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { Box, Text, useApp, useStdout } from 'ink';
 import type { Config } from '../config.js';
-import { saveConfig } from '../config.js';
+import { relaxed, saveConfig } from '../config.js';
 import { applyEvents, sweep, type Signal } from '../engine/reducer.js';
 import { busySessions, pendingCards, recordNote, turnByKey, waitingNotes, type State } from '../engine/state.js';
 import { readNewEvents, rotateIfLarge, saveState, takeDeckRequest, takeQuitRequest } from '../engine/store.js';
-import { chooseMode, predictWait, MODES, type Mode } from '../engine/predict.js';
+import { chooseMode, modesFor, predictWait, type Mode } from '../engine/predict.js';
 import { ACHIEVEMENT_ENERGY, QUEST_ENERGY, recapDue, settleProgress, streak, track, weekKey, type ProgressEvent, type Recap } from '../engine/progress.js';
 import { addNote } from '../feedback.js';
 import type { Scope } from '../install.js';
@@ -16,7 +16,7 @@ import { normPath, within } from '../paths.js';
 import { errorCode } from '../fsutil.js';
 import { PANEL_MIN_COLS } from '../runtime.js';
 import { PIP_H, WithPip, pipFits } from './Pip.js';
-import { setAgents, t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
+import { setAgents, setResting, t, fmtDur, helpContent, pct, type Key, type Lang } from '../i18n.js';
 import { justUndone, Review } from './Review.js';
 import { Learn } from './Learn.js';
 import { Game } from './Game.js';
@@ -29,9 +29,9 @@ import { InputLine, Para, fit, newNoteId, useLine, useRefState, type ModeProps, 
 import { splitByWidth, wrapText } from '../text.js';
 import { Click, HintBar, KEY, guardTyping, pressKey, setMouseReporting, watchMouse } from './mouse.js';
 
-type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string };
+type Alert = { kind: 'done' | 'attention'; text: string; sub?: string; turn?: string; /** Done, but the tests fail. */ bad?: boolean };
 export type Toast = { text: string; color: string; kind: 'feedback' | 'reward' };
-type Overlay = 'welcome' | 'recap' | 'help' | null;
+type Overlay = 'welcome' | 'style' | 'recap' | 'help' | null;
 
 /** Changes folded from the event log are written to disk at most this often (the log can replay them). */
 const SAVE_EVERY_MS = 3000;
@@ -279,11 +279,51 @@ function Welcome({ lang, width, height, hooked, tools, other, cwd, inProject, tr
   );
 }
 
-function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) {
+/** The one question: what is the panel for, while Claude works? `at` is the marked answer (0: rest, the default). */
+function StyleQuestion({ lang, width, height, at, motion, onPick }: { lang: Lang; width: number; height: number; at: number; motion: boolean; onPick: (i: number) => void }) {
+  const answers: [Key, Key][] = [
+    ['style_relax', 'style_relax_d'],
+    ['style_review', 'style_review_d'],
+  ];
+  // Both answers must be readable in the shortest pane: Pip only comes along when there is room.
+  const need = 1 + answers.reduce((n, [, d]) => n + 2 + wrapText(t(lang, d), width - 4).length, 0) + PIP_H;
+  const ask = (w: number) => (
+    <>
+      <Para text={t(lang, 'style_ask')} width={w} bold />
+      <Para text={t(lang, 'style_later')} width={w} color="gray" />
+    </>
+  );
+  return (
+    <Box flexDirection="column" width={width}>
+      {need <= height ? (
+        <WithPip width={width} motion={motion} mood="smile">
+          {(w) => ask(w)}
+        </WithPip>
+      ) : (
+        ask(width)
+      )}
+      <Text> </Text>
+      {answers.map(([name, desc], i) => (
+        <Click key={name} flexDirection="column" marginBottom={1} onClick={() => onPick(i)}>
+          <Text>
+            <Text color="cyan">{i === at ? '▸ ' : '  '}</Text>
+            <Text color="cyan">{i + 1} </Text>
+            <Text bold={i === at}>{t(lang, name)}</Text>
+          </Text>
+          <Box marginLeft={4}>
+            <Para text={t(lang, desc)} width={width - 4} color="gray" />
+          </Box>
+        </Click>
+      ))}
+    </Box>
+  );
+}
+
+function RecapView({ r, lang, width, relax }: { r: Recap; lang: Lang; width: number; relax: boolean }) {
   const md = (d: string) => d.slice(5).replace('-', '/');
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, '0')}/${String(end.getDate()).padStart(2, '0')}`;
-  const verdict = r.files === 0 ? (r.learned > 0 ? 'rc_none' : 'rc_quiet') : (r.coverage ?? 0) >= 0.8 ? 'rc_hi' : (r.coverage ?? 0) >= 0.5 ? 'rc_mid' : 'rc_lo';
+  const verdict = relax && r.turns > 0 ? 'rc_rest' : r.files === 0 ? (r.learned > 0 ? 'rc_none' : 'rc_quiet') : (r.coverage ?? 0) >= 0.8 ? 'rc_hi' : (r.coverage ?? 0) >= 0.5 ? 'rc_mid' : 'rc_lo';
   return (
     <Box flexDirection="column" width={width}>
       <Text bold color="cyan">
@@ -291,8 +331,8 @@ function RecapView({ r, lang, width }: { r: Recap; lang: Lang; width: number }) 
       </Text>
       <Text> </Text>
       <Para text={t(lang, 'rc_turns', { n: r.turns, f: r.files })} width={width} />
-      {r.files > 0 ? <Para text={t(lang, 'rc_read', { r: r.read, p: pct(r.coverage) })} width={width} color={(r.coverage ?? 0) >= 0.5 ? 'green' : 'yellow'} /> : null}
-      <Para text={t(lang, 'rc_notes', { f: r.flagged, n: r.notes, l: r.learned })} width={width} />
+      {r.files > 0 && !relax ? <Para text={t(lang, 'rc_read', { r: r.read, p: pct(r.coverage) })} width={width} color={(r.coverage ?? 0) >= 0.5 ? 'green' : 'yellow'} /> : null}
+      {relax && r.flagged + r.notes + r.learned === 0 ? null : <Para text={t(lang, 'rc_notes', { f: r.flagged, n: r.notes, l: r.learned })} width={width} />}
       <Para text={t(lang, 'rc_days', { n: r.activeDays, xp: r.xp })} width={width} />
       <Text> </Text>
       <Para text={t(lang, verdict)} width={width} color="magenta" />
@@ -310,6 +350,9 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   narrowRef.current = cols < PANEL_MIN_COLS;
   const [cfg, setCfgState] = useState(initialCfg);
   const lang: Lang = cfg.lang === 'zh' || cfg.lang === 'en' ? cfg.lang : autoLang;
+  const relax = relaxed(cfg);
+  setResting(relax);
+  const modes = modesFor(cfg);
   const [st, setSt] = useState(initial);
   const ref = useRef(initial);
   const [now, setNow] = useState(Date.now());
@@ -328,7 +371,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const toastQueue = useRef<Toast[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [recap] = useState<Recap | null>(() => (initial.onboarded ? recapDue(initial) : null));
-  const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : recap ? 'recap' : null);
+  // Not asked yet what the panel is for (a new user after the welcome, everyone else once after updating).
+  const afterWelcome = (): Overlay => (cfgRef.current.style === '' ? 'style' : recap ? 'recap' : null);
+  const [overlay, setOverlay, overlayRef] = useRefState<Overlay>(!initial.onboarded ? 'welcome' : initialCfg.style === '' ? 'style' : recap ? 'recap' : null);
+  // Someone who has been reading the changes all along is offered that first; anyone else, a break.
+  const [answer, setAnswer, answerRef] = useRefState(initial.totals.reviewed + initial.totals.flagged >= 10 ? 1 : 0);
   const [hooked, setHooked] = useState(hookedAtStart ?? !setupHint);
   // Which of the coding agents here the setup keys hook up: `a` on the welcome screen goes through them.
   const [choices] = useState(() => (hookedIn.length ? [hookedIn] : toolChoices(found)));
@@ -359,6 +406,15 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   };
   const [hint, setHint] = useState('');
   const [focusTurn, setFocusTurn] = useState<string | null>(null);
+  const places = useRef(new Map<string, unknown>()).current;
+  // While you rest, the changes are a detour: where Enter on the one-line result took you from.
+  const cameFrom = useRef<Mode | null>(null);
+  useEffect(() => {
+    if (mode !== 'review') cameFrom.current = null;
+  }, [mode]);
+  /** The tab to go to when it is time to move on. */
+  const nextMode = (s: State, cwd?: string): Mode =>
+    (relaxed(cfgRef.current) && cameFrom.current) || chooseMode(s, cfgRef.current, predictWait(s.history, cwd));
   const note = useLine();
   /** Who the note being typed is for: whoever it was when the line opened, whatever starts or stops meanwhile. */
   const noteTo = useRef<ReturnType<typeof noteTarget>>({});
@@ -444,7 +500,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const update = (fn: (s: State) => void) => {
     const s = structuredClone(ref.current);
     fn(s);
-    const evs = settleProgress(s);
+    const evs = settleProgress(s, Date.now(), relaxed(cfgRef.current));
     commit(s);
     // After the caller's own feedback toast ("✓ +1⚡"), not before it.
     if (evs.length) setTimeout(() => { if (aliveRef.current) celebrate(evs); }, 0);
@@ -486,10 +542,13 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         setAlert(null);
         if (cfgRef.current.phoneFollow !== false) void phone.claudeStarted();
         // The phone tab is yours, like Me: a new turn does not take you away from it.
-        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== 'phone') go(chooseMode(s, cfgRef.current, predictWait(s.history, sig.cwd)));
+        // Resting, any tab but the changes is already a place to wait: you stay where you are.
+        const settled = relaxed(cfgRef.current) && m !== 'review';
+        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== 'phone' && !settled) go(nextMode(s, sig.cwd));
       } else if (sig.type === 'new_card') {
         // Review first: fresh changes pull you to the review tab, unless you are busy elsewhere.
-        if (autoRef.current && !typingRef.current && m !== 'review' && m !== 'me' && m !== 'phone' && !inFight(m, s)) go('review');
+        // (While you rest they wait on their tab and nothing moves.)
+        if (autoRef.current && !relaxed(cfgRef.current) && !typingRef.current && m !== 'review' && m !== 'me' && m !== 'phone' && !inFight(m, s)) go('review');
       } else if (sig.type === 'turn_done') {
         // The phone steps aside so the alert below is what you see.
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
@@ -506,7 +565,22 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
           setAlert({
             kind: 'attention',
             text: t(lang, 'stopped', { msg: sig.why ?? sig.err.replace(/_/g, ' ') }, sig.agent ?? 'claude'),
-            sub: waiting ? t(lang, 'done_pending', { n: waiting }) : undefined,
+            sub: waiting && !relaxed(cfgRef.current) ? t(lang, 'done_pending', { n: waiting }) : undefined,
+            turn: waiting ? sig.turn : undefined,
+          });
+          ring();
+          continue;
+        }
+        if (relaxed(cfgRef.current)) {
+          // One line on how it went; what changed is there for whoever wants to look.
+          const who = sig.agent ?? 'claude';
+          const worked = files || sig.pass || sig.fail || sig.coins > 0;
+          const how = files ? t(lang, 'rx_done', { n: files }, who) : t(lang, worked ? 'rx_done_none' : 'rx_done_chat', {}, who);
+          setAlert({
+            kind: 'done',
+            bad: sig.fail && !sig.pass,
+            text: how + (sig.pass ? t(lang, 'rx_pass') : sig.fail ? t(lang, 'rx_fail') : '') + (multi && dir ? t(lang, 'done_cwd', { dir }) : ''),
+            sub: sig.coins > 0 ? t(lang, 'done_coins', { n: sig.coins }) : undefined,
             turn: waiting ? sig.turn : undefined,
           });
           ring();
@@ -534,11 +608,13 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   useEffect(() => {
     if (daily > 0) {
       const sk = streak(ref.current).days;
-      showToast(sk > 0 ? t(lang, 'daily_streak', { n: daily, d: sk }) : t(lang, 'daily', { n: daily }), 'cyan');
+      // While you rest the gift of energy means nothing: only a streak is worth a word.
+      if (sk > 0) showToast(t(lang, 'daily_streak', { n: daily, d: sk }), 'cyan');
+      else if (!relaxed(cfgRef.current)) showToast(t(lang, 'daily', { n: daily }), 'cyan');
     }
     // Quietly bring progress up to date (first run of this version, a new day).
     const s = structuredClone(ref.current);
-    celebrate(settleProgress(s));
+    celebrate(settleProgress(s, Date.now(), relaxed(cfgRef.current)));
     commit(s);
     for (const text of [notice ?? []].flat()) if (text) pushToast({ text, color: 'yellow', kind: 'reward' });
     if (cfgRef.current.updateCheck && checkUpdate) {
@@ -600,7 +676,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       archived = target.totals.expired - before;
     }
     let evs: ProgressEvent[] = [];
-    if (s) evs = settleProgress(s);
+    if (s) evs = settleProgress(s, Date.now(), relaxed(cfgRef.current));
     // After a rotation the old log is gone and cannot be replayed: save right away.
     if (s) commit(s, !rotated && !archived);
     if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
@@ -618,10 +694,10 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         }
       }
     }
-    if (archived) showToast(t(lang, 'expired', { n: archived }), 'gray');
+    if (archived && !relaxed(cfgRef.current)) showToast(t(lang, 'expired', { n: archived }), 'gray');
     // Once per batch, even when catching up: changes nobody will ever see in the queue.
     const dropped = sigs.reduce((n, x) => n + (x.type === 'dropped' ? x.count : 0), 0);
-    if (dropped) pushToast({ text: t(lang, 'dropped', { n: dropped }), color: 'yellow', kind: 'reward' });
+    if (dropped && !relaxed(cfgRef.current)) pushToast({ text: t(lang, 'dropped', { n: dropped }), color: 'yellow', kind: 'reward' });
     if (evs.length) celebrate(evs);
     // `cowait learn` in another terminal made a deck: it becomes the current one here.
     const deck = takeDeckRequest();
@@ -658,7 +734,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       // Only if you are still on the review tab by then: never override a tab you picked yourself.
       const id = setTimeout(() => {
         if (!autoRef.current || modeRef.current !== 'review' || typingRef.current) return;
-        const next = chooseMode(ref.current, cfgRef.current, predictWait(ref.current.history));
+        const next = nextMode(ref.current);
         modeRef.current = next;
         setMode(next);
       }, justUndone() ? 8000 : 1500);
@@ -708,6 +784,16 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     update((s) => {
       s.onboarded = true;
     });
+    setOverlay(afterWelcome());
+  };
+
+  /** The answer to "while Claude works, I want to…": kept, and the panel goes where that takes you. */
+  const pickStyle = (i: number) => {
+    setCfg({ ...cfgRef.current, style: i ? 'review' : 'relax' });
+    const next = chooseMode(ref.current, cfgRef.current, predictWait(ref.current.history));
+    modeRef.current = next;
+    setHint('');
+    setMode(next);
     setOverlay(recap ? 'recap' : null);
   };
 
@@ -720,7 +806,7 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
 
   /** A tab clicked in the header: the same rules as Tab (text boxes and the welcome screen keep the keys). */
   const goMode = (m: Mode) => {
-    if (note.isOpen() || typingRef.current || overlayRef.current === 'welcome') return;
+    if (note.isOpen() || typingRef.current || overlayRef.current === 'welcome' || overlayRef.current === 'style') return;
     if (overlayRef.current === 'recap') closeRecap();
     else if (overlayRef.current === 'help') setOverlay(null);
     if (alertRef.current) setAlert(null);
@@ -794,10 +880,18 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       else if (key.escape || input === 'q') finishWelcome();
       return;
     }
+    if (overlay === 'style') {
+      if (input === '1' || input === '2') pickStyle(Number(input) - 1);
+      else if (key.return || key.escape) pickStyle(answerRef.current);
+      else if (key.upArrow || key.downArrow || input === 'j' || input === 'k' || key.tab) setAnswer(1 - answerRef.current);
+      else if (input === 'q') exit(); // not answered: asked again next time
+      return;
+    }
     if (overlay === 'recap') return closeRecap();
     if (alert) {
       if (key.return && alert.turn) {
         setFocusTurn(alert.turn);
+        if (modeRef.current !== 'review') cameFrom.current = modeRef.current;
         modeRef.current = 'review';
         setMode('review');
       }
@@ -809,10 +903,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
       return;
     }
     if (key.tab) {
-      const step = key.shift ? MODES.length - 1 : 1;
+      const all = modesFor(cfgRef.current);
+      const step = key.shift ? all.length - 1 : 1;
       setHint('');
       setMode((m) => {
-        const next = MODES[(MODES.indexOf(m) + step) % MODES.length];
+        const next = all[(all.indexOf(m) + step) % all.length];
         modeRef.current = next;
         return next;
       });
@@ -867,15 +962,17 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   const notesWaiting = waitingNotes(st).length;
   const sk = streak(st, now);
 
-  const tabText = MODES.map((m) => {
+  // While you rest the number of changes nobody has read is not your problem, so it is not shown.
+  const nag = relax ? 0 : pending;
+  const tabText = modes.map((m) => {
     const label = t(lang, m === 'review' ? 'mode_review' : m === 'game' ? 'mode_game' : m === 'learn' ? 'mode_learn' : m === 'phone' ? 'mode_phone' : 'mode_me');
-    return ` ${label}${m === 'review' && pending ? ` ${pending}` : ''} `;
+    return ` ${label}${m === 'review' && nag ? ` ${nag}` : ''} `;
   });
-  const tabs = MODES.map((m, i) => {
+  const tabs = modes.map((m, i) => {
     const on = m === mode && overlay !== 'help';
     return (
       <Click key={m} flexShrink={0} onClick={() => goMode(m)}>
-        <Text inverse={on} bold={on} color={on ? 'cyan' : m === 'review' && pending ? 'yellow' : 'gray'}>
+        <Text inverse={on} bold={on} color={on ? 'cyan' : m === 'review' && nag ? 'yellow' : 'gray'}>
           {tabText[i]}
         </Text>
       </Click>
@@ -892,7 +989,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
   // Short of room the switch shrinks to ⇄ (green while auto-switching), so it can still be clicked.
   const switchHint = fit([`${autoTag}Tab ⇄`, 'Tab ⇄', '⇄', ''], width - 2 - tabText.reduce((a, s) => a + stringWidth(s), 0));
   const noteOpen = note.value !== null;
-  const alertLines = alert ? 4 : 0;
+  // The welcome, the question and the recap answer to the same keys: what happened meanwhile is said after them.
+  const said = overlay === null || overlay === 'help' ? alert : null;
+  // In a narrow pane the end of the line ("but tests fail") is what matters: a second row if it takes one.
+  const saidRows = said ? wrapText(said.text, Math.min(width - 1, 80) - 4) : [];
+  const alertLines = said ? 3 + Math.min(2, saidRows.length) : 0;
   const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
   const footerLines = noteOpen ? 2 : Math.max(1, toastRows.length);
   // 3 header lines, the footer, and one spare row so the terminal never scrolls.
@@ -933,6 +1034,15 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
     setCfg,
     focusTurn,
     clearFocus: () => setFocusTurn(null),
+    places,
+    leave: relax
+      ? () => {
+          setHint('');
+          const next = nextMode(ref.current);
+          modeRef.current = next;
+          setMode(next);
+        }
+      : undefined,
   };
 
   const target = noteOpen ? noteTo.current : {};
@@ -945,6 +1055,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         ? t(lang, 'anykey')
         : overlay === 'welcome'
           ? t(lang, 'wl_mouse')
+          : overlay === 'style'
+            ? t(lang, 'style_keys')
           : typing
             ? hint
             : hint
@@ -980,7 +1092,8 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
           <Text>
             {notesWaiting ? <Text color="yellow">✎{notesWaiting} </Text> : null}
             {sk.days > 0 ? <Text color={sk.today ? 'yellow' : 'gray'}>🔥{sk.days} </Text> : null}
-            <Text color="yellow">⚡{st.energy}</Text> <Text color="yellow">💰{st.coins}</Text>
+            {relax ? null : <Text color="yellow">⚡{st.energy} </Text>}
+            <Text color="yellow">💰{st.coins}</Text>
           </Text>
         </Click>
       </Box>
@@ -997,25 +1110,27 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         ) : null}
       </Box>
       <Text color="gray">{rule}</Text>
-      {alert ? (
+      {said ? (
         <Click
           borderStyle="round"
-          borderColor={alert.kind === 'done' ? 'green' : 'yellow'}
+          borderColor={said.kind === 'done' && !said.bad ? 'green' : 'yellow'}
           paddingX={1}
           width={Math.min(width - 1, 80)}
           flexDirection="column"
           // With a text box open, Enter would send what you are typing: the click only closes the alert.
           onClick={() => (note.isOpen() || typingRef.current ? setAlert(null) : pressKey(KEY.enter))}
         >
-          <Text bold color={alert.kind === 'done' ? 'green' : 'yellow'} wrap="truncate-end">
-            {alert.text}
-          </Text>
+          {[saidRows[0], saidRows.slice(1).join('')].filter(Boolean).map((row) => (
+            <Text key={row} bold color={said.kind === 'done' && !said.bad ? 'green' : 'yellow'} wrap="truncate-end">
+              {row}
+            </Text>
+          ))}
           <Text color="gray" wrap="truncate-end">
             {fit(
               [
-                [alert.sub, t(lang, alert.turn ? 'alert_review' : 'anykey')],
-                [alert.sub, alert.turn ? t(lang, 'alert_review_short') : ''],
-                [alert.sub],
+                [said.sub, t(lang, said.turn ? (relax ? 'rx_look' : 'alert_review') : 'anykey')],
+                [said.sub, said.turn ? t(lang, relax ? 'rx_look_short' : 'alert_review_short') : ''],
+                [said.sub],
               ].map((xs) => xs.filter(Boolean).join(' · ')),
               Math.min(width - 1, 80) - 4,
             )}
@@ -1027,9 +1142,11 @@ export function App({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 
         <Box flexDirection="column" flexShrink={0}>
           {overlay === 'welcome' ? (
             <Welcome lang={lang} width={width - 1} height={bodyH} hooked={hooked} tools={tools} other={choices.length > 1 ? choices[(choice + 1) % choices.length] : undefined} cwd={cwd} inProject={inProject} trial={trial} motion={cfg.motion !== false} />
+          ) : overlay === 'style' ? (
+            <StyleQuestion lang={lang} width={width - 1} height={bodyH} at={answer} motion={cfg.motion !== false} onPick={pickStyle} />
           ) : overlay === 'recap' && recap ? (
             <Click onClick={() => pressKey(KEY.esc)}>
-              <RecapView r={recap} lang={lang} width={width - 1} />
+              <RecapView r={recap} lang={lang} width={width - 1} relax={relax} />
             </Click>
           ) : overlay === 'help' ? (
             <Click onClick={() => pressKey(KEY.esc)}>

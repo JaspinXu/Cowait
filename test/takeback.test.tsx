@@ -54,7 +54,7 @@ const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}\
 const ready = (): State => ({ ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] });
 
 type Panel = ReturnType<typeof renderSized>;
-const open = (cfg = {}, cols = 60, rows = 26, initial = ready()) => renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, autoMode: false, lang: 'en', ...cfg }} lang="en" initial={initial} daily={0} pollMs={30} />, cols, rows);
+const open = (cfg = {}, cols = 60, rows = 26, initial = ready()) => renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, autoMode: false, lang: 'en', ...cfg }} lang="en" initial={initial} daily={0} pollMs={30} />, cols, rows);
 const shows = async (app: Panel, text: string) => {
   const end = Date.now() + 4000;
   while (!app.lastFrame().includes(text) && Date.now() < end) await sleep(15);

@@ -65,7 +65,7 @@ describe('an AI deck being written', () => {
     process.env.ANTHROPIC_API_KEY = 'test-not-a-key';
     const st: State = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'phone', 'me'] };
     applyEvents(st, [{ t: Date.now(), k: 'tool', sid: 's', cwd: '/proj', tool: 'Edit', edit: { file: '/proj/a.ts', kind: 'edit', hunks: [{ old: 'a', new: 'b' }] } }]);
-    const cfg = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const, llm: 'anthropic' as const, autoMode: false };
+    const cfg = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const, llm: 'anthropic' as const, autoMode: false };
     const app = render(<App cfg={cfg} lang="en" initial={st} daily={0} pollMs={30} />);
     try {
       await sleep(80);
@@ -118,7 +118,7 @@ describe('a deck about Claude’s changes', () => {
     process.env.ANTHROPIC_API_KEY = 'test-not-a-key';
     const st: State = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'phone', 'me'] };
     applyEvents(st, [{ t: Date.now(), k: 'tool', sid: 's', cwd: '/proj', tool: 'Edit', edit: { file: '/proj/src/cart.js', kind: 'edit', hunks: [{ old: 'total', new: 'cartTotal' }] } }]);
-    const cfg = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const, llm: 'anthropic' as const, autoMode: false };
+    const cfg = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const, llm: 'anthropic' as const, autoMode: false };
     const app = render(<App cfg={cfg} lang="en" initial={st} daily={0} pollMs={30} />);
     try {
       await sleep(80);

@@ -67,12 +67,17 @@ describe('streak', () => {
     expect(streak(s, at(2026, 11, 4, 8))).toEqual({ days: 0, today: false });
   });
 
-  it('does not count a day of only playing or skimming', () => {
+  it('does not count a day of only skimming, or of a few cards', () => {
     const s = newState();
-    track(s, 'floor', at(2026, 11, 1));
     track(s, 'skimmed', at(2026, 11, 1));
     track(s, 'learned', at(2026, 11, 1), 4);
     expect(streak(s, at(2026, 11, 1)).days).toBe(0);
+  });
+
+  it.each(['floor', 'shift', 'sprint', 'puzzle', 'practice', 'reviewed'] as const)('counts a day on which you finished something: %s', (what) => {
+    const s = newState();
+    track(s, what, at(2026, 11, 1));
+    expect(streak(s, at(2026, 11, 1))).toEqual({ days: 1, today: true });
   });
 
   it('crosses month boundaries', () => {
@@ -105,6 +110,46 @@ describe('daily quests', () => {
       expect(['learn5', 'learn10']).toContain(ids[1]);
       expect(['puzzle', 'sprint', 'floors', 'shift']).toContain(ids[2]);
     }
+  });
+
+  it('never asks for code to be read while you rest, and is a different three from day to day', () => {
+    const seen = new Set<string>();
+    for (let d = 1; d <= 28; d++) {
+      const ids = questsFor(`2027-02-${String(d).padStart(2, '0')}`, true).map((q) => q.id);
+      expect(new Set(ids).size).toBe(3);
+      expect(ids.filter((id) => /review|turn/.test(id))).toEqual([]);
+      seen.add(ids.join());
+    }
+    expect(seen.size).toBeGreaterThan(3);
+  });
+
+  it('says so once when all three are done; switching how you use the panel does not pay for another three', () => {
+    const s = newState();
+    const now = at(2026, 11, 2);
+    settleProgress(s, now, true);
+    Object.assign(dayOf(s, now), { puzzle: 3, shifts: 1, learned: 10, floors: 2, sprints: 1, reviewed: 8, fullTurns: 1 });
+    expect(settleProgress(s, now, true).filter((e) => e.type === 'quests_all')).toHaveLength(1);
+    settleProgress(s, now, true); // what the quests themselves unlocked
+    const before = [s.energy, s.xp];
+    for (const relax of [false, true]) {
+      expect(settleProgress(s, now, relax).filter((e) => /quest/.test(e.type))).toEqual([]);
+      expect(questProgress(s, now, relax).every((q) => q.done)).toBe(true);
+    }
+    expect([s.energy, s.xp]).toEqual(before);
+    // The next day goes by the way you use it then.
+    const next = at(2026, 11, 3);
+    settleProgress(s, next);
+    expect(questProgress(s, next).map((q) => q.def.id)).toEqual(questsFor(localDay(next)).map((q) => q.id));
+  });
+
+  it('switching before anything is done changes the three; a day begun before 1.7 keeps its own', () => {
+    const s = newState();
+    const now = at(2026, 11, 2);
+    settleProgress(s, now, true);
+    expect(questProgress(s, now).map((q) => q.def.id)).toEqual(questsFor(localDay(now)).map((q) => q.id));
+    const first = questsFor(localDay(now))[0];
+    s.quests = { day: localDay(now), done: [first.id] };
+    expect(questProgress(s, now, true)[0]).toMatchObject({ def: { id: first.id }, done: true });
   });
 
   it('rewards a quest once, when it is reached', () => {

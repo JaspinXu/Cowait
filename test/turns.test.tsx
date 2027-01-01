@@ -77,7 +77,7 @@ describe('the empty review tab after an interrupted turn', () => {
   beforeEach(() => {
     tempHome();
   });
-  const cfgEn = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const };
+  const cfgEn = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const };
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   /** Nothing waits, so auto mode opened a game: go back to the review tab. */
   const reviewTab = async (app: { stdin: { write: (s: string) => void }; lastFrame: () => string | undefined }) => {
@@ -120,7 +120,7 @@ describe('a newer turn while you are reading', () => {
     const t = Date.now() - 5 * MIN;
     const s: State = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] };
     applyEvents(s, [prompt(t, 'first job'), edit(t + 1, '/p/reading.ts'), stop(t + 2)]);
-    const app = render(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={s} daily={0} pollMs={30} />);
+    const app = render(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' }} lang="en" initial={s} daily={0} pollMs={30} />);
     const until = async (check: () => boolean) => {
       for (const end = Date.now() + 3000; !check() && Date.now() < end; ) await new Promise((r) => setTimeout(r, 15));
     };
@@ -216,7 +216,7 @@ describe('a note on a file', () => {
     const home = tempHome();
     const t = Date.now();
     fs.writeFileSync(path.join(home, 'events.jsonl'), [prompt(t, 'fix it'), edit(t + 1, '/p/a.ts')].map((e) => JSON.stringify(e)).join('\n') + '\n');
-    const cfgEn = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const };
+    const cfgEn = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const };
     const s: State = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] };
     const app = render(<App cfg={cfgEn} lang="en" initial={s} daily={0} pollMs={30} />);
     const until = async (check: () => boolean) => {
@@ -244,7 +244,7 @@ describe('a full review queue in the panel', () => {
     const t = Date.now();
     const evs = [prompt(t, 'rename a symbol'), ...Array.from({ length: ECON.maxCards + 7 }, (_, i) => edit(t + i + 1, `/p/f${i}.ts`))];
     fs.writeFileSync(path.join(home, 'events.jsonl'), evs.map((e) => JSON.stringify(e)).join('\n') + '\n');
-    const cfgEn = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const };
+    const cfgEn = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const };
     const s: State = { ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] };
     const app = render(<App cfg={cfgEn} lang="en" initial={s} daily={0} pollMs={30} />);
     const end = Date.now() + 3000;

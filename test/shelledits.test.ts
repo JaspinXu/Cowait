@@ -382,7 +382,7 @@ describe('the review tab', () => {
       { t: t + 1500, k: 'tool', sid: 's', cwd: '/p', tool: 'Bash', edits: [{ file: '/p/notes.md', kind: 'shell', created: true, patch: [{ oldStart: 0, newStart: 1, lines: ["+mine, or the command's"] }] }] },
       { t: t + 2000, k: 'stop', sid: 's', cwd: '/p' },
     ]);
-    const app = render(React.createElement(App, { cfg: { ...DEFAULT_CONFIG, bell: false, lang: 'en' }, lang: 'en', initial: s, daily: 0, pollMs: 30 }));
+    const app = render(React.createElement(App, { cfg: { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' }, lang: 'en', initial: s, daily: 0, pollMs: 30 }));
     const until = async (ok: () => boolean) => {
       for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 30));
     };

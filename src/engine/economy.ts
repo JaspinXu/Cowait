@@ -1,11 +1,13 @@
 /**
  * Two currencies, earned in two different ways:
  *   ⚡ energy — earned by YOU doing something useful (reviewing Claude's changes, flashcards).
- *              Spent to start a game run. "Review first, then play."
+ *              Spent to start a game run, by those who chose to follow Claude's changes. While you
+ *              rest (the default, see `style` in config.ts) games cost nothing and ⚡ is not shown.
  *   💰 coins  — earned by Claude's OUTCOMES, never by waiting time: a turn that actually
  *              did work, and a bonus when tests pass. Spent on permanent game gear.
  * Rewarding outcomes instead of minutes means a 20-minute run that goes nowhere pays nothing extra.
  */
+import { relaxed, type Config } from '../config.js';
 import { dayOf, localDay, turnByKey, type CardStatus, type ReviewCard, type State } from './state.js';
 import { track } from './progress.js';
 
@@ -32,6 +34,9 @@ export const ECON = {
   /** A flashcard rated sooner than this after it appeared earns nothing. */
   minStudyMs: 1500,
 };
+
+/** What a game costs: nothing while you rest, energy you earned by reading when you follow the changes. */
+export const price = (cfg: Pick<Config, 'style'>, energy: number): number => (relaxed(cfg) ? 0 : energy);
 
 export function turnCoins(tools: number, pass: boolean): number {
   if (tools === 0) return 0; // a chat-only turn did no work

@@ -65,8 +65,8 @@ function open(home: string, cols: number, rows: number, initial: State, prepare 
   process.env.COWAIT_HOME = home;
   prepare();
   // The panel reads config.json as it runs: write the shot's settings there too.
-  saveConfig({ ...DEFAULT_CONFIG, lang: LANG, bell: false, ...cfg });
-  return renderSized(<App cfg={{ ...DEFAULT_CONFIG, lang: LANG, bell: false, ...cfg }} lang={LANG} initial={initial} daily={0} pollMs={50} />, cols, rows);
+  saveConfig({ ...DEFAULT_CONFIG, style: 'review', lang: LANG, bell: false, ...cfg }); // the film shows following the changes
+  return renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, lang: LANG, bell: false, ...cfg }} lang={LANG} initial={initial} daily={0} pollMs={50} />, cols, rows);
 }
 
 function claude(home: string) {

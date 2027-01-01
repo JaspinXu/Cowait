@@ -39,7 +39,7 @@ function mount(initial: State, now: number, size = { width: 60, height: 24 }) {
       <Game
         st={st}
         update={update}
-        cfg={{ ...DEFAULT_CONFIG, motion: false, lang: 'en' }}
+        cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, motion: false, lang: 'en' }}
         lang="en"
         active
         blocked={() => false}

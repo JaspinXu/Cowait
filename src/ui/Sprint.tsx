@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Text } from 'ink';
-import { ECON } from '../engine/economy.js';
+import { ECON, price } from '../engine/economy.js';
 import { track } from '../engine/progress.js';
 import {
   PB_MAX_WPM,
@@ -36,7 +36,7 @@ function noRecord(lang: Lang, d: Done): string {
  * paused), and the round lives in a ref: saving the whole panel state on each keystroke would
  * be wasteful, so it is written back when you pause or finish.
  */
-export function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, onExit }: ModeProps & { onExit: () => void }) {
+export function Sprint({ st, update, cfg, lang, active, blocked, width, setTyping, setHint, onExit }: ModeProps & { onExit: () => void }) {
   const resume = st.sprint && !st.sprint.done ? st.sprint : null;
   const ref = useRef<SprintRun | null>(resume);
   const [, render] = useState(0);
@@ -63,14 +63,15 @@ export function Sprint({ st, update, lang, active, blocked, width, setTyping, se
     [],
   );
 
+  const cost = price(cfg, ECON.sprintCost);
   const start = () => {
-    if (st.energy < ECON.sprintCost) return setMsg(t(lang, 'gm_poor_any'));
+    if (st.energy < cost) return setMsg(t(lang, 'gm_poor_any'));
     const fresh = linesFromChanges(st.review, 20);
     const fromChanges = fresh.length >= 3;
     const seed = (Date.now() ^ Math.imul(st.totals.sprints + 11, 2654435761)) >>> 0;
     ref.current = newSprint(seed, fromChanges ? fresh : SNIPPETS, 5, fromChanges ? 'changes' : 'builtin');
     update((s) => {
-      s.energy -= ECON.sprintCost;
+      s.energy -= cost;
       s.sprint = ref.current;
     });
     // Right away, not after the next render: a key typed in between must not reach the panel
@@ -220,7 +221,7 @@ export function Sprint({ st, update, lang, active, blocked, width, setTyping, se
       )}
       <Text> </Text>
       <Click onClick={() => pressKey(KEY.enter)}>
-        <Text bold color={st.energy >= ECON.sprintCost ? 'cyan' : 'gray'}>
+        <Text bold color={st.energy >= cost ? 'cyan' : 'gray'}>
           {t(lang, done ? 'sp_start_again' : 'sp_start', { c: ECON.sprintCost })}
         </Text>
       </Click>

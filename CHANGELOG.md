@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0 · 2027-01-01
+
+**Take a break: the panel is for resting first, and reading the changes is up to you**
+- **One question when you open it: while Claude works, do you want to take a break or follow what it changes?** A break is the default. After updating you are asked once too; change your mind in the first row of Me → Settings or with `cowait config style relax|review`.
+- **Taking a break:** when Claude starts, the panel goes back to the games by itself, and every game is free, as often as you like. What Claude changed waits on its tab without a number and without popping up.
+- **When Claude is done, one line says how it went:** "Claude is done: 3 files changed, tests pass". Enter shows what changed and Esc takes you back to where you were; any other key plays on. It says so, too, when the tests fail.
+- **Follow what it changes** is Cowait as it was: changes first, ⚡ for reading, games after.
+- **A day counts towards your streak when you finish anything here:** a game, 5 cards or one change. Games alone used not to count. While you take a break, none of the daily quests is about reading code.
+- **Friday Ship keeps your place:** leave in the middle of a scene, for another tab or the game list, and you come back to the same line. It used to start the scene over.
+- If Cowait is not connected to Claude Code yet, the games tab says how.
+
 ## 1.6.2 · 2026-12-25
 
 - **Fixed: what a command changed could be missing from the panel when git was slow.** If `git status` took between 2.2 and 2.5 seconds (a very large repository, a busy machine), the files a command had written were left out without a word. New in 1.6.0; if you are on 1.6.0 or 1.6.1, update.

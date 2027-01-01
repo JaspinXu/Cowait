@@ -1,8 +1,11 @@
-import type { Config } from '../config.js';
+import { relaxed, type Config } from '../config.js';
 import { busySessions, localDay, pendingCards, type State, type TurnRecord } from './state.js';
 
 export type Mode = 'review' | 'game' | 'learn' | 'phone' | 'me';
 export const MODES: Mode[] = ['review', 'game', 'learn', 'phone', 'me'];
+
+/** The tabs in order: what you came for is the first one. */
+export const modesFor = (cfg: Pick<Config, 'style'>): Mode[] => (relaxed(cfg) ? ['game', 'learn', 'phone', 'review', 'me'] : MODES);
 
 function median(xs: number[]): number {
   const a = [...xs].sort((x, y) => x - y);
@@ -37,11 +40,14 @@ export function predictWait(history: TurnRecord[], cwd?: string, elapsedMs = 0):
 
 /**
  * Auto mode: what fits this wait?
+ * Resting: always the games. What Claude changed waits on its tab and never comes forward by itself.
+ * Following the changes:
  *  - Claude's changes waiting for review always come first (review first, then play).
  *  - Claude waiting for you is no wait at all: review stays, and the next message is yours to write.
  *  - A short wait gets flashcards; a long one gets a game (if there is energy for it).
  */
 export function chooseMode(s: State, cfg: Config, predictedMs: number | null, now = Date.now()): Mode {
+  if (relaxed(cfg)) return 'game';
   if (pendingCards(s).length > 0) return 'review';
   // First run: show what Cowait is for (and how to hook it up) before offering a game.
   if (s.totals.turns === 0 && s.totals.cards === 0) return 'review';

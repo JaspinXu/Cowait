@@ -1064,7 +1064,7 @@ describe('the phone tab', () => {
 
   const open = async (cfg: Partial<Config>, lang: 'en' | 'zh' = 'en') => {
     app = renderSized(
-      <App cfg={{ ...DEFAULT_CONFIG, bell: false, autoMode: false, lang, ...cfg }} lang={lang} initial={{ ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] }} daily={0} pollMs={30} />,
+      <App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, autoMode: false, lang, ...cfg }} lang={lang} initial={{ ...newState(), onboarded: true, tips: ['review', 'game', 'learn', 'me'] }} daily={0} pollMs={30} />,
       60,
       26,
     );
@@ -1358,7 +1358,7 @@ describe('first steps', () => {
   });
 
   it('shows a tab its tip once, and any key puts it away for good', async () => {
-    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
     await until(() => app!.lastFrame().includes('New here?'));
     expect(app!.lastFrame()).toContain('Got it');
     app.stdin.write('x');
@@ -1367,7 +1367,7 @@ describe('first steps', () => {
   });
 
   it('a tip counts as seen when you click your way to another tab', async () => {
-    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
     setInjector((k) => app!.stdin.write(k));
     await until(() => app!.lastFrame().includes('New here?'));
     await clickOn(app!, ' Learn ');
@@ -1377,7 +1377,7 @@ describe('first steps', () => {
 
   it('the welcome screen can show the demo first, by key or by click', async () => {
     let asked = 0;
-    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={newState()} daily={0} pollMs={30} onDemo={() => asked++} />, 60, 26);
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' }} lang="en" initial={newState()} daily={0} pollMs={30} onDemo={() => asked++} />, 60, 26);
     setInjector((k) => app!.stdin.write(k));
     await until(() => app!.lastFrame().includes('See a demo first'));
     expect(widest(app!.lastFrame())).toBeLessThanOrEqual(60);

@@ -189,6 +189,7 @@ const S = {
     rv_last_running: '这一轮「{title}」还在进行，已经改的 {n} 个文件都处理了',
     rv_empty_wait: 'Claude 下次改代码，这里会按轮列出改了哪些文件。',
     rv_empty_keys: 'Tab 去玩或学 · m 给 Claude 留言',
+    rv_leave: 'Esc 回去',
     rv_setup: 'Cowait 还没接入 Claude Code。',
     rv_setup_cmd: '按 i 为当前项目接入，或者运行 {cmd} --project',
     rv_setup_then: '正在运行的 Claude Code 会自己加载。只想先看看效果：cowait demo',
@@ -200,7 +201,7 @@ const S = {
     me_streak_todo: '今天还没打卡',
     me_streak_kept: '今天已打卡',
     me_streak_best: '最长 {n} 天',
-    me_streak_zero: '审一个文件、刷 5 张卡或解出每日谜题，就算打卡',
+    me_streak_zero: '玩完一局、刷 5 张卡或看一个文件，就算打卡',
     me_quests: '今日任务',
     me_week: '本周 Claude 干活 {t} 轮，你看过 {p} 的改动',
     me_week_none: '本周 Claude 还没改过代码',
@@ -457,14 +458,36 @@ const S = {
     ph_press_failed: '手机没收到：Pane 还在投屏吗？',
     ph_dock_hint: '按 Enter 或点“显示”拿出来。打开“跟着 Claude”时，Claude 一开工它就自己回来。',
     ph_keys_hidden: 'Enter 显示 · r 摆回去 · x 关闭 · f 跟着 Claude',
-    wl_lead: '我是 Pip。Claude 写代码的时候，它改了什么，我给你摆好。',
-    wl_s1: '看',
-    wl_s1_d: '它改的每个文件：y 通过，n 写句话给它',
-    wl_s2: '玩',
-    wl_s2_d: '认真看改动、刷卡都有 ⚡，拿来玩游戏',
-    wl_s3: '回',
-    wl_s3_d: 'Claude 一干完，我就响铃叫你',
+    wl_lead: '我是 Pip。Claude 干活的时候，你来我这儿歇会儿。',
+    wl_s1: '玩',
+    wl_s1_d: '几个小游戏，随时能停，下次接着玩',
+    wl_s2: '回',
+    wl_s2_d: 'Claude 一干完我就响铃，一句话告诉你结果',
+    wl_s3: '看',
+    wl_s3_d: '想知道它改了什么，都给你摆好了',
     wl_mouse: '按键或者用鼠标点，都行',
+    gm_setup_hook: '还没接入 Claude：按 i 接入这个项目，它干完活就会叫你。',
+    gm_setup_home: '还没接入 Claude：到项目文件夹里运行 cowait，它干完活就会叫你。',
+    gm_setup_wait: '已接入。给 Claude 发条消息，它开工、干完，这里都会知道。',
+    style_ask: 'Claude 干活的时候，你想……',
+    style_relax: '歇会儿',
+    style_relax_d: '玩玩小游戏。它干完了，我用一句话告诉你；改了什么，想看再看。',
+    style_review: '顺便看改动',
+    style_review_d: '它边改你边看，不想要的一个键撤掉。认真看了攒 ⚡，拿来玩游戏。',
+    style_later: '以后想换，在「我 → 设置」里。',
+    style_keys: '1 / 2 选 · Enter 就选标着 ▸ 的',
+    set_style: 'Claude 干活时',
+    set_style_relax: '歇会儿',
+    set_style_review: '看改动',
+    rx_done: 'Claude 改好了，动了 {n} 个文件',
+    rx_done_none: 'Claude 干完了',
+    rx_done_chat: 'Claude 回你话了',
+    rx_pass: '，测试通过',
+    rx_fail: '，但测试没过',
+    rx_look: 'Enter 看看改了什么 · 其他键接着玩',
+    rx_look_short: 'Enter 看看',
+    me_week_rest: '本周 Claude 干活 {t} 轮，改了 {f} 个文件',
+    rc_rest: '上周的活 Claude 干了，你也歇到了。',
     wl_demo: '先看演示（假数据，按 q 回到这里）',
     wl_here_d: '只改{files}，随时能撤销',
     wl_tool: '改为接入 {tools}',
@@ -706,6 +729,7 @@ const S = {
     rv_last_running: 'This turn "{title}" is still going; {n} {n:file|files} so far, all handled',
     rv_empty_wait: "When Claude changes code, each turn's files show up here.",
     rv_empty_keys: 'Tab play or learn · m note to Claude',
+    rv_leave: 'Esc back',
     rv_setup: 'Cowait is not hooked into Claude Code yet.',
     rv_setup_cmd: 'Press i to hook up this project, or run {cmd} --project',
     rv_setup_then: 'Sessions already running pick it up by themselves. Just looking? Try: cowait demo',
@@ -716,7 +740,7 @@ const S = {
     me_streak_todo: 'not yet today',
     me_streak_kept: 'done today',
     me_streak_best: 'best {n}',
-    me_streak_zero: 'Read one change, study 5 cards or solve the daily puzzle to start a streak',
+    me_streak_zero: 'Finish a game, study 5 cards or read one change to start a streak',
     me_quests: "Today's quests",
     me_week: 'This week: {t} Claude {t:turn|turns} · {p} of changes read',
     me_week_none: 'No code changes from Claude this week yet',
@@ -967,14 +991,36 @@ const S = {
     ph_press_failed: 'The phone did not get it: is Pane still mirroring?',
     ph_dock_hint: 'Enter or Show brings it back. With Follow Claude on, it comes back by itself when Claude starts.',
     ph_keys_hidden: 'Enter show · r move back · x close · f follow Claude',
-    wl_lead: 'I’m Pip. While Claude writes code, I lay out what it changed.',
-    wl_s1: 'Read',
-    wl_s1_d: 'each file: y is fine, n tells Claude',
-    wl_s2: 'Play',
-    wl_s2_d: 'games cost ⚡, reading earns it',
-    wl_s3: 'Back',
-    wl_s3_d: 'I ring when Claude is done',
+    wl_lead: 'I’m Pip. While Claude works, take a break with me.',
+    wl_s1: 'Play',
+    wl_s1_d: 'small games you can stop any time',
+    wl_s2: 'Back',
+    wl_s2_d: 'I ring when Claude is done and say how it went',
+    wl_s3: 'Look',
+    wl_s3_d: 'what it changed is laid out, if you care to see',
     wl_mouse: 'Press a key or click a line',
+    gm_setup_hook: 'Not connected to Claude yet: press i to hook up this project, and it calls you when it is done.',
+    gm_setup_home: 'Not connected to Claude yet: run cowait in your project folder, and it calls you when it is done.',
+    gm_setup_wait: 'Connected. Send Claude a message: when it starts and when it is done, you will know here.',
+    style_ask: 'While Claude works, I want to…',
+    style_relax: 'take a break',
+    style_relax_d: 'Small games. When Claude is done I tell you in one line how it went; what it changed is there if you want to look.',
+    style_review: 'follow what it changes',
+    style_review_d: 'Read along as it edits and undo what you don’t want with one key. Reading earns ⚡, which pays for the games.',
+    style_later: 'Change it any time in Me → Settings.',
+    style_keys: '1 / 2 pick · Enter takes the one marked ▸',
+    set_style: 'While Claude works',
+    set_style_relax: 'take a break',
+    set_style_review: 'follow along',
+    rx_done: 'Claude is done: {n} {n:file|files} changed',
+    rx_done_none: 'Claude is done',
+    rx_done_chat: 'Claude has answered',
+    rx_pass: ', tests pass',
+    rx_fail: ', but tests fail',
+    rx_look: 'Enter to see it · any other key plays on',
+    rx_look_short: 'Enter to look',
+    me_week_rest: 'This week: {t} Claude {t:turn|turns}, {f} {f:file|files} changed',
+    rc_rest: 'Claude did the work, and you got your breaks.',
     wl_demo: 'See a demo first (made-up data, q comes back here)',
     wl_here_d: 'Only {files}, easy to undo',
     wl_tool: 'Hook up {tools} instead',
@@ -1048,6 +1094,106 @@ const S = {
 } as const;
 
 export type Key = keyof (typeof S)['zh'];
+export const KEYS = Object.keys(S.zh) as Key[];
+
+/**
+ * What some texts say instead while you rest (`style` in config.ts): nothing costs or earns ⚡, and nothing
+ * you did not look at is held against you. "+{n}⚡" is taken out of the others by itself (see t).
+ */
+const REST: Record<Lang, Partial<Record<Key, string>>> = {
+  zh: {
+    explain_wallet: '💰 金币：Claude 干活的每一轮 +3，测试通过 +10，拿来给捉虫地牢买装备',
+    auto_on: '自动切换：开（Claude 一开工就回到游戏）',
+    daily_streak: '☀ 又见面了 · 🔥 已连续 {d} 天',
+    gm_cost: '随时能玩',
+    gm_free_daily: '今天有新的',
+    gm_new: 'Enter 开新一局',
+    gm_overtime: 'o 加班模式（敌人更强）',
+    gm_victory: '🏆 通关！「栈溢出」被你修好了。',
+    sp_start: 'Enter 开始一轮',
+    sp_start_again: 'Enter 再来一轮',
+    tip_review: 'Claude 改了什么都在这，想看再看。不想要的按 x 撤掉，有话按 n 告诉 Claude，看完按 y 收起（底栏的按键也能点）。',
+    tip_game: '想玩哪个点哪个，随时能停，下次接着玩。Claude 干完会叫你。',
+    rv_keys: 'y 收起 · n 告诉 Claude · x 撤掉 · Y 整轮收起 · o 在编辑器里看 · ←→ 换文件 · ↑↓',
+    rv_keys_short: 'y 收起 · n 留言 · x 撤掉 · Y 整轮 · o 打开 · ←→',
+    rv_keys_min: 'y 收起 · n 留言 · x 撤掉 · ←→',
+    rv_empty_keys: 'Esc 回去 · m 给 Claude 留言',
+    rv_ok: '✓ 收起来了',
+    rv_ok_paid: '✓ 收起来了',
+    rv_skim: '✓ 收起来了',
+    rv_unseen: '✓ 收起来了',
+    rv_unread: '✓ 收起来了',
+    rv_unopened: '✓ 收起来了',
+    rv_opened_later: '✓ 收起来了',
+    rv_turn_all: '✓ 整轮收起来了',
+    rv_turn_some: '✓ 整轮收起来了',
+    rv_turn_none: '✓ 整轮收起来了',
+    rv_skip_all_ask: '再按一次 S 收起全部 {n} 个',
+    rv_skip_all_done: '收起了 {n} 个',
+    rv_undone_quick: '✗ 已撤掉 · 按 u 放回去',
+    rv_queued_quick: '✎ 已记下，会转给 Claude',
+    rv_flag_local_quick: '✎ 已标出，没转达：留言转达已关（我 → 设置）',
+    rv_empty: '✓ 都看完了',
+    rv_empty_first: 'Claude 还没改过东西',
+    fr_insight_on: '每个选项都标着会让哪个指标升、哪个降，放心选。',
+    fr_real: '现实里：今天 Claude 改了 {f} 个文件。',
+    fr_fixed_restart: '「周五上线」更新了：今天这班重新开始',
+    pz_menu_practice: 'p 练习一道',
+    ph_intro: 'Claude 干活时，手机画面就在手机页上（或面板旁边），用鼠标点、拖、滚轮刷；它一干完，手机自动收起，这里用一句话告诉你结果。',
+    ln_gained: '✓',
+    ln_quick: '翻得太快了，这张不算',
+    ln_repeat: '这张今天已经算过了',
+  },
+  en: {
+    explain_wallet: '💰 coins: +3 per working turn of Claude, +10 if tests pass; they buy Debug Dungeon gear',
+    auto_on: 'Auto-switch on (back to the games when Claude starts)',
+    daily_streak: '☀ Good to see you · 🔥 {d}-day streak',
+    gm_cost: 'any time',
+    gm_free_daily: 'new today',
+    gm_new: 'Enter new run',
+    gm_overtime: 'o overtime (tougher bugs)',
+    gm_victory: '🏆 You fixed the Stack Overflow!',
+    sp_start: 'Enter start a round',
+    sp_start_again: 'Enter another round',
+    tip_review: 'What Claude changed, if you feel like looking. x takes a change back, n tells Claude something, y puts the file away (the keys below are clickable too).',
+    tip_game: 'Click a game to start. Stop any time and go on where you left off; Claude calls you when it is done.',
+    rv_keys: 'y put away · n tell Claude · x undo it · Y whole turn · o editor · ←→ files · ↑↓',
+    rv_keys_short: 'y away · n note · x undo · Y turn · o open · ←→',
+    rv_keys_min: 'y away · n note · x undo · ←→',
+    rv_empty_keys: 'Esc back · m note to Claude',
+    rv_ok: '✓ put away',
+    rv_ok_paid: '✓ put away',
+    rv_skim: '✓ put away',
+    rv_unseen: '✓ put away',
+    rv_unread: '✓ put away',
+    rv_unopened: '✓ put away',
+    rv_opened_later: '✓ put away',
+    rv_turn_all: '✓ turn put away',
+    rv_turn_some: '✓ turn put away',
+    rv_turn_none: '✓ turn put away',
+    rv_skip_all_ask: 'Press S again to put all {n} away',
+    rv_skip_all_done: '{n} put away',
+    rv_undone_quick: '✗ Undone · u puts it back',
+    rv_queued_quick: '✎ Noted for Claude',
+    rv_flag_local_quick: '✎ Flagged, not sent: relay is off (Me → Settings)',
+    rv_empty: '✓ All seen',
+    rv_empty_first: 'Claude has not changed anything yet',
+    fr_insight_on: 'Each choice shows which meters go up and which go down.',
+    fr_real: 'Out here: Claude changed {f} {f:file|files} today.',
+    fr_fixed_restart: 'Friday Ship was updated: today’s shift starts over',
+    pz_menu_practice: 'p practice puzzle',
+    ph_intro: 'While Claude works, your phone sits on the phone tab (or beside the panel): click, drag and scroll it with the mouse. When Claude finishes, the phone steps aside and one line here says how it went.',
+    ln_gained: '✓',
+    ln_quick: 'too quick to count',
+    ln_repeat: 'this card already counted today',
+  },
+};
+
+let resting = false;
+/** Set by the panel: are the texts those for someone who came to rest? */
+export function setResting(on: boolean): void {
+  resting = on;
+}
 
 /**
  * The texts below are written for Claude. `now`: the agent of the session in front of you; `all`:
@@ -1067,13 +1213,13 @@ export function saidOf(text: string, agent: AgentId | null = who.all.length > 1 
 }
 
 /** Texts about the session in front of you; the rest (totals, settings, tips) are about every agent. */
-const ABOUT_NOW = /^(?:st_|done|attention|note_|delivered|installed_ok|wl_|rv_|stopped|hooks_)/;
+const ABOUT_NOW = /^(?:st_|done|rx_|attention|note_|delivered|installed_ok|wl_|rv_|stopped|hooks_)/;
 /** Texts about the `claude` command that writes AI flashcards, whatever agent you code with. */
 const ABOUT_CLI = /^ai_/;
 
 /** `agent`: whose session the text is about, when it is not the one in front of you. */
 export function t(lang: Lang, key: Key, vars: Record<string, string | number> = {}, agent?: AgentId): string {
-  const text: string = S[lang][key] ?? S.en[key];
+  const text: string = (resting ? (REST[lang][key] ?? (S[lang][key] ?? S.en[key]).replace(/ ?\+\{\w+\}⚡/g, '')) : S[lang][key]) ?? S.en[key];
   let s = ABOUT_CLI.test(key) ? text : agent || ABOUT_NOW.test(key) ? saidOf(text, agent ?? who.now) : saidOf(text);
   for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   // English counts: "{n:file|files}" is the first form when n is 1, else the second.
@@ -1104,6 +1250,7 @@ export function helpContent(lang: Lang, env: Record<string, string | undefined> 
 function helpText(lang: Lang, env: Record<string, string | undefined>): HelpContent {
   // Kept short on purpose: the whole page fits a 60×26 split pane.
   const sel = selectKey(env);
+  if (resting) return restHelp(lang, sel);
   if (lang === 'zh')
     return {
       intro: 'Claude 干完活或要你确认时，面板会响铃。',
@@ -1123,6 +1270,7 @@ function helpText(lang: Lang, env: Record<string, string | undefined>): HelpCont
           rows: [
             ['鼠标', `点按钮和卡片，滚轮翻，右键返回；按住 ${sel} 拖可以选中文字。`],
             ['m a q', '给 Claude 留言 · 自动切换页面 · 退出'],
+            ['歇会儿', '想换成先玩、改动想看再看：「我 → 设置」第一行。'],
           ],
         },
         {
@@ -1143,7 +1291,7 @@ function helpText(lang: Lang, env: Record<string, string | undefined>): HelpCont
           ['Review', "Each turn's files. y fine, n write Claude a line, x undo it, Y whole turn, o open in your editor. Only what you read counts."],
           ['Play', 'Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time.'],
           ['Learn', "Flashcards; t AI deck, g quiz on Claude's code."],
-          ['Phone', 'Your phone on (or beside) the panel while Claude works.'],
+          ['Phone', 'Your phone on the panel, or beside it.'],
           ['Me', 'Level, streak, quests, achievements, settings.'],
         ],
       },
@@ -1152,6 +1300,7 @@ function helpText(lang: Lang, env: Record<string, string | undefined>): HelpCont
         rows: [
           ['Mouse', `Click anything, wheel scrolls, right-click backs out. ${sel}+drag selects text.`],
           ['m a q', 'note to Claude · auto-switch tabs · quit'],
+          ['Break', 'Rather play first? Me → Settings, top row.'],
         ],
       },
       {
@@ -1159,6 +1308,58 @@ function helpText(lang: Lang, env: Record<string, string | undefined>): HelpCont
         rows: [
           ['⚡', 'From reviews, cards and quests; pays for games.'],
           ['💰', "Claude's results: +3 a turn, +10 if tests pass."],
+        ],
+      },
+    ],
+  };
+}
+
+function restHelp(lang: Lang, sel: string): HelpContent {
+  if (lang === 'zh')
+    return {
+      intro: '歇着就好。Claude 干完活或要你确认时，面板会响铃，用一句话告诉你。',
+      sections: [
+        {
+          title: '五个页面（Tab 切换，或直接点）',
+          rows: [
+            ['游戏', '周五上线、捉虫地牢、栈机谜题、代码速打，随时能停。'],
+            ['学习', '抽认卡。t 让 AI 出题，g 考 Claude 刚写的代码。'],
+            ['手机', '手机投到面板上（或旁边）刷，Claude 干完自动收起。'],
+            ['审阅', 'Claude 改了什么，想看再看。x 撤掉不想要的，n 写一句给它，y 收起，Esc 回去。'],
+            ['我', '等级、连续天数、今日任务、成就、设置。'],
+          ],
+        },
+        {
+          title: '随时可用',
+          rows: [
+            ['鼠标', `点按钮和卡片，滚轮翻，右键返回；按住 ${sel} 拖可以选中文字。`],
+            ['m a q', '给 Claude 留言 · 自动切换页面 · 退出'],
+            ['💰', 'Claude 干活 +3，测试通过 +10，给捉虫地牢买装备。'],
+            ['看改动', '想边等边看 Claude 改了什么：「我 → 设置」第一行。'],
+          ],
+        },
+      ],
+    };
+  return {
+    intro: 'Just rest. The panel rings when Claude finishes or needs you, and says it in one line.',
+    sections: [
+      {
+        title: 'Five tabs (Tab or click to switch)',
+        rows: [
+          ['Play', 'Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time.'],
+          ['Learn', "Flashcards; t AI deck, g quiz on Claude's code."],
+          ['Phone', 'Your phone on (or beside) the panel while Claude works.'],
+          ['Review', 'What Claude changed, if you like. x undo it, n write Claude a line, y put away, Esc back.'],
+          ['Me', 'Level, streak, quests, achievements, settings.'],
+        ],
+      },
+      {
+        title: 'Any time',
+        rows: [
+          ['Mouse', `Click anything, wheel scrolls, right-click backs out. ${sel}+drag selects text.`],
+          ['m a q', 'note to Claude · auto-switch tabs · quit'],
+          ['💰', 'Claude works +3, tests pass +10; buys Debug Dungeon gear.'],
+          ['Follow', 'Rather follow the changes as they come: Me → Settings.'],
         ],
       },
     ],

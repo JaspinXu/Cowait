@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Box, Text } from 'ink';
 import { ACHIEVEMENTS, weekKey, weekStats } from '../engine/progress.js';
 import { localDay } from '../engine/state.js';
-import type { Config } from '../config.js';
+import { relaxed, type Config } from '../config.js';
 import { appVersion } from '../runtime.js';
 import { saidOf, t, pct, type Key } from '../i18n.js';
 import stringWidth from 'string-width';
@@ -24,6 +24,7 @@ export function Me(props: ModeProps) {
 
   const onOff = (v: boolean) => t(lang, v ? 'on' : 'off');
   const toggles: Toggle[] = [
+    { key: 'style', label: 'set_style', value: (c) => t(lang, relaxed(c) ? 'set_style_relax' : 'set_style_review'), next: (c) => ({ ...c, style: relaxed(c) ? 'review' : 'relax' }) },
     { key: 'lang', label: 'set_lang', value: () => t(lang, 'set_lang_v'), next: (c) => ({ ...c, lang: lang === 'zh' ? 'en' : 'zh' }) },
     { key: 'bell', label: 'set_bell', value: (c) => onOff(c.bell), next: (c) => ({ ...c, bell: !c.bell }) },
     { key: 'autoMode', label: 'set_auto', value: (c) => onOff(c.autoMode), next: (c) => ({ ...c, autoMode: !c.autoMode }) },
@@ -137,10 +138,10 @@ export function Me(props: ModeProps) {
   const latest = [...unlocked].sort((a, b) => st.achievements[b.id] - st.achievements[a.id])[0];
   return (
     <Box flexDirection="column">
-      <Today st={st} lang={lang} width={w} now={now} />
+      <Today st={st} lang={lang} width={w} now={now} relax={relaxed(cfg)} />
       <Text> </Text>
       <Text color="gray" wrap="truncate-end">
-        {r.files > 0 ? t(lang, 'me_week', { t: r.turns, p: pct(r.coverage) }) : t(lang, 'me_week_none')}
+        {r.files === 0 ? t(lang, 'me_week_none') : relaxed(cfg) ? t(lang, 'me_week_rest', { t: r.turns, f: r.files }) : t(lang, 'me_week', { t: r.turns, p: pct(r.coverage) })}
       </Text>
       <Click onClick={() => pressKey('c')}>
         <Text wrap="truncate-end">

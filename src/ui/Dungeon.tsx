@@ -15,7 +15,7 @@ import {
   type PlayResult,
 } from '../game/engine.js';
 import { settleRun, snapshot } from '../game/meta.js';
-import { ECON } from '../engine/economy.js';
+import { ECON, price } from '../engine/economy.js';
 import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Bar, Para, useHint, type ModeProps, useKeys } from './common.js';
@@ -48,13 +48,14 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
       settleRun(s, before);
     });
 
+  const cost = price(cfg, cfg.runCost);
   const startRun = (overtime = false) => {
-    if (st.energy < cfg.runCost) {
+    if (st.energy < cost) {
       setMsg(t(lang, 'gm_poor'));
       return;
     }
     act((s) => {
-      s.energy -= cfg.runCost;
+      s.energy -= cost;
       s.game = newRun((Date.now() ^ Math.imul(s.totals.runs + 1, 2654435761)) >>> 0, s.relics, overtime);
       s.totals.runs++;
     });
@@ -321,7 +322,7 @@ export function Dungeon({ st, update, cfg, lang, active, blocked, width, height,
       <Text> </Text>
       <Box>
         <Click flexShrink={0} onClick={() => pressKey(KEY.enter)}>
-          <Text color={st.energy >= cfg.runCost ? 'cyan' : 'gray'} bold>
+          <Text color={st.energy >= cost ? 'cyan' : 'gray'} bold>
             {t(lang, 'gm_new', { c: cfg.runCost })}
           </Text>
         </Click>

@@ -124,7 +124,7 @@ function isCompiled() {
   return [typeof main3 === "string" ? main3 : "", import.meta.url, process.argv[1] ?? ""].some((p) => p && isBunfsPath(p));
 }
 function appVersion() {
-  if ("1.6.2") return "1.6.2";
+  if ("1.7.0") return "1.7.0";
   try {
     return JSON.parse(fs2.readFileSync(path2.join(packageRoot(), "package.json"), "utf8")).version;
   } catch {
@@ -466,7 +466,7 @@ function parseSetting(key2, raw) {
     }
     case "enum": {
       const lc = v.toLowerCase();
-      if (key2 === "phone" && (lc === "none" || lc === "")) return "";
+      if ((key2 === "phone" || key2 === "style") && (lc === "none" || lc === "")) return "";
       return rule.values.includes(lc) ? lc : void 0;
     }
     case "int": {
@@ -492,7 +492,7 @@ function loadConfig() {
     }
     const rule = SETTING_RULES[k];
     if (rule.kind === "enum") {
-      const ok2 = k === "phone" ? v === "" || v === "iphone" || v === "android" : rule.values.includes(v);
+      const ok2 = k === "phone" || k === "style" ? v === "" || v !== "none" && rule.values.includes(v) : rule.values.includes(v);
       if (!ok2) cfg[k] = def;
     } else if (rule.kind === "int") {
       if (!Number.isInteger(v) || v < rule.min || v > rule.max) cfg[k] = def;
@@ -506,7 +506,7 @@ function saveConfig(cfg) {
   if (readEdited(paths.config()).broken) fs4.copyFileSync(paths.config(), paths.config() + ".broken");
   writeJsonAtomic(paths.config(), cfg, true);
 }
-var DEFAULT_CONFIG, bool, SETTING_RULES;
+var DEFAULT_CONFIG, relaxed, bool, SETTING_RULES;
 var init_config = __esm({
   "src/config.ts"() {
     "use strict";
@@ -514,6 +514,7 @@ var init_config = __esm({
     init_fsutil();
     DEFAULT_CONFIG = {
       lang: "auto",
+      style: "",
       autoMode: true,
       runCost: 3,
       feedback: true,
@@ -531,9 +532,12 @@ var init_config = __esm({
       phoneFollow: true,
       editor: ""
     };
+    relaxed = (cfg) => cfg.style !== "review";
     bool = { kind: "bool" };
     SETTING_RULES = {
       lang: { kind: "enum", values: ["auto", "zh", "en"] },
+      // none: ask again when the panel opens
+      style: { kind: "enum", values: ["relax", "review", "none"] },
       autoMode: bool,
       runCost: { kind: "int", min: 0, max: 99 },
       feedback: bool,
@@ -779,6 +783,9 @@ function resolveLang(cfg) {
     return "en";
   }
 }
+function setResting(on) {
+  resting = on;
+}
 function setAgents(now, all) {
   who = { now, all: all.length ? all : [now] };
 }
@@ -788,7 +795,7 @@ function saidOf(text, agent = who.all.length > 1 ? null : who.all[0]) {
   return text.replace(/\b([Aa]) Claude(?= )/g, (_m, a) => `${a}${/^[AEIOU]/.test(name) ? "n" : ""} ${name}`).replace(/Claude Code/g, product).replace(/Claude/g, name);
 }
 function t(lang, key2, vars = {}, agent) {
-  const text = S[lang][key2] ?? S.en[key2];
+  const text = (resting ? REST[lang][key2] ?? (S[lang][key2] ?? S.en[key2]).replace(/ ?\+\{\w+\}⚡/g, "") : S[lang][key2]) ?? S.en[key2];
   let s = ABOUT_CLI.test(key2) ? text : agent || ABOUT_NOW.test(key2) ? saidOf(text, agent ?? who.now) : saidOf(text);
   for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
   return s.replace(/\{(\w+):([^{}|]*)\|([^{}]*)\}/g, (_m, k, one, many) => Number(vars[k]) === 1 ? one : many);
@@ -804,6 +811,7 @@ function helpContent(lang, env2 = process.env) {
 }
 function helpText(lang, env2) {
   const sel = selectKey(env2);
+  if (resting) return restHelp(lang, sel);
   if (lang === "zh")
     return {
       intro: "Claude \u5E72\u5B8C\u6D3B\u6216\u8981\u4F60\u786E\u8BA4\u65F6\uFF0C\u9762\u677F\u4F1A\u54CD\u94C3\u3002",
@@ -822,7 +830,8 @@ function helpText(lang, env2) {
           title: "\u968F\u65F6\u53EF\u7528",
           rows: [
             ["\u9F20\u6807", `\u70B9\u6309\u94AE\u548C\u5361\u7247\uFF0C\u6EDA\u8F6E\u7FFB\uFF0C\u53F3\u952E\u8FD4\u56DE\uFF1B\u6309\u4F4F ${sel} \u62D6\u53EF\u4EE5\u9009\u4E2D\u6587\u5B57\u3002`],
-            ["m a q", "\u7ED9 Claude \u7559\u8A00 \xB7 \u81EA\u52A8\u5207\u6362\u9875\u9762 \xB7 \u9000\u51FA"]
+            ["m a q", "\u7ED9 Claude \u7559\u8A00 \xB7 \u81EA\u52A8\u5207\u6362\u9875\u9762 \xB7 \u9000\u51FA"],
+            ["\u6B47\u4F1A\u513F", "\u60F3\u6362\u6210\u5148\u73A9\u3001\u6539\u52A8\u60F3\u770B\u518D\u770B\uFF1A\u300C\u6211 \u2192 \u8BBE\u7F6E\u300D\u7B2C\u4E00\u884C\u3002"]
           ]
         },
         {
@@ -843,7 +852,7 @@ function helpText(lang, env2) {
           ["Review", "Each turn's files. y fine, n write Claude a line, x undo it, Y whole turn, o open in your editor. Only what you read counts."],
           ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
           ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
-          ["Phone", "Your phone on (or beside) the panel while Claude works."],
+          ["Phone", "Your phone on the panel, or beside it."],
           ["Me", "Level, streak, quests, achievements, settings."]
         ]
       },
@@ -851,7 +860,8 @@ function helpText(lang, env2) {
         title: "Any time",
         rows: [
           ["Mouse", `Click anything, wheel scrolls, right-click backs out. ${sel}+drag selects text.`],
-          ["m a q", "note to Claude \xB7 auto-switch tabs \xB7 quit"]
+          ["m a q", "note to Claude \xB7 auto-switch tabs \xB7 quit"],
+          ["Break", "Rather play first? Me \u2192 Settings, top row."]
         ]
       },
       {
@@ -859,6 +869,57 @@ function helpText(lang, env2) {
         rows: [
           ["\u26A1", "From reviews, cards and quests; pays for games."],
           ["\u{1F4B0}", "Claude's results: +3 a turn, +10 if tests pass."]
+        ]
+      }
+    ]
+  };
+}
+function restHelp(lang, sel) {
+  if (lang === "zh")
+    return {
+      intro: "\u6B47\u7740\u5C31\u597D\u3002Claude \u5E72\u5B8C\u6D3B\u6216\u8981\u4F60\u786E\u8BA4\u65F6\uFF0C\u9762\u677F\u4F1A\u54CD\u94C3\uFF0C\u7528\u4E00\u53E5\u8BDD\u544A\u8BC9\u4F60\u3002",
+      sections: [
+        {
+          title: "\u4E94\u4E2A\u9875\u9762\uFF08Tab \u5207\u6362\uFF0C\u6216\u76F4\u63A5\u70B9\uFF09",
+          rows: [
+            ["\u6E38\u620F", "\u5468\u4E94\u4E0A\u7EBF\u3001\u6349\u866B\u5730\u7262\u3001\u6808\u673A\u8C1C\u9898\u3001\u4EE3\u7801\u901F\u6253\uFF0C\u968F\u65F6\u80FD\u505C\u3002"],
+            ["\u5B66\u4E60", "\u62BD\u8BA4\u5361\u3002t \u8BA9 AI \u51FA\u9898\uFF0Cg \u8003 Claude \u521A\u5199\u7684\u4EE3\u7801\u3002"],
+            ["\u624B\u673A", "\u624B\u673A\u6295\u5230\u9762\u677F\u4E0A\uFF08\u6216\u65C1\u8FB9\uFF09\u5237\uFF0CClaude \u5E72\u5B8C\u81EA\u52A8\u6536\u8D77\u3002"],
+            ["\u5BA1\u9605", "Claude \u6539\u4E86\u4EC0\u4E48\uFF0C\u60F3\u770B\u518D\u770B\u3002x \u64A4\u6389\u4E0D\u60F3\u8981\u7684\uFF0Cn \u5199\u4E00\u53E5\u7ED9\u5B83\uFF0Cy \u6536\u8D77\uFF0CEsc \u56DE\u53BB\u3002"],
+            ["\u6211", "\u7B49\u7EA7\u3001\u8FDE\u7EED\u5929\u6570\u3001\u4ECA\u65E5\u4EFB\u52A1\u3001\u6210\u5C31\u3001\u8BBE\u7F6E\u3002"]
+          ]
+        },
+        {
+          title: "\u968F\u65F6\u53EF\u7528",
+          rows: [
+            ["\u9F20\u6807", `\u70B9\u6309\u94AE\u548C\u5361\u7247\uFF0C\u6EDA\u8F6E\u7FFB\uFF0C\u53F3\u952E\u8FD4\u56DE\uFF1B\u6309\u4F4F ${sel} \u62D6\u53EF\u4EE5\u9009\u4E2D\u6587\u5B57\u3002`],
+            ["m a q", "\u7ED9 Claude \u7559\u8A00 \xB7 \u81EA\u52A8\u5207\u6362\u9875\u9762 \xB7 \u9000\u51FA"],
+            ["\u{1F4B0}", "Claude \u5E72\u6D3B +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7 +10\uFF0C\u7ED9\u6349\u866B\u5730\u7262\u4E70\u88C5\u5907\u3002"],
+            ["\u770B\u6539\u52A8", "\u60F3\u8FB9\u7B49\u8FB9\u770B Claude \u6539\u4E86\u4EC0\u4E48\uFF1A\u300C\u6211 \u2192 \u8BBE\u7F6E\u300D\u7B2C\u4E00\u884C\u3002"]
+          ]
+        }
+      ]
+    };
+  return {
+    intro: "Just rest. The panel rings when Claude finishes or needs you, and says it in one line.",
+    sections: [
+      {
+        title: "Five tabs (Tab or click to switch)",
+        rows: [
+          ["Play", "Friday Ship, Debug Dungeon, Stack Puzzle, Code Sprint. Stop any time."],
+          ["Learn", "Flashcards; t AI deck, g quiz on Claude's code."],
+          ["Phone", "Your phone on (or beside) the panel while Claude works."],
+          ["Review", "What Claude changed, if you like. x undo it, n write Claude a line, y put away, Esc back."],
+          ["Me", "Level, streak, quests, achievements, settings."]
+        ]
+      },
+      {
+        title: "Any time",
+        rows: [
+          ["Mouse", `Click anything, wheel scrolls, right-click backs out. ${sel}+drag selects text.`],
+          ["m a q", "note to Claude \xB7 auto-switch tabs \xB7 quit"],
+          ["\u{1F4B0}", "Claude works +3, tests pass +10; buys Debug Dungeon gear."],
+          ["Follow", "Rather follow the changes as they come: Me \u2192 Settings."]
         ]
       }
     ]
@@ -884,7 +945,7 @@ function fmtAgo(ms, lang) {
 function pct(x) {
   return x === null ? "\u2014" : `${Math.round(x * 100)}%`;
 }
-var S, who, ABOUT_NOW, ABOUT_CLI;
+var S, KEYS, REST, resting, who, ABOUT_NOW, ABOUT_CLI;
 var init_i18n = __esm({
   "src/i18n.ts"() {
     "use strict";
@@ -1064,6 +1125,7 @@ var init_i18n = __esm({
         rv_last_running: "\u8FD9\u4E00\u8F6E\u300C{title}\u300D\u8FD8\u5728\u8FDB\u884C\uFF0C\u5DF2\u7ECF\u6539\u7684 {n} \u4E2A\u6587\u4EF6\u90FD\u5904\u7406\u4E86",
         rv_empty_wait: "Claude \u4E0B\u6B21\u6539\u4EE3\u7801\uFF0C\u8FD9\u91CC\u4F1A\u6309\u8F6E\u5217\u51FA\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\u3002",
         rv_empty_keys: "Tab \u53BB\u73A9\u6216\u5B66 \xB7 m \u7ED9 Claude \u7559\u8A00",
+        rv_leave: "Esc \u56DE\u53BB",
         rv_setup: "Cowait \u8FD8\u6CA1\u63A5\u5165 Claude Code\u3002",
         rv_setup_cmd: "\u6309 i \u4E3A\u5F53\u524D\u9879\u76EE\u63A5\u5165\uFF0C\u6216\u8005\u8FD0\u884C {cmd} --project",
         rv_setup_then: "\u6B63\u5728\u8FD0\u884C\u7684 Claude Code \u4F1A\u81EA\u5DF1\u52A0\u8F7D\u3002\u53EA\u60F3\u5148\u770B\u770B\u6548\u679C\uFF1Acowait demo",
@@ -1075,7 +1137,7 @@ var init_i18n = __esm({
         me_streak_todo: "\u4ECA\u5929\u8FD8\u6CA1\u6253\u5361",
         me_streak_kept: "\u4ECA\u5929\u5DF2\u6253\u5361",
         me_streak_best: "\u6700\u957F {n} \u5929",
-        me_streak_zero: "\u5BA1\u4E00\u4E2A\u6587\u4EF6\u3001\u5237 5 \u5F20\u5361\u6216\u89E3\u51FA\u6BCF\u65E5\u8C1C\u9898\uFF0C\u5C31\u7B97\u6253\u5361",
+        me_streak_zero: "\u73A9\u5B8C\u4E00\u5C40\u3001\u5237 5 \u5F20\u5361\u6216\u770B\u4E00\u4E2A\u6587\u4EF6\uFF0C\u5C31\u7B97\u6253\u5361",
         me_quests: "\u4ECA\u65E5\u4EFB\u52A1",
         me_week: "\u672C\u5468 Claude \u5E72\u6D3B {t} \u8F6E\uFF0C\u4F60\u770B\u8FC7 {p} \u7684\u6539\u52A8",
         me_week_none: "\u672C\u5468 Claude \u8FD8\u6CA1\u6539\u8FC7\u4EE3\u7801",
@@ -1331,14 +1393,36 @@ var init_i18n = __esm({
         ph_press_failed: "\u624B\u673A\u6CA1\u6536\u5230\uFF1APane \u8FD8\u5728\u6295\u5C4F\u5417\uFF1F",
         ph_dock_hint: "\u6309 Enter \u6216\u70B9\u201C\u663E\u793A\u201D\u62FF\u51FA\u6765\u3002\u6253\u5F00\u201C\u8DDF\u7740 Claude\u201D\u65F6\uFF0CClaude \u4E00\u5F00\u5DE5\u5B83\u5C31\u81EA\u5DF1\u56DE\u6765\u3002",
         ph_keys_hidden: "Enter \u663E\u793A \xB7 r \u6446\u56DE\u53BB \xB7 x \u5173\u95ED \xB7 f \u8DDF\u7740 Claude",
-        wl_lead: "\u6211\u662F Pip\u3002Claude \u5199\u4EE3\u7801\u7684\u65F6\u5019\uFF0C\u5B83\u6539\u4E86\u4EC0\u4E48\uFF0C\u6211\u7ED9\u4F60\u6446\u597D\u3002",
-        wl_s1: "\u770B",
-        wl_s1_d: "\u5B83\u6539\u7684\u6BCF\u4E2A\u6587\u4EF6\uFF1Ay \u901A\u8FC7\uFF0Cn \u5199\u53E5\u8BDD\u7ED9\u5B83",
-        wl_s2: "\u73A9",
-        wl_s2_d: "\u8BA4\u771F\u770B\u6539\u52A8\u3001\u5237\u5361\u90FD\u6709 \u26A1\uFF0C\u62FF\u6765\u73A9\u6E38\u620F",
-        wl_s3: "\u56DE",
-        wl_s3_d: "Claude \u4E00\u5E72\u5B8C\uFF0C\u6211\u5C31\u54CD\u94C3\u53EB\u4F60",
+        wl_lead: "\u6211\u662F Pip\u3002Claude \u5E72\u6D3B\u7684\u65F6\u5019\uFF0C\u4F60\u6765\u6211\u8FD9\u513F\u6B47\u4F1A\u513F\u3002",
+        wl_s1: "\u73A9",
+        wl_s1_d: "\u51E0\u4E2A\u5C0F\u6E38\u620F\uFF0C\u968F\u65F6\u80FD\u505C\uFF0C\u4E0B\u6B21\u63A5\u7740\u73A9",
+        wl_s2: "\u56DE",
+        wl_s2_d: "Claude \u4E00\u5E72\u5B8C\u6211\u5C31\u54CD\u94C3\uFF0C\u4E00\u53E5\u8BDD\u544A\u8BC9\u4F60\u7ED3\u679C",
+        wl_s3: "\u770B",
+        wl_s3_d: "\u60F3\u77E5\u9053\u5B83\u6539\u4E86\u4EC0\u4E48\uFF0C\u90FD\u7ED9\u4F60\u6446\u597D\u4E86",
         wl_mouse: "\u6309\u952E\u6216\u8005\u7528\u9F20\u6807\u70B9\uFF0C\u90FD\u884C",
+        gm_setup_hook: "\u8FD8\u6CA1\u63A5\u5165 Claude\uFF1A\u6309 i \u63A5\u5165\u8FD9\u4E2A\u9879\u76EE\uFF0C\u5B83\u5E72\u5B8C\u6D3B\u5C31\u4F1A\u53EB\u4F60\u3002",
+        gm_setup_home: "\u8FD8\u6CA1\u63A5\u5165 Claude\uFF1A\u5230\u9879\u76EE\u6587\u4EF6\u5939\u91CC\u8FD0\u884C cowait\uFF0C\u5B83\u5E72\u5B8C\u6D3B\u5C31\u4F1A\u53EB\u4F60\u3002",
+        gm_setup_wait: "\u5DF2\u63A5\u5165\u3002\u7ED9 Claude \u53D1\u6761\u6D88\u606F\uFF0C\u5B83\u5F00\u5DE5\u3001\u5E72\u5B8C\uFF0C\u8FD9\u91CC\u90FD\u4F1A\u77E5\u9053\u3002",
+        style_ask: "Claude \u5E72\u6D3B\u7684\u65F6\u5019\uFF0C\u4F60\u60F3\u2026\u2026",
+        style_relax: "\u6B47\u4F1A\u513F",
+        style_relax_d: "\u73A9\u73A9\u5C0F\u6E38\u620F\u3002\u5B83\u5E72\u5B8C\u4E86\uFF0C\u6211\u7528\u4E00\u53E5\u8BDD\u544A\u8BC9\u4F60\uFF1B\u6539\u4E86\u4EC0\u4E48\uFF0C\u60F3\u770B\u518D\u770B\u3002",
+        style_review: "\u987A\u4FBF\u770B\u6539\u52A8",
+        style_review_d: "\u5B83\u8FB9\u6539\u4F60\u8FB9\u770B\uFF0C\u4E0D\u60F3\u8981\u7684\u4E00\u4E2A\u952E\u64A4\u6389\u3002\u8BA4\u771F\u770B\u4E86\u6512 \u26A1\uFF0C\u62FF\u6765\u73A9\u6E38\u620F\u3002",
+        style_later: "\u4EE5\u540E\u60F3\u6362\uFF0C\u5728\u300C\u6211 \u2192 \u8BBE\u7F6E\u300D\u91CC\u3002",
+        style_keys: "1 / 2 \u9009 \xB7 Enter \u5C31\u9009\u6807\u7740 \u25B8 \u7684",
+        set_style: "Claude \u5E72\u6D3B\u65F6",
+        set_style_relax: "\u6B47\u4F1A\u513F",
+        set_style_review: "\u770B\u6539\u52A8",
+        rx_done: "Claude \u6539\u597D\u4E86\uFF0C\u52A8\u4E86 {n} \u4E2A\u6587\u4EF6",
+        rx_done_none: "Claude \u5E72\u5B8C\u4E86",
+        rx_done_chat: "Claude \u56DE\u4F60\u8BDD\u4E86",
+        rx_pass: "\uFF0C\u6D4B\u8BD5\u901A\u8FC7",
+        rx_fail: "\uFF0C\u4F46\u6D4B\u8BD5\u6CA1\u8FC7",
+        rx_look: "Enter \u770B\u770B\u6539\u4E86\u4EC0\u4E48 \xB7 \u5176\u4ED6\u952E\u63A5\u7740\u73A9",
+        rx_look_short: "Enter \u770B\u770B",
+        me_week_rest: "\u672C\u5468 Claude \u5E72\u6D3B {t} \u8F6E\uFF0C\u6539\u4E86 {f} \u4E2A\u6587\u4EF6",
+        rc_rest: "\u4E0A\u5468\u7684\u6D3B Claude \u5E72\u4E86\uFF0C\u4F60\u4E5F\u6B47\u5230\u4E86\u3002",
         wl_demo: "\u5148\u770B\u6F14\u793A\uFF08\u5047\u6570\u636E\uFF0C\u6309 q \u56DE\u5230\u8FD9\u91CC\uFF09",
         wl_here_d: "\u53EA\u6539{files}\uFF0C\u968F\u65F6\u80FD\u64A4\u9500",
         wl_tool: "\u6539\u4E3A\u63A5\u5165 {tools}",
@@ -1580,6 +1664,7 @@ var init_i18n = __esm({
         rv_last_running: 'This turn "{title}" is still going; {n} {n:file|files} so far, all handled',
         rv_empty_wait: "When Claude changes code, each turn's files show up here.",
         rv_empty_keys: "Tab play or learn \xB7 m note to Claude",
+        rv_leave: "Esc back",
         rv_setup: "Cowait is not hooked into Claude Code yet.",
         rv_setup_cmd: "Press i to hook up this project, or run {cmd} --project",
         rv_setup_then: "Sessions already running pick it up by themselves. Just looking? Try: cowait demo",
@@ -1590,7 +1675,7 @@ var init_i18n = __esm({
         me_streak_todo: "not yet today",
         me_streak_kept: "done today",
         me_streak_best: "best {n}",
-        me_streak_zero: "Read one change, study 5 cards or solve the daily puzzle to start a streak",
+        me_streak_zero: "Finish a game, study 5 cards or read one change to start a streak",
         me_quests: "Today's quests",
         me_week: "This week: {t} Claude {t:turn|turns} \xB7 {p} of changes read",
         me_week_none: "No code changes from Claude this week yet",
@@ -1840,14 +1925,36 @@ var init_i18n = __esm({
         ph_press_failed: "The phone did not get it: is Pane still mirroring?",
         ph_dock_hint: "Enter or Show brings it back. With Follow Claude on, it comes back by itself when Claude starts.",
         ph_keys_hidden: "Enter show \xB7 r move back \xB7 x close \xB7 f follow Claude",
-        wl_lead: "I\u2019m Pip. While Claude writes code, I lay out what it changed.",
-        wl_s1: "Read",
-        wl_s1_d: "each file: y is fine, n tells Claude",
-        wl_s2: "Play",
-        wl_s2_d: "games cost \u26A1, reading earns it",
-        wl_s3: "Back",
-        wl_s3_d: "I ring when Claude is done",
+        wl_lead: "I\u2019m Pip. While Claude works, take a break with me.",
+        wl_s1: "Play",
+        wl_s1_d: "small games you can stop any time",
+        wl_s2: "Back",
+        wl_s2_d: "I ring when Claude is done and say how it went",
+        wl_s3: "Look",
+        wl_s3_d: "what it changed is laid out, if you care to see",
         wl_mouse: "Press a key or click a line",
+        gm_setup_hook: "Not connected to Claude yet: press i to hook up this project, and it calls you when it is done.",
+        gm_setup_home: "Not connected to Claude yet: run cowait in your project folder, and it calls you when it is done.",
+        gm_setup_wait: "Connected. Send Claude a message: when it starts and when it is done, you will know here.",
+        style_ask: "While Claude works, I want to\u2026",
+        style_relax: "take a break",
+        style_relax_d: "Small games. When Claude is done I tell you in one line how it went; what it changed is there if you want to look.",
+        style_review: "follow what it changes",
+        style_review_d: "Read along as it edits and undo what you don\u2019t want with one key. Reading earns \u26A1, which pays for the games.",
+        style_later: "Change it any time in Me \u2192 Settings.",
+        style_keys: "1 / 2 pick \xB7 Enter takes the one marked \u25B8",
+        set_style: "While Claude works",
+        set_style_relax: "take a break",
+        set_style_review: "follow along",
+        rx_done: "Claude is done: {n} {n:file|files} changed",
+        rx_done_none: "Claude is done",
+        rx_done_chat: "Claude has answered",
+        rx_pass: ", tests pass",
+        rx_fail: ", but tests fail",
+        rx_look: "Enter to see it \xB7 any other key plays on",
+        rx_look_short: "Enter to look",
+        me_week_rest: "This week: {t} Claude {t:turn|turns}, {f} {f:file|files} changed",
+        rc_rest: "Claude did the work, and you got your breaks.",
         wl_demo: "See a demo first (made-up data, q comes back here)",
         wl_here_d: "Only {files}, easy to undo",
         wl_tool: "Hook up {tools} instead",
@@ -1919,8 +2026,98 @@ var init_i18n = __esm({
         ph_path_notexe: "That is not an .exe file: choose Pane.exe itself"
       }
     };
+    KEYS = Object.keys(S.zh);
+    REST = {
+      zh: {
+        explain_wallet: "\u{1F4B0} \u91D1\u5E01\uFF1AClaude \u5E72\u6D3B\u7684\u6BCF\u4E00\u8F6E +3\uFF0C\u6D4B\u8BD5\u901A\u8FC7 +10\uFF0C\u62FF\u6765\u7ED9\u6349\u866B\u5730\u7262\u4E70\u88C5\u5907",
+        auto_on: "\u81EA\u52A8\u5207\u6362\uFF1A\u5F00\uFF08Claude \u4E00\u5F00\u5DE5\u5C31\u56DE\u5230\u6E38\u620F\uFF09",
+        daily_streak: "\u2600 \u53C8\u89C1\u9762\u4E86 \xB7 \u{1F525} \u5DF2\u8FDE\u7EED {d} \u5929",
+        gm_cost: "\u968F\u65F6\u80FD\u73A9",
+        gm_free_daily: "\u4ECA\u5929\u6709\u65B0\u7684",
+        gm_new: "Enter \u5F00\u65B0\u4E00\u5C40",
+        gm_overtime: "o \u52A0\u73ED\u6A21\u5F0F\uFF08\u654C\u4EBA\u66F4\u5F3A\uFF09",
+        gm_victory: "\u{1F3C6} \u901A\u5173\uFF01\u300C\u6808\u6EA2\u51FA\u300D\u88AB\u4F60\u4FEE\u597D\u4E86\u3002",
+        sp_start: "Enter \u5F00\u59CB\u4E00\u8F6E",
+        sp_start_again: "Enter \u518D\u6765\u4E00\u8F6E",
+        tip_review: "Claude \u6539\u4E86\u4EC0\u4E48\u90FD\u5728\u8FD9\uFF0C\u60F3\u770B\u518D\u770B\u3002\u4E0D\u60F3\u8981\u7684\u6309 x \u64A4\u6389\uFF0C\u6709\u8BDD\u6309 n \u544A\u8BC9 Claude\uFF0C\u770B\u5B8C\u6309 y \u6536\u8D77\uFF08\u5E95\u680F\u7684\u6309\u952E\u4E5F\u80FD\u70B9\uFF09\u3002",
+        tip_game: "\u60F3\u73A9\u54EA\u4E2A\u70B9\u54EA\u4E2A\uFF0C\u968F\u65F6\u80FD\u505C\uFF0C\u4E0B\u6B21\u63A5\u7740\u73A9\u3002Claude \u5E72\u5B8C\u4F1A\u53EB\u4F60\u3002",
+        rv_keys: "y \u6536\u8D77 \xB7 n \u544A\u8BC9 Claude \xB7 x \u64A4\u6389 \xB7 Y \u6574\u8F6E\u6536\u8D77 \xB7 o \u5728\u7F16\u8F91\u5668\u91CC\u770B \xB7 \u2190\u2192 \u6362\u6587\u4EF6 \xB7 \u2191\u2193",
+        rv_keys_short: "y \u6536\u8D77 \xB7 n \u7559\u8A00 \xB7 x \u64A4\u6389 \xB7 Y \u6574\u8F6E \xB7 o \u6253\u5F00 \xB7 \u2190\u2192",
+        rv_keys_min: "y \u6536\u8D77 \xB7 n \u7559\u8A00 \xB7 x \u64A4\u6389 \xB7 \u2190\u2192",
+        rv_empty_keys: "Esc \u56DE\u53BB \xB7 m \u7ED9 Claude \u7559\u8A00",
+        rv_ok: "\u2713 \u6536\u8D77\u6765\u4E86",
+        rv_ok_paid: "\u2713 \u6536\u8D77\u6765\u4E86",
+        rv_skim: "\u2713 \u6536\u8D77\u6765\u4E86",
+        rv_unseen: "\u2713 \u6536\u8D77\u6765\u4E86",
+        rv_unread: "\u2713 \u6536\u8D77\u6765\u4E86",
+        rv_unopened: "\u2713 \u6536\u8D77\u6765\u4E86",
+        rv_opened_later: "\u2713 \u6536\u8D77\u6765\u4E86",
+        rv_turn_all: "\u2713 \u6574\u8F6E\u6536\u8D77\u6765\u4E86",
+        rv_turn_some: "\u2713 \u6574\u8F6E\u6536\u8D77\u6765\u4E86",
+        rv_turn_none: "\u2713 \u6574\u8F6E\u6536\u8D77\u6765\u4E86",
+        rv_skip_all_ask: "\u518D\u6309\u4E00\u6B21 S \u6536\u8D77\u5168\u90E8 {n} \u4E2A",
+        rv_skip_all_done: "\u6536\u8D77\u4E86 {n} \u4E2A",
+        rv_undone_quick: "\u2717 \u5DF2\u64A4\u6389 \xB7 \u6309 u \u653E\u56DE\u53BB",
+        rv_queued_quick: "\u270E \u5DF2\u8BB0\u4E0B\uFF0C\u4F1A\u8F6C\u7ED9 Claude",
+        rv_flag_local_quick: "\u270E \u5DF2\u6807\u51FA\uFF0C\u6CA1\u8F6C\u8FBE\uFF1A\u7559\u8A00\u8F6C\u8FBE\u5DF2\u5173\uFF08\u6211 \u2192 \u8BBE\u7F6E\uFF09",
+        rv_empty: "\u2713 \u90FD\u770B\u5B8C\u4E86",
+        rv_empty_first: "Claude \u8FD8\u6CA1\u6539\u8FC7\u4E1C\u897F",
+        fr_insight_on: "\u6BCF\u4E2A\u9009\u9879\u90FD\u6807\u7740\u4F1A\u8BA9\u54EA\u4E2A\u6307\u6807\u5347\u3001\u54EA\u4E2A\u964D\uFF0C\u653E\u5FC3\u9009\u3002",
+        fr_real: "\u73B0\u5B9E\u91CC\uFF1A\u4ECA\u5929 Claude \u6539\u4E86 {f} \u4E2A\u6587\u4EF6\u3002",
+        fr_fixed_restart: "\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u66F4\u65B0\u4E86\uFF1A\u4ECA\u5929\u8FD9\u73ED\u91CD\u65B0\u5F00\u59CB",
+        pz_menu_practice: "p \u7EC3\u4E60\u4E00\u9053",
+        ph_intro: "Claude \u5E72\u6D3B\u65F6\uFF0C\u624B\u673A\u753B\u9762\u5C31\u5728\u624B\u673A\u9875\u4E0A\uFF08\u6216\u9762\u677F\u65C1\u8FB9\uFF09\uFF0C\u7528\u9F20\u6807\u70B9\u3001\u62D6\u3001\u6EDA\u8F6E\u5237\uFF1B\u5B83\u4E00\u5E72\u5B8C\uFF0C\u624B\u673A\u81EA\u52A8\u6536\u8D77\uFF0C\u8FD9\u91CC\u7528\u4E00\u53E5\u8BDD\u544A\u8BC9\u4F60\u7ED3\u679C\u3002",
+        ln_gained: "\u2713",
+        ln_quick: "\u7FFB\u5F97\u592A\u5FEB\u4E86\uFF0C\u8FD9\u5F20\u4E0D\u7B97",
+        ln_repeat: "\u8FD9\u5F20\u4ECA\u5929\u5DF2\u7ECF\u7B97\u8FC7\u4E86"
+      },
+      en: {
+        explain_wallet: "\u{1F4B0} coins: +3 per working turn of Claude, +10 if tests pass; they buy Debug Dungeon gear",
+        auto_on: "Auto-switch on (back to the games when Claude starts)",
+        daily_streak: "\u2600 Good to see you \xB7 \u{1F525} {d}-day streak",
+        gm_cost: "any time",
+        gm_free_daily: "new today",
+        gm_new: "Enter new run",
+        gm_overtime: "o overtime (tougher bugs)",
+        gm_victory: "\u{1F3C6} You fixed the Stack Overflow!",
+        sp_start: "Enter start a round",
+        sp_start_again: "Enter another round",
+        tip_review: "What Claude changed, if you feel like looking. x takes a change back, n tells Claude something, y puts the file away (the keys below are clickable too).",
+        tip_game: "Click a game to start. Stop any time and go on where you left off; Claude calls you when it is done.",
+        rv_keys: "y put away \xB7 n tell Claude \xB7 x undo it \xB7 Y whole turn \xB7 o editor \xB7 \u2190\u2192 files \xB7 \u2191\u2193",
+        rv_keys_short: "y away \xB7 n note \xB7 x undo \xB7 Y turn \xB7 o open \xB7 \u2190\u2192",
+        rv_keys_min: "y away \xB7 n note \xB7 x undo \xB7 \u2190\u2192",
+        rv_empty_keys: "Esc back \xB7 m note to Claude",
+        rv_ok: "\u2713 put away",
+        rv_ok_paid: "\u2713 put away",
+        rv_skim: "\u2713 put away",
+        rv_unseen: "\u2713 put away",
+        rv_unread: "\u2713 put away",
+        rv_unopened: "\u2713 put away",
+        rv_opened_later: "\u2713 put away",
+        rv_turn_all: "\u2713 turn put away",
+        rv_turn_some: "\u2713 turn put away",
+        rv_turn_none: "\u2713 turn put away",
+        rv_skip_all_ask: "Press S again to put all {n} away",
+        rv_skip_all_done: "{n} put away",
+        rv_undone_quick: "\u2717 Undone \xB7 u puts it back",
+        rv_queued_quick: "\u270E Noted for Claude",
+        rv_flag_local_quick: "\u270E Flagged, not sent: relay is off (Me \u2192 Settings)",
+        rv_empty: "\u2713 All seen",
+        rv_empty_first: "Claude has not changed anything yet",
+        fr_insight_on: "Each choice shows which meters go up and which go down.",
+        fr_real: "Out here: Claude changed {f} {f:file|files} today.",
+        fr_fixed_restart: "Friday Ship was updated: today\u2019s shift starts over",
+        pz_menu_practice: "p practice puzzle",
+        ph_intro: "While Claude works, your phone sits on the phone tab (or beside the panel): click, drag and scroll it with the mouse. When Claude finishes, the phone steps aside and one line here says how it went.",
+        ln_gained: "\u2713",
+        ln_quick: "too quick to count",
+        ln_repeat: "this card already counted today"
+      }
+    };
+    resting = false;
     who = { now: "claude", all: ["claude"] };
-    ABOUT_NOW = /^(?:st_|done|attention|note_|delivered|installed_ok|wl_|rv_|stopped|hooks_)/;
+    ABOUT_NOW = /^(?:st_|done|rx_|attention|note_|delivered|installed_ok|wl_|rv_|stopped|hooks_)/;
     ABOUT_CLI = /^ai_/;
   }
 });
@@ -3176,7 +3373,7 @@ function levelTitle(level) {
   return TITLES.find(([min]) => level >= min)[1];
 }
 function activeDay(d) {
-  return !!d && (d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0);
+  return !!d && (d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0 || d.practice + (d.shifts ?? 0) + d.sprints + d.floors > 0);
 }
 function shiftDay(day, by) {
   const [y, m, d] = day.split("-").map(Number);
@@ -3206,18 +3403,19 @@ function hash(str3) {
   for (let i = 0; i < str3.length; i++) h = Math.imul(h ^ str3.charCodeAt(i), 16777619);
   return h >>> 0;
 }
-function questsFor(day) {
+function questsFor(day, relax = false) {
   const h = hash(day);
+  if (relax) return [0, 1, 2].map((i) => QUESTS[["puzzle", "shift", "learn5", "floors", "sprint"][(h + i) % 5]]);
   const review = ["review3", "review8", "fullturn"][h % 3];
   const learn = ["learn5", "learn10"][(h >>> 3) % 2];
   const play = ["puzzle", "sprint", "floors", "shift"][(h >>> 5) % 4];
   return [QUESTS[review], QUESTS[learn], QUESTS[play]];
 }
-function questProgress(s, now = Date.now()) {
+function questProgress(s, now = Date.now(), relax = false) {
   const day = localDay(now);
   const d = s.days[day];
   const done = s.quests.day === day ? s.quests.done : [];
-  return questsFor(day).map((def) => ({ def, value: Math.min(def.goal, d ? def.metric(d) : 0), done: done.includes(def.id) }));
+  return questsFor(day, restingDay(s, day, relax)).map((def) => ({ def, value: Math.min(def.goal, d ? def.metric(d) : 0), done: done.includes(def.id) }));
 }
 function unlock(s, id, now = Date.now()) {
   if (s.achievements[id] || !ACHIEVEMENTS.some((a) => a.id === id)) return false;
@@ -3225,22 +3423,25 @@ function unlock(s, id, now = Date.now()) {
   s.energy += ACHIEVEMENT_ENERGY;
   return true;
 }
-function settleProgress(s, now = Date.now()) {
+function settleProgress(s, now = Date.now(), relax = false) {
   const out = [];
   const today = localDay(now);
   if (s.quests.day !== today) s.quests = { day: today, done: [] };
   const d = s.days[today];
   if (d) {
     const before = s.quests.done.length;
-    for (const q2 of questsFor(today)) {
+    const rest = restingDay(s, today, relax);
+    const mine = questsFor(today, rest);
+    for (const q2 of mine) {
       if (s.quests.done.includes(q2.id) || q2.metric(d) < q2.goal) continue;
       s.quests.done.push(q2.id);
+      s.quests.relax = rest;
       s.energy += QUEST_ENERGY;
       d.xp += XP.quest;
       s.xp += XP.quest;
       out.push({ type: "quest", id: q2.id, label: q2.label });
     }
-    if (before < 3 && s.quests.done.length === 3) out.push({ type: "quests_all" });
+    if (s.quests.done.length > before && mine.every((q2) => s.quests.done.includes(q2.id))) out.push({ type: "quests_all" });
   }
   const st = streak(s, now).days;
   if (st > s.bestStreak) s.bestStreak = st;
@@ -3288,7 +3489,7 @@ function recapDue(s, now = Date.now()) {
   const r = lastWeekRecap(s, now);
   return r.turns + r.read + r.learned > 0 ? r : null;
 }
-var l, XP, QUEST_ENERGY, ACHIEVEMENT_ENERGY, TITLES, QUESTS, read, ACHIEVEMENTS;
+var l, XP, QUEST_ENERGY, ACHIEVEMENT_ENERGY, TITLES, QUESTS, restingDay, read, ACHIEVEMENTS;
 var init_progress = __esm({
   "src/engine/progress.ts"() {
     "use strict";
@@ -3334,6 +3535,7 @@ var init_progress = __esm({
         { id: "shift", goal: 1, metric: (d) => d.shifts ?? 0, label: l("\u300C\u5468\u4E94\u4E0A\u7EBF\u300D\u4E0A\u5B8C\u4E00\u73ED", "Work one Friday Ship shift") }
       ].map((q2) => [q2.id, q2])
     );
+    restingDay = (s, day, relax) => s.quests.day === day && s.quests.done.length ? s.quests.relax === true : relax;
     read = (s) => s.totals.reviewed + s.totals.flagged;
     ACHIEVEMENTS = [
       { id: "first_review", name: l("\u7B2C\u4E00\u773C", "First Look"), desc: l("\u8BA4\u771F\u5BA1\u8FC7\u7B2C 1 \u4E2A\u6587\u4EF6", "Read your first changed file"), test: (s) => read(s) >= 1 },
@@ -3483,10 +3685,11 @@ function grantDaily(s, now) {
   s.energy += ECON.dailyBonus;
   return ECON.dailyBonus;
 }
-var ECON;
+var ECON, price;
 var init_economy = __esm({
   "src/engine/economy.ts"() {
     "use strict";
+    init_config();
     init_state();
     init_progress();
     ECON = {
@@ -3510,6 +3713,7 @@ var init_economy = __esm({
       /** A flashcard rated sooner than this after it appeared earns nothing. */
       minStudyMs: 1500
     };
+    price = (cfg, energy) => relaxed(cfg) ? 0 : energy;
   }
 });
 
@@ -24947,6 +25151,7 @@ function predictWait(history, cwd2, elapsedMs = 0) {
   return longer.length ? median(longer) : null;
 }
 function chooseMode(s, cfg, predictedMs, now = Date.now()) {
+  if (relaxed(cfg)) return "game";
   if (pendingCards(s).length > 0) return "review";
   if (s.totals.turns === 0 && s.totals.cards === 0) return "review";
   if (busySessions(s).length === 0) return "review";
@@ -24957,12 +25162,14 @@ function chooseMode(s, cfg, predictedMs, now = Date.now()) {
   const canPlay = s.game !== null && s.game.phase !== "dead" && s.game.phase !== "victory" || midWeek || freeShift || s.energy >= cfg.runCost;
   return canPlay ? "game" : "learn";
 }
-var MODES;
+var MODES, modesFor;
 var init_predict = __esm({
   "src/engine/predict.ts"() {
     "use strict";
+    init_config();
     init_state();
     MODES = ["review", "game", "learn", "phone", "me"];
+    modesFor = (cfg) => relaxed(cfg) ? ["game", "learn", "phone", "review", "me"] : MODES;
   }
 });
 
@@ -27015,12 +27222,12 @@ var init_mouse = __esm({
 });
 
 // src/ui/Today.tsx
-function Today({ st, lang, width, now }) {
+function Today({ st, lang, width, now, relax }) {
   const lv = levelInfo(st.xp);
   const sk = streak(st, now);
   const week = lastWeek(st, now);
   const names = t(lang, "me_weekdays").split(" ");
-  const quests = questProgress(st, now);
+  const quests = questProgress(st, now, relax);
   const head = t(lang, "me_level", { l: lv.level, title: levelTitle(lv.level)[lang] });
   const nums = `${lv.into}/${lv.need}`;
   const barW = Math.max(6, Math.min(24, width - stringWidth(head) - nums.length - 6));
@@ -27076,12 +27283,12 @@ function Today({ st, lang, width, now }) {
       ] })
     ] }),
     quests.map(({ def, value, done }) => {
-      const right = done ? `+${QUEST_ENERGY}\u26A1` : def.goal > 1 ? `${value}/${def.goal}` : "";
+      const right = done ? relax ? `+${XP.quest} XP` : `+${QUEST_ENERGY}\u26A1` : def.goal > 1 ? `${value}/${def.goal}` : "";
       const labelW = Math.max(10, width - 4 - 7);
       return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { wrap: "truncate-end", children: [
         /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: done ? "green" : "gray", children: done ? " \u2713 " : " \u25CB " }),
         /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: done ? "gray" : void 0, strikethrough: false, children: padTo(def.label[lang], labelW) }),
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: done ? "green" : "cyan", children: right.padStart(6) })
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: done ? "green" : "cyan", children: right.padStart(7) })
       ] }, def.id);
     })
   ] });
@@ -27256,7 +27463,7 @@ function Words({ row }) {
     row.text.slice(at)
   ] });
 }
-function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, setupCmd = "cowait install", setupNotes, demoKey, toast, setHint, focusTurn, clearFocus }) {
+function Review({ st, update, cfg, lang, active, blocked, width, height, now, busy, setTyping, setup, setupCmd = "cowait install", setupNotes, demoKey, toast, setHint, focusTurn, clearFocus, leave }) {
   const groups = (0, import_react32.useMemo)(() => reviewGroups(st), [st.review, st.turns]);
   const flat = (0, import_react32.useMemo)(() => groups.flatMap((g) => g.pending), [groups]);
   const [sel, setSel, selRef] = useRefState(null);
@@ -27655,6 +27862,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
         else if (scrolled !== null) setScroll(Math.max(0, Math.min(maxScroll, scrolled)));
         return;
       }
+      if (key2.escape) return leave?.();
       if (input === "u") return putBack();
       if (!card2) return;
       if (input === "S") return skipAll();
@@ -27682,7 +27890,8 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
     if (!why.pick && c.created) return "rv_undo_created";
     return cfg.feedback ? "rv_undo_keys" : "rv_undo_keys_local";
   };
-  const hint2 = undoing ? t(lang, undoHint(undoing), { k: choices.length > 1 ? `1\u2013${choices.length}` : choices.length || "\u2013" }) : !card2 ? t(lang, "rv_empty_keys") : line.value !== null ? t(lang, cfg.feedback && noteCard.current?.at ? "rv_note_hint_at" : "rv_note_hint", { at: noteCard.current?.at ?? "", l: noteCard.current?.at?.replace(/^\D+/, "") ?? "" }) : fit([t(lang, "rv_keys"), t(lang, "rv_keys_short"), t(lang, "rv_keys_min")], width - 12);
+  const keys = [t(lang, "rv_keys"), t(lang, "rv_keys_short"), t(lang, "rv_keys_min")];
+  const hint2 = undoing ? t(lang, undoHint(undoing), { k: choices.length > 1 ? `1\u2013${choices.length}` : choices.length || "\u2013" }) : !card2 ? t(lang, "rv_empty_keys") : line.value !== null ? t(lang, cfg.feedback && noteCard.current?.at ? "rv_note_hint_at" : "rv_note_hint", { at: noteCard.current?.at ?? "", l: noteCard.current?.at?.replace(/^\D+/, "") ?? "" }) : fit(leave ? [...keys.map((k) => `${k} \xB7 ${t(lang, "rv_leave")}`), keys[2]] : keys, width - 12);
   useHint(setHint, hint2, active);
   const paraW = width - 1;
   if (!card2 || !group) {
@@ -27719,7 +27928,7 @@ function Review({ st, update, cfg, lang, active, blocked, width, height, now, bu
       ] }) }),
       !fresh && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Text, { children: " " }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Today, { st, lang, width: paraW, now })
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Today, { st, lang, width: paraW, now, relax: relaxed(cfg) })
       ] })
     ] });
   }
@@ -27839,6 +28048,7 @@ var init_Review = __esm({
     init_fsutil();
     init_agents();
     init_i18n();
+    init_config();
     await init_common();
     await init_mouse();
     await init_Today();
@@ -30325,13 +30535,14 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     fn(s);
     settleRun(s, before);
   });
+  const cost = price(cfg, cfg.runCost);
   const startRun = (overtime = false) => {
-    if (st.energy < cfg.runCost) {
+    if (st.energy < cost) {
       setMsg(t(lang, "gm_poor"));
       return;
     }
     act((s) => {
-      s.energy -= cfg.runCost;
+      s.energy -= cost;
       s.game = newRun((Date.now() ^ Math.imul(s.totals.runs + 1, 2654435761)) >>> 0, s.relics, overtime);
       s.totals.runs++;
     });
@@ -30577,7 +30788,7 @@ function Dungeon({ st, update, cfg, lang, active, blocked, width, height, setHin
     /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: t(lang, "gm_record", { w: st.totals.wins, f: st.totals.bestFloor, r: st.totals.runs }) }),
     /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { children: " " }),
     /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Box_default, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: st.energy >= cfg.runCost ? "cyan" : "gray", bold: true, children: t(lang, "gm_new", { c: cfg.runCost }) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { flexShrink: 0, onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: st.energy >= cost ? "cyan" : "gray", bold: true, children: t(lang, "gm_new", { c: cfg.runCost }) }) }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "gray", children: "   " }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Click, { flexShrink: 0, onClick: () => pressKey("s"), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { color: "cyan", children: t(lang, "gm_shop") }) })
     ] }),
@@ -30603,7 +30814,7 @@ var init_Dungeon = __esm({
 });
 
 // src/ui/Puzzle.tsx
-function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit }) {
+function Puzzle({ st, update, cfg, lang, active, blocked, width, now, setHint, onExit }) {
   const [msg, setMsg] = (0, import_react35.useState)(null);
   const today = localDay(now);
   const run = st.puzzle;
@@ -30643,10 +30854,11 @@ function Puzzle({ st, update, lang, active, blocked, width, now, setHint, onExit
     setMsg(null);
   };
   const startPractice = () => {
-    if (st.energy < ECON.practiceCost) return setMsg({ text: t(lang, "gm_poor_any"), color: "yellow" });
+    const cost = price(cfg, ECON.practiceCost);
+    if (st.energy < cost) return setMsg({ text: t(lang, "gm_poor_any"), color: "yellow" });
     const d = Math.min(3, 1 + Math.floor(st.totals.puzzles / 4)) || 1;
     update((s) => {
-      s.energy -= ECON.practiceCost;
+      s.energy -= cost;
       s.puzzle = newPuzzleRun(generatePuzzle((Date.now() ^ Math.imul(s.totals.puzzles + 7, 2654435761)) >>> 0, d), "practice", Date.now());
     });
     setMsg(null);
@@ -31042,7 +31254,7 @@ function noRecord(lang, d) {
   const why = d.acc < PB_MIN_ACCURACY ? t(lang, "sp_need_acc", { n: Math.round(PB_MIN_ACCURACY * 100) }) : d.wpm > PB_MAX_WPM ? t(lang, "sp_too_fast") : "";
   return [why, d.prevBest ? t(lang, "sp_best_was", { n: d.prevBest }) : ""].filter(Boolean).join(" \xB7 ");
 }
-function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, onExit }) {
+function Sprint({ st, update, cfg, lang, active, blocked, width, setTyping, setHint, onExit }) {
   const resume = st.sprint && !st.sprint.done ? st.sprint : null;
   const ref = (0, import_react36.useRef)(resume);
   const [, render2] = (0, import_react36.useState)(0);
@@ -31064,14 +31276,15 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
     },
     []
   );
+  const cost = price(cfg, ECON.sprintCost);
   const start = () => {
-    if (st.energy < ECON.sprintCost) return setMsg(t(lang, "gm_poor_any"));
+    if (st.energy < cost) return setMsg(t(lang, "gm_poor_any"));
     const fresh = linesFromChanges(st.review, 20);
     const fromChanges = fresh.length >= 3;
     const seed = (Date.now() ^ Math.imul(st.totals.sprints + 11, 2654435761)) >>> 0;
     ref.current = newSprint(seed, fromChanges ? fresh : SNIPPETS, 5, fromChanges ? "changes" : "builtin");
     update((s) => {
-      s.energy -= ECON.sprintCost;
+      s.energy -= cost;
       s.sprint = ref.current;
     });
     setTyping(true);
@@ -31185,7 +31398,7 @@ function Sprint({ st, update, lang, active, blocked, width, setTyping, setHint, 
       st.best.wpm ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { color: "gray", children: t(lang, "sp_best_was", { n: st.best.wpm }) }) : null
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: st.energy >= ECON.sprintCost ? "cyan" : "gray", children: t(lang, done ? "sp_start_again" : "sp_start", { c: ECON.sprintCost }) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Click, { onClick: () => pressKey(KEY.enter), children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { bold: true, color: st.energy >= cost ? "cyan" : "gray", children: t(lang, done ? "sp_start_again" : "sp_start", { c: ECON.sprintCost }) }) }),
     /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: " " }),
     msg ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Para, { text: msg, width: w, color: "yellow" }) : null
   ] });
@@ -31279,7 +31492,7 @@ function speakerOf(line, lang) {
   const c = CAST_INFO[line.who];
   return { name: c.name[lang], role: c.role[lang], color: c.color };
 }
-function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, onExit }) {
+function Friday({ st, update, cfg, lang, active, blocked, width, height, now, setHint, toast, places, onExit }) {
   const checked = checkRun(st.friday);
   const run = checked.run;
   const today = localDay(now);
@@ -31294,16 +31507,18 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   }, [st.friday]);
   const dayStat = st.days[today];
   const reads = (dayStat?.reviewed ?? 0) + (dayStat?.flagged ?? 0);
-  const insight = reads >= INSIGHT_READS;
+  const insight = relaxed(cfg) || reads >= INSIGHT_READS;
   const free = st.fridayFree !== today;
+  const cost = price(cfg, ECON.shiftCost);
   const motion = cfg.motion !== false;
   const w = width - 1;
   const wordsRows = (said) => Math.max(1, ...said.map((l5) => (speakerOf(l5, lang) ? 1 : 0) + wrapText(l5.text[lang] || " ", w).length));
   const layoutFor = (said, belowRows2) => stageLayout(w, height - 2 - belowRows2, wordsRows(said));
   const beat = run ? `${run.day}|${run.pos}|${run.card}|${run.phase}|${run.choice}|${run.ending}` : "menu";
   const lines = run ? linesNow(run) : [];
-  const [posState, setPos, posRef] = useRefState({ beat, line: 0, chars: motion ? 0 : Infinity });
   const fresh = (b) => ({ beat: b, line: 0, chars: motion ? 0 : Infinity });
+  const left = places?.get("friday");
+  const [posState, setPos, posRef] = useRefState(left && left.beat === beat && left.seed === run?.seed ? { beat, line: left.line, chars: Infinity } : fresh(beat));
   const pos = posState.beat === beat ? posState : fresh(beat);
   const cur = lines[pos.line];
   const curText = cur ? cur.text[lang] : "";
@@ -31315,6 +31530,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const calm = () => {
     calmUntil.current = Date.now() + CALM_MS;
   };
+  (0, import_react37.useEffect)(() => void places?.set("friday", { seed: run?.seed, beat, line: pos.line }), [beat, pos.line]);
   (0, import_react37.useEffect)(() => {
     if (posRef.current.beat !== beat) setPos(fresh(beat));
     if (run?.phase !== "ending") setTitled(false);
@@ -31342,13 +31558,13 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
     }
   });
   const startShift = () => {
-    if (!free && st.energy < ECON.shiftCost) return toast(t(lang, "gm_poor_any"), "yellow");
+    if (!free && st.energy < cost) return toast(t(lang, "gm_poor_any"), "yellow");
     update((s) => {
       if (!s.friday) s.friday = newWeek((Date.now() ^ Math.imul(s.totals.weeks + 1, 2654435761)) >>> 0);
       const r = s.friday;
       if (r.phase !== "intro") return;
       if (s.fridayFree !== localDay(now)) s.fridayFree = localDay(now);
-      else s.energy -= ECON.shiftCost;
+      else s.energy -= cost;
       beginShift(r);
     });
   };
@@ -31417,7 +31633,7 @@ function Friday({ st, update, cfg, lang, active, blocked, width, height, now, se
   const hint2 = !run ? `${t(lang, "fr_start_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "intro" ? `${t(lang, "fr_work_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "card" && allShown && nOpts ? `${t(lang, "fr_choose_keys", { k: nOpts > 1 ? `1-${nOpts}` : "1" })} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "report" ? `${t(lang, "fr_tomorrow_key")} \xB7 ${t(lang, "gm_back_hub")}` : run.phase === "ending" && titled ? t(lang, "fr_done_key") : `${t(lang, "fr_next_key")} \xB7 ${t(lang, "gm_back_hub")}`;
   useHint(setHint, hint2, active);
   const records = t(lang, "fr_rec", { n: Object.keys(st.endings).length, m: ENDINGS.length, w: st.totals.survived });
-  const costLine = free ? t(lang, "fr_free") : t(lang, "fr_cost", { n: ECON.shiftCost });
+  const costLine = relaxed(cfg) ? "" : free ? t(lang, "fr_free") : t(lang, "fr_cost", { n: ECON.shiftCost });
   const stage = (said, at, shownChars, below2, belowRows2) => {
     const line = said[at];
     const avail = height - 2 - belowRows2;
@@ -31598,6 +31814,7 @@ var init_Friday = __esm({
     init_string_width();
     init_friday();
     init_meta();
+    init_config();
     init_economy();
     init_state();
     init_i18n();
@@ -31635,7 +31852,7 @@ function GameCrashed({ lang, active, blocked, width, setHint, onExit }) {
   ] });
 }
 function Game(props) {
-  const { st, update, cfg, lang, active, blocked, width, now, setHint } = props;
+  const { st, update, cfg, lang, active, blocked, width, height, now, setHint, setup, setupNotes } = props;
   const [cursor, setCursor] = (0, import_react38.useState)(() => Math.max(0, GAMES.findIndex((g) => g.id === st.arcade)));
   const arcade = st.arcade;
   const openGame = (id) => update((s) => {
@@ -31657,24 +31874,25 @@ function Game(props) {
   if (screen)
     return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameGuard, { fallback: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(GameCrashed, { ...props, onExit: exit }), children: screen }, arcade);
   const today = localDay(now);
+  const cost = (n) => [t(lang, "gm_cost", { n }), st.energy >= price(cfg, n) ? "cyan" : "gray"];
   const status = (id) => {
     if (id === "friday") {
       const r = checkRun(st.friday).run;
       if (r && r.phase !== "ending") return [t(lang, "fr_status_day", { d: WEEKDAY[r.day - 1][lang], n: r.day, m: DAYS }), "yellow"];
       if (st.fridayFree !== today) return [t(lang, "gm_free_daily"), "green"];
-      return [t(lang, "gm_cost", { n: ECON.shiftCost }), st.energy >= ECON.shiftCost ? "cyan" : "gray"];
+      return cost(ECON.shiftCost);
     }
     if (id === "dungeon") {
       const g = st.game;
       if (g && (g.phase === "battle" || g.phase === "reward")) return [t(lang, "gm_floor", { f: g.floor, n: FLOORS }), "yellow"];
-      return [t(lang, "gm_cost", { n: cfg.runCost }), st.energy >= cfg.runCost ? "cyan" : "gray"];
+      return cost(cfg.runCost);
     }
     if (id === "puzzle") {
       const stars2 = st.days[today]?.puzzle ?? 0;
       const no = `#${puzzleNumber(today)}`;
       return stars2 ? [`${no} ${"\u2605".repeat(stars2)}${"\u2606".repeat(3 - stars2)}`, "green"] : [`${no} ${t(lang, "gm_free_daily")}`, "yellow"];
     }
-    return [st.best.wpm ? `${st.best.wpm} WPM` : t(lang, "gm_cost", { n: ECON.sprintCost }), st.best.wpm ? "gray" : "cyan"];
+    return st.best.wpm ? [`${st.best.wpm} WPM`, "gray"] : cost(ECON.sprintCost);
   };
   const w = width - 1;
   const puzzleDays = Object.values(st.days).filter((d) => d.puzzle > 0).length;
@@ -31685,13 +31903,16 @@ function Game(props) {
     puzzleDays ? t(lang, "gm_rec_puzzle", { n: puzzleDays }) : "",
     st.best.wpm ? t(lang, "gm_rec_wpm", { n: st.best.wpm }) : ""
   ].filter(Boolean);
+  const hookUp = setup && relaxed(cfg) ? [[t(lang, setup === "hook" ? "gm_setup_hook" : setup === "home" ? "gm_setup_home" : "gm_setup_wait"), setup === "wait" ? "gray" : "yellow"], ...(setup === "wait" ? setupNotes ?? [] : []).map((s) => [s, "yellow"])] : [];
+  const hookRows = hookUp.flatMap(([s, color]) => wrapText(s, w).map((row) => [row, color]));
+  const gap = 2 + GAMES.length * 3 + hookRows.length + (records.length ? 1 : 0) <= height ? 1 : 0;
   return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { flexDirection: "column", children: [
     /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { bold: true, children: t(lang, "gm_hub") }),
     /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { children: " " }),
     GAMES.map((g, i) => {
       const on = i === cursor;
       const [right, color] = status(g.id);
-      return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Click, { flexDirection: "column", marginBottom: 1, onClick: () => pressKey(String(i + 1)), children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Click, { flexDirection: "column", marginBottom: gap, onClick: () => pressKey(String(i + 1)), children: [
         /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Box_default, { width: w, children: [
           /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Box_default, { flexGrow: 1, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Text, { wrap: "truncate-end", children: [
             /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "cyan", children: on ? "\u25B8 " : "  " }),
@@ -31709,6 +31930,7 @@ function Game(props) {
         ] })
       ] }, g.id);
     }),
+    hookRows.map(([row, color], i) => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color, children: row }, i)),
     records.length ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Text, { color: "gray", wrap: "truncate-end", children: records.join(" \xB7 ") }) : null
   ] });
 }
@@ -31720,6 +31942,8 @@ var init_Game = __esm({
     await init_build2();
     init_state();
     init_economy();
+    init_config();
+    init_text();
     init_engine();
     init_stack();
     init_i18n();
@@ -31757,6 +31981,7 @@ function Me(props) {
   const [scroll, setScroll] = (0, import_react39.useState)(0);
   const onOff = (v) => t(lang, v ? "on" : "off");
   const toggles = [
+    { key: "style", label: "set_style", value: (c) => t(lang, relaxed(c) ? "set_style_relax" : "set_style_review"), next: (c) => ({ ...c, style: relaxed(c) ? "review" : "relax" }) },
     { key: "lang", label: "set_lang", value: () => t(lang, "set_lang_v"), next: (c) => ({ ...c, lang: lang === "zh" ? "en" : "zh" }) },
     { key: "bell", label: "set_bell", value: (c) => onOff(c.bell), next: (c) => ({ ...c, bell: !c.bell }) },
     { key: "autoMode", label: "set_auto", value: (c) => onOff(c.autoMode), next: (c) => ({ ...c, autoMode: !c.autoMode }) },
@@ -31845,9 +32070,9 @@ function Me(props) {
   const r = weekStats(st, weekKey(now));
   const latest = [...unlocked].sort((a, b) => st.achievements[b.id] - st.achievements[a.id])[0];
   return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Today, { st, lang, width: w, now }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Today, { st, lang, width: w, now, relax: relaxed(cfg) }),
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: " " }),
-    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files > 0 ? t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) : t(lang, "me_week_none") }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { color: "gray", wrap: "truncate-end", children: r.files === 0 ? t(lang, "me_week_none") : relaxed(cfg) ? t(lang, "me_week_rest", { t: r.turns, f: r.files }) : t(lang, "me_week", { t: r.turns, p: pct(r.coverage) }) }),
     /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Click, { onClick: () => pressKey("c"), children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { wrap: "truncate-end", children: [
       /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(Text, { children: t(lang, "me_ach", { n: unlocked.length, m: ACHIEVEMENTS.length }) }),
       latest ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(Text, { color: "gray", children: [
@@ -31866,6 +32091,7 @@ var init_Me = __esm({
     await init_build2();
     init_progress();
     init_state();
+    init_config();
     init_runtime();
     init_i18n();
     init_string_width();
@@ -33800,17 +34026,43 @@ function Welcome({ lang, width, height, hooked, tools, other, cwd: cwd2, inProje
     ] }, k))
   ] });
 }
-function RecapView({ r, lang, width }) {
+function StyleQuestion({ lang, width, height, at, motion, onPick }) {
+  const answers = [
+    ["style_relax", "style_relax_d"],
+    ["style_review", "style_review_d"]
+  ];
+  const need = 1 + answers.reduce((n, [, d]) => n + 2 + wrapText(t(lang, d), width - 4).length, 0) + PIP_H;
+  const ask = (w) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "style_ask"), width: w, bold: true }),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "style_later"), width: w, color: "gray" })
+  ] });
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", width, children: [
+    need <= height ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(WithPip, { width, motion, mood: "smile", children: (w) => ask(w) }) : ask(width),
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { children: " " }),
+    answers.map(([name, desc], i) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Click, { flexDirection: "column", marginBottom: 1, onClick: () => onPick(i), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "cyan", children: i === at ? "\u25B8 " : "  " }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "cyan", children: [
+          i + 1,
+          " "
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: i === at, children: t(lang, name) })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { marginLeft: 4, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, desc), width: width - 4, color: "gray" }) })
+    ] }, name))
+  ] });
+}
+function RecapView({ r, lang, width, relax }) {
   const md = (d) => d.slice(5).replace("-", "/");
   const end = new Date(Number(r.week.slice(0, 4)), Number(r.week.slice(5, 7)) - 1, Number(r.week.slice(8, 10)) + 6);
   const to = `${String(end.getMonth() + 1).padStart(2, "0")}/${String(end.getDate()).padStart(2, "0")}`;
-  const verdict = r.files === 0 ? r.learned > 0 ? "rc_none" : "rc_quiet" : (r.coverage ?? 0) >= 0.8 ? "rc_hi" : (r.coverage ?? 0) >= 0.5 ? "rc_mid" : "rc_lo";
+  const verdict = relax && r.turns > 0 ? "rc_rest" : r.files === 0 ? r.learned > 0 ? "rc_none" : "rc_quiet" : (r.coverage ?? 0) >= 0.8 ? "rc_hi" : (r.coverage ?? 0) >= 0.5 ? "rc_mid" : "rc_lo";
   return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", width, children: [
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: "cyan", children: t(lang, "rc_title", { from: md(r.week), to }) }),
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { children: " " }),
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_turns", { n: r.turns, f: r.files }), width }),
-    r.files > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
+    r.files > 0 && !relax ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_read", { r: r.read, p: pct(r.coverage) }), width, color: (r.coverage ?? 0) >= 0.5 ? "green" : "yellow" }) : null,
+    relax && r.flagged + r.notes + r.learned === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_notes", { f: r.flagged, n: r.notes, l: r.learned }), width }),
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, "rc_days", { n: r.activeDays, xp: r.xp }), width }),
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { children: " " }),
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: t(lang, verdict), width, color: "magenta" })
@@ -33825,6 +34077,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   narrowRef.current = cols < PANEL_MIN_COLS;
   const [cfg, setCfgState] = (0, import_react41.useState)(initialCfg);
   const lang = cfg.lang === "zh" || cfg.lang === "en" ? cfg.lang : autoLang;
+  const relax = relaxed(cfg);
+  setResting(relax);
+  const modes = modesFor(cfg);
   const [st, setSt] = (0, import_react41.useState)(initial);
   const ref = (0, import_react41.useRef)(initial);
   const [now, setNow] = (0, import_react41.useState)(Date.now());
@@ -33841,7 +34096,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   const toastQueue = (0, import_react41.useRef)([]);
   const toastTimer = (0, import_react41.useRef)(void 0);
   const [recap] = (0, import_react41.useState)(() => initial.onboarded ? recapDue(initial) : null);
-  const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : recap ? "recap" : null);
+  const afterWelcome = () => cfgRef.current.style === "" ? "style" : recap ? "recap" : null;
+  const [overlay, setOverlay, overlayRef] = useRefState(!initial.onboarded ? "welcome" : initialCfg.style === "" ? "style" : recap ? "recap" : null);
+  const [answer, setAnswer, answerRef] = useRefState(initial.totals.reviewed + initial.totals.flagged >= 10 ? 1 : 0);
   const [hooked, setHooked] = (0, import_react41.useState)(hookedAtStart ?? !setupHint);
   const [choices] = (0, import_react41.useState)(() => hookedIn.length ? [hookedIn] : toolChoices(found));
   const [choice, setChoice, choiceRef] = useRefState(0);
@@ -33868,6 +34125,12 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   };
   const [hint2, setHint] = (0, import_react41.useState)("");
   const [focusTurn, setFocusTurn] = (0, import_react41.useState)(null);
+  const places = (0, import_react41.useRef)(/* @__PURE__ */ new Map()).current;
+  const cameFrom = (0, import_react41.useRef)(null);
+  (0, import_react41.useEffect)(() => {
+    if (mode !== "review") cameFrom.current = null;
+  }, [mode]);
+  const nextMode = (s, cwd3) => relaxed(cfgRef.current) && cameFrom.current || chooseMode(s, cfgRef.current, predictWait(s.history, cwd3));
   const note = useLine();
   const noteTo = (0, import_react41.useRef)({});
   const lastSweep = (0, import_react41.useRef)(0);
@@ -33936,7 +34199,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   const update = (fn) => {
     const s = structuredClone(ref.current);
     fn(s);
-    const evs = settleProgress(s);
+    const evs = settleProgress(s, Date.now(), relaxed(cfgRef.current));
     commit(s);
     if (evs.length) setTimeout(() => {
       if (aliveRef.current) celebrate(evs);
@@ -33969,9 +34232,10 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
       if (sig.type === "turn_start") {
         setAlert(null);
         if (cfgRef.current.phoneFollow !== false) void phone.claudeStarted();
-        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== "phone") go(chooseMode(s, cfgRef.current, predictWait(s.history, sig.cwd)));
+        const settled = relaxed(cfgRef.current) && m !== "review";
+        if (autoRef.current && !typingRef.current && !inFight(m, s) && m !== "phone" && !settled) go(nextMode(s, sig.cwd));
       } else if (sig.type === "new_card") {
-        if (autoRef.current && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
+        if (autoRef.current && !relaxed(cfgRef.current) && !typingRef.current && m !== "review" && m !== "me" && m !== "phone" && !inFight(m, s)) go("review");
       } else if (sig.type === "turn_done") {
         if (cfgRef.current.phoneFollow !== false) void phone.claudeDone();
         const dir = sig.cwd ? path21.basename(sig.cwd) : "";
@@ -33986,7 +34250,21 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
           setAlert({
             kind: "attention",
             text: t(lang, "stopped", { msg: sig.why ?? sig.err.replace(/_/g, " ") }, sig.agent ?? "claude"),
-            sub: waiting ? t(lang, "done_pending", { n: waiting }) : void 0,
+            sub: waiting && !relaxed(cfgRef.current) ? t(lang, "done_pending", { n: waiting }) : void 0,
+            turn: waiting ? sig.turn : void 0
+          });
+          ring();
+          continue;
+        }
+        if (relaxed(cfgRef.current)) {
+          const who2 = sig.agent ?? "claude";
+          const worked = files || sig.pass || sig.fail || sig.coins > 0;
+          const how = files ? t(lang, "rx_done", { n: files }, who2) : t(lang, worked ? "rx_done_none" : "rx_done_chat", {}, who2);
+          setAlert({
+            kind: "done",
+            bad: sig.fail && !sig.pass,
+            text: how + (sig.pass ? t(lang, "rx_pass") : sig.fail ? t(lang, "rx_fail") : "") + (multi && dir ? t(lang, "done_cwd", { dir }) : ""),
+            sub: sig.coins > 0 ? t(lang, "done_coins", { n: sig.coins }) : void 0,
             turn: waiting ? sig.turn : void 0
           });
           ring();
@@ -34012,10 +34290,11 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   (0, import_react41.useEffect)(() => {
     if (daily > 0) {
       const sk2 = streak(ref.current).days;
-      showToast(sk2 > 0 ? t(lang, "daily_streak", { n: daily, d: sk2 }) : t(lang, "daily", { n: daily }), "cyan");
+      if (sk2 > 0) showToast(t(lang, "daily_streak", { n: daily, d: sk2 }), "cyan");
+      else if (!relaxed(cfgRef.current)) showToast(t(lang, "daily", { n: daily }), "cyan");
     }
     const s = structuredClone(ref.current);
-    celebrate(settleProgress(s));
+    celebrate(settleProgress(s, Date.now(), relaxed(cfgRef.current)));
     commit(s);
     for (const text of [notice ?? []].flat()) if (text) pushToast({ text, color: "yellow", kind: "reward" });
     if (cfgRef.current.updateCheck && checkUpdate) {
@@ -34069,7 +34348,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
       archived = target2.totals.expired - before;
     }
     let evs = [];
-    if (s) evs = settleProgress(s);
+    if (s) evs = settleProgress(s, Date.now(), relaxed(cfgRef.current));
     if (s) commit(s, !rotated && !archived);
     if (dirty.current && t0 - lastSave.current >= SAVE_EVERY_MS) persist(ref.current);
     if (sigs.length) onSignals(sigs, s ?? cur);
@@ -34084,9 +34363,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
         }
       }
     }
-    if (archived) showToast(t(lang, "expired", { n: archived }), "gray");
+    if (archived && !relaxed(cfgRef.current)) showToast(t(lang, "expired", { n: archived }), "gray");
     const dropped = sigs.reduce((n, x) => n + (x.type === "dropped" ? x.count : 0), 0);
-    if (dropped) pushToast({ text: t(lang, "dropped", { n: dropped }), color: "yellow", kind: "reward" });
+    if (dropped && !relaxed(cfgRef.current)) pushToast({ text: t(lang, "dropped", { n: dropped }), color: "yellow", kind: "reward" });
     if (evs.length) celebrate(evs);
     const deck2 = takeDeckRequest();
     if (deck2) {
@@ -34118,7 +34397,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     if (autoRef.current && mode === "review" && was > 0 && pending === 0 && !typing2) {
       const id = setTimeout(() => {
         if (!autoRef.current || modeRef.current !== "review" || typingRef.current) return;
-        const next = chooseMode(ref.current, cfgRef.current, predictWait(ref.current.history));
+        const next = nextMode(ref.current);
         modeRef.current = next;
         setMode(next);
       }, justUndone() ? 8e3 : 1500);
@@ -34163,6 +34442,14 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     update((s) => {
       s.onboarded = true;
     });
+    setOverlay(afterWelcome());
+  };
+  const pickStyle = (i) => {
+    setCfg({ ...cfgRef.current, style: i ? "review" : "relax" });
+    const next = chooseMode(ref.current, cfgRef.current, predictWait(ref.current.history));
+    modeRef.current = next;
+    setHint("");
+    setMode(next);
     setOverlay(recap ? "recap" : null);
   };
   const closeRecap = () => {
@@ -34172,7 +34459,7 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     setOverlay(null);
   };
   const goMode = (m) => {
-    if (note.isOpen() || typingRef.current || overlayRef.current === "welcome") return;
+    if (note.isOpen() || typingRef.current || overlayRef.current === "welcome" || overlayRef.current === "style") return;
     if (overlayRef.current === "recap") closeRecap();
     else if (overlayRef.current === "help") setOverlay(null);
     if (alertRef.current) setAlert(null);
@@ -34234,10 +34521,18 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
       } else if (key2.escape || input === "q") finishWelcome();
       return;
     }
+    if (overlay2 === "style") {
+      if (input === "1" || input === "2") pickStyle(Number(input) - 1);
+      else if (key2.return || key2.escape) pickStyle(answerRef.current);
+      else if (key2.upArrow || key2.downArrow || input === "j" || input === "k" || key2.tab) setAnswer(1 - answerRef.current);
+      else if (input === "q") exit();
+      return;
+    }
     if (overlay2 === "recap") return closeRecap();
     if (alert2) {
       if (key2.return && alert2.turn) {
         setFocusTurn(alert2.turn);
+        if (modeRef.current !== "review") cameFrom.current = modeRef.current;
         modeRef.current = "review";
         setMode("review");
       }
@@ -34249,10 +34544,11 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
       return;
     }
     if (key2.tab) {
-      const step2 = key2.shift ? MODES.length - 1 : 1;
+      const all = modesFor(cfgRef.current);
+      const step2 = key2.shift ? all.length - 1 : 1;
       setHint("");
       setMode((m) => {
-        const next = MODES[(MODES.indexOf(m) + step2) % MODES.length];
+        const next = all[(all.indexOf(m) + step2) % all.length];
         modeRef.current = next;
         return next;
       });
@@ -34319,13 +34615,14 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   }
   const notesWaiting = waitingNotes(st).length;
   const sk = streak(st, now);
-  const tabText = MODES.map((m) => {
+  const nag = relax ? 0 : pending;
+  const tabText = modes.map((m) => {
     const label = t(lang, m === "review" ? "mode_review" : m === "game" ? "mode_game" : m === "learn" ? "mode_learn" : m === "phone" ? "mode_phone" : "mode_me");
-    return ` ${label}${m === "review" && pending ? ` ${pending}` : ""} `;
+    return ` ${label}${m === "review" && nag ? ` ${nag}` : ""} `;
   });
-  const tabs = MODES.map((m, i) => {
+  const tabs = modes.map((m, i) => {
     const on = m === mode && overlay !== "help";
-    return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { flexShrink: 0, onClick: () => goMode(m), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && pending ? "yellow" : "gray", children: tabText[i] }) }, m);
+    return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { flexShrink: 0, onClick: () => goMode(m), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { inverse: on, bold: on, color: on ? "cyan" : m === "review" && nag ? "yellow" : "gray", children: tabText[i] }) }, m);
   });
   if (cols < PANEL_MIN_COLS) {
     tipShown.current = null;
@@ -34335,7 +34632,9 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
   const autoTag = cfg.autoMode ? `${t(lang, "auto")} ` : "";
   const switchHint = fit([`${autoTag}Tab \u21C4`, "Tab \u21C4", "\u21C4", ""], width - 2 - tabText.reduce((a, s) => a + stringWidth(s), 0));
   const noteOpen = note.value !== null;
-  const alertLines = alert ? 4 : 0;
+  const said = overlay === null || overlay === "help" ? alert : null;
+  const saidRows = said ? wrapText(said.text, Math.min(width - 1, 80) - 4) : [];
+  const alertLines = said ? 3 + Math.min(2, saidRows.length) : 0;
   const toastRows = toast && !noteOpen ? toastLines(toast.text, width - 1) : [];
   const footerLines = noteOpen ? 2 : Math.max(1, toastRows.length);
   const bodyH = Math.max(6, rows - 4 - footerLines - alertLines);
@@ -34370,12 +34669,19 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
     setHint,
     setCfg,
     focusTurn,
-    clearFocus: () => setFocusTurn(null)
+    clearFocus: () => setFocusTurn(null),
+    places,
+    leave: relax ? () => {
+      setHint("");
+      const next = nextMode(ref.current);
+      modeRef.current = next;
+      setMode(next);
+    } : void 0
   };
   const target = noteOpen ? noteTo.current : {};
   const rule = "\u2500".repeat(Math.max(10, width - 1));
   const helpKey = t(lang, "help_key");
-  const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? t(lang, "wl_mouse") : typing2 ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
+  const footer = overlay === "help" ? t(lang, "help_close") : overlay === "recap" ? t(lang, "anykey") : overlay === "welcome" ? t(lang, "wl_mouse") : overlay === "style" ? t(lang, "style_keys") : typing2 ? hint2 : hint2 ? fit([`${hint2} \xB7 ${helpKey}`, hint2], width - 1) : helpKey;
   return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { flexDirection: "column", width, children: [
     /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Box_default, { width: width - 1, children: [
       demo ? (
@@ -34406,11 +34712,11 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
           sk.days,
           " "
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
+        relax ? null : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
           "\u26A1",
-          st.energy
+          st.energy,
+          " "
         ] }),
-        " ",
         /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Text, { color: "yellow", children: [
           "\u{1F4B0}",
           st.coins
@@ -34425,29 +34731,29 @@ function App2({ cfg: initialCfg, lang: autoLang, initial, daily, pollMs = 400, t
       ] }) }) : null
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", children: rule }),
-    alert ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+    said ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
       Click,
       {
         borderStyle: "round",
-        borderColor: alert.kind === "done" ? "green" : "yellow",
+        borderColor: said.kind === "done" && !said.bad ? "green" : "yellow",
         paddingX: 1,
         width: Math.min(width - 1, 80),
         flexDirection: "column",
         onClick: () => note.isOpen() || typingRef.current ? setAlert(null) : pressKey(KEY.enter),
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: alert.kind === "done" ? "green" : "yellow", wrap: "truncate-end", children: alert.text }),
+          [saidRows[0], saidRows.slice(1).join("")].filter(Boolean).map((row) => /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { bold: true, color: said.kind === "done" && !said.bad ? "green" : "yellow", wrap: "truncate-end", children: row }, row)),
           /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", wrap: "truncate-end", children: fit(
             [
-              [alert.sub, t(lang, alert.turn ? "alert_review" : "anykey")],
-              [alert.sub, alert.turn ? t(lang, "alert_review_short") : ""],
-              [alert.sub]
+              [said.sub, t(lang, said.turn ? relax ? "rx_look" : "alert_review" : "anykey")],
+              [said.sub, said.turn ? t(lang, relax ? "rx_look_short" : "alert_review_short") : ""],
+              [said.sub]
             ].map((xs) => xs.filter(Boolean).join(" \xB7 ")),
             Math.min(width - 1, 80) - 4
           ) })
         ]
       }
     ) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Welcome, { lang, width: width - 1, height: bodyH, hooked, tools, other: choices.length > 1 ? choices[(choice + 1) % choices.length] : void 0, cwd: cwd2, inProject, trial, motion: cfg.motion !== false }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RecapView, { r: recap, lang, width: width - 1 }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", height: bodyH, overflow: "hidden", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexDirection: "column", flexShrink: 0, children: overlay === "welcome" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Welcome, { lang, width: width - 1, height: bodyH, hooked, tools, other: choices.length > 1 ? choices[(choice + 1) % choices.length] : void 0, cwd: cwd2, inProject, trial, motion: cfg.motion !== false }) : overlay === "style" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(StyleQuestion, { lang, width: width - 1, height: bodyH, at: answer, motion: cfg.motion !== false, onPick: pickStyle }) : overlay === "recap" && recap ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(RecapView, { r: recap, lang, width: width - 1, relax }) }) : overlay === "help" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Click, { onClick: () => pressKey(KEY.esc), children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Help, { lang, width: width - 1 }) }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
       tipText ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(Click, { width: width - 1, marginBottom: 1, onClick: () => seeTip(mode), children: [
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexGrow: 1, flexShrink: 1, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Para, { text: tipText, width: width - 1 - closeW, color: "yellow" }) }),
         /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Box_default, { flexShrink: 0, width: closeW, justifyContent: "flex-end", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Text, { color: "gray", children: t(lang, "tip_close") }) })
@@ -34726,7 +35032,7 @@ function buildReport(s, days, now = Date.now()) {
     flagged: sum((d) => d.flagged),
     notes: sum((d) => d.notes),
     learned: sum((d) => d.learned),
-    activeDays: list.filter((d) => d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0).length,
+    activeDays: list.filter(activeDay).length,
     coverage: files > 0 ? Math.min(1, read3 / files) : null,
     projects,
     projectsKept: kept2 < files ? { kept: kept2, of: files } : null,
@@ -34926,15 +35232,15 @@ init_events();
 init_state();
 init_progress();
 import path9 from "node:path";
-function statusLine(input, s, lang) {
+function statusLine(input, s, lang, relax = false) {
   const parts2 = [];
   const model = input?.model?.display_name;
   const dir = input?.workspace?.current_dir || input?.cwd;
   if (model) parts2.push(safeText(String(model)));
   if (dir) parts2.push(safeText(path9.basename(String(dir))));
   const sk = streak(s).days;
-  let mine = `${sk ? `\u{1F525}${sk} ` : ""}\u26A1${s.energy} \u{1F4B0}${s.coins}`;
-  const pending = pendingCards(s).length;
+  let mine = `${sk ? `\u{1F525}${sk} ` : ""}${relax ? "" : `\u26A1${s.energy} `}\u{1F4B0}${s.coins}`;
+  const pending = relax ? 0 : pendingCards(s).length;
   if (pending) mine += lang === "zh" ? ` \xB7 \u{1F4DD}${pending} \u4E2A\u5F85\u5BA1` : ` \xB7 \u{1F4DD}${pending} to review`;
   parts2.push(mine);
   return parts2.join(" \xB7 ");
@@ -35750,7 +36056,7 @@ function cmdStats(lang) {
   console.log(zh ? "\nCowait \u7EDF\u8BA1\n" : "\nCowait stats\n");
   const lv = levelInfo(s.xp);
   const sk = streak(s);
-  console.log(`  Lv.${lv.level} ${levelTitle(lv.level)[lang]} (${lv.into}/${lv.need} XP) \xB7 \u{1F525} ${sk.days} (${zh ? "\u6700\u957F" : "best"} ${s.bestStreak}) \xB7 \u26A1 ${s.energy} \xB7 \u{1F4B0} ${s.coins}`);
+  console.log(`  Lv.${lv.level} ${levelTitle(lv.level)[lang]} (${lv.into}/${lv.need} XP) \xB7 \u{1F525} ${sk.days} (${zh ? "\u6700\u957F" : "best"} ${s.bestStreak})${relaxed(loadConfig()) ? "" : ` \xB7 \u26A1 ${s.energy}`} \xB7 \u{1F4B0} ${s.coins}`);
   console.log(saidOf(
     zh ? `  Claude \u5E72\u6D3B\u7684\u8F6E\u6B21 ${T2.turns} \xB7 \u6D4B\u8BD5\u901A\u8FC7\u7684\u8F6E\u6B21 ${T2.testsPassed}
   \u6539\u52A8\u5361\u7247 ${T2.cards} \xB7 \u4F60\u5BA1\u8FC7 ${T2.reviewed + T2.flagged}\uFF08\u5176\u4E2D\u6807\u51FA\u95EE\u9898 ${T2.flagged}\uFF09\xB7 \u626B\u4E00\u773C\u5C31\u8FC7 ${T2.skimmed} \xB7 \u8DF3\u8FC7 ${T2.skipped} \xB7 \u5F85\u5BA1 ${pendingCards(s).length}
@@ -36015,7 +36321,8 @@ async function cmdStatusline() {
     input = raw ? JSON.parse(raw) : {};
   } catch {
   }
-  process.stdout.write(statusLine(input, loadState(), resolveLang(loadConfig())));
+  const cfg = loadConfig();
+  process.stdout.write(statusLine(input, loadState(), resolveLang(cfg), relaxed(cfg)));
 }
 var COMMANDS = {
   panel: {

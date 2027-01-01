@@ -88,7 +88,7 @@ describe('clicking in the panel', () => {
   });
 
   const open = async () => {
-    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
     setInjector((k) => app.stdin.write(k));
     await until(() => app.lastFrame().includes('Review'));
     await sleep(30);
@@ -126,7 +126,7 @@ describe('clicking in the panel', () => {
 
   for (const lang of ['en', 'zh'] as const)
     it(`clicking the counters explains both ⚡ and 💰 in a 60-column pane (${lang})`, async () => {
-      app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang }} lang={lang} initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+      app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang }} lang={lang} initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
       setInjector((k) => app.stdin.write(k));
       await until(() => app.lastFrame().includes('⚡'));
       await clickOn(app, '💰');
@@ -167,7 +167,7 @@ describe('clicking in the panel', () => {
 
   it('plays a Friday Ship scene with clicks only', async () => {
     app = renderSized(
-      <App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en', motion: false }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />,
+      <App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en', motion: false }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />,
       60,
       30,
     );
@@ -190,7 +190,7 @@ describe('clicking in the panel', () => {
 
   it('reviews with clicks: a file chip, then the y button', async () => {
     const t = Date.now();
-    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
+    app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' }} lang="en" initial={{ ...newState(), onboarded: true }} daily={0} pollMs={30} />, 60, 26);
     setInjector((k) => app.stdin.write(k));
     const emit = (ev: object) => fs.appendFileSync(path.join(process.env.COWAIT_HOME!, 'events.jsonl'), JSON.stringify(ev) + '\n');
     emit({ t, k: 'prompt', sid: 's', cwd: '/proj', p: 'Two files' });

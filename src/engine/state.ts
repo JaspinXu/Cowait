@@ -203,7 +203,8 @@ export interface State {
   level: number;
   bestStreak: number;
   /** Daily quests already rewarded today. */
-  quests: { day: string; done: string[] };
+  /** `relax`: the day's three are those for taking a break (see restingDay in progress.ts). */
+  quests: { day: string; done: string[]; relax?: boolean };
   /** Achievement id → when it was unlocked. */
   achievements: Record<string, number>;
   /** The week (Monday's date) whose recap was last shown. */

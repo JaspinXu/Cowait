@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { loadConfig, parseSetting, saveConfig, DEFAULT_CONFIG, SETTING_RULES, type Config } from './config.js';
+import { loadConfig, parseSetting, relaxed, saveConfig, DEFAULT_CONFIG, SETTING_RULES, type Config } from './config.js';
 import { resolveLang, saidOf, setAgents, t, fmtAgo, type Lang } from './i18n.js';
 import { colorAllowed } from './text.js';
 import { dataDir, packageRoot, paths } from './paths.js';
@@ -648,7 +648,7 @@ function cmdStats(lang: Lang): void {
   console.log(zh ? '\nCowait 统计\n' : '\nCowait stats\n');
   const lv = levelInfo(s.xp);
   const sk = streak(s);
-  console.log(`  Lv.${lv.level} ${levelTitle(lv.level)[lang]} (${lv.into}/${lv.need} XP) · 🔥 ${sk.days} (${zh ? '最长' : 'best'} ${s.bestStreak}) · ⚡ ${s.energy} · 💰 ${s.coins}`);
+  console.log(`  Lv.${lv.level} ${levelTitle(lv.level)[lang]} (${lv.into}/${lv.need} XP) · 🔥 ${sk.days} (${zh ? '最长' : 'best'} ${s.bestStreak})${relaxed(loadConfig()) ? '' : ` · ⚡ ${s.energy}`} · 💰 ${s.coins}`);
   console.log(saidOf(
     zh
       ? `  Claude 干活的轮次 ${T.turns} · 测试通过的轮次 ${T.testsPassed}\n  改动卡片 ${T.cards} · 你审过 ${T.reviewed + T.flagged}（其中标出问题 ${T.flagged}）· 扫一眼就过 ${T.skimmed} · 跳过 ${T.skipped} · 待审 ${pendingCards(s).length}\n  AI 代码人工审阅覆盖率 ${cov === null ? '—' : Math.round(cov * 100) + '%'}（扫一眼就过的不算）\n  转达给 Claude 的留言 ${T.delivered} 条\n  刷卡 ${T.learned} 张 · 捉虫地牢 ${T.runs} 局，通关 ${T.wins} 次，最深第 ${T.bestFloor} 层 · 栈机谜题 ${T.puzzles} 道 · 代码速打 ${T.sprints} 轮${s.best.wpm ? `（最快 ${s.best.wpm} WPM）` : ''}\n  成就 ${Object.keys(s.achievements).length} 个 · 详细报告：cowait report`
@@ -953,7 +953,8 @@ async function cmdStatusline(): Promise<void> {
   } catch {
     /* ignore */
   }
-  process.stdout.write(statusLine(input, loadState(), resolveLang(loadConfig())));
+  const cfg = loadConfig();
+  process.stdout.write(statusLine(input, loadState(), resolveLang(cfg), relaxed(cfg)));
 }
 
 /** `cowait <command> --help`: each command's usage, and the options it accepts (null: not checked). */

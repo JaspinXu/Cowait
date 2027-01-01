@@ -1,7 +1,7 @@
 /**
  * Long-term progress: XP and levels, the daily streak, three daily quests, achievements and the
- * weekly recap. Everything is derived from honest activity (reading Claude's changes, studying,
- * solving the daily puzzle), never from time spent waiting.
+ * weekly recap. Everything is derived from what you did (reading Claude's changes, studying, playing
+ * something to its end), never from time spent waiting.
  *
  * Call sites record what happened with `track`; the app calls `settleProgress` after every change
  * to grant quests/achievements/level-ups, and shows the events it returns.
@@ -148,9 +148,12 @@ export function levelTitle(level: number): L {
 
 // ---------------------------------------------------------------- streak
 
-/** A day counts toward the streak when you did something useful, not just played. */
+/**
+ * A day counts toward the streak when you finished something here: a file read, five cards, a puzzle (the
+ * daily one or practice), a shift, a round, a dungeon floor. Opening the panel, or waiting, does not.
+ */
 export function activeDay(d: DayStat | undefined): boolean {
-  return !!d && (d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0);
+  return !!d && (d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0 || d.practice + (d.shifts ?? 0) + d.sprints + d.floors > 0);
 }
 
 function shiftDay(day: string, by: number): string {
@@ -159,7 +162,7 @@ function shiftDay(day: string, by: number): string {
 }
 
 /**
- * Consecutive useful days. A streak survives until the end of today: if you have not done
+ * Consecutive days you were here. A streak survives until the end of today: if you have not done
  * anything yet today, it counts up to yesterday and `today` is false (time to keep it alive).
  */
 export function streak(s: State, now = Date.now()): { days: number; today: boolean } {
@@ -213,20 +216,31 @@ function hash(str: string): number {
   return h >>> 0;
 }
 
-/** Today's three quests: one about reviewing, one about learning, one about playing. */
-export function questsFor(day: string): QuestDef[] {
+/**
+ * Today's three quests: one about reviewing, one about learning, one about playing. While you rest
+ * (`relax`) none is about reading code: three small things to play, a different three each day.
+ */
+export function questsFor(day: string, relax = false): QuestDef[] {
   const h = hash(day);
+  if (relax) return [0, 1, 2].map((i) => QUESTS[['puzzle', 'shift', 'learn5', 'floors', 'sprint'][(h + i) % 5]]);
   const review = ['review3', 'review8', 'fullturn'][h % 3];
   const learn = ['learn5', 'learn10'][(h >>> 3) % 2];
   const play = ['puzzle', 'sprint', 'floors', 'shift'][(h >>> 5) % 4];
   return [QUESTS[review], QUESTS[learn], QUESTS[play]];
 }
 
-export function questProgress(s: State, now = Date.now()): { def: QuestDef; value: number; done: boolean }[] {
+/**
+ * Which of the two sets this day goes by. Changing how you use the panel changes the quests until one of
+ * them is done; after that the day keeps its set, or a switch would pay for a second one. (A day begun
+ * before 1.7 has no mark: the set was the one for following the changes.)
+ */
+const restingDay = (s: State, day: string, relax: boolean): boolean => (s.quests.day === day && s.quests.done.length ? s.quests.relax === true : relax);
+
+export function questProgress(s: State, now = Date.now(), relax = false): { def: QuestDef; value: number; done: boolean }[] {
   const day = localDay(now);
   const d = s.days[day];
   const done = s.quests.day === day ? s.quests.done : [];
-  return questsFor(day).map((def) => ({ def, value: Math.min(def.goal, d ? def.metric(d) : 0), done: done.includes(def.id) }));
+  return questsFor(day, restingDay(s, day, relax)).map((def) => ({ def, value: Math.min(def.goal, d ? def.metric(d) : 0), done: done.includes(def.id) }));
 }
 
 // ---------------------------------------------------------------- achievements
@@ -300,22 +314,25 @@ export type ProgressEvent =
   | { type: 'level'; level: number; title: L };
 
 /** Grant whatever the latest activity earned. Idempotent: calling it twice grants nothing new. */
-export function settleProgress(s: State, now = Date.now()): ProgressEvent[] {
+export function settleProgress(s: State, now = Date.now(), relax = false): ProgressEvent[] {
   const out: ProgressEvent[] = [];
   const today = localDay(now);
   if (s.quests.day !== today) s.quests = { day: today, done: [] };
   const d = s.days[today];
   if (d) {
     const before = s.quests.done.length;
-    for (const q of questsFor(today)) {
+    const rest = restingDay(s, today, relax);
+    const mine = questsFor(today, rest);
+    for (const q of mine) {
       if (s.quests.done.includes(q.id) || q.metric(d) < q.goal) continue;
       s.quests.done.push(q.id);
+      s.quests.relax = rest;
       s.energy += QUEST_ENERGY;
       d.xp += XP.quest;
       s.xp += XP.quest;
       out.push({ type: 'quest', id: q.id, label: q.label });
     }
-    if (before < 3 && s.quests.done.length === 3) out.push({ type: 'quests_all' });
+    if (s.quests.done.length > before && mine.every((q) => s.quests.done.includes(q.id))) out.push({ type: 'quests_all' });
   }
 
   const st = streak(s, now).days;

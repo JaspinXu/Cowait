@@ -44,6 +44,10 @@ export interface ModeProps {
   /** Review: jump to the first waiting file of this turn (set from the "Claude finished" alert). */
   focusTurn: string | null;
   clearFocus: () => void;
+  /** Review, while you rest: back to what you were doing before you came to look (Esc). */
+  leave?: () => void;
+  /** Where you were in a tab, for when you come back to it. Lives as long as the panel; not saved. */
+  places?: Map<string, unknown>;
 }
 
 /** Publish this mode's key hint to the footer whenever it changes. */

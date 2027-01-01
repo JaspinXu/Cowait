@@ -11,7 +11,7 @@
 
 ## 1. Cowait 是什么
 
-放在 Claude Code（1.5 起也可以是 Codex、Antigravity、Gemini CLI、Qwen Code）旁边分屏里的终端面板：Claude 每干完一轮，按文件列出这一轮改了什么；按一个键通过，写一句话 Claude 下一步就看到（不打断它）。等的时候同一个面板里有游戏和抽认卡。五个页面，键盘和鼠标都能用：
+放在 Claude Code（1.5 起也可以是 Codex、Antigravity、Gemini CLI、Qwen Code）旁边分屏里的终端面板：**Claude 干活，你歇会儿**。它开工，面板回到游戏；它干完，响铃，一句话说清结果；想看改了什么、想撤掉哪一处，也在这个面板里。第一次打开问一句「歇会儿，还是顺便看改动？」（设置 `style`），默认歇会儿。五个页面，键盘和鼠标都能用：
 
 - **审阅**：按轮分组的改动卡片，`y`/`n`/`x`/`Y`/`s`/`o`；`x` 真的把改动从文件里撤掉；只有每处都出现在屏幕上、停够时间的才算“看过”
 - **游戏**：周五上线（像素视觉小说）、捉虫地牢、栈机谜题、代码速打
@@ -19,19 +19,19 @@
 - **手机**：把 iPhone/Android 投屏窗口放进页面里，Claude 干完自动让开
 - **我**：等级、连续天数、今日任务、成就、设置
 
-经济：⚡ 能量靠你认真审代码、刷卡、做任务赚，用来玩游戏（没看就过的不算）；💰 金币只看 Claude 的成果（干活 +3、测试通过 +10），从不按等待时长给。
+两种用法（`style`，代码里用 `relaxed(cfg)` 判断）：**歇会儿**（默认）游戏全免费、不显示 ⚡ 和未审数量、改动来了不切页；**顺便看改动**就是 1.6 以前的样子，先看改动再玩，⚡ 靠认真看和刷卡赚。💰 金币两种都只看 Claude 的成果（干活 +3、测试通过 +10），从不按等待时长给。
 
-**产品主线**：审阅是核心，游戏和学习是奖励；激励必须对齐；审阅覆盖率必须可信；留存靠“每天都有理由回来”（连续天数、每日谜题、任务、周回顾），不靠挂机奖励。新功能先问：它让人更愿意看 Claude 的代码，还是把人从工作里拉走？
+**产品主线**（用户 2027-01-01 定）：**默认放松，审阅自愿。** 来的人是想歇一下的，不看代码也要用得舒服，别催、别记账；同时让他不用看代码就知道 Claude 干得怎么样，这是它比纯小游戏多出来的。审阅仍然要可信（没看过不算）、撤改动仍然要一个字节不差。新功能先问：歇着的人会不会觉得被催？会的话，只放在「顺便看改动」里。在有真实用户的反馈之前，先别忙着加新游戏。
 
 **开源、免费、没有付费版**（MIT，用户 2026-11-01 决定、2026-12-10 复核）：不要加付费墙、许可证或 “Pro”，除非用户主动提。
 
-## 2. 当前状态（2026-12-25）
+## 2. 当前状态（2027-01-01）
 
 | 项 | 状态 |
 |---|---|
-| 版本 | **1.6.2**（2026-12-25；npm `cowait-cli`、GitHub Release 五个平台、官网）：修掉 1.6.0 带进来的一个漏洞，`git status` 慢到 2.2–2.5 秒时命令改的文件不出卡（坑 52）。1.6.1 只校过文字。1.6.0（同一天）：审阅页按 `x` 撤掉 Claude 的改动、`u` 放回去，看过之后又改的先看新的，标出一行里改了哪几个词，经过见 `docs/history/2026-12-25-take-back.md`。1.5.1–1.5.4（2026-12-24）只有修复；老用户要再跑一次 `cowait install` 才能看到失败的命令改的文件（1.5.3 起）。各版内容见 `CHANGELOG.md`，之后的改动写进它的 `## Unreleased` |
+| 版本 | **1.7.0**（2027-01-01；npm `cowait-cli`、GitHub Release 五个平台、官网）：默认歇会儿、审阅自愿，经过见 `docs/history/2027-01-01-rest-first.md`。1.6.2（2026-12-25）修掉 `git status` 慢时命令改的文件不出卡（坑 52）。1.6.0（同一天）：审阅页按 `x` 撤掉 Claude 的改动、`u` 放回去，看过之后又改的先看新的，标出一行里改了哪几个词，经过见 `docs/history/2026-12-25-take-back.md`。1.5.1–1.5.4（2026-12-24）只有修复；老用户要再跑一次 `cowait install` 才能看到失败的命令改的文件（1.5.3 起）。各版内容见 `CHANGELOG.md`，之后的改动写进它的 `## Unreleased` |
 | 仓库 | 公开 https://github.com/JaspinXu/Cowait （MIT；仓库名首字母大写是用户要求） |
-| 官网 | https://jaspinxu.github.io/Cowait/ ，首屏是能按 `y`/`n`/`x` 审一轮的终端（`site/` 或 `docs/media/` 推到 main 就自动部署） |
+| 官网 | https://jaspinxu.github.io/Cowait/ ，首屏先问同一句话，选「歇会儿」玩两段周五上线再收到那一句结果，选「顺便看改动」按 `y`/`n`/`x` 审一轮（`site/` 或 `docs/media/` 推到 main 就自动部署） |
 | 测试 | `npm test`；CI 是三平台 × Node 20/24，外加一个 Xvfb 的 X11 任务；`terminals.yml` 在真的终端里跑 `cowait split`（改了 `runtime.ts` 才跑）；`agents.yml` 用真的 Gemini CLI、Qwen Code 加假模型跑一轮（改了相关代码跑，每周也跑）；`phone.yml` 在 Linux 和 Mac 上用安卓模拟器 + 真的 scrcpy 测手机页（改了 `phone.ts` / `winctl.ts` 才跑）。README 用 CI 徽章，测试数不写死 |
 | 用户全局配置 | `~/.claude/settings.json` 没装 Cowait |
 | 在等别人的、本机装了什么 | 见 [docs/maintainer.md](docs/maintainer.md) |
@@ -65,8 +65,8 @@ claude plugin test plugin    # /cowait 插件自己的测试（不在 npm test �
 - **`dist/` 已提交**：`src/` 和 `dist/` 一起提交，用户 `git pull` 就生效。
 - 每次改进：测试 → 提交 → **推到 GitHub**。提交身份 `Zhaobin Xu <sea.xuo@gmail.com>`，加你所在环境要求的 AI 署名行。
 - 仓库保持干净：不留过程文件和一次性脚本；删文件时说清删了哪些。
-- **README 中英文同步改**，结构是：一句话做什么 → 快速开始（会改什么、怎么撤销）→ 审阅 → 等待的时候（游戏、学习、手机、我）→ 参考（安装方式、命令、配置、隐私、原理、限制、开发）。手机页细节在 `docs/phone.md`（+ zh-CN）。
-- **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 由 `npm run media` 从真实面板录，界面变了就重录（发版前也录一遍，没变的图会逐字节一样）；例外是 `wait.webp`（五格连环画，README 和官网的时间线共用，官网按 480px 一格取图）和 `day.webp`，由 Codex 以 `scripts/art/portraits.png` 里的 Pip 为参考画的；宣传片 `film-*` 由 `promo/` 渲染（见 `promo/README.md`），界面、功能或数字变了要核对台词再重渲。
+- **README 中英文同步改**，结构是：一句话做什么 → 快速开始（会改什么、怎么撤销）→ 两种用法 → 歇会儿（游戏、学习、手机、我）→ 想看看 Claude 改了什么 → 参考（安装方式、命令、配置、隐私、原理、限制、开发）。手机页细节在 `docs/phone.md`（+ zh-CN）。
+- **配图**：浅色背景，不做暗色版本，不加角落小标注，能合并或删掉的就合并/删掉。`docs/media/` 由 `npm run media` 从真实面板录，界面变了就重录（发版前也录一遍，没变的图会逐字节一样）；例外是 `wait.webp`（五格连环画，README 和官网的时间线共用，官网按 480px 一格取图）和 `day.webp`，由 Codex 以 `scripts/art/portraits.png` 里的 Pip 为参考画的；宣传片 `film-*` 由 `promo/` 渲染（见 `promo/README.md`），讲的是「顺便看改动」那种用法，官网和 README 都放在那一节；歇会儿的片子还没做。界面、功能或数字变了要核对台词再重渲。
 - **隐私边界**：hook 只存你消息的第一行（最多 60 字，作为这一轮的标题），只在本机，`promptTitles=false` 时一个字都不存（有测试）。别往日志里存更多 prompt 内容。
 - **手机页只启动和摆放别人的程序**：不打包、不下载、不替用户运行 Pane.exe（GPL），这样 Cowait 才能保持 MIT。打包进 `dist/` 的库只能是白名单许可证（`scripts/notices.mjs`），撞上了就换库，别改白名单。
 - **启动外部程序都走 `src/exepath.ts`**：`systemExe()`（Windows 自带工具的全路径）、`onPath()`（只在 PATH 的绝对目录里找）、`shellExe()`（全路径 cmd.exe）。Windows 默认会先在当前目录找程序，别人仓库里的 `wt.exe` 会被执行。
@@ -116,6 +116,7 @@ promo/               宣传片的源（见 promo/README.md）
 |---|---|---|
 | 某个页面的界面或按键 | `src/ui/<页面>.tsx` | `test/ui.test.tsx`、`narrow.test.tsx`（60 列）、`mouse.test.tsx` |
 | 文案（中英） | `src/i18n.ts`：`S.zh` 和 `S.en` 各加同名的键，用 `t(lang, 'key', { n })`；`{n:file\|files}` 是英文单复数 | 帮助页也在这里（`helpContent`），改了按键要同步 |
+| 歇会儿时说什么、显示什么 | `src/i18n.ts` 的 `REST`（同名的键换一句话，`+N⚡` 自动去掉）和 `restHelp`；`engine/predict.ts` 的 `modesFor`、`engine/economy.ts` 的 `price` | `test/rest.test.tsx`（会检查歇着时没有一句提 ⚡ 或「不算审过」）；别的测试都显式写 `style: 'review'` |
 | 一个设置 | `src/config.ts`（类型、默认值、`SETTING_RULES`），`ui/Me.tsx` 的 `toggles` | 两份 README 的配置表（`test/cli.test.ts` 会查） |
 | 奖励和数字 | `engine/economy.ts`、`engine/progress.ts`、`game/*.ts` | `docs/architecture.md` 的关键数字，README 的货币表 |
 | hook 记什么 | `src/events.ts`、`src/hook.ts` | 用真的 `claude -p` 验证（坑 22、25） |

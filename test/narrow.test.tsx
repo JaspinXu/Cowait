@@ -26,7 +26,7 @@ describe('a pane narrower than the panel needs', () => {
   for (const lang of ['en', 'zh'] as const)
     for (const cols of [32, 39]) {
       it(`says how wide it needs to be instead of drawing a garbled screen (${lang}, ${cols} columns)`, async () => {
-        const cfg = { ...DEFAULT_CONFIG, bell: false, lang };
+        const cfg = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang };
         const app = renderSized(<App cfg={cfg} lang={lang} initial={ready()} daily={0} pollMs={30} />, cols, 24);
         await sleep(80);
         const frame = app.lastFrame();
@@ -40,7 +40,7 @@ describe('a pane narrower than the panel needs', () => {
     }
 
   it('comes back as soon as the pane is widened', async () => {
-    const cfg = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const };
+    const cfg = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const };
     const app = renderSized(<App cfg={cfg} lang="en" initial={ready()} daily={0} pollMs={30} />, 32, 24);
     await until(() => app.lastFrame().includes('widen'));
     expect(app.lastFrame()).toContain('widen');
@@ -53,7 +53,7 @@ describe('a pane narrower than the panel needs', () => {
 
   it('at exactly 40 columns every tab is still in the header', async () => {
     // English, auto mode on and files waiting: the tabs and "auto Tab ⇄" no longer fit side by side.
-    const cfg = { ...DEFAULT_CONFIG, bell: false, lang: 'en' as const, autoMode: true };
+    const cfg = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang: 'en' as const, autoMode: true };
     const app = renderSized(<App cfg={cfg} lang="en" initial={ready()} daily={0} pollMs={30} />, 40, 24);
     await sleep(80);
     const header = app.lastFrame().split('\n')[1];
@@ -71,7 +71,7 @@ describe('the line that says what a card is about', () => {
         const st = ready();
         const edit: EditInfo = { file: 'src/components/orders/OrderTable.tsx', kind: 'shell', base: 'c', patch: [{ oldStart: 1, newStart: 1, lines: ['-a', '+b'] }] };
         applyEvents(st, [{ t: Date.now(), k: 'tool', sid: 's', cwd: '', tool: 'Bash', edits: [edit] } as IEvent]);
-        const app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, bell: false, lang }} lang={lang} initial={st} daily={0} pollMs={30} />, cols, 24);
+        const app = renderSized(<App cfg={{ ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang }} lang={lang} initial={st} daily={0} pollMs={30} />, cols, 24);
         await until(() => app.lastFrame().includes(short));
         const line = app.lastFrame().split('\n').find((l) => l.includes(short)) ?? app.lastFrame();
         expect(line).toContain('OrderTable.tsx');
@@ -91,7 +91,7 @@ describe('Debug Dungeon in a 60-column pane', () => {
       startBattle(run, []);
       run.battle!.observed = true;
       run.battle!.enemy.intent = { kind: 'attack', dmg: 5, times: 1 };
-      const cfg = { ...DEFAULT_CONFIG, bell: false, lang, autoMode: false };
+      const cfg = { ...DEFAULT_CONFIG, style: 'review' as const, bell: false, lang, autoMode: false };
       const app = renderSized(<App cfg={cfg} lang={lang} initial={{ ...ready(), game: run, arcade: 'dungeon' } as State} daily={0} pollMs={30} />, 60, 26);
       const want = lang === 'zh' ? '结束回合会受到 5 伤害' : 'ending turn costs 5 HP';
       await sleep(60);

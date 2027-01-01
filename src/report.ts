@@ -4,7 +4,7 @@
  */
 import path from 'node:path';
 import { emptyDay, localDay, type DayStat, type State } from './engine/state.js';
-import { levelInfo } from './engine/progress.js';
+import { activeDay, levelInfo } from './engine/progress.js';
 import { saidOf, type Lang } from './i18n.js';
 
 export interface ProjectRow {
@@ -86,7 +86,7 @@ export function buildReport(s: State, days: number, now = Date.now()): ReportDat
     flagged: sum((d) => d.flagged),
     notes: sum((d) => d.notes),
     learned: sum((d) => d.learned),
-    activeDays: list.filter((d) => d.reviewed + d.flagged >= 1 || d.learned >= 5 || d.puzzle > 0).length,
+    activeDays: list.filter(activeDay).length,
     coverage: files > 0 ? Math.min(1, read / files) : null,
     projects,
     projectsKept: kept < files ? { kept, of: files } : null,

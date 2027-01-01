@@ -172,7 +172,7 @@ describe('reducer', () => {
 });
 
 describe('auto mode', () => {
-  const cfg = DEFAULT_CONFIG;
+  const cfg = { ...DEFAULT_CONFIG, style: 'review' as const };
   it('predicts from the same project first', () => {
     const h = [10, 20, 30].map((s) => ({ cwd: '/a', ms: s * 1000, t: 0 })).concat([100, 200, 300].map((s) => ({ cwd: '/b', ms: s * 1000, t: 0 })));
     expect(predictWait(h, '/a')).toBe(20_000);

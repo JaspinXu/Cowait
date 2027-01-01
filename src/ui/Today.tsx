@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Text } from 'ink';
 import stringWidth from 'string-width';
-import { lastWeek, levelInfo, levelTitle, questProgress, streak, QUEST_ENERGY } from '../engine/progress.js';
+import { lastWeek, levelInfo, levelTitle, questProgress, streak, QUEST_ENERGY, XP } from '../engine/progress.js';
 import type { State } from '../engine/state.js';
 import { t, type Lang } from '../i18n.js';
 import { Meter, Para, padTo } from './common.js';
@@ -9,13 +9,13 @@ import { Meter, Para, padTo } from './common.js';
 /** Rows of Today with a streak going. */
 export const TODAY_H = 9;
 
-/** Level, streak, the last seven days and today's quests: the "come back tomorrow" block (review empty state, Me tab). */
-export function Today({ st, lang, width, now }: { st: State; lang: Lang; width: number; now: number }) {
+/** Level, streak, the last seven days and today's quests: the "come back tomorrow" block (review empty state, Me tab). `relax`: none of it about reading code. */
+export function Today({ st, lang, width, now, relax }: { st: State; lang: Lang; width: number; now: number; relax: boolean }) {
   const lv = levelInfo(st.xp);
   const sk = streak(st, now);
   const week = lastWeek(st, now);
   const names = t(lang, 'me_weekdays').split(' ');
-  const quests = questProgress(st, now);
+  const quests = questProgress(st, now, relax);
   const head = t(lang, 'me_level', { l: lv.level, title: levelTitle(lv.level)[lang] });
   const nums = `${lv.into}/${lv.need}`;
   const barW = Math.max(6, Math.min(24, width - stringWidth(head) - nums.length - 6));
@@ -64,7 +64,7 @@ export function Today({ st, lang, width, now }: { st: State; lang: Lang; width: 
         <Text color="gray"> {doneN}/3</Text>
       </Text>
       {quests.map(({ def, value, done }) => {
-        const right = done ? `+${QUEST_ENERGY}⚡` : def.goal > 1 ? `${value}/${def.goal}` : '';
+        const right = done ? (relax ? `+${XP.quest} XP` : `+${QUEST_ENERGY}⚡`) : def.goal > 1 ? `${value}/${def.goal}` : '';
         const labelW = Math.max(10, width - 4 - 7);
         return (
           <Text key={def.id} wrap="truncate-end">
@@ -72,7 +72,7 @@ export function Today({ st, lang, width, now }: { st: State; lang: Lang; width: 
             <Text color={done ? 'gray' : undefined} strikethrough={false}>
               {padTo(def.label[lang], labelW)}
             </Text>
-            <Text color={done ? 'green' : 'cyan'}>{right.padStart(6)}</Text>
+            <Text color={done ? 'green' : 'cyan'}>{right.padStart(7)}</Text>
           </Text>
         );
       })}
