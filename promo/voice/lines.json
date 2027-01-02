@@ -1,22 +1,86 @@
 {
  "en": {
-  "c1": ["You ask Claude for something.", "And then, you wait."],
-  "c2": ["So you pick up your phone.", "Twenty minutes later, you look up,", "and Claude has been done for nineteen."],
-  "c3": ["Cowait keeps the break right next to the work."],
-  "c4": ["Claude starts, and a game comes up.", "A visual novel about shipping by Friday.", "A dungeon full of bugs.", "A puzzle a day."],
-  "c5": ["When it's done, a bell rings,", "and one line tells you how it went."],
-  "c6": ["Want to look? Press Enter.", "Something you don't like? Press X,", "and it never happened."],
-  "c7": ["Don't want to look? That's fine, too.", "Play on."],
-  "c8": ["It works with Claude Code, Codex, and Gemini.", "Free, and open source.", "Take a break."]
+  "c1": [
+   "Cowait is a small panel that sits next to Claude Code.",
+   "While Claude works, you can take a break here.",
+   "When Claude is done, it tells you."
+  ],
+  "c2": [
+   "Without it, this is how it usually goes.",
+   "You hand over a task, and pick up your phone.",
+   "Twenty minutes later you look up, and it has been done for nineteen."
+  ],
+  "c3": [
+   "With it, your break is right next to the work.",
+   "When Claude starts, the panel opens a small game."
+  ],
+  "c4": [
+   "You can read a pixel novel."
+  ],
+  "c4b": [
+   "You can play a few cards in a dungeon."
+  ],
+  "c4c": [
+   "Or you can solve the puzzle of the day."
+  ],
+  "c5": [
+   "When Claude is done, a bell rings,",
+   "and one line tells you how it went."
+  ],
+  "c6": [
+   "To see what changed, press Enter.",
+   "If there is something you don't want, press X to undo it."
+  ],
+  "c7": [
+   "Then go back to your game.",
+   "And whenever you'd rather not look, you don't have to."
+  ],
+  "c8": [
+   "It works with Claude Code, Codex, Gemini CLI, and others.",
+   "It is free and open source.",
+   "To try it, run the command on the screen."
+  ]
  },
  "zh": {
-  "c1": ["你让 Claude 干活", "然后，就开始等"],
-  "c2": ["于是你拿起手机", "二十分钟后一抬头", "它十九分钟前就干完了"],
-  "c3": ["这个面板，把休息搬到了它旁边"],
-  "c4": ["它一开工，游戏就来了", "一部讲周五上线的像素小说", "一座满是虫子的地牢", "还有每天一道的谜题"],
-  "c5": ["等它干完，铃响一声", "一句话告诉你结果"],
-  "c6": ["想看，就按回车", "哪处不喜欢，按 x", "就当它没改过"],
-  "c7": ["不想看也行", "没人催你，接着玩"],
-  "c8": ["Claude Code、Codex、Gemini 都能用", "不花钱，代码也公开", "歇会儿吧"]
+  "c1": [
+   "Cowait 是一个放在 Claude Code 旁边的终端面板",
+   "Claude 干活的时候，你可以在这里歇一会儿",
+   "它干完了，会告诉你"
+  ],
+  "c2": [
+   "没有它的时候，通常是这样",
+   "你派了一个活，然后拿起手机",
+   "二十分钟后抬头，它十九分钟前就干完了"
+  ],
+  "c3": [
+   "有了它，休息就在活的旁边",
+   "Claude 一开工，面板里就打开一个小游戏"
+  ],
+  "c4": [
+   "可以看一段像素小说"
+  ],
+  "c4b": [
+   "可以去地牢里打几张牌"
+  ],
+  "c4c": [
+   "也可以解一道每天更新的谜题"
+  ],
+  "c5": [
+   "Claude 干完了，会响一声铃",
+   "用一句话告诉你结果"
+  ],
+  "c6": [
+   "想看改了什么，按回车",
+   "有哪处不想要，按 x 撤掉"
+  ],
+  "c7": [
+   "看完了，接着玩",
+   "哪次不想看，不看也没关系"
+  ],
+  "c8": [
+   "它支持 Claude Code、Codex、Gemini CLI 这些工具",
+   "免费，开源",
+   "想试一下，运行画面上这行命令"
+  ]
  }
 }

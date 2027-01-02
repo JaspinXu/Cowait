@@ -12,7 +12,7 @@
 
 <h3>
 <a href="https://jaspinxu.github.io/Cowait/?lang=zh">先在网页上试试</a>&emsp;
-<a href="https://jaspinxu.github.io/Cowait/?lang=zh#film">看 43 秒短片</a>&emsp;
+<a href="https://jaspinxu.github.io/Cowait/?lang=zh#film">看一分钟视频</a>&emsp;
 <a href="#快速开始">安装</a>
 </h3>
 

@@ -12,7 +12,7 @@ Curious what it changed? One key away, and another takes back what you don't wan
 
 <h3>
 <a href="https://jaspinxu.github.io/Cowait/?lang=en">Try it in your browser</a>&emsp;
-<a href="https://jaspinxu.github.io/Cowait/?lang=en#film">Watch the 46-second film</a>&emsp;
+<a href="https://jaspinxu.github.io/Cowait/?lang=en#film">Watch it in a minute</a>&emsp;
 <a href="#quick-start">Install</a>
 </h3>
 
